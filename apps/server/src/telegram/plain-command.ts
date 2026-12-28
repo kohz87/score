@@ -17,7 +17,7 @@ import {
   startsNothing,
   STARTS_OTHERS,
   takesAnything,
-} from './plain-programs.ts'
+} from '../domain/engine/command-check/plain-programs.ts'
 
 // Whether a command may be answered from a phone (RT.U5-2, 5): only when its text says what runs. So Score has to read it to its
 // end and know each program that it starts, and nothing that decides what runs may stand in a variable, a pipe, a file, an

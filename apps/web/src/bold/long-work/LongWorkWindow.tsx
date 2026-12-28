@@ -84,8 +84,17 @@ export function LongWorkWindow(props: LongWindowProps & { window: LongWindow }) 
   return (
     <SwitchOn
       title={`Let ${name} work without a time limit?`}
-      ready={rulesAllow(rules)}
-      work={async (password) => acts.keep(await turnLong(agentId, { on: true, password }))}
+      ready={rulesAllow(rules) || rules === 'gone'}
+      work={async (password) => {
+        const { state, triedAt } = now.rules
+        try {
+          acts.keep(await turnLong(agentId, { on: true, password, rules: { state, triedAt } }))
+        } catch (error) {
+          // Perhaps the rules are others by now: then the new ones stand here before the next press.
+          void acts.again()
+          throw error
+        }
+      }}
       onClose={onClose}
     >
       <p className="bold-lw-warn">
@@ -106,6 +115,12 @@ export function LongWorkWindow(props: LongWindowProps & { window: LongWindow }) 
           </button>
         )}
       </div>
+      {rules === 'gone' && (
+        <p className="bold-lw-warn">
+          If you switch this on, it works here without checks. If you didn’t remove them, bring them
+          back first.
+        </p>
+      )}
       {acts.tryRules.isError && (
         <p role="alert">{settingProblem(acts.tryRules.error, GONE).text}</p>
       )}

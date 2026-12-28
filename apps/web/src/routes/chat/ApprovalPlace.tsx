@@ -8,7 +8,13 @@ import {
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { approvalChip, clock } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
-import { needsItsCard, shownCalls, unsentTicks, type ListPress } from './approval-list-model.ts'
+import {
+  needsItsCard,
+  refusedAlways,
+  shownCalls,
+  unsentTicks,
+  type ListPress,
+} from './approval-list-model.ts'
 import { AlwaysForAgent } from './AlwaysForAgent.tsx'
 import { ListAnswers } from './ApprovalList.tsx'
 import { ListedCalls } from './ListedCall.tsx'
@@ -178,7 +184,13 @@ export function ScoreApprovalParts({
       ? approval.forAgent
       : undefined
   const phone = isPhone(navigator.userAgent)
-  const [always, setAlways] = useState(false)
+  const [always, setAlways] = useState(() => refusedAlways.has(approval.id))
+  const opener = useRef<HTMLButtonElement>(null)
+  const back = useRef(false)
+  useLayoutEffect(() => {
+    if (!always && back.current) opener.current?.focus()
+    back.current = always
+  }, [always])
   const answer = (choice: ApprovalChoice) => ({
     type: 'button' as const,
     'data-protected': 'any',
@@ -246,7 +258,14 @@ export function ScoreApprovalParts({
         <ListAnswers {...{ approval, list, ticked, sending, decide }} />
       )}
       {forAgent && always && (
-        <AlwaysForAgent given={forAgent} {...{ sending, decide }} onBack={() => setAlways(false)} />
+        <AlwaysForAgent
+          given={forAgent}
+          {...{ sending, decide }}
+          onBack={() => {
+            refusedAlways.delete(approval.id)
+            setAlways(false)
+          }}
+        />
       )}
       {waits && !ownAnswers && !(forAgent && always) && (
         <div className="score-approval-answers" data-protected="flex">
@@ -267,6 +286,7 @@ export function ScoreApprovalParts({
           )}
           {forAgent && !phone && (
             <button
+              ref={opener}
               type="button"
               className="btn ghost"
               data-protected="any"

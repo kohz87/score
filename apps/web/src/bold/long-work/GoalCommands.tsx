@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { workAppsQuery } from '../coding-screen/app-queries.ts'
 import { settingProblem } from '../setting-problem.ts'
 import { AddCommand } from './AddCommand.tsx'
+import { CommandRows } from './CommandRows.tsx'
 import { addGoalCommand, useGoalCommands } from './goal-commands-queries.ts'
 import { GONE } from './long-work-model.ts'
 import { ReadWindow } from './ReadWindow.tsx'
@@ -83,36 +84,22 @@ export function GoalCommandList({
           <section key={runs} className="bold-lw-goals" aria-label={title}>
             {only === undefined && <h3>{title}</h3>}
             <p className="small muted">{says}</p>
-            {list && list.length > 0 && (
-              <ul className="bold-lw-commands">
-                {list.map(({ id, command, folder, runs: when }) => (
-                  <li key={id}>
-                    <div>
-                      <code>{command}</code>
-                      <span className="small muted">
-                        {folder}
-                        {when === 'new' && ' · only with a new database'}
-                      </span>
-                      {when === 'new' && isNever(folder) && (
-                        <span className="small">
-                          Doesn’t run: this app has no database. Add one under “The app”.
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      aria-label={`Remove ${command} ${suffix}`}
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate(id)}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            {list && (
+              <CommandRows
+                rows={list.map(({ folder, runs: when, ...row }) => ({
+                  ...row,
+                  says: when === 'new' ? `${folder} · only with a new database` : folder,
+                  note:
+                    when === 'new' && isNever(folder)
+                      ? 'Doesn’t run: this app has no database. Add one under “The app”.'
+                      : undefined,
+                }))}
+                suffix={` ${suffix}`}
+                busy={remove.isPending}
+                remove={(id) => remove.mutate(id)}
+                empty="Nothing yet."
+              />
             )}
-            {list?.length === 0 && <p className="muted">Nothing yet.</p>}
             {onAdd && list && (
               <div className="bold-lw-acts">
                 <button type="button" className="btn" onClick={() => onAdd(runs)}>

@@ -13,6 +13,7 @@ import type { Observation } from '../../hub/ingest.ts'
 import { realOf } from './asks/files.ts'
 import { NoClock } from './asks/turn-clock.ts'
 import type { ProgramInput } from './coding-socket.ts'
+import { claudeLong } from './long-work/claude-long.ts'
 import { each } from './long-work/each.ts'
 import { Forgotten } from './long-work/forgotten.ts'
 import { ClaudeHost, type TaskStop } from './long-work/host.ts'
@@ -20,6 +21,7 @@ import { OwnAgents } from './long-work/own-agents.ts'
 import { PersonQuestions } from './long-work/person-questions.ts'
 import { FolderRulesKeeper, holds } from './long-work/rules.ts'
 import { ORDINARY, rulesGate } from './long-work/rules-gate.ts'
+import { MARK, newMark } from './long-work/rules-try.ts'
 import { LongSettings } from './long-work/settings.ts'
 import { chatRunning, noteSeen } from './long-work/running.ts'
 import { BackgroundPlaces, MOST_AT_ONCE } from './long-work/slots.ts'
@@ -70,9 +72,12 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   private readonly questions = new PersonQuestions(this.deps)
   /** The checks of the folders they work in. */
   private readonly rules = new FolderRulesKeeper({
-    ...{ db: this.deps.db, env: () => this.deps.locator.childEnv() },
+    // As in a long turn: only Claude Code has one, and its checks.
+    ...{ db: this.deps.db, env: () => ({ ...this.deps.locator.childEnv(), ...claudeLong.env }) },
     checkMs: this.deps.folderCheckMs,
   })
+  /** Turns whose folder is being looked at now. */
+  private readonly looking = new Map<string, AbortController>()
   /** The Long work card of an agent's page. */
   readonly longSettings = new LongSettings({
     ...{ db: this.deps.db, locator: this.deps.locator, rules: this.rules },
@@ -87,6 +92,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   protected override requestStop(entry: ActiveRun, reason: StopReason): void {
     this.questions.stop(entry.runId, reason === 'shutdown' && !entry.process)
     super.requestStop(entry, reason)
+    this.looking.get(entry.runId)?.abort()
   }
 
   /** What a long turn does; null: it isn't one. */
@@ -146,7 +152,10 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
           version = (await this.deps.locator.detect(driver, { fresh: true })).version
       }
       const folder = realOf(agent.workspace)
+      const look = new AbortController()
+      this.looking.set(entry.runId, look)
       const way = await rulesGate({
+        signal: look.signal,
         ...{ rules: this.rules, folder, copyOf: copiedFrom(this.deps.db.sqlite, folder) },
         stopped: () => Boolean(entry.stopBeforeStart),
         ask: (question, options) => {
@@ -160,6 +169,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       if (asked && entry.stopBeforeStart === 'shutdown') return 'later'
       return way === 'nobody' ? NOBODY : way
     } finally {
+      this.looking.delete(entry.runId)
       if (asked) this.waitsForPerson(entry, agent, false)
     }
   }
@@ -252,7 +262,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
     return {
       ...{
         settingsPath,
-        env: long.env,
+        env: { ...long.env, [MARK]: newMark() },
         note: long.note(agent.longBackground),
         asks: asker !== null,
       },

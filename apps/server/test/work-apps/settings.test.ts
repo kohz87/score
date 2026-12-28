@@ -1,11 +1,13 @@
 import fc from 'fast-check'
-import { mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { afterAll, expect, test } from 'vitest'
 import { homeSealer } from '../../src/auth/sealing.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { siteOfApp } from '../../src/work-apps/address.ts'
-import { appCommandProblem, prepareProblem } from '../../src/work-apps/settings.ts'
+import { appCommandProblem } from '../../src/work-apps/settings.ts'
+import { listRefusal } from '../../src/runtimes/coding/long-work/list-rule.ts'
 import { appCommands } from '../../src/runtimes/coding/long-work/goal-list.ts'
 import { appOfFolder, appSeals } from '../../src/work-apps/store.ts'
 import { addAgent, app, coding, db, dir, home, request, setupCodingRuntime } from '../runtimes/coding-runtime-helpers.ts' // prettier-ignore
@@ -15,6 +17,18 @@ import { addAgent, app, coding, db, dir, home, request, setupCodingRuntime } fro
 setupCodingRuntime()
 const PASSWORD = 'made-up-password-0007'
 const AT = '/api/coding-agents/coder/work-app'
+
+const SCRIPTS = JSON.stringify({
+  scripts: {
+    dev: 'x',
+    start: 'x',
+    seed: 'x',
+    lint: 'x',
+    build: 'x',
+    'db:push': 'x',
+    out: 'npm publish',
+  },
+})
 
 async function setUp() {
   await new SecurityPassword(home).set(PASSWORD, undefined)
@@ -33,6 +47,7 @@ async function setUp() {
   }
   await addAgent()
   const folder = realpathSync(join(dir, 'ws'))
+  writeFileSync(join(folder, 'package.json'), SCRIPTS)
   const body = {
     ...{ folder, command: 'npm run dev', address: 'http://localhost:3000/', password: PASSWORD },
     values: [{ name: 'DATABASE_FILE', value: 'made-up value of an app' }],
@@ -185,20 +200,31 @@ test('an address is a name of this computer with a port of its own, whatever is 
   expect(taken).toBeGreaterThan(5)
 })
 
-test.each(['npm run dev', 'node server.mjs --port=3000', './start', 'pnpm --filter web dev'])(
-  '“%s” may start an app',
-  (command) => expect(appCommandProblem(command)).toBeNull(),
-)
-test.each(['sh start', '/bin/bash x', 'npm run dev; id', 'env A=1 node x', 'A=1 node x', 'node $HOME', 'a  b', '-x', 'sudo node x', 'node "a b"'])(
+const project = mkdtempSync(join(tmpdir(), 'project-'))
+writeFileSync(join(project, 'package.json'), SCRIPTS)
+afterAll(() => rmSync(project, { recursive: true }))
+
+test.each(['npm run dev', 'npm start', 'pnpm run dev', 'node server.mjs --port=3000', './start', 'npx prisma generate', 'npx prisma migrate deploy', 'npx prisma db push', 'npx prisma migrate reset --force', 'prisma db push', 'npm run db:push', 'npm run build'])(
+  '“%s” may run in the box of an app',
+  (command) => expect(appCommandProblem(command, project)).toBeNull(),
+) // prettier-ignore
+test.each(['sh start', '/bin/bash x', 'npm run dev; id', 'env A=1 node x', 'A=1 node x', 'node $HOME', 'a  b', '-x', 'sudo node x', 'node "a b"', 'git push', 'git reset --hard', 'npm publish', 'rm -rf data', 'npm run a && npm run b', 'npm run other', 'npm run out', 'npx cowsay', 'npx prisma x --require=y', 'npm --prefix ../x start', 'curl x'])(
   '“%s” may not',
-  (command) => expect(appCommandProblem(command)).toMatch(/\.$/),
+  (command) => expect(appCommandProblem(command, project)).toMatch(/\.$/),
 ) // prettier-ignore
 
-test.each(['npx prisma generate', 'npx prisma migrate deploy', 'npx prisma db push', 'npx prisma migrate reset --force', 'npm run build'])(
-  '“%s” may run before the app',
-  (command) => expect(prepareProblem(command)).toBeNull(),
-) // prettier-ignore
-test.each(['git push', 'git reset --hard', 'npm publish', 'rm -rf data', 'sh x', 'npm run a && npm run b'])(
-  '“%s” may not run before it',
-  (command) => expect(prepareProblem(command)).toContain(command),
-) // prettier-ignore
+test('LW-s10: the box takes nothing more than the lists do, but database tools, their words and “npm start”', () => {
+  const word = fc.constantFrom('npm', 'npx', 'node', 'git', 'prisma', 'psql', 'curl', 'run', 'push', 'deploy', 'reset', 'start', 'publish', 'dev', 'x.mjs', '--force', '-r', 'rm', 'sh', '&&') // prettier-ignore
+  fc.assert(
+    fc.property(fc.array(word, { minLength: 1, maxLength: 5 }), (words) => {
+      const command = words.join(' ')
+      const [inside, outside] = [listRefusal(command, true), listRefusal(command)]
+      if (outside === null) expect(inside, command).toBeNull()
+      else if (inside === null) {
+        expect(command).toMatch(/\b(?:prisma|push|deploy|reset|start)\b/)
+        expect(command).not.toMatch(/\b(?:git|publish|rm|sh)\b|&|^(?:curl|psql)\b/)
+      }
+    }),
+    { numRuns: 5000 },
+  )
+})

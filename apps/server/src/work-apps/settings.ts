@@ -6,6 +6,7 @@ import { codingFolderOf, isCodingId, ownAgentIds } from '../engines/engine-of.ts
 import { HttpError } from '../errors.ts'
 import { realOf } from '../runtimes/coding/asks/files.ts'
 import { listRefusal } from '../runtimes/coding/long-work/list-rule.ts'
+import { scriptRefusal } from '../runtimes/coding/long-work/list-scripts.ts'
 import { siteOfApp } from './address.ts'
 import { appOfFolder, dropApp, putApp, type AppSeals } from './store.ts'
 
@@ -13,26 +14,18 @@ import { appOfFolder, dropApp, putApp, type AppSeals } from './store.ts'
 
 const no = (message: string) => new HttpError(422, 'unsupported', message)
 
-const NOT_A_START =
-  'Only a plain command can start the app: nothing that starts another command, has a secret in it, publishes or deletes. Put anything longer in a script of the project, such as “npm run dev”.'
+const MAY =
+  'only a plain command can, and nothing that starts another command, has a secret in it, publishes or deletes. Of npm, pnpm, yarn and bun that is “npm run dev” or “npm start”. Put anything longer in a script of the project.'
 
-/** Why this can't start an app, in a sentence; null: it can. The rule of the other commands that run with nobody looking. */
-export function appCommandProblem(command: string): string | null {
-  if (listRefusal(command) !== null) return NOT_A_START
-  const split = splitCommand(command)
-  return split.ok ? null : split.reason
+/**
+ * Why this can't run in the box of the app, in a sentence; null: it can. For the app itself and for what runs before it, when a person
+ * says it and again at each start, with the package.json of the copy. The rule is that of the lists (decision 245).
+ */
+export function appCommandProblem(command: string, folder: string): string | null {
+  if (listRefusal(command, true) !== null || !splitCommand(command).ok)
+    return `“${command}” can’t run here: ${MAY}`
+  return scriptRefusal(command, folder, true)
 }
-
-const NOT_BEFORE =
-  'can’t run before the app: only a plain command can, and nothing that starts another command, has a secret in it or deletes. Put anything longer in a script of the project.'
-/** Words of database tools. In a box without a network nothing is published with them: it is the app's own database that changes. */
-const OF_DATABASES = /\b(?:deploy|push|reset)\b/g
-/** The same for what runs before it. */
-export const prepareProblem = (command: string): string | null =>
-  appCommandProblem(/\bgit\b/i.test(command) ? command : command.replace(OF_DATABASES, 'apply')) ===
-  null
-    ? null
-    : `“${command}” ${NOT_BEFORE}`
 
 /** The real folders this agent works in: its own and those of its projects. */
 export function appFolders(sqlite: DatabaseSync, agentId: string): string[] {
@@ -67,7 +60,7 @@ export function appsOf(sqlite: DatabaseSync, agentId: string): WorkApps['folders
 export function checkApp(sqlite: DatabaseSync, agentId: string, asked: WorkAppPut): void {
   if (!appFolders(sqlite, agentId).includes(asked.folder))
     throw no('This agent doesn’t work in that folder.')
-  const command = appCommandProblem(asked.command)
+  const command = appCommandProblem(asked.command, asked.folder)
   if (command !== null) throw no(command)
   if (siteOfApp(asked.address) === null)
     throw no('Give the address as the app says it: http://localhost: and a number from 1024 on, with nothing after it.') // prettier-ignore

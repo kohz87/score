@@ -3,11 +3,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import { APP_COMMANDS_MAX, type GoalCommands } from '@score/contract'
 import { folderOfChat } from '../../../code/copies/copy-chat.ts'
 import { HttpError } from '../../../errors.ts'
-import { prepareProblem } from '../../../work-apps/settings.ts'
+import { appCommandProblem } from '../../../work-apps/settings.ts'
 import type { AppCommand } from '../../../work-apps/types.ts'
 import { realOf } from '../asks/files.ts'
 import { foldersOf, LIST_MOST } from './list-store.ts'
-import { isListed, listRefusal, type ListEntry } from './list-rule.ts'
+import { isListed, listRefusal, programKnown, type ListEntry } from './list-rule.ts'
+import { scriptRefusal } from './list-scripts.ts'
 
 // What Score itself may run for a goal: for "Done when" (decision 245), to prepare its copy (decision 253) and before its app
 // starts (decision 252): the person's one list for each project. Its rules and its comparison are those of "Commands without
@@ -16,12 +17,14 @@ import { isListed, listRefusal, type ListEntry } from './list-rule.ts'
 type Row = GoalCommands['commands'][number]
 const isForApp = ({ runs }: Pick<Row, 'runs'>) => runs === 'app' || runs === 'new'
 const rowsIn = (sqlite: DatabaseSync, folder: string): Row[] =>
-  sqlite
-    .prepare(
-      `SELECT id, command, folder, runs FROM goal_commands WHERE folder = ? AND removed_at IS NULL
+  (
+    sqlite
+      .prepare(
+        `SELECT id, command, folder, runs FROM goal_commands WHERE folder = ? AND removed_at IS NULL
        ORDER BY added_at, rowid`,
-    )
-    .all(folder) as unknown as Row[]
+      )
+      .all(folder) as unknown as Omit<Row, 'known'>[]
+  ).map((row) => ({ ...row, known: programKnown(row.command, isForApp(row)) }))
 
 /** The lists of the folders this agent works in. */
 export function goalCommandsOf(sqlite: DatabaseSync, agentId: string): GoalCommands {
@@ -37,7 +40,9 @@ export function addGoalCommand(
   entry: ListEntry & Pick<Row, 'runs'>,
   now: string,
 ): void {
-  const refused = isForApp(entry) ? prepareProblem(entry.command) : listRefusal(entry.command)
+  const refused = isForApp(entry)
+    ? appCommandProblem(entry.command, entry.folder)
+    : (listRefusal(entry.command) ?? scriptRefusal(entry.command, entry.folder))
   if (refused !== null) throw new HttpError(422, 'unsupported', refused)
   if (!foldersOf(sqlite, agentId).includes(entry.folder))
     throw new HttpError(422, 'unsupported', 'This agent doesn’t work in that folder.')
@@ -84,7 +89,11 @@ const listFor =
   (sqlite: DatabaseSync, agentId: string, jobId: string): string[] => {
     const folder = goalFolder(sqlite, agentId, jobId)
     if (folder === null) return []
-    return rowsIn(sqlite, folder).flatMap((row) => (row.runs === runs ? [row.command] : []))
+    // The rules of now: they may have become stricter since it was added.
+    return rowsIn(sqlite, folder)
+      .filter((row) => row.runs === runs)
+      .map(({ command }) => command)
+      .filter((command) => (listRefusal(command) ?? scriptRefusal(command, folder)) === null)
   }
 export const goalCommands = listFor('check')
 export const prepareCommands = listFor('start')

@@ -1,6 +1,12 @@
 import type { Simple } from '../domain/engine/command-check/split.ts'
 import type { Word } from '../domain/engine/command-check/words.ts'
-import { gitWords, INTERPRETER, onlyReads, startsNothing, takesAnything } from './plain-programs.ts'
+import {
+  gitWords,
+  INTERPRETER,
+  onlyReads,
+  startsNothing,
+  takesAnything,
+} from '../domain/engine/command-check/plain-programs.ts'
 
 // Files in a command (RT.U5-2, 5). What a command writes, fetches or makes executable and then starts isn't in its text; and
 // what it writes where others start things by themselves is started later, when nobody looks.

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { settingProblem } from '../setting-problem.ts'
 import { AddCommand } from './AddCommand.tsx'
+import { CommandRows } from './CommandRows.tsx'
 import { AddGoalCommand, GoalCommandList, type GoalCommandKind } from './GoalCommands.tsx'
 import { GONE, usedWords } from './long-work-model.ts'
 import { addLongCommand } from './long-work-queries.ts'
@@ -22,33 +23,17 @@ export function CommandsWindow(props: LongWindowProps) {
   if (adding !== null) return <AddGoalCommand agentId={agentId} runs={adding} {...back} />
   return (
     <ReadWindow title="Commands without asking" wide onClose={onClose}>
-      <p>{name} may run exactly these, each in one folder.</p>
+      <p>{name} may run exactly these, each in one folder and in Score’s own copies of it.</p>
       {now.listNote && <p className="bold-lw-warn">{now.listNote}</p>}
-      {now.commands.length === 0 ? (
-        <p className="muted">Nothing yet. It asks you each time.</p>
-      ) : (
-        <ul className="bold-lw-commands">
-          {now.commands.map(({ id, command, folder, usedAt }) => (
-            <li key={id}>
-              <div>
-                <code>{command}</code>
-                <span className="small muted">
-                  {folder} · {usedWords(usedAt)}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="btn sm"
-                aria-label={`Remove ${command}`}
-                disabled={acts.remove.isPending}
-                onClick={() => acts.remove.mutate(id)}
-              >
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <CommandRows
+        rows={now.commands.map(({ folder, usedAt, ...row }) => ({
+          ...row,
+          says: `${folder} · ${usedWords(usedAt)}`,
+        }))}
+        busy={acts.remove.isPending}
+        remove={(id) => acts.remove.mutate(id)}
+        empty="Nothing yet. It asks you each time."
+      />
       {acts.remove.isError && <p role="alert">{settingProblem(acts.remove.error, GONE).text}</p>}
       <p className="small muted">
         Never on this list, judged by what the command says: push, merge, tags and releases,

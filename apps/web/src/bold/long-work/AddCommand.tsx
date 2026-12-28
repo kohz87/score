@@ -70,7 +70,7 @@ export function AddCommand({
         {more}
         <PasswordField {...form.field} />
         <SettingRefusal problem={form.problem} />
-        <p className="bold-lw-note">{note}</p>
+        <p className="bold-lw-note">{note} The list says so when Score doesn’t know a program.</p>
         <div className="bold-lw-acts">
           <button type="button" className="btn ghost" onClick={onBack}>
             Back

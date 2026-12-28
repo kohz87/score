@@ -16,6 +16,7 @@ import type { CodingScreens, ScreenTurn } from '../runtimes/coding/screen/types.
 import { hasBrowser } from '../runtimes/coding/store.ts'
 import type { AppDesks } from '../start-server-desks.ts'
 import { appCommands } from '../runtimes/coding/long-work/goal-list.ts'
+import { appCommandProblem } from './settings.ts'
 import { appOfFolder, type AppSeals } from './store.ts'
 import { AppError, AppFailed, AppWaits, type RunningApp, type WorkApps } from './types.ts'
 
@@ -124,6 +125,11 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
           return { setting, copy: workOfGoal(sqlite, goalId)?.root ?? '' }
         })
         if (!setting) throw new AppError(UNKNOWN)
+        // The rules of now, and the scripts of the copy: the agent may have changed what the person said yes to.
+        for (const { command } of [...setting.prepare, setting]) {
+          const refused = appCommandProblem(command, copy)
+          if (refused !== null) throw new AppError(`Score doesn’t start the app. ${refused}`)
+        }
         try {
           app = await apps.start({ setting, copy, goalId, newData }, signal)
         } catch (error) {

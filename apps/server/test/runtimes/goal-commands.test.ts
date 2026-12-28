@@ -1,6 +1,6 @@
 import { GoalCommandsSchema, GoalViewSchema, type Message } from '@score/contract'
 import fc from 'fast-check'
-import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, onTestFinished, test } from 'vitest'
@@ -108,6 +108,9 @@ test('what prepares a copy is on the same list, by the same rules, and is no com
   expect((await start('npm run generate', 'wrong')).statusCode).toBe(403)
   expect((await start('git push')).statusCode).toBe(422)
   expect((await add('npm test', PASSWORD, here(), 'always')).statusCode).toBe(400)
+  // Only a script that is there.
+  expect((await start('npm run generate')).statusCode).toBe(422)
+  writeFileSync(join(workspace, 'package.json'), '{"scripts":{"generate":"node make.mjs"}}')
   await start('npm run generate')
   await start('npm test')
   await add('npm test')

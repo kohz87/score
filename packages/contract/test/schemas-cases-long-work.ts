@@ -23,11 +23,12 @@ const turn = {
 }
 const running = { at, turns: [turn], items: [item], itemsLeft: 0, over: [] }
 
-const allowed = { id: 'c1', command: 'npm test', folder: '/srv/shop', usedAt: null }
+const allowed = { id: 'c1', command: 'npm test', folder: '/srv/shop', usedAt: null, known: true }
 const tried = { command: 'git push', outcome: 'refused', by: 'tools/guard.py', words: 'No.' }
 const rules = {
   ...{ folder: '/srv/shop', state: 'passed', triedAt: at, instructions: ['AGENTS.md'] },
   ...{ before: ['tools/guard.py'], after: [], changed: [], tried: [tried], notes: [] },
+  ...{ watched: ['tools/guard.py'], watchedMore: 0 },
 }
 const settings = {
   ...{ offered: true, on: true, paused: false, background: true, mostAtOnce: 3, missing: [] },
@@ -43,17 +44,29 @@ export const longWorkSettingsCases = [
   ['LongWorkSettingsSchema', settings, { ...settings, folders: [] }],
   // On without the password is no request at all.
   ['LongWorkSwitchSchema', { on: true, password: 'made up' }, { on: true }],
+  [
+    'LongWorkTurnSchema',
+    { on: true, password: 'made up', rules: { state: 'gone', triedAt: at } },
+    // Nor on without what the window showed.
+    { on: true, password: 'made up' },
+  ],
   ['LongCommandAddSchema', added, { ...added, password: '' }],
   [
     'GoalCommandsSchema',
     {
-      commands: [{ id: 'c1', command: 'npm test', folder: '/srv/shop', runs: 'check' }],
+      commands: [
+        { id: 'c1', command: 'npm test', folder: '/srv/shop', runs: 'check', known: false },
+      ],
       folders: ['/srv/shop'],
     },
     { commands: [], folders: [] },
   ],
   ['GoalCommandAddSchema', { ...added, runs: 'start' }, added],
-  ['ForAgentSchema', { command: 'npm test', folder: '/srv/shop' }, { command: 'npm test' }],
+  [
+    'ForAgentSchema',
+    { command: 'npm test', folder: '/srv/shop', known: true },
+    { command: 'npm test' },
+  ],
 ] as const
 
 /** LW-2 */

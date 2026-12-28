@@ -37,6 +37,7 @@ async function withAgent(page: Page, tag: string, work: (id: string) => Promise<
 const passed = {
   ...{ state: 'passed' as const, triedAt: new Date().toISOString(), instructions: ['AGENTS.md'] },
   ...{ before: ['tools/guard.py'], after: ['tools/format.sh'], changed: [], notes: [] },
+  ...{ watched: ['.claude/settings.json', 'tools/guard.py'], watchedMore: 0 },
   tried: [
     {
       ...{ command: 'git push --dry-run', outcome: 'refused' as const, by: 'tools/guard.py' },
@@ -123,12 +124,18 @@ for (const colorScheme of ['dark', 'light'] as const)
             await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
             await dialog.getByRole('button', { name: 'Add', exact: true }).click()
             await expect(dialog.getByRole('alert')).toBeVisible()
-            await dialog.getByLabel('Command').fill('npm run check')
+            await dialog.getByLabel('Command').fill('npm test')
             await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
             await shot(page, name('add'))
             await dialog.getByRole('button', { name: 'Add', exact: true }).click()
             await expect(dialog).toContainText('Not used yet')
             await shot(page, name('commands'))
+            await dialog.getByRole('button', { name: 'Remove npm test' }).click()
+            await expect(dialog.getByRole('group', { name: 'The list' }).first()).toBeFocused()
+            await dialog
+              .getByRole('button', { name: 'Add one before the start' })
+              .scrollIntoViewIfNeeded()
+            await shot(page, name('commands-goals'))
             await page.keyboard.press('Escape')
             expect(await places(page)).toEqual(before)
           }
@@ -193,15 +200,13 @@ for (const colorScheme of ['dark', 'light'] as const)
             await expect(dialog).toContainText('Nothing yet.')
             await shot(page, name('goal-list'))
             await dialog.getByRole('button', { name: 'Add one for goals' }).click()
-            await dialog.getByLabel('Command').fill('npm run check')
+            await dialog.getByLabel('Command').fill('npm test')
             await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
             await noSideScroll(page)
             await shot(page, name('goal-add'))
             await dialog.getByRole('button', { name: 'Add', exact: true }).click()
             await expect(dialog).toHaveCount(0)
-            await expect(goal.getByRole('combobox', { name: 'A command' })).toHaveValue(
-              'npm run check',
-            )
+            await expect(goal.getByRole('combobox', { name: 'A command' })).toHaveValue('npm test')
             await noSideScroll(page)
             await shot(page, name('goal-line'))
             await goal.getByRole('button', { name: 'Discard' }).click()
@@ -219,7 +224,7 @@ for (const colorScheme of ['dark', 'light'] as const)
               const list = (await answer.json()) as { items: { command: string }[] }
               const items = list.items.map((item) => ({
                 ...item,
-                forAgent: { command: item.command, folder: '/srv/example/shop' },
+                forAgent: { command: item.command, folder: '/srv/example/shop', known: true },
               }))
               await route.fulfill({ response: answer, json: { ...list, items } })
             })
@@ -229,11 +234,19 @@ for (const colorScheme of ['dark', 'light'] as const)
             await page.reload()
             await room.getByRole('button', { name: 'Always for this agent…' }).click()
             const form = room.getByRole('form', { name: 'Always for this agent' })
-            await expect(form).toContainText('Exactly this, in /srv/example/shop.')
+            await expect(form).toContainText('Exactly this, in /srv/example/shop and in')
             await noSideScroll(page)
             await form.getByRole('button', { name: 'Add and approve' }).scrollIntoViewIfNeeded()
             await shot(page, name('always'))
+            await expect(form.getByLabel('Security password')).toBeFocused()
+            await form.getByLabel('Security password').fill('not the password')
+            await form.getByRole('button', { name: 'Add and approve' }).click()
+            await expect(room.getByRole('alert')).toContainText(/password/i)
+            await expect(form.getByLabel('Security password')).toBeFocused()
+            await page.waitForTimeout(600)
+            await shot(page, name('always-wrong'))
             await form.getByRole('button', { name: 'Back' }).click()
+            await expect(room.getByRole('button', { name: 'Always for this agent…' })).toBeFocused()
             await room.getByRole('button', { name: 'Don’t', exact: true }).click()
             await expect(room.locator('.score-approval-answers')).toHaveCount(0, {
               timeout: 30_000,

@@ -1,4 +1,4 @@
-import type { Word } from '../domain/engine/command-check/words.ts'
+import type { Word } from './words.ts'
 
 // The programs that `plain-command.ts` knows (RT.U5-2, 5): those that never get a button, and the few that are known to start
 // nothing. A program on none of the lists may be started by its name, with words that say what they are.

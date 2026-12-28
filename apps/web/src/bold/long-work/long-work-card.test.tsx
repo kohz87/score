@@ -16,6 +16,7 @@ afterEach(() => {
 const rules: FolderRules = {
   ...{ folder: '/srv/example/shop', state: 'new', triedAt: null, instructions: ['AGENTS.md'] },
   ...{ before: ['tools/guard.py'], after: [], changed: [], tried: [], notes: [] },
+  ...{ watched: ['.claude/settings.json', 'tools/guard.py'], watchedMore: 0 },
 }
 const passed: FolderRules = {
   ...{ ...rules, state: 'passed', triedAt: '2026-12-28T08:00:00.000Z' },
@@ -44,12 +45,13 @@ function open(first: Partial<LongWorkSettings> = {}, answers: Parameters<typeof 
     [`POST ${PATH}/try-rules`]: () => change({ rules: passed, paused: false }),
     [`POST ${PATH}/commands`]: (body) => {
       const { command, folder } = body as { command: string; folder: string }
-      return change({ commands: [{ id: 'c1', command, folder, usedAt: null }] })
+      return change({ commands: [{ id: 'c1', command, folder, usedAt: null, known: true }] })
     },
     'GET coding-agents/builder/goal-commands': () => Response.json(goals),
     'POST coding-agents/builder/goal-commands': (body) => {
       const { command, folder, runs } = body as Omit<GoalCommands['commands'][number], 'id'>
-      return Response.json((goals = { ...goals, commands: [{ id: 'g1', command, folder, runs }] }))
+      const added = { id: 'g1', command, folder, runs, known: true }
+      return Response.json((goals = { ...goals, commands: [added] }))
     },
     'DELETE coding-agents/builder/goal-commands/g1': () =>
       Response.json((goals = { ...goals, commands: [] })),
@@ -68,6 +70,9 @@ const row = async (name: RegExp) => {
   const found = await screen.findByRole<HTMLButtonElement>('button', { name })
   await waitFor(() => expect(found.disabled).toBe(false))
   return found
+}
+const one = {
+  ...{ id: 'c1', command: 'npm test', folder: '/srv/example/shop', usedAt: null, known: true },
 }
 const password = () => screen.getByLabelText('Security password')
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
@@ -94,9 +99,34 @@ test('on needs rules that were tried and passed, and the password; off is one pr
   fireEvent.click(await toggle('No time limit'))
   await waitFor(async () => expect((await toggle('No time limit')).checked).toBe(false))
   expect(by('PUT').map(({ body }) => body)).toEqual([
-    { on: true, password: 'made up' },
+    {
+      ...{ on: true, password: 'made up' },
+      rules: { state: 'passed', triedAt: '2026-12-28T08:00:00.000Z' },
+    },
     { on: false },
   ])
+})
+
+test('checks that vanish while the window is open: the yes is refused, and the window shows what is so now', async () => {
+  let now = { ...start, rules: passed }
+  open(
+    {},
+    {
+      [`GET ${PATH}`]: () => Response.json(now),
+      [`PUT ${PATH}`]: () => {
+        now = { ...start, rules: { ...passed, state: 'gone' } }
+        return refusal('conflict', 409)
+      },
+    },
+  )
+  fireEvent.click(await toggle('No time limit'))
+  const asks = screen.getByRole('dialog')
+  expect(asks.textContent).not.toContain('works here without checks')
+  type(password(), 'made up')
+  fireEvent.click(button('Switch on'))
+  await within(asks).findByText(/it works here without checks/)
+  expect((password() as HTMLInputElement).value).toBe('')
+  expect((await toggle('No time limit')).checked).toBe(false)
 })
 
 test('a wrong password is said in the window, and nothing changes', async () => {
@@ -160,10 +190,35 @@ test('a command is added with the password, says when it was used, and goes with
   await screen.findByText('Nothing yet. It asks you each time.')
 })
 
+test('after Remove the keyboard stays in the list, and a program Score doesn’t know is named so', async () => {
+  const made = (id: string, known: boolean) => ({ ...one, id, command: `npm run ${id}`, known })
+  let commands = [made('a', true), made('b', false), made('c', true)]
+  const gone = (id: string) => () => {
+    commands = commands.filter((item) => item.id !== id)
+    return Response.json({ ...start, commands })
+  }
+  open(
+    { commands },
+    Object.fromEntries(['a', 'b', 'c'].map((id) => [`DELETE ${PATH}/commands/${id}`, gone(id)])),
+  )
+  fireEvent.click(await row(/^Commands without asking/))
+  expect(screen.getByRole('dialog').textContent).toContain('in Score’s own copies of it')
+  expect(screen.getAllByText(/^Score doesn’t know this program/)).toHaveLength(1)
+  for (const [id, next] of [
+    ['b', 'Remove npm run c'],
+    ['c', 'Remove npm run a'],
+    ['a', 'The list'],
+  ] as const) {
+    fireEvent.click(button(`Remove npm run ${id}`))
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe(next))
+  }
+})
+
 test('the list for goals stands in the same window, takes the password too, and is another list', async () => {
   const { by } = open()
   fireEvent.click(await row(/^Commands without asking/))
   fireEvent.click(await screen.findByRole('button', { name: 'Add one for goals' }))
+  expect(screen.queryByText('Nothing yet. It asks you each time.')).toBeNull()
   const adds = screen.getByRole('dialog', { name: 'Add a command for goals' })
   expect(adds.textContent).toContain('Score runs such a command itself, with nobody asked')
   type(screen.getByLabelText('Command'), 'make test')
@@ -172,7 +227,6 @@ test('the list for goals stands in the same window, takes the password too, and 
   fireEvent.click(button('Add'))
   const goals = await screen.findByRole('region', { name: 'For “Done when” of goals' })
   await within(goals).findByText('make test')
-  expect(screen.getByText('Nothing yet. It asks you each time.')).toBeTruthy()
   expect(by('POST')).toMatchObject([
     {
       path: 'coding-agents/builder/goal-commands',
@@ -186,6 +240,7 @@ test('the list for goals stands in the same window, takes the password too, and 
   ])
   fireEvent.click(button('Remove make test for goals'))
   await within(goals).findByText('Nothing yet.')
+  expect(screen.getByText('Nothing yet. It asks you each time.')).toBeTruthy()
 })
 
 test('what prepares a goal’s copy has a part of its own there', async () => {
@@ -220,9 +275,25 @@ test('the folder’s window shows what a check said, and what it let through', a
   expect(shown.textContent).toContain('cat .env.exampleNo check minded')
 })
 
+test('checks that are gone pause it, and only the password goes on without them', async () => {
+  const gone = { rules: { ...passed, state: 'gone' as const, before: [] } }
+  open({ ...gone, on: true, paused: true })
+  await screen.findByText('Paused')
+  fireEvent.click(await row(/^Folder rules/))
+  expect(screen.getByRole('dialog').textContent).toContain('The checks are gone')
+  expect(screen.getByRole('dialog').textContent).toContain('removed or switched off')
+  fireEvent.click(button('Close'))
+  fireEvent.click(await toggle('No time limit'))
+  await waitFor(async () => expect((await toggle('No time limit')).checked).toBe(false))
+  fireEvent.click(await toggle('No time limit'))
+  expect(screen.getByRole('dialog').textContent).toContain('it works here without checks')
+  expect(button('Switch on').disabled).toBe(true)
+  type(password(), 'made up')
+  expect(button('Switch on').disabled).toBe(false)
+})
+
 test('on a phone nothing can be switched or added, only looked at and taken away', async () => {
   vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9) Mobile' })
-  const one = { id: 'c1', command: 'npm test', folder: '/srv/example/shop', usedAt: null }
   open({ on: true, rules: passed, commands: [one] })
   await screen.findByText('No time limit. It may run 1 command without asking.')
   expect(screen.queryByRole('switch')).toBeNull()
@@ -232,7 +303,7 @@ test('on a phone nothing can be switched or added, only looked at and taken away
 })
 
 test('property: on a phone it says On only when it is on and not paused', () => {
-  const states = ['new', 'trying', 'passed', 'failed', 'none', 'changed'] as const
+  const states = ['new', 'trying', 'passed', 'failed', 'none', 'changed', 'gone'] as const
   fc.assert(
     fc.property(fc.boolean(), fc.constantFrom(...states), (on, state) => {
       const { value, says } = phoneWords(

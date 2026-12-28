@@ -149,6 +149,7 @@ export function openChat(
       id: command,
       command,
       folder: '/srv/list',
+      known: true,
       runs: 'check',
     })),
   }
@@ -170,7 +171,13 @@ export function openChat(
         if (init.method === 'POST') {
           const { command, folder, runs, password } = JSON.parse(String(init.body)) as Record<string, string> // prettier-ignore
           if (password !== 'made up') return jsonResponse({ error: { code: 'wrong_password', message: 'No.' } }, 403) // prettier-ignore
-          listed.commands.push({ id: command!, command: command!, folder: folder!, runs: runs! })
+          listed.commands.push({
+            id: command!,
+            command: command!,
+            folder: folder!,
+            runs: runs!,
+            known: true,
+          })
         }
         return jsonResponse(listed)
       }

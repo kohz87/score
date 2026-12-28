@@ -12,6 +12,7 @@ import type { DomainEventDraft } from '../hub/ingest.ts'
 import { listView } from './approval-list-view.ts'
 import { actionableHistoryId } from './ownership.ts'
 import { kanbanAttemptsEnabled } from './kanban-attempts.ts'
+import { programKnown } from '../runtimes/coding/long-work/list-rule.ts'
 import { taskOfRun } from './score-tasks/belongs.ts'
 
 /** A card or an "always" of long work (LW-2) has no time of its own: it ends with its run. The table wants a time, so this one. */
@@ -335,7 +336,9 @@ export function approvalView(
     // As it was asked, never the agent's settings of now.
     ...(row.place ? { sandbox: row.place, grant: row.grant_text || null } : {}),
     ...(ask ? { program: { name: ask.program, words: ask.words, hides: ask.hides } } : {}),
-    ...(ask?.command ? { forAgent: { command: ask.command, folder: ask.folder } } : {}),
+    ...(ask?.command
+      ? { forAgent: { command: ask.command, folder: ask.folder, known: programKnown(ask.command) } }
+      : {}),
     ...(list ? { list } : {}),
     ...(closedReason ? { closedReason } : {}),
     createdAt: row.created_at,

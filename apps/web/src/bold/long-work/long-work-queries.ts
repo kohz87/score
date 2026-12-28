@@ -3,6 +3,7 @@ import {
   type LongCommandAdd,
   type LongWorkSettings,
   type LongWorkSwitch,
+  type LongWorkTurn,
 } from '@score/contract'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../data/api.ts'
@@ -29,7 +30,7 @@ async function send(method: string, to: string, body?: unknown): Promise<LongWor
     }),
   )
 }
-export const turnLong = (agentId: string, body: LongWorkSwitch) => send('PUT', path(agentId), body)
+export const turnLong = (agentId: string, body: LongWorkTurn) => send('PUT', path(agentId), body)
 export const turnBackground = (agentId: string, body: LongWorkSwitch) =>
   send('PUT', path(agentId, '/background'), body)
 export const addLongCommand = (agentId: string, body: LongCommandAdd) =>
@@ -53,6 +54,8 @@ export function useLongWorkActs(agentId: string) {
     mutationFn: () => send('POST', path(agentId, '/try-rules'), {}),
     onSuccess: keep,
   })
-  return { keep, off, remove, tryRules }
+  /** Something is another than it was shown. */
+  const again = () => client.invalidateQueries({ queryKey: longWorkQuery(agentId).queryKey })
+  return { keep, again, off, remove, tryRules }
 }
 export type LongWorkActs = ReturnType<typeof useLongWorkActs>

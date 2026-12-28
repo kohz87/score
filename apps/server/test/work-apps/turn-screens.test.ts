@@ -1,4 +1,7 @@
 import fc from 'fast-check'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { appStuck, appWorks, noteAppFailure } from '../../src/domain/goals/work/app-failures.ts'
 import { findingsOf } from '../../src/domain/goals/work/findings.ts'
@@ -59,15 +62,40 @@ test('before the app runs what the person put on the project’s list, as it is 
   const turn = s.begin()!
   const list = (command: string, runs: 'app' | 'new' | 'check' | 'start', now: string) =>
     addGoalCommand(s.sqlite, 'atlas', { command, runs, folder: s.folder }, now)
-  list('npm run seed', 'new', '2026-12-28T00:00:01.000Z')
+  list('node seed.mjs', 'new', '2026-12-28T00:00:01.000Z')
   list('npm test', 'check', '2026-12-28T00:00:02.000Z')
-  list('npm run generate', 'start', '2026-12-28T00:00:03.000Z')
+  list('node generate.mjs', 'start', '2026-12-28T00:00:03.000Z')
   await use(turn, 'open', { path: '/' })
-  expect(s.running.prepare).toEqual([{ command: 'npm run seed', onlyNew: true }])
-  list('npm run build', 'app', '2026-12-28T00:00:04.000Z')
+  expect(s.running.prepare).toEqual([{ command: 'node seed.mjs', onlyNew: true }])
+  list('node build.mjs', 'app', '2026-12-28T00:00:04.000Z')
   await use(turn, 'open', { path: '/', new_data: true })
-  expect(s.running.prepare.at(-1)).toEqual({ command: 'npm run build', onlyNew: false })
+  expect(s.running.prepare.at(-1)).toEqual({ command: 'node build.mjs', onlyNew: false })
   await turn.end()
+})
+
+test('LW-s10: the app and what runs before it follow the rule of the lists at each start, with the scripts of the copy', async () => {
+  s = await screens({ command: 'npm run dev' })
+  const copy = mkdtempSync(join(tmpdir(), 'copy-'))
+  const scripts = (all: Record<string, string>) =>
+    writeFileSync(join(copy, 'package.json'), JSON.stringify({ scripts: all }))
+  s.sqlite.prepare('UPDATE goals SET work_copy = ? WHERE id = ?').run(copy, s.w.id)
+  writeFileSync(join(s.folder, 'package.json'), '{"scripts":{"migrate":"prisma migrate deploy"}}')
+  addGoalCommand(s.sqlite, 'atlas', { command: 'npm run migrate', runs: 'app', folder: s.folder }, '2026-12-28T00:00:01.000Z') // prettier-ignore
+  const turn = s.begin()!
+  const opens = async () => (await use(turn, 'open', { path: '/', new_data: true })).text
+  scripts({ dev: 'vite' })
+  expect(await opens()).toContain('no script “migrate”')
+  // What the agent wrote there since.
+  scripts({ dev: 'vite', migrate: 'prisma migrate deploy', postmigrate: 'git push' })
+  expect(await opens()).toContain('looks like a release or a push')
+  scripts({ dev: 'npm publish', migrate: 'prisma migrate deploy' })
+  expect(await opens()).toContain('looks like a release or a push')
+  expect([s.running.starts, appStuck(s.sqlite, s.w.id)]).toEqual([0, null])
+  scripts({ dev: 'vite', migrate: 'prisma migrate deploy' })
+  await opens()
+  expect(s.running.starts).toBe(1)
+  await turn.end()
+  rmSync(copy, { recursive: true })
 })
 
 test('a new database means a new start of the app; it is kept while the goal has its copy and isn’t over', async () => {

@@ -109,8 +109,8 @@ test('a database beside the app; what is missing on the computer is said', async
 test('what runs before the app is the project’s one list, with its own part here', async () => {
   let list: GoalCommands = {
     commands: [
-      { id: 'c', command: 'npm test', folder, runs: 'check' },
-      { id: 'm', command: 'npm run migrate', folder, runs: 'app' },
+      { id: 'c', command: 'npm test', folder, runs: 'check', known: true },
+      { id: 'm', command: 'npm run migrate', folder, runs: 'app', known: true },
     ],
     folders: [folder],
   }
@@ -120,7 +120,10 @@ test('what runs before the app is the project’s one list, with its own part he
       [`GET ${LIST}`]: () => Response.json(list),
       [`POST ${LIST}`]: (body) => {
         const { command, runs } = body as GoalCommands['commands'][number]
-        list = { ...list, commands: [...list.commands, { id: 's', command, folder, runs }] }
+        list = {
+          ...list,
+          commands: [...list.commands, { id: 's', command, folder, runs, known: true }],
+        }
         return Response.json(list)
       },
     },
@@ -144,7 +147,7 @@ test('what runs before the app is the project’s one list, with its own part he
 
 test('LW-s-17: without a database, a command for a new one never runs, and both windows say so', async () => {
   const says = /this app has no database/
-  const commands = [{ id: 's', command: 'npm run seed', folder, runs: 'new' as const }]
+  const commands = [{ id: 's', command: 'npm run seed', folder, runs: 'new' as const, known: true }]
   const lists = { [`GET ${LIST}`]: () => Response.json({ commands, folders: [folder] }) }
   open(true, lists, some)
   fireEvent.click(await screen.findByRole('button', { name: /Before it starts npm run seed/ }))

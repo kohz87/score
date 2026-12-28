@@ -110,9 +110,8 @@ Do this on a test copy of Score with its own data and ports, a made-up Git proje
 1. `claude --version` must be on the list in `versions.ts`. With another version the turn waits, and a card in the chat says why. The computer must have
    units (the agent's page says so): without them long work doesn't start.
 2. Make a Claude Code agent with "workspace write" in the project. Commit once, make a job branch, commit once more.
-3. Stop the test copy. In its database: `UPDATE coding_agents SET long_work = 1 WHERE id = '<agent>';`. Start it.
-   To switch off: the same with `0`. Turns at work go on as they began.
-   On the agent's page, Folder rules › Try them: the made-up project's own checks have to pass, or there are none.
+3. On the agent's page, Folder rules › Try them: the made-up project's own checks have to pass, or there are none. Then switch **No time limit** on
+   with the security password. Off is one press; turns at work go on as they began.
 
 **One turn**
 
@@ -167,4 +166,8 @@ Each recording holds what the host wrote as `_sent`. Use a small model, a made-u
 |---|---|---|---|---|
 | 28 Dec 2026 | 2.1.358 | claude-haiku-5-5 | 13 of 13 | 56 of 60 |
 
-A first run the same day found that a vanished folder for places broke the stream; repaired before this one. Still by hand: the cards in the browser, systemd units, a turn of several hours, renewal of the sign-in.
+A first run the same day found that a vanished folder for places broke the stream; repaired before this one.
+
+**Open, by hand** (nothing below is recorded as done): 1 to 3 (switching on from the page), the part of 4 with units, 11 and 12 (a card left open, for hours),
+15 (what an own agent knows of Score's rules), the parts of 16 and 18 with the page, the database and units, 17 (the program is killed), 19 and 20 (45 minutes, 9 hours and
+the renewal of the sign-in).

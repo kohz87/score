@@ -15,12 +15,15 @@ export const RULES_WORD: Record<RulesNow, string> = {
   failed: 'failed',
   none: 'no rules',
   changed: 'changed',
+  gone: 'gone',
 }
 /** Long work may go on with these. */
 export const rulesAllow = (state: RulesNow) => state === 'passed' || state === 'none'
 
 export const HONEST =
   'An allowed command can do anything you can. The agent can change the code it runs, so this also allows what the agent writes.'
+/** Of a program that isn't on Score's own list of known ones. */
+export const UNKNOWN = 'Score doesn’t know this program, so it can’t tell what it does.'
 
 const WHY_PAUSED: Record<RulesNow, string> = {
   new: 'Try this folder’s rules first.',
@@ -29,6 +32,7 @@ const WHY_PAUSED: Record<RulesNow, string> = {
   failed: 'This folder’s checks don’t work.',
   passed: '',
   none: '',
+  gone: 'The checks this folder had are gone.',
 }
 /** On a phone the card only says how it is. */
 export function phoneWords(
@@ -46,10 +50,19 @@ export const usedWords = (usedAt: string | null, now = new Date()) =>
 
 export function triedWords({ state, triedAt }: FolderRules, now = new Date()): string {
   if (state === 'changed') return 'Changed. Try them again.'
+  if (state === 'gone') return 'The checks it had are gone.'
   if (state === 'new' || triedAt === null) return 'Try them first.'
   const when = `Tried ${agoWords(new Date(triedAt), now)}`
   if (state === 'none') return `${when}, there are none`
   return state === 'passed' ? `${when}, passed` : 'The checks don’t work'
+}
+
+const NAMED = 8
+/** What Score compares, and that a check may read more. */
+export function watchedWords({ watched, watchedMore }: FolderRules): string {
+  const more = watched.length - NAMED + watchedMore
+  const names = watched.slice(0, NAMED).join(', ')
+  return `Score watches these files: ${names}${more > 0 ? ` and ${more} more` : ''}. It can’t see what else the checks read.`
 }
 
 type Tried = FolderRules['tried'][number]

@@ -25,7 +25,7 @@ export const never = new AbortController().signal
 export async function screens(
   over: { command?: string; apps?: WorkApps; browser?: string[] } = {},
 ) {
-  const { command = 'npm run dev', browser = ['atlas', 'birch'] } = over
+  const { command = 'node server.mjs', browser = ['atlas', 'birch'] } = over
   const w: World = await world({ screens: { atlas: 'browser' } })
   const { sqlite, ingest } = w
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!

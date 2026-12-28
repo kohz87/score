@@ -12,6 +12,8 @@ export const LongCommandSchema = z.object({
   command: z.string().min(1).max(LONG_COMMAND_MAX),
   folder: Path,
   usedAt: z.iso.datetime().nullable(),
+  /** False: Score doesn't know what this program does. */
+  known: z.boolean(),
 })
 export type LongCommand = z.infer<typeof LongCommandSchema>
 
@@ -27,8 +29,11 @@ export const TriedCommandSchema = z.object({
 })
 export const FolderRulesSchema = z.object({
   folder: Path,
-  /** `new`: not tried. `none`: tried, and there are no checks. `changed`: another file than when it was tried. */
-  state: z.enum(['new', 'passed', 'failed', 'none', 'changed']),
+  /**
+   * `new`: not tried. `none`: tried, and there are no checks. `changed`: another file, or another answer, than when it was tried.
+   * `gone`: it had checks and has none now, or they are switched off.
+   */
+  state: z.enum(['new', 'passed', 'failed', 'none', 'changed', 'gone']),
   triedAt: z.iso.datetime().nullable(),
   /** Names only, never what is in them. */
   instructions: z.array(Text),
@@ -38,6 +43,9 @@ export const FolderRulesSchema = z.object({
   tried: z.array(TriedCommandSchema),
   /** What the person should know about these checks. */
   notes: z.array(Text),
+  /** The files that Score compares, by name, and how many more there are. What else a check reads it can't see. */
+  watched: z.array(z.string()).max(50),
+  watchedMore: z.int().nonnegative(),
 })
 export type FolderRules = z.infer<typeof FolderRulesSchema>
 
@@ -62,7 +70,15 @@ export const LongWorkSettingsSchema = z.object({
 export type LongWorkSettings = z.infer<typeof LongWorkSettingsSchema>
 
 const Password = z.string().min(1).max(1024)
-/** Off needs no password. */
+/** What the window showed of the folder's rules as the person agreed. Another one now is refused. */
+const RulesShownSchema = FolderRulesSchema.pick({ state: true, triedAt: true })
+/** `PUT /api/coding-agents/:agentId/long-work`. Off needs no password. */
+export const LongWorkTurnSchema = z.discriminatedUnion('on', [
+  z.strictObject({ on: z.literal(true), password: Password, rules: RulesShownSchema }),
+  z.strictObject({ on: z.literal(false) }),
+])
+export type LongWorkTurn = z.infer<typeof LongWorkTurnSchema>
+/** `PUT …/long-work/background`. */
 export const LongWorkSwitchSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal(true), password: Password }),
   z.strictObject({ on: z.literal(false) }),
@@ -96,4 +112,8 @@ export const GoalCommandAddSchema = LongCommandAddSchema.extend({ runs: RunsSche
 export type GoalCommandAdd = z.infer<typeof GoalCommandAddSchema>
 
 /** On a card: allowing it for good would add exactly this to the list. */
-export const ForAgentSchema = z.object({ command: z.string().min(1), folder: Path })
+export const ForAgentSchema = z.object({
+  command: z.string().min(1),
+  folder: Path,
+  known: z.boolean(),
+})

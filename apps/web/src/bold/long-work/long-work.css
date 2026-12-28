@@ -41,6 +41,8 @@
 }
 
 [data-ui='bold'] .bold-lw-rows {
+  /* A panel's line can't be seen on a tile. */
+  --line: color-mix(in srgb, var(--muted) 28%, transparent);
   width: 100%;
 }
 
@@ -246,7 +248,9 @@
   font-weight: 600;
 }
 
-[data-ui='bold'] .bold-lw-window :is([data-warn], [data-rules='failed'], [data-rules='changed']) {
+[data-ui='bold']
+  .bold-lw-window
+  :is([data-warn], [data-rules='failed'], [data-rules='changed'], [data-rules='gone']) {
   color: var(--warn);
 }
 
@@ -312,15 +316,17 @@
   }
 }
 
-/* The project's list for goals, under the agent's own. */
+/* The project's list for goals. */
 [data-ui='bold'] .bold-lw-goals {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
 }
 
-[data-ui='bold'] .bold-lw-acts + .bold-lw-goals,
-[data-ui='bold'] p + .bold-lw-goals {
-  padding-top: var(--s4);
-  border-top: 1px solid var(--line);
+[data-ui='bold'] .bold-lw-window .bold-password-field {
+  max-width: none;
+}
+
+[data-ui='bold'] .bold-lw-unknown {
+  color: var(--warn);
 }

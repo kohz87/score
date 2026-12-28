@@ -1,6 +1,6 @@
 import { LongWorkSettingsSchema, type Approval, type LongWorkSettings } from '@score/contract'
 import fc from 'fast-check'
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
@@ -55,9 +55,14 @@ const settings = async (): Promise<LongWorkSettings> =>
   LongWorkSettingsSchema.parse((await request('GET', AT)).json())
 const longWork = () =>
   db.sqlite.prepare("SELECT long_work AS n FROM coding_agents WHERE id = 'coder'").get()!['n']
+/** On, with the rules as the window shows them now. */
+const turnOn = async (password: unknown = PASSWORD) => {
+  const { state, triedAt } = (await settings()).rules
+  return request('PUT', AT, { on: true, password, rules: { state, triedAt } })
+}
 async function on(): Promise<void> {
   expect((await request('POST', `${AT}/try-rules`, {})).statusCode).toBe(200)
-  const said = await request('PUT', AT, { on: true, password: PASSWORD })
+  const said = await turnOn()
   expect(said.statusCode, said.body).toBe(200)
 }
 const add = (command = COMMAND, folder = realpathSync(workspace), password = PASSWORD) =>
@@ -76,13 +81,13 @@ const GOOD = 'if (/push/.test(t)) process.exit(2)'
 test('switching on needs a tried folder, a checked version, units and the password, and off needs nothing', async () => {
   await ready({ version: '2.1.295' })
   await request('POST', `${AT}/try-rules`, {})
-  const early = await request('PUT', AT, { on: true, password: PASSWORD })
+  const early = await turnOn()
   expect([early.statusCode, early.body.includes('Not ready yet')]).toEqual([422, true])
   expect((await settings()).missing[0]).toContain('wasn’t checked with Claude Code 2.1.295')
   await reboot()
   expect(await settings()).toMatchObject({ offered: true, on: false, missing: [] })
   db.sqlite.exec('DELETE FROM folder_rule_tries')
-  const untried = await request('PUT', AT, { on: true, password: PASSWORD })
+  const untried = await turnOn()
   expect(untried.body).toContain('Try the folder’s rules first')
   expect(longWork()).toBe(0)
   await on()
@@ -90,13 +95,15 @@ test('switching on needs a tried folder, a checked version, units and the passwo
   expect((await request('PUT', AT, { on: false })).json()).toMatchObject({ on: false })
   await reboot({ noUnit: true })
   expect((await settings()).missing.join()).toContain('units of systemd')
-  expect((await request('PUT', AT, { on: true, password: PASSWORD })).statusCode).toBe(422)
+  expect((await turnOn()).statusCode).toBe(422)
 })
 
 test('LS-c: nobody switches it on, or adds to the list, without the password', async () => {
   await ready()
   await request('POST', `${AT}/try-rules`, {})
   const folder = realpathSync(workspace)
+  const { state, triedAt } = (await settings()).rules
+  const rules = { state, triedAt }
   const wrong = fc.oneof(
     fc.constantFrom('', ' ', PASSWORD.toUpperCase(), `${PASSWORD} `, PASSWORD.slice(1), 'null'),
     fc.string({ maxLength: 40 }),
@@ -116,7 +123,7 @@ test('LS-c: nobody switches it on, or adds to the list, without the password', a
         const body = { on: true, ...(password === undefined ? {} : { password }), ...more }
         const said =
           way === 'long'
-            ? await request('PUT', AT, body)
+            ? await request('PUT', AT, { ...body, rules })
             : way === 'background'
               ? await request('PUT', `${AT}/background`, body)
               : way === 'command'
@@ -129,7 +136,11 @@ test('LS-c: nobody switches it on, or adds to the list, without the password', a
                 : way === 'patch'
                   ? await request('PATCH', '/api/coding-agents/coder', { ...more, longWork: true })
                   : await app.inject({
-                      ...{ method: 'PUT', url: AT, payload: { on: true, password: PASSWORD } },
+                      ...{
+                        method: 'PUT',
+                        url: AT,
+                        payload: { on: true, password: PASSWORD, rules },
+                      },
                       headers:
                         way === 'phone'
                           ? { ...headers, 'user-agent': PHONE }
@@ -220,7 +231,9 @@ test('“always for this agent” on a card adds exactly that, with the password
   await on()
   await say('@coder [long:ask]')
   const [card] = (await untilAsked()) as [Approval]
-  expect(card.forAgent).toEqual({ command: COMMAND, folder: realpathSync(workspace) })
+  expect(card.forAgent).toEqual({
+    ...{ command: COMMAND, folder: realpathSync(workspace), known: true },
+  })
   const decide = (body: object, agent = 'test') =>
     app.inject({
       ...{ method: 'POST', url: `/api/approvals/${card.id}/decision`, payload: body },
@@ -254,11 +267,45 @@ test('when a file of the rules changes, long work waits for a new try, and the l
   expect(JSON.parse(questions()[0]!.options)).toEqual([TRY_AGAIN, ORDINARY])
   expect(questions()[1]!.question).toContain('don’t hold')
   expect(count('coding_list_allows')).toBe(0)
+  // The very files that were seen to work.
   guard(GOOD)
   await say('@coder [long:ask]')
-  await press(2, 0)
   await allEnded(2)
+  expect(questions()).toHaveLength(2)
   expect(count('coding_list_allows')).toBe(1)
+})
+
+test('checks that are gone pause long work until it is switched on again with the password', async () => {
+  guard(GOOD)
+  await ready()
+  await on()
+  writeFileSync(join(workspace, '.claude/settings.local.json'), '{"disableAllHooks":true}')
+  await request('POST', `${AT}/try-rules`, {})
+  expect(await settings()).toMatchObject({ on: true, paused: true, rules: { state: 'gone' } })
+  await request('PUT', AT, { on: false })
+  expect((await turnOn('wrong')).statusCode).toBe(403)
+  expect((await settings()).rules.state).toBe('gone')
+  expect((await turnOn()).statusCode).toBe(200)
+  expect(await settings()).toMatchObject({ on: true, paused: false, rules: { state: 'none' } })
+})
+
+test('a yes to rules that were passed isn’t one to checks that vanished while the window was open', async () => {
+  guard(GOOD)
+  await ready()
+  await request('POST', `${AT}/try-rules`, {})
+  const { state, triedAt } = (await settings()).rules
+  expect(state).toBe('passed')
+  const shown = { on: true, password: PASSWORD, rules: { state, triedAt } }
+  rmSync(join(workspace, '.claude'), { recursive: true })
+  const said = await request('PUT', AT, shown)
+  expect([said.statusCode, said.body.includes('gone or switched off now')]).toEqual([409, true])
+  expect(longWork()).toBe(0)
+  expect((await settings()).rules.state).toBe('gone')
+  // Tried once more meanwhile, by somebody else: not what this window showed either.
+  guard(GOOD)
+  await request('POST', `${AT}/try-rules`, {})
+  expect((await request('PUT', AT, shown)).statusCode).toBe(409)
+  await on()
 })
 
 test('a restart while it waits for the folder’s rules loses no message: it asks again', async () => {
@@ -273,7 +320,10 @@ test('a restart while it waits for the folder’s rules loses no message: it ask
   await until(() => expect(questions().map((one) => one.status)).toEqual(['withdrawn', 'pending']))
   expect(calls()).toEqual([])
   guard(GOOD)
+  // Changed once more since the card said what had: that needs a yes of its own.
   await press(1, 0)
+  await until(() => expect(questions()).toHaveLength(3))
+  await press(2, 0)
   await allEnded()
   expect(calls()).toHaveLength(1)
   expect(calls()[0]!.prompt).toContain('KIWI')
@@ -312,7 +362,7 @@ test('Codex has the card and none of its switches, and an agent that is gone has
   expect([dex.offered, dex.on]).toEqual([false, false])
   expect(dex.missing[0]).toContain('isn’t there for')
   for (const [method, url, body] of [
-    ['PUT', at, { on: true, password: PASSWORD }],
+    ['PUT', at, { on: true, password: PASSWORD, rules: { state: 'new', triedAt: null } }],
     ['PUT', `${at}/background`, { on: true, password: PASSWORD }],
     ['POST', `${at}/try-rules`, {}],
     [

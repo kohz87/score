@@ -25,7 +25,11 @@ async function byRequest(page: Page, ids: string[]) {
   const put = await page.request.put(url, {
     headers: web,
     data: {
-      ...{ folder: folders[0]!.folder, command: 'npm run dev', address: 'http://localhost:3000' },
+      ...{
+        folder: folders[0]!.folder,
+        command: 'node server.mjs',
+        address: 'http://localhost:3000',
+      },
       ...{ values: [], password: SCORE_PASSWORD },
     },
   })
@@ -60,7 +64,7 @@ for (const { colorScheme, width, height } of looks)
         if (width !== 390) {
           await card.getByRole('button', { name: /Say how it starts/ }).click()
           const window = page.getByRole('dialog', { name: 'How does the app start?' })
-          await window.getByLabel('Command', { exact: true }).fill('npm run dev')
+          await window.getByLabel('Command', { exact: true }).fill('node server.mjs')
           await window.getByLabel(/PostgreSQL/).check()
           await expect(window.getByLabel('The value that gets its address')).toHaveValue(
             'DATABASE_URL',
@@ -69,12 +73,12 @@ for (const { colorScheme, width, height } of looks)
           await password.fill(SCORE_PASSWORD)
           await shot(page, name('app'))
           await window.getByRole('button', { name: 'Save' }).click()
-          await expect(card.getByRole('button', { name: /npm run dev/ })).toBeVisible()
+          await expect(card.getByRole('button', { name: /node server.mjs/ })).toBeVisible()
           await card.getByRole('button', { name: 'Before it starts Nothing' }).click()
           const list = page.getByRole('dialog', { name: 'Before the app starts' })
           await list.getByRole('button', { name: 'Add one before the app' }).click()
           const more = page.getByRole('dialog', { name: 'Add a command before the app starts' })
-          await more.getByLabel('Command', { exact: true }).fill('npm run seed')
+          await more.getByLabel('Command', { exact: true }).fill('node seed.mjs')
           await more.getByLabel(/Only with a new database/).check()
           await more.getByLabel(/password/i).fill(SCORE_PASSWORD)
           await shot(page, name('add-before'))
@@ -82,7 +86,7 @@ for (const { colorScheme, width, height } of looks)
           await expect(list).toContainText('only with a new database')
           await shot(page, name('before'))
           await list.getByRole('button', { name: 'Close' }).click()
-          await expect(card.getByRole('button', { name: /npm run seed/ })).toBeVisible()
+          await expect(card.getByRole('button', { name: /node seed.mjs/ })).toBeVisible()
         } else {
           await page.goto(`/b/agents/${atlas}#agent-screen`)
           await expect(card).toContainText('You can change this on a computer')

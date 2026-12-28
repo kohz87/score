@@ -12,6 +12,9 @@ export type ListPress = ListAnswer & {
 /** The lines that were ticked when an answer didn't get through: the card comes back with exactly these. */
 export const unsentTicks = new Map<string, readonly number[]>()
 
+/** Requests whose "Always for this agent" was refused, as by a wrong password: the card comes back with the form open. */
+export const refusedAlways = new Set<string>()
+
 /** The name of an open place, as a person says it. */
 export function placeName(open: string): string {
   const [, part, n] = /^(what|who|when)(?: (\d+))?$/.exec(open) ?? []

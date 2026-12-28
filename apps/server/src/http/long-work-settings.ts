@@ -3,6 +3,7 @@ import {
   LongCommandAddSchema,
   LongWorkSettingsSchema,
   LongWorkSwitchSchema,
+  LongWorkTurnSchema,
 } from '@score/contract'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
@@ -57,15 +58,18 @@ export function registerLongWorkSettingsRoutes(
   )
   app.put('/api/coding-agents/:agentId/long-work', mutation, async (request) => {
     const { agentId } = Params.parse(request.params)
-    const body = LongWorkSwitchSchema.parse(request.body)
+    const body = LongWorkTurnSchema.parse(request.body)
     await settings.view(agentId)
     if (body.on) {
-      await settings.mayTurnOn(agentId)
+      await settings.mayTurnOn(agentId, body.rules)
       await confirm(request, body.password)
     }
     db.tx((sqlite) => {
       // The password took a moment: a file of the rules may have changed.
-      if (body.on) settings.rulesHold(agentId)
+      if (body.on) {
+        settings.rulesHold(agentId, body.rules)
+        settings.goOnWithout(sqlite, agentId)
+      }
       turnLongWork(sqlite, agentId, 'long_work', body.on)
     })
     return view(agentId)
