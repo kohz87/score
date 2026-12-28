@@ -41,12 +41,13 @@ async function runLine(
   cwd: string,
   command: string,
   signal: AbortSignal,
-): Promise<{ met: boolean; note: string }> {
+  minutes = ORCH_CHECK_LIMITS.maxTimeoutSec / 60,
+): Promise<{ met: boolean; note: string; late?: boolean }> {
   const split = splitCommand(command)
   if (!split.ok) return { met: false, note: split.reason }
   const started = await spawn({
     ...{ argv: split.argv, cwd, keepBytes: KEPT_BYTES },
-    timeoutMs: ORCH_CHECK_LIMITS.maxTimeoutSec * 1000,
+    timeoutMs: minutes * 60_000,
   })
   if ('refused' in started) return { met: false, note: started.refused }
   const stop = () => started.stop()
@@ -55,7 +56,10 @@ async function runLine(
   const { exitCode, timedOut, output } = await started.done
   signal.removeEventListener('abort', stop)
   if (exitCode === 0 && !timedOut) return { met: true, note: '' }
-  if (timedOut) return { met: false, note: 'It took more than an hour, so Score stopped it.' }
+  if (timedOut) {
+    const time = minutes === 60 ? 'an hour' : `${minutes} minutes`
+    return { met: false, note: `It took more than ${time}, so Score stopped it.`, late: true }
+  }
   const code = exitCode === null ? 'It didn’t run to its end' : `It ended with ${exitCode}`
   const last = lastLine(output)
   return { met: false, note: last ? `${code}: ${last}` : `${code}.` }
@@ -200,6 +204,7 @@ export function createGoalPlace(deps: {
       lost: async (root) => copies.lost(idAt(root)),
       remove: async (root, lost) => copies.remove(idAt(root), { evenWork: lost ?? false }),
     },
-    run: (chat, at, command, signal) => runLine(spawn, folderOf(chat, at).root, command, signal),
+    run: (chat, at, command, signal, minutes) =>
+      runLine(spawn, folderOf(chat, at).root, command, signal, minutes),
   }
 }

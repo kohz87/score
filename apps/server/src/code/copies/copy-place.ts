@@ -6,6 +6,7 @@ import { SWITCHING } from '../git/box-copy.ts'
 import { makeAgentWorkspace } from '../../workspace/base.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
 import { WorkspaceAccess, type DirHandle } from '../../workspace/workspace-access.ts'
+import { together } from './together.ts'
 
 // Score's own place for copies of projects (decision 239): `<folder of the agents' workspaces>/_copies/<id>`. No agent's id begins
 // with `_`. One that brings instructions from above its project has folders of its own above it (decision 242):
@@ -128,9 +129,6 @@ export async function removeCopy(root: string, id: string): Promise<void> {
   }
 }
 
-/** Removed at the same time. */
-const TOGETHER = 32
-
 /** Names are bytes: not every one is UTF-8. `disk`: the only one that anything is removed from. */
 export async function removeTree(parent: string, name: Buffer, disk: number): Promise<void> {
   const own = Buffer.concat([Buffer.from(`${parent}/`), name])
@@ -153,12 +151,7 @@ export async function removeTree(parent: string, name: Buffer, disk: number): Pr
     const entries = await readdir(base, { withFileTypes: true, encoding: 'buffer' })
     const files = entries.filter((entry) => !entry.isDirectory())
     const inIt = Buffer.from(`${base}/`)
-    for (let n = 0; n < files.length; n += TOGETHER)
-      await Promise.all(
-        files
-          .slice(n, n + TOGETHER)
-          .map((file) => unlink(Buffer.concat([inIt, file.name])).catch(gone)),
-      )
+    await together(files, (file) => unlink(Buffer.concat([inIt, file.name])).catch(gone))
     for (const entry of entries) if (entry.isDirectory()) await removeTree(base, entry.name, disk)
   } finally {
     await folder.close()

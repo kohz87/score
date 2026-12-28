@@ -751,7 +751,7 @@ while long work wasn't checked with your version of Claude Code. **Folder rules 
 never run; when a check changes, long work pauses until they pass again. **Commands without asking** is a list of exact commands, each in one folder:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
 In the same window, **For “Done when” of goals** lists what Score itself may run after each round, for each project; you can add one from the goal's card too, also for Codex.
-**Before a goal starts** lists what Score runs first in a goal's copy, such as `npm run db:generate`, and again after a round that changed the lock file.
+**Before a goal starts** lists what Score runs first in a goal's copy, such as `npm run db:generate`, and again after a round that changed the lock file. Each has 15 minutes; after one that takes longer, none runs again for that goal unless you change the list.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
 **Tools › Own sub-agents** says whether the agent may split up its work.
 

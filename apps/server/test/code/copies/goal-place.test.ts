@@ -150,6 +150,8 @@ test('Score runs a command there and says in a line how it ended; Stop ends it',
   expect(await run('sh -c "echo first; echo broken; exit 3"')).toEqual({ met: false, note: 'It ended with 3: broken' }) // prettier-ignore
   expect(await run('no-such-program-here')).toMatchObject({ met: false })
   expect(await run("echo 'open")).toMatchObject({ met: false })
+  const late = await place.run(CHAT, made, 'sleep 30', never, 0.005)
+  expect(late).toEqual({ met: false, note: 'It took more than 0.005 minutes, so Score stopped it.', late: true }) // prettier-ignore
   const stop = new AbortController()
   const began = Date.now()
   const long = run('sleep 30', stop.signal)

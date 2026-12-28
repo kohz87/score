@@ -21,7 +21,7 @@ const KINDS: { runs: GoalCommandKind; title: string; says: string; add: string }
   {
     runs: 'start',
     title: 'Before a goal starts',
-    says: 'Score runs these itself in the goal’s copy, in this order: at the start, and after a round that changed the lock file. Such as what makes files that Git ignores.',
+    says: 'Score runs these itself in the goal’s copy, in this order: at the start, and after a round that changed the lock file. Such as what makes files that Git ignores. Each has 15 minutes; after one that takes longer, none runs again for that goal unless you change the list.',
     add: 'Add one before the start',
   },
 ]

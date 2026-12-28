@@ -33,6 +33,8 @@ ignores and that was never committed never gets into a copy, but for installed p
 | An agent changes the person's installed packages through its own | Every file is copied; no link leads out of the copy, and a starter with the project's path in it gets the copy's | `packages.test.ts` "every file is one of its own", "a link in the copy leads where" |
 | While packages are copied, a link is put in the way in either folder | Files and folders are opened without following a link; they are gathered in the copy's `.git` and then moved | `packages.test.ts` "nothing is written through a link" |
 | Stop or a dead server leaves half the packages | They are moved to their place only when all are there; what is left in `.git/score-packages` goes | `packages.test.ts` "ended in the middle" |
+| A sign-in for a store of packages comes along | `.npmrc`, `.yarnrc*`, `.netrc` and `.env*` among the packages stay out | `packages.test.ts` "files with a sign-in" |
+| One file fails while others are still copied or removed, and those end up in another folder | A folder is closed only when nothing in it is at work any more | `together.test.ts`, `packages.test.ts` "opened meanwhile", `static.test.ts` |
 | Packages get into a commit | Only folders that Git ignores in the project come, and the copy's own list of ignored names has them | `packages.test.ts` "Git sees nothing of it" |
 | A slip pushes from the copy | The remotes' address for a push is `/dev/null` | `copies.test.ts` "a push from the copy goes nowhere" |
 

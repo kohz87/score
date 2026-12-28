@@ -14,6 +14,10 @@ import { short } from './words.ts'
 // person and the agent are told.
 
 const TELL_MS = 1000
+/** Of each command that prepares a copy. */
+const PREPARE_MINUTES = 15
+const AGAIN_ONLY = 'Score doesn’t run it again for this goal unless you change the list.'
+const digest = (of: unknown) => createHash('sha256').update(JSON.stringify(of)).digest('hex')
 
 export interface ReadyDeps {
   db: ScoreDb
@@ -75,12 +79,11 @@ export function createReady({ db, place, services, write, clock, onError }: Read
         db.read((sqlite) => services().prepare?.(sqlite, chat.agentId, goal.job_id)) ?? []
       const commands = listed()
       const stateNow = async () =>
-        commands.length === 0
-          ? ''
-          : createHash('sha256')
-              .update(JSON.stringify([(await place.locks?.(at)) ?? '', commands]))
-              .digest('hex')
-      if (commands.length > 0 && (await stateNow()) === work.prepared) return
+        commands.length === 0 ? '' : digest([(await place.locks?.(at)) ?? '', commands])
+      // Without the lock files: one that took too long isn't run again for another of them either.
+      const lateState = `late ${digest(commands)}`
+      if (commands.length > 0 && [lateState, await stateNow()].includes(work.prepared)) return
+      let isLate = false
       let failed: string | null = null
       try {
         for (const command of commands) {
@@ -88,14 +91,15 @@ export function createReady({ db, place, services, write, clock, onError }: Read
           if (signal.aborted) return
           if (!listed().includes(command)) continue
           await tell(goal.id, { kind: 'prepare', command })
-          const { met, note } = await place.run(chat, at, command, signal)
+          const { met, note, late = false } = await place.run(chat, at, command, signal, PREPARE_MINUTES) // prettier-ignore
           if (signal.aborted) return
           if (met) continue
-          failed = `“${command}”, which prepares the copy, failed: ${short(note) || 'no reason was given.'}`
+          isLate = late
+          failed = `“${command}”, which prepares the copy, failed: ${short(note) || 'no reason was given.'}${late ? ` ${AGAIN_ONLY}` : ''}`
           break
         }
         // One of them may have written a lock file itself.
-        const state = failed === null ? await stateNow() : ''
+        const state = isLate ? lateState : failed === null ? await stateNow() : ''
         db.tx((sqlite) => void notePrepared(sqlite, goal.id, { state, failed }))
       } finally {
         over(goal.id)

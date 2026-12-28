@@ -7,6 +7,7 @@ import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import { ignoreAlso } from './bring-along.ts'
 import { removeTree } from './copy-place.ts'
 import { linkInCopy } from './package-links.ts'
+import { together } from './together.ts'
 
 // The installed packages of a project go into a goal's copy, once (decision 253). Every file is one of its own there, never a link
 // or a second name of the person's: an agent that changes its packages changes nothing of theirs. They are gathered inside the
@@ -24,7 +25,9 @@ const LOCKS = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'ya
 const TELLS = ['package.json', 'pnpm-workspace.yaml', ...LOCKS]
 const LOCK_MAX_BYTES = 64 * 1024 ** 2
 const [DEEP, LOOKED_MAX, FOLDERS_MAX] = [4, 4000, 60]
-const TOGETHER = 32
+/** They can have the person's sign-in for a store of packages, and no program needs them to run. */
+const SIGN_IN = /^(?:\.npmrc|\.yarnrc.*|\.netrc|\.env.*)$/i
+const comes = ({ name }: { name: string }) => !SIGN_IN.test(name)
 /** A program's small starter can have the project's whole path in it. */
 const STARTER_MAX_BYTES = 64 * 1024
 
@@ -134,15 +137,13 @@ async function sizeOf(folder: string, signal: AbortSignal): Promise<number> {
   return inFolder(folder, async (base) => {
     let bytes = 0
     const entries = await readdir(base, { withFileTypes: true })
-    const files = entries.filter((one) => one.isFile())
-    for (let n = 0; n < files.length; n += TOGETHER) {
-      signal.throwIfAborted()
-      const sizes = files.slice(n, n + TOGETHER).map(async ({ name }) => {
-        const { size, blocks } = await lstat(`${base}/${name}`)
-        return Math.max(size, blocks * 512)
-      })
-      for (const size of await Promise.all(sizes)) bytes += size
+    const files = entries.filter((one) => one.isFile() && comes(one))
+    signal.throwIfAborted()
+    const add = async ({ name }: { name: string }) => {
+      const { size, blocks } = await lstat(`${base}/${name}`)
+      bytes += Math.max(size, blocks * 512)
     }
+    await together(files, add, () => signal.throwIfAborted())
     for (const one of entries)
       if (one.isDirectory() && one.name !== CACHE)
         bytes += await sizeOf(`${base}/${one.name}`, signal)
@@ -161,22 +162,21 @@ async function copyFolder(from: string, to: string, at: string, work: Work): Pro
   await inFolder(from, (source) =>
     inFolder(to, async (target) => {
       const entries = await readdir(source, { withFileTypes: true })
-      const single = entries.filter((one) => one.isFile() || one.isSymbolicLink())
-      for (let n = 0; n < single.length; n += TOGETHER) {
-        work.signal.throwIfAborted()
-        await Promise.all(
-          single.slice(n, n + TOGETHER).map(async (one) => {
-            const [old, fresh] = [`${source}/${one.name}`, `${target}/${one.name}`]
-            if (one.isFile()) return copyOne(old, fresh, path.basename(at) === '.bin', work)
-            const link = linkInCopy(await readlink(old), at, work.source)
-            if (link === null) work.links += 1
-            else await symlink(link, fresh)
-          }),
-        )
+      const single = entries.filter((one) => (one.isFile() || one.isSymbolicLink()) && comes(one))
+      const bring = async (one: (typeof single)[number]) => {
+        const [old, fresh] = [`${source}/${one.name}`, `${target}/${one.name}`]
+        if (one.isFile()) return copyOne(old, fresh, path.basename(at) === '.bin', work)
+        const link = linkInCopy(await readlink(old), at, work.source)
+        if (link === null) work.links += 1
+        else await symlink(link, fresh)
+      }
+      work.signal.throwIfAborted()
+      await together(single, bring, () => {
         // The folder can grow while it is copied.
         if (work.done > PACKAGES_MAX_BYTES) throw new Error('The packages grew past the limit.')
         work.progress(Math.min(work.done, work.total), work.total)
-      }
+        work.signal.throwIfAborted()
+      })
       for (const one of entries)
         if (one.isDirectory() && one.name !== CACHE)
           await copyFolder(`${source}/${one.name}`, `${target}/${one.name}`, `${at}/${one.name}`, work) // prettier-ignore

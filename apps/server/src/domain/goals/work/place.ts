@@ -131,11 +131,12 @@ export interface GoalPlace {
     /** For good. `lost`: what the person was told; refuses when it is something else by now. */
     remove(root: string, lost: string | null): Promise<void>
   }
-  /** Score itself runs a command there, to its end or until `signal` ends it. */
+  /** Score itself runs a command there, to its end or until `signal` or the time ends it: `minutes`, or an hour. `late`: the time did. */
   run(
     chat: WorkChat,
     at: MadePlace,
     command: string,
     signal: AbortSignal,
-  ): Promise<{ met: boolean; note: string }>
+    minutes?: number,
+  ): Promise<{ met: boolean; note: string; late?: boolean }>
 }

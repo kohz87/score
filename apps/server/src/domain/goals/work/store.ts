@@ -131,7 +131,7 @@ export const noteDoing = (sqlite: DatabaseSync, goalId: string, doing: GoalDoing
 /** Once for each goal. `said`: what became of them. */
 export const notePackages = (sqlite: DatabaseSync, goalId: string, said: string) =>
   sqlite.prepare('UPDATE goal_work SET packages = ? WHERE goal_id = ?').run(said, goalId)
-/** `state`: what the commands ran for; '' when `failed` says what went wrong, so that they run again. */
+/** `state`: what the commands ran for; '' when `failed` says what went wrong, so that they run again, but not after one that took too long. */
 export const notePrepared = (
   sqlite: DatabaseSync,
   goalId: string,

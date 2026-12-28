@@ -50,6 +50,24 @@ test('one that fails is told to the person and the agent, ends nothing, and is t
   expect(seen(w).work.copy?.ready).toEqual([PACKAGES])
 })
 
+test('one that takes too long isn’t run again by itself, only for another list', async () => {
+  w = await world({}, true, [], { prepare: ['make client', 'make forms'], late: ['make client'] })
+  expect([ran(), w.ready.minutes]).toEqual([['make client'], [15]])
+  const told = '“make client”, which prepares the copy, failed: Too long. Score doesn’t run it again for this goal unless you change the list.' // prettier-ignore
+  expect(seen(w).work.copy?.ready).toEqual([told])
+  await w.end({ changes: true })
+  w.ready.locks = 'two'
+  await w.stop()
+  await w.goOn()
+  await w.end({ changes: true })
+  expect(ran()).toEqual(['make client'])
+  expect(w.now()?.input).toContain(told)
+  w.ready.prepare = ['make forms']
+  await w.end({ changes: true })
+  expect(ran()).toEqual(['make client', 'make forms'])
+  expect(seen(w).work.copy?.ready).toEqual([])
+})
+
 test('Stop ends the copying: nobody works, and “Go on” begins it again', async () => {
   w = await world({}, true, [], { stops: true, prepare: ['make client'], said: PACKAGES })
   expect(seen(w)).toMatchObject({ view: { state: 'paused' }, work: { now: null } })

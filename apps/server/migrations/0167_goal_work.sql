@@ -51,6 +51,7 @@ CREATE TABLE goal_work (
   -- Decision 253: what became of the installed packages, in a sentence ('': nothing to say). NULL: nobody has looked yet.
   packages TEXT,
   -- The commands that prepare a copy ran for this: the lock files and the list, as one digest. '': for none, or one failed.
+  -- "late" and a digest of the list alone: one took too long, and none runs again until the list is another.
   prepared TEXT NOT NULL DEFAULT '',
   -- Which of them failed, and how.
   prepare_note TEXT,

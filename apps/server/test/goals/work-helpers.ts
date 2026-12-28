@@ -44,6 +44,10 @@ export interface Ready {
   prepare: string[]
   locks: string
   said: string
+  /** Commands that take too long. */
+  late: string[]
+  /** The time that each run of a command was given. */
+  minutes: (number | undefined)[]
   /** The person presses Stop while the packages are copied, once. */
   stops: boolean
   /** What the strip showed meanwhile; one for each try. */
@@ -102,7 +106,16 @@ export async function world(
   above: string[] = [],
   given: Partial<Ready> = {},
 ): Promise<World> {
-  const ready: Ready = { prepare: [], locks: 'one', said: '', stops: false, shown: [], ...given }
+  const ready: Ready = {
+    prepare: [],
+    locks: 'one',
+    said: '',
+    late: [],
+    minutes: [],
+    stops: false,
+    shown: [],
+    ...given,
+  }
   const sqlite = team()
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
   sqlite.exec('DELETE FROM goal_rooms')
@@ -149,9 +162,11 @@ export async function world(
       const commit = copy.trouble === null ? 'c' : null
       return Promise.resolve({ tree: `tree-${files}`, commit, files: [], filesLeft: 0, ...copy })
     },
-    run(_chat, _at, command) {
+    run(_chat, _at, command, _signal, minutes) {
+      ready.minutes.push(minutes)
       commands.push({ command, tree: `tree-${files}` })
       if (writes.has(command)) files += 1
+      if (ready.late.includes(command)) return Promise.resolve({ met: false, note: 'Too long.', late: true }) // prettier-ignore
       return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
     },
   }

@@ -150,6 +150,43 @@ test('ended in the middle nothing of it stays, and what a dead server left goes'
   expect(fs.existsSync(stageOf(made.root!))).toBe(false)
 })
 
+test('files with a sign-in stay out, wherever they lie among the packages', async () => {
+  const { place, at, own } = installed()
+  const names = ['.npmrc', '.yarnrc', '.yarnrc.yml', '.netrc', '.env', '.env.local', '.ENV']
+  for (const name of names)
+    for (const folder of ['', 'left/', 'left/deep/'])
+      at.put(`node_modules/${folder}${name}`, 'made up')
+  fs.symlinkSync('.npmrc', path.join(own, 'node_modules/left/deep/.env.link'))
+  at.put('node_modules/left/env.js', 'x')
+  const made = await place.make(CHAT, [])
+  await place.packages!(made, calm())
+  const there = fs.readdirSync(path.join(made.root!, 'node_modules'), { recursive: true })
+  expect(there.sort()).toEqual(['left', 'left/deep', 'left/env.js', 'left/index.js'])
+})
+
+test('a file that can’t be read ends it, and nothing is written into a folder opened meanwhile', async () => {
+  const { place, at, own } = installed()
+  for (let n = 0; n < 32; n += 1) at.put(`node_modules/a/f${n}.js`, 'x'.repeat(200_000))
+  fs.chmodSync(path.join(own, 'node_modules/a/f0.js'), 0)
+  const elsewhere = path.join(path.dirname(own), 'elsewhere')
+  fs.mkdirSync(elsewhere)
+  const made = await place.make(CHAT, [])
+  let isOver = false
+  const others = Array.from({ length: 8 }, async () => {
+    while (!isOver) {
+      const held = await fs.promises.open(elsewhere, fs.constants.O_DIRECTORY)
+      await new Promise((done) => setTimeout(done, 1))
+      await held.close()
+    }
+  })
+  for (let n = 0; n < 40; n += 1)
+    await expect(place.packages!(made, calm())).rejects.toThrow('EACCES')
+  isOver = true
+  await Promise.all(others)
+  expect(fs.readdirSync(elsewhere)).toEqual([])
+  expect(fs.existsSync(stageOf(made.root!))).toBe(false)
+})
+
 test('when Score is stopped, the copying ends with it', async () => {
   const { place, copies: them } = installed()
   const made = await place.make(CHAT, [])
