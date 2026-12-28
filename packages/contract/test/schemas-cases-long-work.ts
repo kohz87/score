@@ -18,6 +18,7 @@ const tried = { command: 'git push', outcome: 'refused', by: 'tools/guard.py', w
 const rules = {
   ...{ folder: '/srv/shop', state: 'passed', triedAt: at, instructions: ['AGENTS.md'] },
   ...{ before: ['tools/guard.py'], after: [], changed: [], tried: [tried], notes: [] },
+  ...{ watched: ['tools/guard.py'], watchedMore: 0 },
 }
 const settings = {
   ...{ offered: true, on: true, paused: false, background: true, mostAtOnce: 3, missing: [] },
@@ -33,6 +34,12 @@ export const longWorkSettingsCases = [
   ['LongWorkSettingsSchema', settings, { ...settings, folders: [] }],
   // On without the password is no request at all.
   ['LongWorkSwitchSchema', { on: true, password: 'made up' }, { on: true }],
+  [
+    'LongWorkTurnSchema',
+    { on: true, password: 'made up', rules: { state: 'gone', triedAt: at } },
+    // Nor on without what the window showed.
+    { on: true, password: 'made up' },
+  ],
   ['LongCommandAddSchema', added, { ...added, password: '' }],
   [
     'GoalCommandsSchema',

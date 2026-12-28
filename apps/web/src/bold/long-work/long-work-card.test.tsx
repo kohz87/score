@@ -16,6 +16,7 @@ afterEach(() => {
 const rules: FolderRules = {
   ...{ folder: '/srv/example/shop', state: 'new', triedAt: null, instructions: ['AGENTS.md'] },
   ...{ before: ['tools/guard.py'], after: [], changed: [], tried: [], notes: [] },
+  ...{ watched: ['.claude/settings.json', 'tools/guard.py'], watchedMore: 0 },
 }
 const passed: FolderRules = {
   ...{ ...rules, state: 'passed', triedAt: '2026-12-28T08:00:00.000Z' },
@@ -99,9 +100,34 @@ test('on needs rules that were tried and passed, and the password; off is one pr
   fireEvent.click(await toggle('No time limit'))
   await waitFor(async () => expect((await toggle('No time limit')).checked).toBe(false))
   expect(by('PUT').map(({ body }) => body)).toEqual([
-    { on: true, password: 'made up' },
+    {
+      ...{ on: true, password: 'made up' },
+      rules: { state: 'passed', triedAt: '2026-12-28T08:00:00.000Z' },
+    },
     { on: false },
   ])
+})
+
+test('checks that vanish while the window is open: the yes is refused, and the window shows what is so now', async () => {
+  let now = { ...start, rules: passed }
+  open(
+    {},
+    {
+      [`GET ${PATH}`]: () => Response.json(now),
+      [`PUT ${PATH}`]: () => {
+        now = { ...start, rules: { ...passed, state: 'gone' } }
+        return refusal('conflict', 409)
+      },
+    },
+  )
+  fireEvent.click(await toggle('No time limit'))
+  const asks = screen.getByRole('dialog')
+  expect(asks.textContent).not.toContain('works here without checks')
+  type(password(), 'made up')
+  fireEvent.click(button('Switch on'))
+  await within(asks).findByText(/it works here without checks/)
+  expect((password() as HTMLInputElement).value).toBe('')
+  expect((await toggle('No time limit')).checked).toBe(false)
 })
 
 test('a wrong password is said in the window, and nothing changes', async () => {

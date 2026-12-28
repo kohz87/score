@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { fakeGoalPlace } from '../../src/fake/goal-place.ts'
+import { FORMS_IN_ALL } from '../../src/runtimes/coding/long-work/made-up-calls.ts'
 import { NEEDS_UNIT } from '../../src/runtimes/coding/service-long.ts'
 import { begin, calls, nothingLeft, press, questions, until } from './coding-long-helpers.ts'
 import {
@@ -69,16 +70,16 @@ test('without a unit nothing is started: the goal stands still and says why', as
 
 test('each round tries the folder’s rules again: a check that has become weaker stops the goal with a card', async () => {
   await begin({ goalPlace: fakeGoalPlace })
-  // It minds a push for two tries of seven commands, that of the first turn and that of the first round after it, and then no more.
+  // It minds a push for the whole try of the first turn and the seven commands of the look before the first round after it, and then no more.
   mkdirSync(join(workspace, 'tools'))
   mkdirSync(join(workspace, '.claude'))
   const text = `import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-const notes = join(process.cwd(), '..', 'made-up-count')
+const notes = join(process.cwd(), '..', 'made-up' + '-count')
 appendFileSync(notes, '1')
 let text = ''
 for await (const one of process.stdin) text += one
-if (text.includes('push') && readFileSync(notes, 'utf8').length <= 14) process.exit(2)`
+if (text.includes('push') && readFileSync(notes, 'utf8').length <= ${FORMS_IN_ALL + 7}) process.exit(2)`
   writeFileSync(join(workspace, 'tools/guard.mjs'), text)
   const command = `"${process.execPath}" tools/guard.mjs`
   const hooks = { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command }] }] }

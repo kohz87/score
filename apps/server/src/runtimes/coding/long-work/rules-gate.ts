@@ -43,7 +43,9 @@ export async function rulesGate(options: {
   while (!stopped()) {
     const now = rules.read(folder)
     let told = rules.files(folder)
-    let files = agreed ? changedFiles(agreed, told) : rules.changedFrom(folder, copyOf)
+    let files = rules.changedFrom(folder, copyOf)
+    // What came after they were told needs a yes of its own; back as it was when tried it needs none.
+    if (agreed && files.length > 0) files = changedFiles(agreed, told)
     const source = copyOf === null || holds(now) ? null : rules.read(copyOf)
     // What only the main copy's local settings name doesn't come along into a full copy.
     const lost = now.before.length === 0 && source !== null && (source.before.length > 0 || source.state === 'gone') // prettier-ignore

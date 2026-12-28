@@ -116,12 +116,12 @@ const LOOKS =
   set(`ls cat head tail wc du df file stat tree grep egrep fgrep rg diff cmp date pwd whoami uname hostname id which
   basename dirname realpath readlink echo true false sha256sum sha1sum md5sum cksum nproc free uptime jq cut nl column
   mkdir touch`)
-/** What writes a file, or sets something, with a program that else only looks. */
+/** The words come in small letters here. What writes a file, or sets something, with a program that else only looks. */
 const WRITES: Record<string, RegExp> = {
-  tree: /^-[a-zA-Z]*[oR]/,
-  file: /^(?:-[a-zA-Z]*C|--compile)/,
+  tree: /^-[a-z]*[or]/i,
+  file: /^(?:-[a-z]*c|--compile)/i,
   date: /^(?:-s|-[a-zA-Z]*u[a-zA-Z]*s|--set|[^-+])/,
-  hostname: /^(?:[^-]|-[a-zA-Z]*[bF]|--(?:boot|file))/,
+  hostname: /^(?:[^-]|-[a-z]*[bf]|--(?:boot|file))/i,
 }
 const looks = (name: string): Form => ({
   takes: (args) =>
