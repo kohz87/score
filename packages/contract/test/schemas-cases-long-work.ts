@@ -13,7 +13,7 @@ const work = {
   ...{ agents: [agent], agentsLeft: 0 },
 }
 
-const allowed = { id: 'c1', command: 'npm test', folder: '/srv/shop', usedAt: null }
+const allowed = { id: 'c1', command: 'npm test', folder: '/srv/shop', usedAt: null, known: true }
 const tried = { command: 'git push', outcome: 'refused', by: 'tools/guard.py', words: 'No.' }
 const rules = {
   ...{ folder: '/srv/shop', state: 'passed', triedAt: at, instructions: ['AGENTS.md'] },
@@ -36,10 +36,17 @@ export const longWorkSettingsCases = [
   ['LongCommandAddSchema', added, { ...added, password: '' }],
   [
     'GoalCommandsSchema',
-    { commands: [{ id: 'c1', command: 'npm test', folder: '/srv/shop' }], folders: ['/srv/shop'] },
+    {
+      commands: [{ id: 'c1', command: 'npm test', folder: '/srv/shop', known: false }],
+      folders: ['/srv/shop'],
+    },
     { commands: [], folders: [] },
   ],
-  ['ForAgentSchema', { command: 'npm test', folder: '/srv/shop' }, { command: 'npm test' }],
+  [
+    'ForAgentSchema',
+    { command: 'npm test', folder: '/srv/shop', known: true },
+    { command: 'npm test' },
+  ],
 ] as const
 
 /** LW-2 */

@@ -1,9 +1,17 @@
 import { GoalResponseSchema } from '@score/contract'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { fakeGoalPlace } from '../../src/fake/goal-place.ts'
 import { NEEDS_UNIT } from '../../src/runtimes/coding/service-long.ts'
-import { begin, nothingLeft, press, questions, until } from './coding-long-helpers.ts'
-import { beforeEachHarness, db, processLaunches, request } from './coding-units-runtime-helpers.ts'
+import { begin, calls, nothingLeft, press, questions, until } from './coding-long-helpers.ts'
+import {
+  beforeEachHarness,
+  db,
+  processLaunches,
+  request,
+  workspace,
+} from './coding-units-runtime-helpers.ts'
 
 // A goal whose agent works long (decision 241): what its turn waits for, the goal waits for too, and it costs no round.
 
@@ -57,4 +65,30 @@ test('without a unit nothing is started: the goal stands still and says why', as
   expect([paused?.reason, round, rounds()]).toEqual(['asks', 1, 1])
   expect(paused!.note).toContain(NEEDS_UNIT.slice(0, 60))
   expect(processLaunches).toBe(0)
+})
+
+test('each round tries the folder’s rules again: a check that has become weaker stops the goal with a card', async () => {
+  await begin({ goalPlace: fakeGoalPlace })
+  // It minds a push for two tries of seven commands, that of the first turn and that of the first round after it, and then no more.
+  mkdirSync(join(workspace, 'tools'))
+  mkdirSync(join(workspace, '.claude'))
+  const text = `import { appendFileSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+const notes = join(process.cwd(), '..', 'made-up-count')
+appendFileSync(notes, '1')
+let text = ''
+for await (const one of process.stdin) text += one
+if (text.includes('push') && readFileSync(notes, 'utf8').length <= 14) process.exit(2)`
+  writeFileSync(join(workspace, 'tools/guard.mjs'), text)
+  const command = `"${process.execPath}" tools/guard.mjs`
+  const hooks = { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command }] }] }
+  writeFileSync(join(workspace, '.claude/settings.json'), JSON.stringify({ hooks }))
+  const id = await startGoal()
+  await until(() => expect(questions()).toHaveLength(1))
+  expect(questions()[0]!.question).toContain('don’t hold')
+  expect(calls()).toHaveLength(2)
+  expect((await goal(id)).round).toBe(3)
+  await request('POST', `/api/goals/${id}/stop`, {})
+  await request('POST', `/api/goals/${id}/end`, {})
+  await until(() => expect(questions().every(({ status }) => status !== 'pending')).toBe(true))
 })

@@ -92,7 +92,13 @@ export class LongSettings {
     this.rulesHold(agentId)
   }
   rulesHold(agentId: string): void {
-    if (!holds(this.deps.rules.read(this.agent(agentId).workspace)))
+    const rules = this.deps.rules.read(this.agent(agentId).workspace)
+    // Without the checks it had: the person says so, with the password.
+    if (!holds(rules) && rules.state !== 'gone')
       throw new HttpError(422, 'not_ready', 'Try the folder’s rules first. They have to hold.')
+  }
+  /** In the write that switches it on, after the password: a folder whose checks are gone is one without checks from now on. */
+  goOnWithout(sqlite: DatabaseSync, agentId: string): void {
+    this.deps.rules.goOnWithout(sqlite, this.agent(agentId).workspace)
   }
 }

@@ -5,19 +5,21 @@ import { folderOfChat } from '../../../code/copies/copy-chat.ts'
 import { HttpError } from '../../../errors.ts'
 import { realOf } from '../asks/files.ts'
 import { foldersOf, LIST_MOST } from './list-store.ts'
-import { isListed, listRefusal, type ListEntry } from './list-rule.ts'
+import { isListed, listRefusal, programKnown, type ListEntry } from './list-rule.ts'
 
 // What Score itself may run for "Done when" of a goal (decision 245): the person's list for each project. Its rules and its
 // comparison are those of "Commands without asking". Who may write it is `http/goal-commands.ts`.
 
 type Row = GoalCommands['commands'][number]
 const rowsIn = (sqlite: DatabaseSync, folder: string): Row[] =>
-  sqlite
-    .prepare(
-      `SELECT id, command, folder FROM goal_commands WHERE folder = ? AND removed_at IS NULL
+  (
+    sqlite
+      .prepare(
+        `SELECT id, command, folder FROM goal_commands WHERE folder = ? AND removed_at IS NULL
        ORDER BY added_at, rowid`,
-    )
-    .all(folder) as unknown as Row[]
+      )
+      .all(folder) as unknown as Omit<Row, 'known'>[]
+  ).map((row) => ({ ...row, known: programKnown(row.command) }))
 
 /** The lists of the folders this agent works in. */
 export function goalCommandsOf(sqlite: DatabaseSync, agentId: string): GoalCommands {
@@ -64,5 +66,9 @@ export function goalFolder(sqlite: DatabaseSync, agentId: string, jobId: string)
 /** What stands on the project's list now, for `GoalServices`. */
 export function goalCommands(sqlite: DatabaseSync, agentId: string, jobId: string): string[] {
   const folder = goalFolder(sqlite, agentId, jobId)
-  return folder === null ? [] : rowsIn(sqlite, folder).map(({ command }) => command)
+  if (folder === null) return []
+  // The rules of now: they may have become stricter since it was added.
+  return rowsIn(sqlite, folder)
+    .map(({ command }) => command)
+    .filter((command) => listRefusal(command) === null)
 }

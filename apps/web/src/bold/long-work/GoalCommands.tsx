@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { settingProblem } from '../setting-problem.ts'
 import { AddCommand } from './AddCommand.tsx'
+import { CommandRows } from './CommandRows.tsx'
 import { addGoalCommand, useGoalCommands } from './goal-commands-queries.ts'
 import { GONE } from './long-work-model.ts'
 import { ReadWindow } from './ReadWindow.tsx'
@@ -13,48 +14,43 @@ const RUNS =
 export function GoalCommandList({
   agentId,
   onAdd,
+  onBack,
 }: {
   agentId: string
   onAdd: (() => void) | null
+  onBack?: () => void
 }) {
   const { read, remove } = useGoalCommands(agentId)
   const list = read.data?.commands
   const problem = remove.error ?? (list ? null : read.error)
   return (
     <section className="bold-lw-goals" aria-label="For goals">
-      <h3>For goals</h3>
       <p className="small muted">
         Score runs these itself after each round of a goal, where “Done when” names them. The list
         belongs to the project, whichever agent works on it.
       </p>
-      {list && list.length > 0 && (
-        <ul className="bold-lw-commands">
-          {list.map(({ id, command, folder }) => (
-            <li key={id}>
-              <div>
-                <code>{command}</code>
-                <span className="small muted">{folder}</span>
-              </div>
-              <button
-                type="button"
-                className="btn sm"
-                aria-label={`Remove ${command} for goals`}
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(id)}
-              >
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
+      {list && (
+        <CommandRows
+          rows={list.map(({ folder, ...row }) => ({ ...row, says: folder }))}
+          suffix=" for goals"
+          busy={remove.isPending}
+          remove={(id) => remove.mutate(id)}
+          empty="Nothing yet."
+        />
       )}
-      {list?.length === 0 && <p className="muted">Nothing yet.</p>}
       {problem && <p role="alert">{settingProblem(problem, GONE).text}</p>}
-      {onAdd && list && (
+      {((onAdd && list) || onBack) && (
         <div className="bold-lw-acts">
-          <button type="button" className="btn" onClick={onAdd}>
-            Add one for goals
-          </button>
+          {onBack && (
+            <button type="button" className="btn ghost" onClick={onBack}>
+              Back
+            </button>
+          )}
+          {onAdd && list && (
+            <button type="button" className="btn primary" onClick={onAdd}>
+              Add a command
+            </button>
+          )}
         </div>
       )}
     </section>

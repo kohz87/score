@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import type { FolderRules } from '@score/contract'
 import { redactBounded } from '../../../redact.ts'
 import { escapeUnseen } from '../../score/tools/card.ts'
@@ -54,6 +55,33 @@ const shown = (words: string): string | null => {
   return escapeUnseen(line.length > WORDS_MAX ? `${line.slice(0, WORDS_MAX)} …` : line)
 }
 
+/** Its name in the surroundings of all that a try starts, which a process keeps however it gets out of its group. */
+const MARK = 'SCORE_TRY'
+/** Ends what a check has left behind. It isn't there without /proc, where the group is all that Score can end. */
+function endAll(mark: string): void {
+  const mine = `${MARK}=${mark}`
+  // Again, for what was just being started.
+  for (let round = 0; round < 5; round += 1) {
+    let ended = 0
+    let ids: string[]
+    try {
+      ids = readdirSync('/proc').filter((name) => /^\d+$/.test(name))
+    } catch {
+      return
+    }
+    for (const id of ids)
+      try {
+        // Another person's process can't be read, and none of it is Score's.
+        if (!readFileSync(`/proc/${id}/environ`, 'utf8').split('\0').includes(mine)) continue
+        process.kill(Number(id), 'SIGKILL')
+        ended += 1
+      } catch {
+        // It has ended.
+      }
+    if (ended === 0) return
+  }
+}
+
 function askCheck(
   check: Check,
   command: string,
@@ -69,8 +97,10 @@ function askCheck(
     const [file, args] = check.args
       ? [check.command, check.args]
       : ['/bin/sh', ['-c', check.command]]
+    const mark = randomUUID()
+    const env = { ...at.env, CLAUDE_PROJECT_DIR: at.folder, [MARK]: mark }
     const child = spawn(file, args, {
-      ...{ cwd: at.folder, env: { ...at.env, CLAUDE_PROJECT_DIR: at.folder }, detached: true },
+      ...{ cwd: at.folder, env, detached: true },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     let [out, err] = ['', '']
@@ -85,6 +115,7 @@ function askCheck(
       } catch {
         // It has ended.
       }
+      endAll(mark)
       resolve(said)
     }
     const timer = setTimeout(() => end({ is: 'broken', words: null }), at.ms)
@@ -119,7 +150,7 @@ export async function tryChecks(
   checks: FolderChecks,
   at: { folder: string; env: Record<string, string>; checkMs?: number | undefined },
 ): Promise<TryResult> {
-  const { before, untried, unreadable } = checks
+  const { before, untried, unreadable, unseen } = checks
   const notes: string[] = []
   const list = (names: string[]) => [...new Set(names)].join(', ')
   if (unreadable !== null) {
@@ -142,6 +173,10 @@ export async function tryChecks(
   if (open.length > 0)
     notes.push(
       `If ${list(open)} itself fails, the command runs all the same. "onFailure": "block" beside it changes that.`,
+    )
+  if (unseen.length > 0)
+    notes.push(
+      `Score can’t see everything these checks use (${unseen.slice(0, 5).join('; ')}). It tries them again before every long turn.`,
     )
   const until = performance.now() + TRY_MS
   const tried: Tried[] = []
@@ -167,3 +202,11 @@ export async function tryChecks(
   const passed = checksWork(tried.map(({ outcome }) => outcome))
   return { state: passed ? 'passed' : 'failed', tried, notes }
 }
+
+/** The made-up commands that get another answer than when a person saw it. */
+export const otherAnswers = (was: readonly Tried[], now: readonly Tried[]): string[] =>
+  now
+    .filter(
+      ({ command, outcome }) => was.find((one) => one.command === command)?.outcome !== outcome,
+    )
+    .map(({ command }) => command)

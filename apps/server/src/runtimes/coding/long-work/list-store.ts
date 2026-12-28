@@ -6,7 +6,7 @@ import { projectFoldersOf } from '../../../domain/workspaces.ts'
 import type { AskedQuestion } from '../asks/ask-session.ts'
 import { realOf } from '../asks/files.ts'
 import { getCodingAgent } from '../store.ts'
-import { isListed, listRefusal, plainCall, type ListEntry } from './list-rule.ts'
+import { isListed, listRefusal, plainCall, programKnown, type ListEntry } from './list-rule.ts'
 
 // The list "Commands without asking" in the database (decision 245): who may write it is `http/long-work-settings.ts` and a
 // card's answer with the password (`http/approvals.ts`); `scripts/long-work-door-static.test.mjs` holds that.
@@ -30,8 +30,23 @@ const rowsOf = (sqlite: DatabaseSync, agentId: string): Row[] =>
 
 export const commandsOf = (sqlite: DatabaseSync, agentId: string): LongCommand[] =>
   rowsOf(sqlite, agentId).map(({ id, command, folder, used_at }) => ({
-    ...{ id, command, folder, usedAt: used_at },
+    ...{ id, command, folder, usedAt: used_at, known: programKnown(command) },
   }))
+
+/**
+ * The place in the project that a folder in one of Score's own copies stands for: by the record Score made with the copy, never by a
+ * name, so another clone is no copy. The folder itself otherwise.
+ */
+export function originalOf(sqlite: DatabaseSync, folder: string): string {
+  const rows = sqlite
+    .prepare("SELECT root, source FROM work_copies WHERE state = 'ready'")
+    .all() as unknown as { root: string; source: string }[]
+  const copy = rows.find(({ root }) => folder === root || folder.startsWith(`${root}/`))
+  if (!copy) return folder
+  const place = copy.source + folder.slice(copy.root.length)
+  // Without a way through a link: that would be another folder than the one that was approved.
+  return realOf(place) === place ? place : folder
+}
 
 /** Where a command can be allowed: the agent's own folder first, then the projects it is in. The real ones. */
 export function foldersOf(sqlite: DatabaseSync, agentId: string): string[] {
@@ -90,7 +105,8 @@ export function allowByList(
 ): boolean {
   const agent = getCodingAgent(sqlite, agentId)
   if (!agent?.longWork || (asked.beside && !agent.longBackground)) return false
-  const row = rowsOf(sqlite, agentId).find((one) => isListed(one, asked))
+  const original = { ...asked, folder: originalOf(sqlite, asked.folder) }
+  const row = rowsOf(sqlite, agentId).find((one) => isListed(one, asked) || isListed(one, original))
   if (!row) return false
   sqlite
     .prepare(
@@ -108,10 +124,11 @@ export function offerOnCard(
   approvalId: string,
   entry: ListEntry,
 ): void {
-  if (!foldersOf(sqlite, agentId).includes(entry.folder)) return
+  const folder = originalOf(sqlite, entry.folder)
+  if (!foldersOf(sqlite, agentId).includes(folder)) return
   sqlite
     .prepare('INSERT INTO coding_ask_commands (approval_id, command, folder) VALUES (?, ?, ?)')
-    .run(approvalId, entry.command, entry.folder)
+    .run(approvalId, entry.command, folder)
 }
 export const offeredOn = (sqlite: DatabaseSync, approvalId: string): ListEntry | null =>
   (sqlite

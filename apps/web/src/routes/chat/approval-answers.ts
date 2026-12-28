@@ -2,12 +2,13 @@ import { ApprovalSchema, type Approval, type ApprovalChoice } from '@score/contr
 import { hashKey, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
 import { pairingProblem } from '../../bold/bold-errors.ts'
+import { settingProblem } from '../../bold/setting-problem.ts'
 import { requestState } from '../../bold/room/approval-queue.ts'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import type { StreamSnapshot } from '../../data/resync.ts'
-import { unsentTicks, type ListPress } from './approval-list-model.ts'
+import { refusedAlways, unsentTicks, type ListPress } from './approval-list-model.ts'
 import { approvalsQuery } from './queries.ts'
 
 // RT.U1-20: the answers this tab has given. A card leaves the moment it is answered, so where its answer stands can't live
@@ -97,6 +98,7 @@ export async function sendAnswer(
   put(store, id, { state: 'sending' })
   const settle = (result: Approval) => {
     unsentTicks.delete(id)
+    refusedAlways.delete(id)
     const answer: Answer = { state: 'answered', bases, result }
     put(store, id, answer)
     setTimeout(() => {
@@ -120,10 +122,14 @@ export async function sendAnswer(
     // Answered in another tab or over meanwhile: it shows as it is now.
     if (now?.id === id && requestState(now) !== 'waiting') return settle(now)
     if (list.ticked) unsentTicks.set(id, list.ticked)
+    if (list.forAgent) refusedAlways.add(id)
+    // "Forbidden" also stands for a browser that isn't paired: with a password it is about the password.
+    const secret = list.password === undefined ? null : settingProblem(caught, '')
     put(store, id, {
       state: 'failed',
       reason:
-        pairingProblem(caught) ??
+        (secret?.password && secret.text) ||
+        pairingProblem(caught) ||
         (caught instanceof ApiError ? caught.message : 'Couldn’t send your answer. Try again.'),
     })
     return null

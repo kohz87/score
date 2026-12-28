@@ -134,7 +134,7 @@ test('a linked worktree has the local settings of the main copy, and no folder h
   put('.git', `gitdir: ${folder}/.git/worktrees/tree\n`, tree)
   put('.claude/settings.local.json', settings(`${NODE} ${folder}/tools/guard.mjs`))
   put('tools/guard.mjs', GOOD)
-  expect(rules.read(tree).before).toEqual(['tools/guard.mjs'])
+  expect(rules.read(tree).before).toEqual([join(folder, 'tools/guard.mjs')])
   expect((await rules.try(tree)).state).toBe('passed')
 })
 

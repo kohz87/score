@@ -739,9 +739,10 @@ never pushed. A goal that gets nowhere pauses and asks you. You are told on your
 **Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
 **Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. The card says that it isn't ready yet
 while long work wasn't checked with your version of Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
-never run; when a check changes, long work pauses until they pass again. **Commands without asking** is a list of exact commands, each in one folder:
+never run. Score asks them again before every long turn. When a check changes, answers otherwise or is gone, long work pauses and says so.
+**Commands without asking** is a list of exact commands, each in one folder and in Score's own copies of it. It says so when Score doesn't know a program:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
-In the same window, **For goals** lists what Score itself may run for “Done when” of a goal, for each project; you can add one from the goal's card too, also for Codex.
+In the same window, the page **For goals** lists what Score itself may run for “Done when” of a goal, for each project; you can add one from the goal's card too, also for Codex.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
 **Tools › Own sub-agents** says whether the agent may split up its work.
 

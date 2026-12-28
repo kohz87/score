@@ -220,7 +220,9 @@ test('“always for this agent” on a card adds exactly that, with the password
   await on()
   await say('@coder [long:ask]')
   const [card] = (await untilAsked()) as [Approval]
-  expect(card.forAgent).toEqual({ command: COMMAND, folder: realpathSync(workspace) })
+  expect(card.forAgent).toEqual({
+    ...{ command: COMMAND, folder: realpathSync(workspace), known: true },
+  })
   const decide = (body: object, agent = 'test') =>
     app.inject({
       ...{ method: 'POST', url: `/api/approvals/${card.id}/decision`, payload: body },
@@ -254,11 +256,26 @@ test('when a file of the rules changes, long work waits for a new try, and the l
   expect(JSON.parse(questions()[0]!.options)).toEqual([TRY_AGAIN, ORDINARY])
   expect(questions()[1]!.question).toContain('don’t hold')
   expect(count('coding_list_allows')).toBe(0)
+  // The very files that were seen to work.
   guard(GOOD)
   await say('@coder [long:ask]')
-  await press(2, 0)
   await allEnded(2)
+  expect(questions()).toHaveLength(2)
   expect(count('coding_list_allows')).toBe(1)
+})
+
+test('checks that are gone pause long work until it is switched on again with the password', async () => {
+  guard(GOOD)
+  await ready()
+  await on()
+  writeFileSync(join(workspace, '.claude/settings.local.json'), '{"disableAllHooks":true}')
+  await request('POST', `${AT}/try-rules`, {})
+  expect(await settings()).toMatchObject({ on: true, paused: true, rules: { state: 'gone' } })
+  await request('PUT', AT, { on: false })
+  expect((await request('PUT', AT, { on: true, password: 'wrong' })).statusCode).toBe(403)
+  expect((await settings()).rules.state).toBe('gone')
+  expect((await request('PUT', AT, { on: true, password: PASSWORD })).statusCode).toBe(200)
+  expect(await settings()).toMatchObject({ on: true, paused: false, rules: { state: 'none' } })
 })
 
 test('a restart while it waits for the folder’s rules loses no message: it asks again', async () => {

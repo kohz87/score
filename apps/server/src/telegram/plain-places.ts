@@ -1,7 +1,7 @@
 import type { Simple } from '../domain/engine/command-check/split.ts'
 import type { Word } from '../domain/engine/command-check/words.ts'
 import { climbs, isHome, isStarted, unpacks } from './plain-files.ts'
-import { startsNothing } from './plain-programs.ts'
+import { startsNothing } from '../domain/engine/command-check/plain-programs.ts'
 
 // Where a command works (RT.U5-2, 5). `cd ~; tar xf a.tar` may bring a start-up file, and in `cd $X && ./run` nobody can read
 // which `run` that is.

@@ -12,6 +12,8 @@ export const LongCommandSchema = z.object({
   command: z.string().min(1).max(LONG_COMMAND_MAX),
   folder: Path,
   usedAt: z.iso.datetime().nullable(),
+  /** False: Score doesn't know what this program does. */
+  known: z.boolean(),
 })
 export type LongCommand = z.infer<typeof LongCommandSchema>
 
@@ -27,8 +29,11 @@ export const TriedCommandSchema = z.object({
 })
 export const FolderRulesSchema = z.object({
   folder: Path,
-  /** `new`: not tried. `none`: tried, and there are no checks. `changed`: another file than when it was tried. */
-  state: z.enum(['new', 'passed', 'failed', 'none', 'changed']),
+  /**
+   * `new`: not tried. `none`: tried, and there are no checks. `changed`: another file, or another answer, than when it was tried.
+   * `gone`: it had checks and has none now, or they are switched off.
+   */
+  state: z.enum(['new', 'passed', 'failed', 'none', 'changed', 'gone']),
   triedAt: z.iso.datetime().nullable(),
   /** Names only, never what is in them. */
   instructions: z.array(Text),
@@ -87,4 +92,8 @@ export const GoalCommandsSchema = z.object({
 export type GoalCommands = z.infer<typeof GoalCommandsSchema>
 
 /** On a card: allowing it for good would add exactly this to the list. */
-export const ForAgentSchema = z.object({ command: z.string().min(1), folder: Path })
+export const ForAgentSchema = z.object({
+  command: z.string().min(1),
+  folder: Path,
+  known: z.boolean(),
+})

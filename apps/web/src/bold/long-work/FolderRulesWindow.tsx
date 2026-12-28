@@ -35,6 +35,7 @@ export function FolderRulesWindow({ now, rules, acts, onClose }: LongWindowProps
             none: 'There are no checks before a command',
             failed: 'The checks don’t work',
             changed: 'Rules changed',
+            gone: 'The checks are gone',
           }[rules]
         }
       </p>
@@ -48,6 +49,12 @@ export function FolderRulesWindow({ now, rules, acts, onClose }: LongWindowProps
         <p>
           {changed.length > 0 ? `Different since they were tried: ${changed.join(', ')}. ` : ''}
           Long work pauses until they pass again.
+        </p>
+      )}
+      {rules === 'gone' && (
+        <p>
+          This folder had checks before a command. They were removed or switched off, so long work
+          pauses. Bring them back, or switch “No time limit” off and on again to go on without them.
         </p>
       )}
       {(rules === 'passed' || rules === 'failed') && main && (
@@ -71,7 +78,10 @@ export function FolderRulesWindow({ now, rules, acts, onClose }: LongWindowProps
       {rules === 'failed' && (
         <p>None of these commands ran. Long work can’t be used in this folder until they pass.</p>
       )}
-      {rules !== 'new' && rules !== 'trying' && notes.map((note) => <p key={note}>{note}</p>)}
+      {rules !== 'new' &&
+        rules !== 'trying' &&
+        rules !== 'gone' &&
+        notes.map((note) => <p key={note}>{note}</p>)}
       {acts.tryRules.isError && (
         <p role="alert">{settingProblem(acts.tryRules.error, GONE).text}</p>
       )}

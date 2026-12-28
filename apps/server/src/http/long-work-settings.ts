@@ -65,7 +65,10 @@ export function registerLongWorkSettingsRoutes(
     }
     db.tx((sqlite) => {
       // The password took a moment: a file of the rules may have changed.
-      if (body.on) settings.rulesHold(agentId)
+      if (body.on) {
+        settings.rulesHold(agentId)
+        settings.goOnWithout(sqlite, agentId)
+      }
       turnLongWork(sqlite, agentId, 'long_work', body.on)
     })
     return view(agentId)

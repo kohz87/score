@@ -1,6 +1,13 @@
 import { redact } from '../../../redact.ts'
 import { checkCommand } from '../../../domain/engine/command-check/check.ts'
 import { LONG_COMMAND_MAX } from '@score/contract'
+import {
+  BUILTINS,
+  handsOn,
+  RIGHTS,
+  STARTS_OTHERS,
+} from '../../../domain/engine/command-check/plain-programs.ts'
+import { ELSEWHERE, formOf, HARMS } from './list-forms.ts'
 
 // What may stand on the list "Commands without asking" (decision 245). A command there runs with nobody looking, so only plain
 // words are taken: what a shell would read in another way than a person does isn't, and then nothing can hide in it.
@@ -18,29 +25,33 @@ const RISKY = 'Score takes this for risky, so it asks you each time.'
 const GIT =
   'Of Git, only commands that look, add or commit can be on the list, with simple options.'
 
-/** Programs that run what they are given. */
+/** Programs that run what they are given, beside those that a plain message's button never starts. */
 const WRAPPERS = new Set(
-  `sh bash dash zsh fish ksh csh tcsh ash busybox env sudo sudoedit doas su runuser pkexec nohup time timeout nice ionice
-  chrt taskset setsid stdbuf unbuffer script expect xargs parallel exec eval command builtin source alias function coproc trap
-  find fd ssh mosh scp sftp flock watch entr strace ltrace gdb chroot unshare nsenter systemd-run at batch crontab tmux screen
-  xvfb-run dbus-run-session direnv dotenv dotenvx cd pushd awk gawk mawk nawk sed ed ex vi vim nvim emacs osascript open xdg-open
-  cmd powershell pwsh . : if while for until case select then do { }`.split(/\s+/),
+  `busybox env doas nohup time timeout nice ionice chrt taskset setsid stdbuf xargs exec command builtin alias function
+  coproc trap find fd flock watch cd pushd osascript cmd chronic i386 x86_64 less more man
+  . : if while for until case select then do { }`.split(/\s+/),
 )
-/** These also run a text they are given. */
-const INTERPRETERS =
-  /^(?:node|nodejs|deno|bun|tsx|ts-node|python[\d.]*|pypy[\d.]*|perl[\d.]*|ruby[\d.]*|php[\d.]*|lua[\d.]*|luajit|rscript|julia|npx|bunx|pnpx)$/
-const INLINE =
-  /^(?:-[a-z]*[cepr][a-z]*|-|--(?:eval|print|command|call|run|exec|execute|require)(?:=.*)?)$/
+/** Any shell, by whatever name, and the loader that starts a program for it. */
+const SHELL =
+  /^(?:(?:ba|z|k|mk|lok|da|a|fi|c|tc|rb|o|ya|nu|pw|el|xon)?sh[\d.]*|ld(?:-linux.*|-musl.*|\.so.*))$/
+/** `/dev/sda`, `--file=/proc/1/environ`, `../../dev/x`, but not `src/dev/x`. */
+const DEVICES = /(?:^|[=:,@]|\.\.|^-.*)\/(?:dev|proc|sys)(?:\/|$)/
+const ELSEWHERE_ASKS =
+  'This reaches other computers, brings in what others wrote or changes a database, so it asks you each time.'
+const DEVICE =
+  'This reaches a device or what other programs keep in memory, so it asks you each time.'
+const onlyThese = (program: string, only: string) =>
+  `Of ${program}, only this can be on the list: ${only}.`
 /** Anywhere in it, also inside a word: `npm run push-docs`. */
 const NEVER_IN =
-  /push|merge|publish|release|deploy|delet|destroy|purge|prune|rimraf|unlink|shred|wipe|clean/
+  /push|merge|publish|release|deploy|delet|destroy|purge|prune|rimraf|unlink|shred|wipe|clean|nuke/
 const NEVER_WORDS = new Set(
-  'tag tags retag version rm rmdir del erase trash upload np gh glab hub remove uninstall reset'.split(
+  'tag tags retag version rm rmdir del erase trash upload np gh glab hub remove uninstall unpub reset drop dropdb ship live'.split(
     ' ',
   ),
 )
 const SECRET_IN =
-  /secret|token|passw|credential|apikey|\.env|\.ssh|\.gnupg|\.aws|\.npmrc|\.netrc|\.pgpass|\.pem\b|\.p12\b|id_rsa|id_ed25519|printenv/
+  /secret|token|passw|credential|apikey|\.env|\.ssh|\.gnupg|\.aws|\.npmrc|\.netrc|\.pgpass|\.pem\b|\.p12\b|id_rsa|id_ed25519|printenv|auth\.json|\.envrc|git-credentials|docker\/config|dockerconfig|\.kube|kubeconfig|id_[a-z]|\.pypirc|\.pfx|\.jks|\.keystore|\.key\b|\.crt\b|\.git\/config|hosts\.yml|\.(?:hermes|codex|score|claude|config|docker)\/|\.htpasswd|shadow\b/
 const SECRET_WORDS = new Set(['key', 'keys', 'vault', 'keychain', 'keyring', 'gpg'])
 const GIT_MAY = new Set(['status', 'diff', 'log', 'show', 'add', 'commit', 'rev-parse', 'ls-files'])
 const GIT_FLAGS = new Set(
@@ -64,7 +75,7 @@ export function listRefusal(command: string): string | null {
   const small = command.toLowerCase()
   const words = small.split(' ')
   const names = words.map((word) => word.slice(word.lastIndexOf('/') + 1))
-  const program = names[0]!
+  const program = names[0]!.replace(/\.(?:exe|cmd|bat)$/, '')
   // `A=1 npm test`, `=ls` and an option in front aren't a program's name.
   if (
     words[0]!.includes('=') ||
@@ -72,7 +83,11 @@ export function listRefusal(command: string): string | null {
     words.some((word) => word.startsWith('='))
   )
     return NOT_PLAIN
-  if (WRAPPERS.has(program)) return WRAPPED
+  const form = formOf(program)
+  const others = (name: string) => WRAPPERS.has(name) || RIGHTS.has(name) || SHELL.test(name)
+  if (others(program) || BUILTINS.has(program)) return WRAPPED
+  if (!form && STARTS_OTHERS.has(program) && !ELSEWHERE.has(program) && !HARMS.has(program))
+    return WRAPPED
   const read = readable(command)
   if (NEVER_IN.test(small) || read.some((word) => NEVER_WORDS.has(word)))
     // `--version` only says it.
@@ -83,21 +98,25 @@ export function listRefusal(command: string): string | null {
     redact(command) !== command
   )
     return SECRET
-  if (
-    names
-      .slice(1)
-      .some((name) => WRAPPERS.has(name) && /^(?:[a-z]*sh|env|exec|eval|sudo|xargs)$/.test(name))
-  )
+  if (words.some((word) => DEVICES.test(word.replace(/\/(?:\.?\/)+/g, '/')))) return DEVICE
+  if (names.slice(1).some((name) => RIGHTS.has(name) || SHELL.test(name) || name === 'xargs'))
     return WRAPPED
-  if (read.some((word) => word === 'exec' || word === 'eval')) return WRAPPED
-  const inline = words.slice(1).filter((word) => INLINE.test(word))
-  if (inline.length > 0 && names.some((name) => INTERPRETERS.test(name))) return WRAPPED
+  if (read.some((word) => /^(?:exec|eval|env)$/.test(word))) return WRAPPED
+  if (ELSEWHERE.has(program)) return ELSEWHERE_ASKS
+  if (HARMS.has(program)) return RISKY
   if (names.includes('git')) {
     const [does = '', ...rest] = command.split(' ').slice(1)
     if (program !== 'git' || !GIT_MAY.has(does)) return GIT
     if (rest.some((word) => word.startsWith('-') && !GIT_FLAGS.has(word))) return GIT
-  }
+  } else if (form && !form.takes(words.slice(1))) return onlyThese(program, form.only)
+  else if (!form && handsOn(program, words.slice(1))) return WRAPPED
   return checkCommand(command).kind === 'clear' ? null : RISKY
+}
+
+/** Whether Score knows what this program does. A file of the folder it doesn't, whatever its name says. */
+export function programKnown(command: string): boolean {
+  const [first = ''] = command.split(' ')
+  return first === 'git' || /^\.\/(?:gradlew|mvnw)$/.test(first) || formOf(first) !== undefined
 }
 
 export interface ListEntry {
