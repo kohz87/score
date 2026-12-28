@@ -37,7 +37,7 @@ test('a place that became a link later: nothing behind it is removed', async () 
   fs.renameSync(moved, h.place)
   await h.copies.remove(copy.id)
   expect(await h.copies.list()).toEqual([])
-  expect((await h.copies.look(CHAT)).copyId).toBeNull()
+  expect((await h.copies.look(CHAT)).copy).toBeNull()
 })
 
 test('only a folder with a copy’s name, right below the place, can be removed', async () => {

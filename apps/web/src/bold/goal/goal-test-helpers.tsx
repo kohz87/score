@@ -118,7 +118,7 @@ export function openChat(
   /** What else the server knows, and what stands in the chat besides. */
   {
     work = workOf(),
-    place = { notes: [], leftOut: [], leftOutMore: false },
+    place = { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] },
     run = null,
     more = null,
     merge = jsonResponse({}, 500),

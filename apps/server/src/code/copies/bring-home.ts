@@ -1,12 +1,14 @@
 import type { CodeAuthor } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
-import type { GoalHome } from '../../domain/goals/work/place.ts'
+import type { GoalHome, HomeWork } from '../../domain/goals/work/place.ts'
 import { HttpError } from '../../errors.ts'
 import { folderKey } from '../../workspace/agent-workspace.ts'
 import { isClosed, type CodeFolders, type OpenFolder } from '../folders.ts'
 import type { GitFolder } from '../git/git-run.ts'
 import type { CodeRemote } from '../remote/push-pull.ts'
+import { neverOf } from './brought.ts'
 import type { CopyGit } from './copy-git.ts'
+import { broughtWords } from './copy-words.ts'
 import { branchIn, isThere } from './copy-place.ts'
 import { createCopyStore } from './copy-store.ts'
 
@@ -19,7 +21,7 @@ const GONE = 'The copy of this goal isn’t there any more, so its work can’t 
 export function createGoalHome(deps: {
   db: ScoreDb
   folders: Pick<CodeFolders, 'openFolder'>
-  git: Pick<CopyGit, 'now' | 'tip' | 'home' | 'uncommitted'>
+  git: Pick<CopyGit, 'now' | 'tip' | 'home' | 'uncommitted' | 'broughtIn' | 'has'>
   remote: Pick<CodeRemote, 'push'>
   /** Whose name stands on the person's commits; null: they didn't say. */
   author(): CodeAuthor | null
@@ -29,7 +31,7 @@ export function createGoalHome(deps: {
   const store = createCopyStore(db, deps.clock)
 
   /** The copy, its branch as it is now, and the folder it was made from. */
-  async function open(root: string, branch: string) {
+  async function open({ root, branch, base = null, brought = [] }: HomeWork) {
     const row = store.all().find((one) => one.root === root)
     if (row?.state !== 'ready' || !(await isThere(root))) throw conflict(GONE)
     const folder: OpenFolder = await openProject(row.source_ref)
@@ -38,7 +40,13 @@ export function createGoalHome(deps: {
     const copy: GitFolder = { ref: `agent:${row.agent_id}`, root, key: folderKey(root) }
     const tip = await git.tip(copy, branch)
     if (tip === null) throw conflict(`The copy has no branch ${branch} any more.`)
-    const left = (await branchIn(root)) === branch ? await git.uncommitted(copy) : 0
+    const never = neverOf(brought)
+    if (brought.length > 0) {
+      const named = base === null ? null : await git.broughtIn(copy, { base, id: tip, never })
+      if (named === null) throw conflict(GONE)
+      if (named.length > 0) throw conflict(broughtWords(named))
+    }
+    const left = (await branchIn(root)) === branch ? await git.uncommitted(copy, never.names) : 0
     if (left > 0)
       throw conflict(
         `The goal’s copy has ${left === 1 ? 'a file that isn’t' : `${left} files that aren’t`} committed, so not all of the work would come along. Nothing was done.`,
@@ -54,8 +62,9 @@ export function createGoalHome(deps: {
   }
 
   return {
-    async look({ root, branch }) {
-      const { folder, tip } = await open(root, branch)
+    async look(work) {
+      const { branch } = work
+      const { folder, tip } = await open(work)
       const { on: into, head, open: files } = await git.now(folder)
       if (into === null || head === null)
         throw conflict(
@@ -71,16 +80,22 @@ export function createGoalHome(deps: {
         )
       return { into, head, tip }
     },
-    async merge({ root, branch }, { into, head, tip }) {
-      const { copy, folder, tip: now } = await open(root, branch)
+    async merge(goal, { into, head, tip }) {
+      const { branch } = goal
+      const { copy, folder, tip: now } = await open(goal)
       if (now !== tip)
         throw conflict('The work has changed since you looked, so nothing was merged. Look again.')
       const message = `Merge ${branch}, a goal in Score`
       const work = { branch, id: tip, into, head, author: author() ?? undefined, message }
       await git.home(copy, folder, work)
     },
-    async push({ root, branch }, merged) {
-      const { copy, folder, tip } = await open(root, branch)
+    async has(work, into, commit) {
+      const { folder } = await open(work)
+      return git.has(folder, into, commit)
+    },
+    async push(work, merged) {
+      const { branch } = work
+      const { copy, folder, tip } = await open(work)
       if (merged === null)
         await git.home(copy, folder, {
           ...{ branch, id: tip, into: null, head: (await git.now(folder)).head },

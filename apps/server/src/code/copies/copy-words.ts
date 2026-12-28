@@ -57,14 +57,21 @@ export function lostWords({ files, unmerged, worktrees }: WorkLeft): string | nu
   return `This copy still has ${list}. It would be lost for good.`
 }
 
+/** An agent committed what never may be. */
+export const broughtWords = (names: readonly string[]): string =>
+  `What was only brought along for this goal is in its commits: ${names.join(', ')}. It has to leave every commit since the goal’s start before the work can be merged or pushed.`
+
 /** Why the work of a goal can't be committed as its copy is now. */
 export function troubleWords(
-  kind: 'unfinished' | 'moved' | 'inside',
+  kind: 'unfinished' | 'moved' | 'committed' | 'copied' | 'inside',
   branch: string,
   names: readonly string[],
 ): string {
   if (kind === 'unfinished') return 'A merge or rebase isn’t finished in the goal’s copy.'
   if (kind === 'moved') return `The goal’s copy isn’t on its branch ${branch} any more.`
+  if (kind === 'committed') return broughtWords(names)
+  if (kind === 'copied')
+    return `${names.join(', ') || 'A file'} ${names.length > 1 ? 'have' : 'has'} the text of a file that was only brought along for this goal, so Score doesn’t commit it.`
   const one = names.length === 1
   return `${names.join(', ') || 'A folder'} ${one || names.length === 0 ? 'is a repository of its own' : 'are repositories of their own'} inside the goal’s copy, so ${one || names.length === 0 ? 'its files' : 'their files'} can’t be committed.`
 }

@@ -257,6 +257,9 @@ export const askedInput = (question: string): string =>
     [],
     `You asked the person: “${question}” Their answer stands below. If there is none, do it without what you asked for.`,
   )
+/** For an agent whose program doesn't look for them itself. */
+export const readFirst = (files: readonly string[]): string =>
+  `The person’s instructions for this project also lie above the goal’s copy. Your program doesn’t show them to you. Read ${files.length === 1 ? 'this file' : 'these files, in this order,'} before you do anything else, and hold to ${files.length === 1 ? 'it' : 'them'}, your sub-agents too:\n${files.map((file) => `- ${file}`).join('\n')}`
 /** As its turn begins: with what the person wrote since the step was made, and the word of the round, which the agent may have lost. */
 export const withWords = (input: string, words: readonly string[], word: string): string =>
   [

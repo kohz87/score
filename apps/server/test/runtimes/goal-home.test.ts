@@ -28,6 +28,7 @@ const ask = {
 const home = {
   look: vi.fn(() => Promise.resolve(seen)),
   merge: vi.fn<GoalHome['merge']>(() => Promise.resolve()),
+  has: vi.fn<GoalHome['has']>(() => Promise.resolve(true)),
   push: vi.fn<GoalHome['push']>(() => Promise.resolve(ask as never)),
 }
 let chat: string
@@ -86,10 +87,14 @@ test('merged and pushed only when pressed, only after its end, and the goal reme
 
   const merged = await post(`/api/goals/${id}/merge`, seen)
   expect(merged.json()).toMatchObject({ work: { copy: { branch: 'goal-tidy', mergedInto: 'main' } } }) // prettier-ignore
-  expect(home.merge).toHaveBeenLastCalledWith({ root: join(dir, 'atlas'), branch: 'goal-tidy' }, seen) // prettier-ignore
+  expect(home.merge).toHaveBeenLastCalledWith({ root: join(dir, 'atlas'), branch: 'goal-tidy', base: null, brought: [] }, seen) // prettier-ignore
   // The same press again, when its answer got lost.
   expect((await post(`/api/goals/${id}/merge`, seen)).statusCode).toBe(200)
   expect(home.merge).toHaveBeenCalledTimes(2)
+  // The person undid the merge, so it is one again.
+  home.has.mockResolvedValueOnce(false)
+  expect((await post(`/api/goals/${id}/merge`, seen)).statusCode).toBe(200)
+  expect(home.merge).toHaveBeenCalledTimes(3)
   expect((await post(`/api/goals/${id}/push`)).statusCode).toBe(201)
   expect(home.push).toHaveBeenCalledWith(expect.anything(), 'main')
 })

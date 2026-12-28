@@ -3,13 +3,18 @@ import { open, unlink, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { assertAllowedSegments } from '../../workspace/policy.ts'
 import { WorkspaceAccess, type DirHandle } from '../../workspace/workspace-access.ts'
-import { hasKeys } from './keys-in.ts'
+import type { Brought } from '../../domain/goals/work/place.ts'
+import { idsOf } from './brought.ts'
+import { mayHoldKeys } from './keys-in.ts'
 import type { ProjectLook } from './work-copies.ts'
 
 // Files that Git doesn't know and that the person ticked: Score puts them into the goal's copy (decision 241). Only single files
 // that a coding program reads by itself, never one with keys, and never through a link.
 
 const MOST_BYTES = 1024 * 1024
+/** Git's own list of what it ignores in one copy. */
+const EXCLUDE = '.git/info/exclude'
+export const KEYS = 'This file may have a key in it.'
 /** Offered at most, with those from above. */
 export const BRING_MAX = 50
 
@@ -92,22 +97,56 @@ async function drop(from: WorkspaceAccess, name: string): Promise<void> {
   }
 }
 /** A name as Git's list of ignored files takes it: this one file and no other. */
-const pattern = (name: string) => `/${name.replace(/[*?[\]!# ]/g, (sign) => `\\${sign}`)}`
+const pattern = (name: string): string => `/${name.replace(/[*?[\]!# ]/g, (sign) => `\\${sign}`)}`
 
-/** Those that didn't come. Before any file is there Git is told not to commit it, so that none is ever committed. */
+/**
+ * What the goal before brought into this copy goes, with its lines in Git's list: the next branch then has such a file only when the
+ * project has it. Returns those that couldn't go.
+ */
+export async function takeAway(copy: string, names: readonly string[]): Promise<string[]> {
+  const at = new WorkspaceAccess(copy, [])
+  const stayed: string[] = []
+  for (const name of names)
+    await drop(at, name).catch(() => {
+      stayed.push(name)
+    })
+  // Byte for byte: other lines aren't Score's.
+  const text = await readFrom(at, EXCLUDE).then((found) => found.toString('latin1'), () => '') // prettier-ignore
+  const gone = new Set(names.map((name) => Buffer.from(pattern(name)).toString('latin1')))
+  const left = text.split('\n').filter((line) => !gone.has(line)).join('\n') // prettier-ignore
+  if (left === text) return stayed
+  const info = await at.strictParent(['.git', 'info'])
+  try {
+    await writeTo(info, 'exclude', Buffer.from(left, 'latin1'), C.O_TRUNC)
+  } finally {
+    await info.close()
+  }
+  return stayed
+}
+
+export interface Came {
+  brought: Brought[]
+  missed: string[]
+}
+/**
+ * Before any file is there Git is told not to commit it; a rule of the project may say otherwise, and then `brought.ts` holds.
+ * `evenKeys`: names that the person ticked although there may be a key in them.
+ */
 export async function bringAlong(
   source: string,
   copy: string,
   names: readonly string[],
-): Promise<string[]> {
+  evenKeys: ReadonlySet<string> = new Set(),
+): Promise<Came> {
   const wanted = names.filter(allowed)
   // What Score brought before stands in Git's list already.
-  const before = await readFrom(new WorkspaceAccess(copy, []), '.git/info/exclude').then(
+  const before = await readFrom(new WorkspaceAccess(copy, []), EXCLUDE).then(
     (text) => new Set(text.toString().split('\n')),
     () => new Set<string>(),
   )
   const missed = names.filter((name) => !allowed(name))
-  if (wanted.length === 0) return missed
+  const brought: Brought[] = []
+  if (wanted.length === 0) return { brought, missed }
   const [from, to] = [new WorkspaceAccess(source, []), new WorkspaceAccess(copy, [])]
   const info = await to.madeParent(['.git', 'info'], () => undefined)
   try {
@@ -119,12 +158,13 @@ export async function bringAlong(
   for (const name of wanted)
     try {
       const text = await readFrom(from, name)
-      if (hasKeys(name, text.toString())) throw new Error('This file has keys in it.')
+      if (!evenKeys.has(name) && mayHoldKeys(name, text.toString())) throw new Error(KEYS)
       // As it is in the project now. One that the branch has stays as it is there.
       if (before.has(pattern(name))) await drop(to, name)
       await writeNew(to, name, text)
+      brought.push({ name, place: name, ids: idsOf(text) })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') missed.push(name)
     }
-  return missed
+  return { brought, missed }
 }

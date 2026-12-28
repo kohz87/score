@@ -25,9 +25,45 @@ const modules = () => {
 const linksIn = (entries) =>
   entries.split('\0').flatMap((line) => (line.startsWith('160000 ') ? [line.slice(line.indexOf('\t') + 1)] : []))
 
+const folded = (name) => name.normalize('NFC').toLowerCase()
+/**
+ * What the person brought along is never committed, whatever the ignore files say: neither under its name, however that is written,
+ * nor its text under another one. What the project has itself is none of it.
+ */
+function broughtOnes(base) {
+  const names = (ask.names ?? []).map(folded)
+  const ids = new Set(ask.ids ?? [])
+  if (names.length + ids.size === 0) return null
+  const had = { names: new Set(), ids: new Set() }
+  for (const line of base === null ? [] : must('files', { fill: { '{id}': base } }).out.split('\0').filter(Boolean)) {
+    had.names.add(line.slice(line.indexOf('\t') + 1))
+    had.ids.add(line.split(/[ \t]/)[2])
+  }
+  return (path, id) => {
+    const name = folded(bytes(path).toString('utf8'))
+    if (!had.names.has(path) && names.some((one) => name === one || name.startsWith(one + '/'))) return 'name'
+    return ids.has(id) && !had.ids.has(id) ? 'text' : null
+  }
+}
+/** Where it is in a commit since the start all the same: agents can commit by themselves. */
+function inCommits(base, id) {
+  const isOne = broughtOnes(base)
+  if (isOne === null) return []
+  const found = new Set()
+  const parts = must('since', { fill: { '{range}': base + '..' + id } }).out.split('\0')
+  for (let n = 0; n < parts.length; n += 1) {
+    const [, made] = /^\n*:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*$/.exec(parts[n]) ?? []
+    if (made === undefined) continue
+    n += 1
+    if (!/^0+$/.test(made) && isOne(parts[n], made)) found.add(parts[n])
+  }
+  return [...found]
+}
+const inBranch = () => ({ names: inCommits(ask.base, ask.id).slice(0, 5) })
+
 /**
  * Every change into this index. A repository inside the copy would be a link that leads nowhere, so it is left out: those that
- * aren't of a sub-agent come back by name.
+ * aren't of a sub-agent come back by name, and so do files with the text of one that was brought along.
  */
 function takeAll(env, rows, base) {
   const inside = rows.filter((row) => row.kind === '?' && row.module).map(({ path }) => path.slice(0, -1))
@@ -43,7 +79,17 @@ function takeAll(env, rows, base) {
   const known = new Set([...(base === null ? [] : linksIn(must('files', { fill: { '{id}': base } }).out)), ...modules()])
   const links = linksIn(must('entries', { env }).out).filter((name) => name.startsWith(SUBS) || !known.has(name))
   if (links.length > 0) must('index', { env, input: list(links.map((name) => place(name, null))) })
-  return [...new Set([...inside, ...links])].filter((name) => !name.startsWith(SUBS))
+  const isOne = broughtOnes(base)
+  const brought = (isOne === null ? [] : must('entries', { env }).out.split('\0').filter(Boolean)).flatMap((line) => {
+    const path = line.slice(line.indexOf('\t') + 1)
+    const by = isOne(path, line.split(' ')[1])
+    return by ? [{ path, by }] : []
+  })
+  if (brought.length > 0) must('index', { env, input: list(brought.map(({ path }) => place(path, null))) })
+  return {
+    inside: [...new Set([...inside, ...links])].filter((name) => !name.startsWith(SUBS)),
+    copied: brought.filter(({ by }) => by === 'text').map(({ path }) => path),
+  }
 }
 
 const allWorktrees = () => (worktrees() === 0 ? [] : fs.readdirSync('.git/worktrees'))
@@ -74,19 +120,18 @@ function save() {
   const seen = look()
   const own = ownIndex()
   try {
-    const inside = takeAll(own.env, seen.rows, ask.base)
+    const { inside, copied } = takeAll(own.env, seen.rows, ask.base)
     const tree = must('tree', { env: own.env }).out.trim()
     const ref = nameOf(HEADS + ask.branch)
-    const trouble = isUnfinished()
-      ? { kind: 'unfinished', names: [] }
-      : seen.ref !== ref || seen.head === null
-        ? { kind: 'moved', names: [] }
-        : inside.length > 0
-          ? { kind: 'inside', names: inside.slice(0, 5) }
-          : undefined
+    const canCommit = !isUnfinished() && seen.ref === ref && seen.head !== null
+    const troubles = canCommit
+      ? [['committed', inCommits(ask.base, seen.head)], ['copied', copied], ['inside', inside]]
+      : [[isUnfinished() ? 'unfinished' : 'moved', ['']]]
+    const [kind, names] = troubles.find(([, some]) => some.length > 0) ?? []
+    const trouble = kind && { kind, names: names.filter(Boolean).slice(0, 5) }
     let id = seen.head
-    const canCommit = trouble === undefined || trouble.kind === 'inside'
-    if (body.length > 0 && canCommit && must('headTree').out.trim() !== tree) {
+    // One more on top of a commit that has to go would only be in the way.
+    if (body.length > 0 && canCommit && kind !== 'committed' && must('headTree').out.trim() !== tree) {
       const made = must('commit', { fill: { '{tree}': tree, '{head}': id }, input: body }).out.trim()
       must('move', { fill: { '{ref}': ref, '{id}': made, '{old}': id } })
       id = made
@@ -113,7 +158,7 @@ function setAside(name) {
   const ids = [seen.head].filter(Boolean)
   if (fs.existsSync('.git/MERGE_HEAD')) ids.push(...fs.readFileSync('.git/MERGE_HEAD', 'latin1').split('\n').filter(Boolean))
   if (!isUnfinished() && seen.rows.length === 0) return { ...seen, kept: [] }
-  const inside = takeAll({}, seen.rows, seen.head)
+  const { inside } = takeAll({}, seen.rows, seen.head)
   const tree = must('tree').out.trim()
   const [first, ...others] = ids
   const text = { input: 'What was open before the next goal in Score\n' }
@@ -130,5 +175,5 @@ function setAside(name) {
   })
   return { ...look(), kept: [name] }
 }
-const GOALS = { save }
+const GOALS = { save, inBranch }
 `

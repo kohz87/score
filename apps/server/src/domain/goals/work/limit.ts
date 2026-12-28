@@ -6,9 +6,13 @@ import { getCodingQuota } from '../../../runtimes/coding/store.ts'
 
 /** After the moment it names, for the clocks of two computers differ. */
 const LATER_MS = 60_000
-/** As Claude Code and Codex say it. "Rate limit" isn't among them: that one is over in a moment. */
+/** As Claude Code and Codex say it. "Rate limit" isn't among them: that one is over in a moment. Nor is one of turns or words. */
 const SAYS =
-  /\b(?:usage|session|weekly|plan) limit\b|\bhit your (?:[\w-]+ )?limit\b|\blimit reached\b/i
+  /\b(?:usage|session|weekly|daily|monthly|plan|opus|sonnet|haiku|fable|\d+[- ]?h(?:ours?)?) limit\b|\bhit your (?!rate )(?:[\w-]+ )?limit\b/i
+/** No plan has a longer window than a week. What resets later isn't waited for: the person is asked. */
+const FAR_MS = 8 * 24 * 3_600_000
+export const isFar = (until: string, now: string): boolean =>
+  Date.parse(until) - Date.parse(now) > FAR_MS
 
 /** Percent; programs round. */
 const FULL = 99

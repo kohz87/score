@@ -69,6 +69,8 @@ export const GoalOrdersSchema = z.strictObject({
   askFirst: z.strictObject({ look: z.boolean(), packages: z.boolean() }),
   /** Files that go along: names of those in the project that Git doesn't know, into the copy; whole paths above it, beside it. */
   bring: z.array(z.string().min(1).max(1024)).max(50).optional(),
+  /** Those ticked although there may be a key in them. */
+  bringWithKeys: z.array(z.string().min(1).max(1024)).max(50).optional(),
 })
 export type GoalOrders = z.infer<typeof GoalOrdersSchema>
 

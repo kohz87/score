@@ -7,7 +7,7 @@ import { endPart, givePart, pauseGoal, pauseInCircle, setPart, tickLine } from '
 import { lineViews } from '../lines.ts'
 import { goalAgents, type KnownAgents } from '../orders.ts'
 import { goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, type GoalRow, type PartRow } from '../store.ts' // prettier-ignore
-import { usedUp } from './limit.ts'
+import { isFar, usedUp } from './limit.ts'
 import { addStep, lastStepOf, noteChange, noteLimit, noteTrouble, stepRead, stepsOfRound, takeWords, wordsLeft, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
 import { askedInput, backInput, goOnInput, partInput, readSaid, REFUSED, refusedInput, resultOf, short, toldInput, troubleInput, type Said } from './words.ts' // prettier-ignore
 
@@ -35,6 +35,8 @@ export interface Ended {
   tree: string
   /** Why nothing can be committed as its copy is now. */
   trouble: string | null
+  /** The person hears of it at once. */
+  isGrave: boolean
   /** Why it didn't complete, in the program's or Score's words. */
   why: string | null
 }
@@ -42,7 +44,7 @@ export interface Ended {
 export function readStep(
   sqlite: DatabaseSync,
   goalId: string,
-  { step, tree, trouble, why }: Ended,
+  { step, tree, trouble, isGrave, why }: Ended,
   now: string,
 ): DomainEventDraft[] {
   const known = goalAgents(sqlite)
@@ -78,16 +80,19 @@ export function readStep(
     if (step.status === 'interrupted') pause('restart', null)
     else if (step.status === 'cancelled') pause('asks', `You stopped ${name}.`)
     else if (used) {
-      noteLimit(sqlite, goalId, used.until)
+      const far = used.until !== null && isFar(used.until, now)
+      noteLimit(sqlite, goalId, far ? null : used.until)
       const wants = newestOrders(sqlite, goalId).orders.goOnAfterReset
       // Told as a change, for the strip says how long.
-      if (wants && used.until !== null) events.push(goalEvent(goal))
+      if (wants && used.until !== null && !far) events.push(goalEvent(goal))
       else
         pause(
           'limit',
-          wants
-            ? `${name}’s program didn’t say when it resets, so Score can’t tell when to go on.`
-            : null,
+          far
+            ? `${name}’s program says that it resets only on ${used.until!.slice(0, 10)}. Score doesn’t wait that long. Go on when you want to try again.`
+            : wants
+              ? `${name}’s program didn’t say when it resets, so Score can’t tell when to go on.`
+              : null,
         )
     } else pause('asks', `${name} didn’t finish${why ? `: ${short(why)}` : '.'}`)
   } else if (trouble !== null) {
@@ -96,7 +101,8 @@ export function readStep(
     const told = workOfGoal(sqlite, goalId)?.trouble_told === 1
     noteTrouble(sqlite, goalId, true)
     again(troubleInput(takeWords(sqlite, goalId, now), trouble))
-    if (told)
+    if (isGrave) pause('asks', `${trouble} When you go on, ${name} is told to put that right. You can also end the goal.`) // prettier-ignore
+    else if (told)
       pause('asks', `${trouble} ${name} didn’t put it right. Put it right yourself or write below what to do, then go on. You can also end the goal: a new one begins in a clean copy, and what is here stays on a branch of its own.`) // prettier-ignore
   } else {
     const reply = step.reply ?? ''

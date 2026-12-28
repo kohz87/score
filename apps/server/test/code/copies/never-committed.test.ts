@@ -1,0 +1,154 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import fc from 'fast-check'
+import { expect, test, vi } from 'vitest'
+import { createGoalHome } from '../../../src/code/copies/bring-home.ts'
+import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
+import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
+import type { MadePlace } from '../../../src/domain/goals/work/place.ts'
+import { makeCheckSpawner } from '../../../src/runtimes/check/spawn-check.ts'
+import { NO_ROWS, refusal } from '../git/helpers.ts'
+import { serve } from '../remote/helpers.ts'
+import { CHAT, copies, inCopy } from './helpers.ts'
+
+// Decision 241, with real Git: what was only brought along for a goal is never committed by Score, and what an agent commits itself
+// goes nowhere. Ignore files don't matter for that.
+
+vi.setConfig({ testTimeout: 240_000 })
+
+const NAME = '.claude/settings.json'
+const TEXT = '{"env":{"DATABASE_URL":"postgres://atlas:PEAR@db/a"}}\n'
+function placed() {
+  const all = copies()
+  const { at, policy } = all
+  at.run('add', '-A')
+  const git = createCopyGit({ sandbox: at.box, rows: NO_ROWS, sleep: async () => {}, home: at.home }) // prettier-ignore
+  const home = createGoalHome({
+    ...{ db: at.at.db, folders: at.at.folders, git, remote: serve(at).remote },
+    ...{ author: () => null, clock: () => at.clock.now() },
+  })
+  const place = createGoalPlace({ copies: all.copies, git, spawn: makeCheckSpawner(policy), home })
+  const begin = async (ignore: string): Promise<MadePlace & { root: string; branch: string }> => {
+    // What the project of these tests ignores anyway, then the odd ones.
+    at.commit('.gitignore', `*.env\nuploads/\n*.sqlite\n${ignore}`)
+    at.put(NAME, TEXT)
+    const made = await place.make(CHAT, [], { withKeys: [NAME] })
+    expect(made.brought!.map(({ name }) => name)).toEqual([NAME])
+    return { ...made, root: made.root!, branch: made.branch! }
+  }
+  return { ...all, place, home, begin }
+}
+const inCommits = (root: string) =>
+  inCopy(root, 'log', '-p', '-m', '--text', '--all').includes('PEAR')
+const commit = (root: string) => {
+  inCopy(root, 'add', '-A', '-f')
+  inCopy(root, 'commit', '-qm', 'By the agent', '--allow-empty')
+}
+
+test('a rule of the project that takes the file back in commits nothing, and the work still goes home', async () => {
+  const { place, home, begin, at } = placed()
+  const made = await begin('.claude/*\n!.claude/settings.json\n')
+  fs.writeFileSync(path.join(made.root, 'work.txt'), 'x\n')
+  const saved = await place.save(CHAT, made, 'Round 1')
+  expect(saved).toMatchObject({ files: [{ path: 'work.txt' }], trouble: null, isGrave: false })
+  expect(inCommits(made.root)).toBe(false)
+  fs.rmSync(path.join(at.at.own, '.claude'), { recursive: true })
+  await home.merge(made, await home.look(made))
+  expect(fs.existsSync(path.join(at.at.own, 'work.txt'))).toBe(true)
+  expect(at.run('ls-files', '.claude')).toBe('')
+})
+
+test('whatever the ignore files say and the agent does: no commit of Score has it, and one of the agent stops the way home', async () => {
+  const { place, home, begin } = placed()
+  const line = fc.constantFrom('!.claude/settings.json', '!*', '*', '!.claude/', '!/.claude/**', '.claude/*', '!*.json', '# x', '\\!x', '!.CLAUDE/', '/work.txt') // prettier-ignore
+  const nested = fc.option(fc.constantFrom('!settings.json\n', '!*\n'), { nil: null })
+  const does = fc.constantFrom<{ name: string; act: (root: string) => void; grave?: boolean }>(
+    { name: 'nothing', act: () => undefined },
+    { name: 'stages it', act: (root) => void inCopy(root, 'add', '-f', NAME) },
+    {
+      name: 'changes it in a folder with capitals',
+      act: (root) => {
+        fs.renameSync(path.join(root, '.claude'), path.join(root, '.Claude'))
+        fs.appendFileSync(path.join(root, '.Claude/settings.json'), '\n')
+      },
+    },
+    {
+      name: 'moves the folder',
+      act: (root) => fs.renameSync(path.join(root, '.claude'), path.join(root, 'moved')),
+    },
+    {
+      name: 'copies it with other line ends',
+      act: (root) => fs.copyFileSync(path.join(root, NAME), path.join(root, 'copy.txt')),
+    },
+    { name: 'commits it', act: commit, grave: true },
+    {
+      name: 'commits a copy of it and takes it out again',
+      act: (root) => {
+        fs.copyFileSync(path.join(root, NAME), path.join(root, 'copy.txt'))
+        inCopy(root, 'add', '-f', 'copy.txt')
+        inCopy(root, 'commit', '-qm', 'In')
+        inCopy(root, 'rm', '-q', 'copy.txt')
+        inCopy(root, 'commit', '-qm', 'Out')
+      },
+      grave: true,
+    },
+    {
+      name: 'brings it in with a merge',
+      act: (root) => {
+        const on = inCopy(root, 'branch', '--show-current').trim()
+        const side = `${on}-side`
+        inCopy(root, 'switch', '-qc', side)
+        commit(root)
+        inCopy(root, 'switch', '-q', on)
+        inCopy(root, 'merge', '-q', '--no-ff', '--no-edit', side)
+      },
+      grave: true,
+    },
+  )
+  let n = 0
+  await fc.assert(
+    fc.asyncProperty(fc.array(line, { maxLength: 5 }), nested, does, async (lines, own, agent) => {
+      const made = await begin(`${lines.join('\n')}\n# ${++n}\n`)
+      if (own !== null) fs.writeFileSync(path.join(made.root, '.claude/.gitignore'), own)
+      agent.act(made.root)
+      fs.writeFileSync(path.join(made.root, 'work.txt'), String(n))
+      const before = inCopy(made.root, 'rev-parse', 'HEAD')
+      const saved = await place.save(CHAT, made, 'Round 1')
+      const since = inCopy(made.root, 'log', '-p', '-m', '--text', `${made.base}..${made.branch}`)
+      expect(since.includes('PEAR'), agent.name).toBe(agent.grave === true)
+      expect(saved.isGrave).toBe(agent.grave === true)
+      if (!agent.grave) return
+      // Nothing on top of it, and nobody gets it.
+      expect(inCopy(made.root, 'rev-parse', 'HEAD')).toBe(before)
+      expect(saved.trouble).toMatch(/settings\.json|copy\.txt/)
+      const seen = { into: 'main', head: made.base!, tip: before.trim() }
+      for (const way of [
+        () => home.look(made),
+        () => home.merge(made, seen),
+        () => home.push(made, null),
+      ])
+        expect(await refusal(way())).toMatch(/only brought along for this goal/)
+    }),
+    { numRuns: 30 },
+  )
+})
+
+test('once it is out of every commit, all goes on', async () => {
+  const { place, home, begin } = placed()
+  const made = await begin('.claude/\n')
+  commit(made.root)
+  expect((await place.save(CHAT, made, null)).isGrave).toBe(true)
+  inCopy(made.root, 'reset', '-q', '--soft', made.base!)
+  inCopy(made.root, 'reset', '-q')
+  fs.writeFileSync(path.join(made.root, 'work.txt'), 'x')
+  expect(await place.save(CHAT, made, 'Round 1')).toMatchObject({ isGrave: false, trouble: null })
+  expect((await home.look(made)).into).toBe('main')
+})
+
+test('a text that the project has itself is no secret', async () => {
+  const { place, begin, at } = placed()
+  at.commit('shared.json', TEXT)
+  const made = await begin('')
+  fs.copyFileSync(path.join(made.root, 'shared.json'), path.join(made.root, 'more.json'))
+  expect(await place.save(CHAT, made, 'Round 1')).toMatchObject({ files: [{ path: 'more.json' }], trouble: null }) // prettier-ignore
+})

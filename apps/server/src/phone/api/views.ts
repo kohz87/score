@@ -8,6 +8,7 @@ import {
   type Room,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
+import { plainReply } from '../../domain/exchanges/plain-reply.ts'
 import { nameOf } from '../../domain/plain-names.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import type { ShownElsewhere } from './context.ts'
@@ -52,9 +53,11 @@ export function messageView(
   const parts: AppPart[] = []
   const steps = message.parts.filter(({ kind }) => kind === 'tool' || kind === 'thinking')
   const names = steps.flatMap((step) => (step.kind === 'tool' ? [step.tool] : []))
+  const plain = (text: string) =>
+    message.author.kind === 'agent' ? plainReply(text, message.streaming) : text
   for (const part of message.parts) {
     if (part.kind === 'text')
-      parts.push({ kind: 'text', text: part.text, fromOthers: part.strangers === true })
+      parts.push({ kind: 'text', text: plain(part.text), fromOthers: part.strangers === true })
     else if (part.kind === 'shared') parts.push({ kind: 'text', text: part.text, fromOthers: true })
     else if (part.kind === 'summary')
       parts.push({ kind: 'text', text: part.text, fromOthers: false }) // prettier-ignore

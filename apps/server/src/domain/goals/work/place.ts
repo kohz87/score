@@ -12,6 +12,22 @@ export interface GoalFile {
   added: number | null
   removed: number | null
 }
+/** A file that Score put there for the goal and that is never committed. */
+export interface Brought {
+  /** As the person ticked it. */
+  name: string
+  /** Where it lies: in the copy, or a whole path above it. */
+  place: string
+  /** What Git would call its text. */
+  ids: string[]
+}
+/** The work of a goal as it goes to the person. */
+export interface HomeWork {
+  root: string
+  branch: string
+  base?: string | null
+  brought?: readonly Brought[]
+}
 export interface MadePlace {
   /** Null: no copy; each agent works in its own folder. */
   root: string | null
@@ -19,6 +35,8 @@ export interface MadePlace {
   base: string | null
   /** What the person should know: what the copy doesn't have. */
   note: string | null
+  /** The person's files that went along. Those above the copy are instructions, the outermost first. */
+  brought?: readonly Brought[]
 }
 export interface SavedPlace {
   /** The same id means the same files. */
@@ -29,6 +47,8 @@ export interface SavedPlace {
   filesLeft: number
   /** Why nothing can be committed as the copy is now, in a sentence; its agent can put it right. */
   trouble?: string | null
+  /** The person hears of it at once. */
+  isGrave?: boolean
   /** Worktrees of sub-agents with work that isn't on the goal's branch. They are never committed. */
   leftBehind?: readonly string[]
 }
@@ -39,23 +59,37 @@ export interface PlaceLook {
   leftOut: string[]
   /** There may be more. */
   leftOutMore: boolean
+  /** Of the same kind, but there may be a key in them. */
+  mayHoldKeys: string[]
 }
 /** The way of the work to the person, each step only with their press (decision 243). Each refuses with a sentence for them. */
 export interface GoalHome {
   /** What a merge would go into, and what of. Refuses when it couldn't work now. */
-  look(work: { root: string; branch: string }): Promise<GoalMergeSeen>
+  look(work: HomeWork): Promise<GoalMergeSeen>
   /** Into the branch of the person's folder, as they saw both. When it doesn't fit, nothing is changed. */
-  merge(work: { root: string; branch: string }, seen: GoalMergeSeen): Promise<void>
+  merge(work: HomeWork, seen: GoalMergeSeen): Promise<void>
+  /** Whether the project's branch has this commit. */
+  has(work: HomeWork, into: string, commit: string): Promise<boolean>
   /** Only makes the question. `merged`: the branch it was merged into, which then is the one to push. */
-  push(work: { root: string; branch: string }, merged: string | null): Promise<CodeAsk>
+  push(work: HomeWork, merged: string | null): Promise<CodeAsk>
 }
 /** Each may refuse with an `HttpError` whose text a person reads. */
 export interface GoalPlace {
   /** Absent: there is no copy to take the work from. */
   home?: GoalHome
   look(chat: WorkChat): Promise<PlaceLook>
-  /** A new branch in the chat's copy. `bring`: names from `look`; what isn't on offer any more is left out and said. */
-  make(chat: WorkChat, bring: readonly string[]): Promise<MadePlace>
+  /**
+   * A new branch in the chat's copy. `bring`: names from `look`; what isn't on offer any more is left out and said. `withKeys`: those
+   * ticked although there may be a key in them. `before`: what the chat's earlier goals brought, the newest first.
+   */
+  make(
+    chat: WorkChat,
+    bring: readonly string[],
+    more?: {
+      withKeys?: readonly string[]
+      before?: readonly { root: string; brought: readonly Brought[] }[]
+    },
+  ): Promise<MadePlace>
   /** `message` null: only looked at. */
   save(chat: WorkChat, at: MadePlace, message: string | null): Promise<SavedPlace>
   /** Score itself runs a command there, to its end or until `signal` ends it. */

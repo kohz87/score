@@ -53,7 +53,9 @@ export interface World {
   /** Commands that change files. */
   writes: Set<string>
   /** What isn't as it should be in the copy; null: nothing. */
-  copy: { trouble: string | null; leftBehind: string[] }
+  copy: { trouble: string | null; isGrave: boolean; leftBehind: string[] }
+  /** For each copy made: what each of the chat's earlier goals brought. */
+  earlier: string[][][]
   now(): Turn | null
   end(end?: End): Promise<void>
   stop(): Promise<void>
@@ -80,7 +82,11 @@ export const said = (words: string, more: object = {}) =>
 export const ask = (to: string, question = 'Look at it.') =>
   `Here it is.${block('action', { action: 'ask', to, question })}`
 
-export async function world(orders: Partial<GoalOrders> = {}, start = true): Promise<World> {
+export async function world(
+  orders: Partial<GoalOrders> = {},
+  start = true,
+  above: string[] = [],
+): Promise<World> {
   const sqlite = team()
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
   sqlite.exec('DELETE FROM goal_rooms')
@@ -94,12 +100,17 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
   const commits: string[] = []
   const fails = new Set<string>()
   const writes = new Set<string>()
-  const copy: World['copy'] = { trouble: null, leftBehind: [] }
+  const earlier: string[][][] = []
+  const copy: World['copy'] = { trouble: null, isGrave: false, leftBehind: [] }
   let files = 0
   let dead = false
   const place: GoalPlace = {
-    look: () => Promise.resolve({ notes: [], leftOut: [], leftOutMore: false }),
-    make: () => Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null }),
+    look: () => Promise.resolve({ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }),
+    make: (_chat, bring, { before = [] } = {}) => {
+      earlier.push(before.map((one) => one.brought.map(({ name }) => name)))
+      const brought = [...above, ...bring].map((name) => ({ name, place: name, ids: [] }))
+      return Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null, brought })
+    },
     save(_chat, _at, message) {
       if (message && copy.trouble === null) commits.push(message)
       const commit = copy.trouble === null ? 'c' : null
@@ -180,7 +191,20 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
   await settle()
   if (start) await act(() => startGoal(sqlite, id, goalRow(sqlite, id).version, { services, now: now() }), 'wake') // prettier-ignore
   return {
-    ...{ sqlite, id, begun, commands, commits, errors, clock, fails, writes, copy, settle },
+    ...{
+      sqlite,
+      id,
+      begun,
+      commands,
+      commits,
+      errors,
+      clock,
+      fails,
+      writes,
+      copy,
+      earlier,
+      settle,
+    },
     now() {
       const row = active()[0]
       return row === undefined

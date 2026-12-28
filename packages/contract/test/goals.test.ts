@@ -59,6 +59,7 @@ test('a draft changes only what nobody wrote on since it was asked for', () => {
       added: fc.constantFrom<string[]>([], ['cedar']),
       screens: fc.constant({}),
       bring: fc.constantFrom<string[]>([], ['data.csv']),
+      bringWithKeys: fc.constantFrom<string[]>([], ['.mcp.json']),
       stopEarly: fc.boolean(),
     },
     end: fc.constantFrom<GoalOrders['end']>({ kind: 'me' }, { kind: 'rounds', rounds: 3 }),

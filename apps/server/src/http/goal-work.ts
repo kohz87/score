@@ -43,7 +43,7 @@ export function registerGoalWorkRoutes(
       const goal = goalRow(sqlite, id)
       return { jobId: goal.job_id, agentId: newestOrders(sqlite, id).orders.starts }
     })
-    const nothing = { notes: [], leftOut: [], leftOutMore: false }
+    const nothing = { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }
     if (!place) return GoalPlaceResponseSchema.parse(nothing)
     const look = await place.look(chat).catch((error: unknown) => {
       if (error instanceof HttpError) return { ...nothing, notes: [error.message] }
@@ -63,7 +63,11 @@ export function registerGoalWorkRoutes(
       throw new HttpError(409, 'conflict', 'This goal is still at work. Wait for its end first.')
     if (!place?.home || root === null || branch === null)
       throw new HttpError(409, 'conflict', 'This goal had no copy, so there is nothing to merge.')
-    return { home: place.home, at: { root, branch }, merged: work.merged_into }
+    return {
+      home: place.home,
+      at: { root, branch, base: work.base, brought: work.brought },
+      merged: work.merged_into,
+    }
   }
   const answer = (id: string) => {
     const { asOfSeq, data } = snapshot(db, (sqlite) => goalWork(sqlite, id, createApiPriceOf(db)))
@@ -79,8 +83,8 @@ export function registerGoalWorkRoutes(
     const seen = GoalMergeSeenSchema.parse(request.body)
     return withKeyedLock(`goal-home:${id}`, async () => {
       const { home, at, merged } = workOver(id)
-      // The same press again, when its answer got lost.
-      if (merged === seen.into) return answer(id)
+      // The same press again, when its answer got lost. The person may have undone the merge since.
+      if (merged === seen.into && (await home.has(at, seen.into, seen.tip))) return answer(id)
       await home.merge(at, seen)
       await ingest.submit({
         ...{ source: 'goals', identity: randomUUID() },

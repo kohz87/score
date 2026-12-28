@@ -1,9 +1,11 @@
 import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
-import { allowed, readFrom, writeNew } from './bring-along.ts'
+import type { Brought } from '../../domain/goals/work/place.ts'
+import { allowed, KEYS, readFrom, writeNew, type Came } from './bring-along.ts'
+import { idsOf } from './brought.ts'
 import { emptyAbove, levelsAbove } from './copy-place.ts'
-import { hasKeys } from './keys-in.ts'
+import { mayHoldKeys } from './keys-in.ts'
 import type { LeftOut } from './left-out.ts'
 
 // Instructions in the folders above a project, which a coding program reads there and not in a copy that lies elsewhere (decision
@@ -79,13 +81,15 @@ export async function above(source: string, leftOut: readonly LeftOut[]): Promis
   return { files, more, levels, note }
 }
 
-/** Puts exactly these above the copy; what an earlier goal brought goes. Returns those that couldn't come. */
+/** Puts exactly these above the copy, the outermost first; what an earlier goal brought goes. */
 export async function bringAbove(
   source: string,
   copy: string,
   files: readonly string[],
-): Promise<string[]> {
+  evenKeys: ReadonlySet<string> = new Set(),
+): Promise<Came> {
   const missed: string[] = []
+  const brought: (Brought & { levels: number })[] = []
   const levels = levelsAbove(copy)
   if (levels > 0) await emptyAbove(copy)
   for (const file of files) {
@@ -97,12 +101,15 @@ export async function bringAbove(
     }
     try {
       const text = await readFrom(new WorkspaceAccess(at.folder, []), at.name)
-      if (hasKeys(at.name, text.toString())) throw new Error('This file has keys in it.')
+      if (!evenKeys.has(file) && mayHoldKeys(at.name, text.toString())) throw new Error(KEYS)
       const to = path.join(copy, path.relative(source, at.folder))
       await writeNew(new WorkspaceAccess(to, []), at.name, text)
+      const place = besideCopy(source, copy, at)
+      brought.push({ name: file, place, ids: idsOf(text), levels: levelOf(source, at) })
     } catch {
       missed.push(file)
     }
   }
-  return missed
+  brought.sort((a, b) => b.levels - a.levels)
+  return { brought: brought.map(({ name, place, ids }) => ({ name, place, ids })), missed }
 }

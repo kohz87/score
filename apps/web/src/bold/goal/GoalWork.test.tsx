@@ -141,6 +141,7 @@ test('before Start the card says what the copy won’t have; ticked files come a
       notes: [note],
       leftOut: ['/work/atlas/CLAUDE.md', 'data.csv', 'big.bin'],
       leftOutMore: false,
+      mayHoldKeys: ['.mcp.json'],
     },
     work: workOf({ long: false }),
   })
@@ -151,13 +152,17 @@ test('before Start the card says what the copy won’t have; ticked files come a
   expect(within(above).getAllByRole('checkbox')).toHaveLength(1)
   fireEvent.click(screen.getByRole('checkbox', { name: '/work/atlas/CLAUDE.md' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'data.csv' }))
+  // One with a doubt stands apart, and only its own tick takes it along.
+  const keys = within(screen.getByRole('group', { name: /may hold a key or password/ }))
+  expect(keys.getByRole('checkbox', { name: '.mcp.json', checked: false })).toBeTruthy()
   fireEvent.click(button('Start'))
   await waitFor(() => expect(sent).toHaveLength(2))
-  expect(sent[0]!.body.orders!.bring).toEqual(['/work/atlas/CLAUDE.md', 'data.csv'])
+  const { bring, bringWithKeys = [] } = sent[0]!.body.orders!
+  expect([bring, bringWithKeys]).toEqual([['/work/atlas/CLAUDE.md', 'data.csv'], []])
 })
 
 test('a goal at work can’t take more files along', async () => {
-  const place = { notes: ['Not now'], leftOut: ['data.csv'], leftOutMore: false }
+  const place = { notes: ['Not now'], leftOut: ['data.csv'], leftOutMore: false, mayHoldKeys: [] }
   openChat(atWork(), undefined, { place })
   fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
   expect(screen.getByRole('region', { name: 'Change the goal' })).toBeTruthy()

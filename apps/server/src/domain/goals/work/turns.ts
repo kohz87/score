@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto'
+import { isAbsolute } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
+import { engineOf, isCodingRuntime } from '../../../engines/engine-of.ts'
+import { driverFor } from '../../../runtimes/coding/drivers.ts'
 import { reserveMessageRun } from '../../message-runs.ts'
 import { roomMembers } from '../../exchanges/actions.ts'
 import { storeMessage } from '../../rooms.ts'
 import { setPart } from '../door.ts'
 import { chatAgent, goalRow, updateGoal, type GoalRow } from '../store.ts'
 import { openStep, runOfStep, stepAgain, stepGoes, stepHalted, stepHears, takeWords, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
-import { withWords } from './words.ts'
+import { readFirst, withWords } from './words.ts'
 
 // A step as a turn in the goal's room, its end by Score, and the lines in the chat (decision 241).
 
@@ -44,7 +47,12 @@ export function giveTurn(
     return []
   // Such as the answer to its question, written while the goal was paused.
   const words = takeWords(sqlite, goalId, now)
-  const said = withWords(step.input, words, work.word)
+  const heard = withWords(step.input, words, work.word)
+  const engine = engineOf(sqlite, step.agent_id)
+  const above = work.brought.map(({ place }) => place).filter(isAbsolute)
+  const first = readFirst(above)
+  const isBlind = above.length > 0 && isCodingRuntime(engine) && driverFor(engine).missesAbove
+  const said = isBlind && !heard.includes(first) ? `${first}\n\n${heard}` : heard
   if (said !== step.input) step = stepHears(sqlite, step, said)
   // Somebody else changed files in between: what was ticked doesn't hold any more.
   if (goal.commit_id !== tree) updateGoal(sqlite, goalId, { commit_id: tree }, now)

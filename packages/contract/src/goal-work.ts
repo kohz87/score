@@ -92,6 +92,8 @@ export const GoalPlaceResponseSchema = z.object({
   /** Files that the copy won't have and that can be brought along: names in the project, and whole paths of those above it. */
   leftOut: z.array(z.string()),
   leftOutMore: z.boolean(),
+  /** Such files too, but Score can't rule out that a key is in them: each needs a tick of its own (`bringWithKeys`). */
+  mayHoldKeys: z.array(z.string()).default([]),
 })
 export type GoalPlaceResponse = z.infer<typeof GoalPlaceResponseSchema>
 

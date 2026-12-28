@@ -24,6 +24,9 @@ const WorkSchema = z.object({
   ...{ merged_into: z.string().nullable(), wait_until: z.string().nullable() },
   files: json(z.array(FileSchema)),
   ...{ word: z.string(), trouble_told: z.int(), left_behind: json(z.array(z.string())) },
+  brought: json(
+    z.array(z.object({ name: z.string(), place: z.string(), ids: z.array(z.string()) })),
+  ),
 })
 export type WorkRow = z.infer<typeof WorkSchema>
 
@@ -89,14 +92,26 @@ export function goalChatOf(
     .get(roomId)
   return row === undefined ? null : { roomId: String(row['room_id']), jobId: String(row['id']) }
 }
-export const placeOfWork = ({ root, branch, base, note }: WorkRow): MadePlace => ({
-  ...{ root, branch, base, note },
+export const placeOfWork = ({ root, branch, base, note, brought }: WorkRow): MadePlace => ({
+  ...{ root, branch, base, note, brought },
 })
+/** What the other goals of its chat brought, the newest first. */
+export const broughtBefore = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'job_id'>) =>
+  sqlite
+    .prepare(
+      `SELECT g.id FROM goal_work w JOIN goals g ON g.id = w.goal_id
+       WHERE g.job_id = ? AND g.id != ? AND w.made = 1 ORDER BY w.rowid DESC LIMIT 50`,
+    )
+    .all(goal.job_id, goal.id)
+    .flatMap(({ id }) => {
+      const work = workOfGoal(sqlite, String(id))
+      return work?.root ? [{ root: work.root, brought: work.brought }] : []
+    })
 /** Its copy and branch are the goal's own (`setGoalCopy`). */
 export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace): void {
   sqlite
-    .prepare('UPDATE goal_work SET made = 1, base = ?, note = ? WHERE goal_id = ?')
-    .run(made.base, made.note, goalId)
+    .prepare('UPDATE goal_work SET made = 1, base = ?, note = ?, brought = ? WHERE goal_id = ?')
+    .run(made.base, made.note, JSON.stringify(made.brought ?? []), goalId)
 }
 /** The person merged it into this branch of their folder. */
 export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string): void {

@@ -78,6 +78,45 @@ test('the wish taken back while it waits pauses it', async () => {
   expect(seen(w).view.paused?.reason).toBe('limit')
 })
 
+test('a reset further away than any plan’s window isn’t waited for: the person is asked, and “Go on” tries at once', async () => {
+  w = await world(goes)
+  told(100, isoIn(9 * 24 * HOUR))
+  await w.end(LIMIT)
+  const day = isoIn(9 * 24 * HOUR).slice(0, 10)
+  expect(seen(w).view.paused).toMatchObject({ reason: 'limit', note: expect.stringContaining(day) })
+  await w.goOn()
+  expect(w.now()?.agent).toBe('atlas')
+})
+
+test('a limit of requests, turns or words isn’t the plan’s, also when its window is full', async () => {
+  for (const error of [
+    'Rate limit reached. Try again in 2 seconds.',
+    'You have hit your rate limit.',
+    'Max turns limit reached',
+    'Output token limit reached',
+  ]) {
+    w = await world(goes)
+    told(100, isoIn(6 * HOUR))
+    await w.end({ status: 'failed', reply: '', error })
+    expect(seen(w).view.paused?.reason, error).toBe('asks')
+    await w.close()
+  }
+  for (const error of [
+    'You’ve hit your usage limit.',
+    'Claude usage limit reached',
+    '5-hour limit reached ∙ resets 3pm',
+    'You’ve hit your weekly limit',
+    'Opus limit reached',
+  ]) {
+    w = await world(goes)
+    told(100, isoIn(6 * HOUR))
+    await w.end({ status: 'failed', reply: '', error })
+    expect(seen(w).work.waitsUntil, error).toBe(isoIn(6 * HOUR))
+    await w.close()
+  }
+  w = await world(goes)
+})
+
 test('another failure is no limit, also when the plan is used up', async () => {
   w = await world(goes)
   told(100, isoIn(HOUR))

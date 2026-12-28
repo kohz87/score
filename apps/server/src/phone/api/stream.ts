@@ -8,6 +8,8 @@ import {
 import type { FastifyInstance } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import type { z } from 'zod'
+import { plainPiece } from '../../domain/exchanges/plain-reply.ts'
+import { messageFromRow } from '../../domain/rooms.ts'
 import { createFanout } from '../../hub/fanout.ts'
 import type { DeepReadonly } from '../../hub/ingest.ts'
 import { serveStream, type StreamWords } from '../../hub/sse.ts'
@@ -62,6 +64,15 @@ export function changedBy(event: DeepReadonly<StreamEvent>): Changed | null {
   }
 }
 
+/** The words of an event that the phone adds to what it has, without what is only for Score; null: it reads the chat again. */
+function pieceOf(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): string | null {
+  if (event.type !== 'message.delta') return ''
+  const { messageId, append } = event.data
+  const row = sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(messageId)
+  const last = row && messageFromRow(row).parts.findLast((part) => part.kind === 'text')
+  return last?.kind === 'text' ? plainPiece(last.text, append) : append
+}
+
 /**
  * All of one event in one piece. Only its last frame carries the number: a phone that got half of it before its connection broke
  * asks for that event again. Null: nothing for this phone.
@@ -73,12 +84,15 @@ export function framesOf(
   standing: AppStanding | null,
   /** The agent that began to work on its screen, or isn't any more. */
   screenOf: string | null = null,
+  /** Of a piece of a text: see `pieceOf`. */
+  piece: string | null = event.type === 'message.delta' ? event.data.append : '',
 ): string | null {
   const frames: [string, unknown][] = []
   if (!noticesOnly) {
     if (event.type === 'message.delta') {
-      const { roomId, messageId, append } = event.data
-      frames.push(['text', { chatId: roomId, messageId, append }])
+      const { roomId, messageId } = event.data
+      if (piece === null) frames.push(['changed', { what: 'chat', id: roomId }])
+      else if (piece !== '') frames.push(['text', { chatId: roomId, messageId, append: piece }])
     }
     const changed = changedBy(event)
     if (changed) frames.push(['changed', changed])
@@ -163,7 +177,9 @@ export function streamRoute(app: FastifyInstance, deps: AppApiDeps): void {
           const what = told === null ? undefined : changedBy(event)?.what
           const mayDiffer = what === 'waiting' || what === 'task' || (told !== null && mayWaitElsewhere(event)) // prettier-ignore
           const standing = mayDiffer ? standingNow(sqlite) : null
-          return framesOf(event, all, notices !== undefined, standing, screenNow(sqlite, event))
+          const isShown = notices === undefined
+          const piece = isShown ? pieceOf(sqlite, event) : ''
+          return framesOf(event, all, !isShown, standing, screenNow(sqlite, event), piece)
         }),
       reset: (_reason, seq) => `id: ${seq}\nevent: reset\ndata: ${JSON.stringify({ seq })}\n\n`,
       // Without `data` it is no event, only the number: what this phone never hears of isn't gone through again.

@@ -108,7 +108,9 @@ function work() {
   const ids = new Set(must('named').out.split('\n').filter(Boolean))
   if (head !== null) ids.add(head)
   const tips = present([...ids])
-  return { files: rows.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() }
+  const isOne = broughtOnes(null)
+  const open = rows.filter((row) => row.kind !== '?' || isOne === null || !isOne(row.path, ''))
+  return { files: open.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() }
 }
 /** Those of these commits that the main branch of the project doesn't have. */
 function unmerged() {

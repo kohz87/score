@@ -2,6 +2,7 @@ import { AppChatsSchema, FIRST_PHONE_SETTINGS } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
+import { storeMessage, updateMessage } from '../../src/domain/rooms.ts'
 import { isQuiet } from '../../src/phone/api/quiet.ts'
 import { addAgent, rowsOf, say, stop, start, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
@@ -34,6 +35,38 @@ test('the text of a reply comes as it is written, and what changed is named', as
   expect(frames).toContainEqual(expect.objectContaining({ event: 'changed', data: { what: 'chat', id: chat.id } })) // prettier-ignore
   // Nothing of Score's own stream: its events have other names.
   expect(new Set(frames.map(({ event }) => event))).toEqual(new Set(['hello', 'changed', 'text']))
+})
+
+test('the block by which an agent hands work on never reaches the phone: not in pieces, the chat, its row or a notice', async () => {
+  const { score, phone } = await linked()
+  await addAgent(score)
+  await phone.good('PUT', '/device/settings', { ...NO_TASKS, messages: true, hideDetails: false })
+  const chat = await chatOf(phone, 'helper')
+  const { frames } = await listen(phone)
+  const write = (append: string | null) =>
+    score.server.ingest.submit({
+      ...{ source: 'test', identity: randomUUID() },
+      apply: ({ sqlite, now }) => updateMessage(sqlite, chat.id, 'm1', append, now),
+    })
+  await score.server.ingest.submit({
+    ...{ source: 'test', identity: randomUUID() },
+    apply: ({ sqlite, now }) =>
+      storeMessage(sqlite, { id: 'm1', roomId: chat.id, author: { kind: 'agent', agentId: 'helper' }, to: [], refs: [], streaming: true, createdAt: now, parts: [] }, now), // prettier-ignore
+  })
+  const reply =
+    'All done.\n\n```score-action\n{"action":"review","to":"other","note":"Have a look."}\n```'
+  const messages = async () => JSON.stringify(await phone.good('GET', `/chats/${chat.id}/messages`))
+  for (let at = 0; at < reply.length; at += 7) {
+    await write(reply.slice(at, at + 7))
+    if (at === 28) expect(await messages()).not.toContain('score-')
+  }
+  await write(null)
+  await until(() => notices(frames).some(({ about }) => about.id === chat.id))
+  const pieces = frames.filter(({ event }) => event === 'text').map(({ data }) => data.append)
+  expect(pieces.join('').trim()).toBe('All done.')
+  expect(await messages()).toContain('All done.')
+  expect((await chatOf(phone, 'helper')).last?.text).toBe('All done.')
+  expect(JSON.stringify([frames, await messages()])).not.toMatch(/score-action|Have a look/)
 })
 
 test('cut off anywhere, the phone goes on where it was: nothing is missing, nothing comes twice', async () => {

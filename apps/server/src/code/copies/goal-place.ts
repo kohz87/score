@@ -9,9 +9,10 @@ import { folderKey } from '../../workspace/agent-workspace.ts'
 import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import type { GitFolder } from '../git/git-run.ts'
 import { above, bringAbove } from './above.ts'
-import { BRING_MAX, bringable, bringAlong, readFrom } from './bring-along.ts'
+import { BRING_MAX, bringable, bringAlong, readFrom, takeAway } from './bring-along.ts'
+import { neverOf } from './brought.ts'
 import type { CopyGit } from './copy-git.ts'
-import { hasKeys } from './keys-in.ts'
+import { mayHoldKeys } from './keys-in.ts'
 import type { ProjectLook, WorkCopies } from './work-copies.ts'
 
 // The place of a goal is the copy of its chat (decisions 239 and 241): one job of it, on a branch of its own.
@@ -50,13 +51,6 @@ async function runLine(
   return { met: false, note: last ? `${code}: ${last}` : `${code}.` }
 }
 
-const keysNote = (names: readonly string[]) =>
-  names.length === 0
-    ? []
-    : [
-        `${names.join(', ')} ${names.length === 1 ? 'seems to have a key or token in it, so it doesn’t' : 'seem to have keys or tokens in them, so they don’t'} come along.`,
-      ]
-
 /** What the person can tick: whole paths above the project, and names in it. */
 async function offerOf(look: ProjectLook) {
   const up = await above(look.source, look.leftOut)
@@ -70,7 +64,7 @@ async function offerOf(look: ProjectLook) {
       : [look.source, name]
     // One that can't be read is told of when it is wanted.
     const text = await readFrom(new WorkspaceAccess(folder, []), inIt).catch(() => null)
-    if (text !== null && hasKeys(name, text.toString())) keyed.push(name)
+    if (text !== null && mayHoldKeys(name, text.toString())) keyed.push(name)
     else names.push(name)
   }
   return { up, names, more, keyed }
@@ -92,37 +86,49 @@ export function createGoalPlace(deps: {
     async look(chat) {
       const look = await copies.look(chat)
       const { up, names, more, keyed } = await offerOf(look)
-      const notes = [...look.notes, ...(up.note === null ? [] : [up.note]), ...keysNote(keyed)]
-      return { notes, leftOut: names, leftOutMore: more }
+      const notes = [...look.notes, ...(up.note === null ? [] : [up.note])]
+      return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed }
     },
-    async make(chat, bring) {
+    async make(chat, bring, { withKeys = [], before = [] } = {}) {
       const look = await copies.look(chat)
-      const { up, names } = await offerOf(look)
+      // Before the new branch, which may have a file of the same name.
+      const old = before.find(({ root }) => root === look.copy?.root)
+      const stayed = old ? await takeAway(old.root, neverOf(old.brought).names) : []
+      const { up, names, keyed } = await offerOf(look)
       const { copy, note } = await copies.startJob(chat, {
         seen: look,
         levels: up.levels,
         aside: true,
       })
       const { root, branch, base } = copy
-      const offered = new Set(names)
-      const wanted = bring.filter((name) => offered.has(name))
+      const evenKeys = new Set(withKeys)
+      const all = [...new Set([...bring, ...withKeys])]
+      const wanted = all.filter((name) => names.includes(name) || (evenKeys.has(name) && keyed.includes(name))) // prettier-ignore
+      const isIn = (name: string) => !path.isAbsolute(name)
+      const beside = await bringAbove(look.source, root, wanted.filter(path.isAbsolute), evenKeys)
+      const inside = await bringAlong(look.source, root, wanted.filter(isIn), evenKeys)
       const missed = [
-        ...bring.filter((name) => !offered.has(name)),
-        ...(await bringAbove(look.source, root, wanted.filter(path.isAbsolute))),
-        ...(await bringAlong(
-          look.source,
-          root,
-          wanted.filter((name) => !path.isAbsolute(name)),
-        )),
+        ...all.filter((name) => !wanted.includes(name)),
+        ...beside.missed,
+        ...inside.missed,
       ]
       const said = missed.length ? `These files couldn’t come along: ${missed.join(', ')}.` : null
-      return { root, branch, base, note: [note, said].filter(Boolean).join(' ') || null }
+      const still = stayed.length ? `These files are still there from an earlier goal: ${stayed.join(', ')}.` : null // prettier-ignore
+      return {
+        ...{ root, branch, base, note: [note, said, still].filter(Boolean).join(' ') || null },
+        // One that couldn't go is still never committed.
+        brought: [
+          ...beside.brought,
+          ...inside.brought,
+          ...(old?.brought ?? []).filter(({ place }) => stayed.includes(place)),
+        ],
+      }
     },
     async save(chat, at, message) {
-      const { branch, base } = at
+      const { branch, base, brought = [] } = at
       if (branch === null || base === null)
         throw new HttpError(409, 'conflict', 'This goal’s copy has no branch.')
-      return git.save(folderOf(chat, at), { branch, base, message })
+      return git.save(folderOf(chat, at), { branch, base, message, never: neverOf(brought) })
     },
     run: (chat, at, command, signal) => runLine(spawn, folderOf(chat, at).root, command, signal),
   }

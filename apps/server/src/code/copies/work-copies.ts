@@ -46,7 +46,7 @@ export interface ProjectLook extends Pick<ProjectNow, 'main' | 'head' | 'uncommi
   /** What the person set, or null. */
   install: string | null
   /** The copy this chat has already. */
-  copyId: string | null
+  copy: Pick<WorkCopy, 'id' | 'root'> | null
   /** How many jobs its copy has had; 0 without one. */
   jobs: number
 }
@@ -361,7 +361,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         leftOutMore: missing.more,
         ...{
           install: store.installOf(folder.root),
-          copyId: made ? row.id : null,
+          copy: made ? { id: row.id, root: row.root } : null,
           jobs: row?.jobs ?? 0,
         },
       }

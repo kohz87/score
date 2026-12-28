@@ -1,10 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
 import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
-import { hasKeys } from '../../../src/code/copies/keys-in.ts'
 import { makeCheckSpawner } from '../../../src/runtimes/check/spawn-check.ts'
 import { NO_ROWS } from '../git/helpers.ts'
 import { CHAT, copies, inCopy } from './helpers.ts'
@@ -168,16 +166,20 @@ test('a sub-agent’s worktree is no change and is never committed; work left th
   expect(fs.readFileSync(path.join(own, 'more.txt'), 'utf8')).toBe('x')
 })
 
-test('a file with a key in it isn’t offered, doesn’t come along, and is named', async () => {
+test('a file that may have a key in it is named apart, and comes only with a tick of its own', async () => {
   const { place, at } = placed()
   at.put('CLAUDE.local.md', 'Mine')
   at.put('.mcp.json', '{"mcpServers":{"a":{"command":"x","env":{"TOKEN":"made-up"}}}}')
   const look = await place.look(CHAT)
   expect(look.leftOut).toEqual(['CLAUDE.local.md'])
-  expect(look.notes.join(' ')).toMatch(/\.mcp\.json seems to have a key/)
+  expect(look.mayHoldKeys).toEqual(['.mcp.json'])
   const made = await place.make(CHAT, ['CLAUDE.local.md', '.mcp.json'])
   expect(fs.existsSync(path.join(made.root!, '.mcp.json'))).toBe(false)
   expect(made.note).toContain('.mcp.json')
+  // Only with the tick that is for it.
+  const next = await place.make(CHAT, [], { withKeys: ['.mcp.json'] })
+  expect(fs.existsSync(path.join(next.root!, '.mcp.json'))).toBe(true)
+  expect(next.note).not.toContain('.mcp.json')
 })
 
 test('a file that comes along again is as it is in the project now', async () => {
@@ -190,23 +192,33 @@ test('a file that comes along again is as it is in the project now', async () =>
   expect(note).not.toContain('CLAUDE.local.md')
 })
 
-test('a value given to a server counts as a key wherever it stands; the name of a variable doesn’t', () => {
-  const value = fc.stringMatching(/^[A-Za-z0-9]{4,20}$/)
-  const at = fc.constantFrom<(one: string) => unknown>(
-    (one) => ({ env: { ANY: one } }),
-    (one) => ({ headers: { 'X-Any': one } }),
-    (one) => ({ args: ['--api-key', one] }),
-    (one) => ({ args: ['go', `--token=${one}`] }),
-    (one) => ({ url: `https://example.test/mcp?api_key=${one}` }),
-  )
-  fc.assert(
-    fc.property(value, at, (one, server) => {
-      const text = (given: string) => JSON.stringify({ mcpServers: { a: { command: 'x', ...(server(given) as object) } } }) // prettier-ignore
-      expect(hasKeys('.mcp.json', text(one))).toBe(true)
-      expect(hasKeys('.mcp.json', text(`\${${one}}`))).toBe(false)
-    }),
-  )
-  expect(hasKeys('.claude/settings.local.json', '{"env":{"NODE_ENV":"test"},"permissions":{"allow":["Bash(npm test)"]}}')).toBe(false) // prettier-ignore
-  expect(hasKeys('.claude/settings.local.json', '{"env":{"API_KEY":"made-up"}}')).toBe(true)
-  expect(hasKeys('CLAUDE.md', 'Never print a token or a key.')).toBe(false)
+test('a file that isn’t ticked any more goes from the copy, and nothing else does', async () => {
+  const { place, at } = placed()
+  at.put('CLAUDE.local.md', 'Mine')
+  at.put('.claude/settings.local.json', '{}')
+  const names = ['CLAUDE.local.md', '.claude/settings.local.json']
+  const first = await place.make(CHAT, names)
+  const root = first.root!
+  const before = [{ root, brought: first.brought! }]
+  const here = (name: string) => fs.existsSync(path.join(root, name))
+  // Ignored there too, but by the agent.
+  fs.appendFileSync(path.join(root, '.git/info/exclude'), '/notes.txt\n')
+  put(root, 'notes.txt', 'x')
+  const second = await place.make(CHAT, [names[1]!], { before })
+  expect([here(names[0]!), here(names[1]!), here('notes.txt')]).toEqual([false, true, true])
+  expect(second.note).not.toMatch(/CLAUDE|settings/)
+  const list = fs.readFileSync(path.join(root, '.git/info/exclude'), 'utf8')
+  expect(list).not.toContain('CLAUDE.local.md')
+  expect(list).toContain('/notes.txt')
+  // The project has it by now: what is committed there comes with the branch, and stays however often nobody ticks it.
+  inCopy(at.at.own, 'add', '-f', names[1]!)
+  inCopy(at.at.own, 'commit', '-qm', 'Settings')
+  for (let n = 0; n < 2; n += 1) {
+    const next = await place.make(CHAT, [], {
+      before: n === 0 ? [{ root, brought: second.brought! }] : [],
+    })
+    expect(here(names[1]!)).toBe(true)
+    expect(await place.save(CHAT, next, null)).toMatchObject({ files: [], trouble: null })
+    expect(keptIn(root)).toEqual([])
+  }
 })

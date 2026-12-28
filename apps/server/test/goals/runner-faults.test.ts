@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from 'vitest'
 import { readSaid } from '../../src/domain/goals/work/words.ts'
-import { see } from './helpers.ts'
+import { goalRow } from '../../src/domain/goals/store.ts'
+import { broughtBefore } from '../../src/domain/goals/work/store.ts'
+import { newGoal, see } from './helpers.ts'
 import { ask, block, said, seen, wordOf, world, type World } from './work-helpers.ts'
 
 // Decision 241: what an agent, its copy or the team can do wrong. A goal never hangs over it, and nothing false counts.
@@ -75,6 +77,22 @@ test('a copy that can’t be committed goes back to its agent once, then the per
   w.copy.trouble = 'It isn’t on its branch.'
   await w.end()
   expect([state(), w.now()?.agent]).toEqual(['running', 'atlas'])
+})
+
+test('a file in a commit that never may be there pauses the goal at once and names it, and the agent is told on “Go on”', async () => {
+  w = await world({ ...FIVE, stopEarly: true })
+  Object.assign(w.copy, { trouble: 'local.json is in its commits.', isGrave: true })
+  await w.end({ reply: said('Done.', { nothing_left: true }) })
+  expect(seen(w).view.paused).toMatchObject({ reason: 'asks', note: expect.stringContaining('local.json') }) // prettier-ignore
+  expect(w.now()).toBeNull()
+  await w.goOn()
+  expect(w.now()?.input).toContain('local.json is in its commits.')
+  await w.end({ reply: said('Done.', { nothing_left: true }) })
+  expect(state()).toBe('paused')
+  await w.goOn()
+  Object.assign(w.copy, { trouble: null, isGrave: false })
+  await w.end({ reply: said('Done.', { nothing_left: true }) })
+  expect(seen(w).view.ended?.outcome).toBe('met')
 })
 
 test('a goal whose copy can’t be committed is never met', async () => {
@@ -187,4 +205,32 @@ test('only the block at the very end with the word of the round counts', async (
   await w.end({ raw: true, reply: `Done.${block('goal', { nothing_left: true })}` })
   expect(state()).toBe('running')
   expect(wordOf(w.sqlite, w.id)).not.toBe(word)
+})
+
+test('Codex is told of the instruction files above the copy, in every part and by their paths; Claude Code reads them itself', async () => {
+  const files = ['/made/CLAUDE.md', '/made/up/AGENTS.md']
+  w = await world(FIVE, true, files)
+  const told = () => files.map((name) => w.now()!.input.split(name).length - 1)
+  expect([w.now()?.agent, told()]).toEqual(['atlas', [1, 1]])
+  expect(w.now()!.input.indexOf(files[0]!)).toBeLessThan(
+    w.now()!.input.indexOf('The person’s goal'),
+  )
+  await w.end({ reply: ask('birch') })
+  expect([w.now()?.agent, told()]).toEqual(['birch', [0, 0]])
+  await w.end({ reply: 'Fine.' })
+  expect([w.now()?.agent, told()]).toEqual(['atlas', [1, 1]])
+  // Given again after a Stop, the step says it once.
+  await w.stop()
+  await w.goOn()
+  expect(told()).toEqual([1, 1])
+})
+
+test('the next goal of a chat knows what the ones before it brought along', async () => {
+  w = await world({ ...FIVE, bring: ['CLAUDE.local.md', '/made/AGENTS.md'] })
+  expect(w.earlier).toEqual([[]])
+  await w.endGoal()
+  const next = newGoal(w.sqlite)
+  const [before, ...more] = broughtBefore(w.sqlite, goalRow(w.sqlite, next))
+  expect([before?.root, more]).toEqual(['/copy', []])
+  expect(before?.brought.map(({ name }) => name)).toEqual(['CLAUDE.local.md', '/made/AGENTS.md'])
 })

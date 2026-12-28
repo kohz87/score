@@ -193,6 +193,12 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
   /** The copy stands on no branch then. */
   detach: write(...signed(author), 'update-ref', '--no-deref', '-m', 'in Score', 'HEAD', '{id}'),
   headTree: read('rev-parse', '--quiet', '--verify', 'HEAD^{tree}'),
+  /** What each commit of a range put where, against each of its parents. */
+  since: read(
+    ...['log', '--format=', '--raw', '-z', '--no-abbrev', '--no-renames', '--root', '-m'],
+    ...['--no-show-signature', '--no-color', '--no-relative', '--no-ext-diff', '--no-textconv'],
+    ...['-O/dev/null', '{range}', '--'],
+  ),
   counted: read('diff-tree', '-r', '-z', '--no-renames', '--numstat', '{old}', '{id}', '--'),
   ever: read(
     ...['log', '--format=', '--name-only', '-z', '--no-renames', '--diff-filter=A'],

@@ -67,6 +67,8 @@ test('ticked instructions from above lie as far above the copy, for this copy on
     expect(upwards(root, name), name).toEqual([])
   for (const name of wanted.slice(2)) expect(made.note).toContain(name)
   expect(made.note).not.toContain('CLAUDE.md')
+  // For an agent whose program doesn't look there: the outermost first, and only what came.
+  expect(made.brought!.map(({ place }) => place)).toEqual([path.join(root, '../../CLAUDE.md'), path.join(root, '../.claude/rules/deep/one.md')]) // prettier-ignore
 
   fs.writeFileSync(path.join(root, 'work.txt'), 'x')
   inCopy(root, 'add', '-A', '-f')

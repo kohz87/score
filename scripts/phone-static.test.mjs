@@ -114,6 +114,8 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/boards/board-room-id.ts',
     // Marks what a person passed on from another app.
     'domain/connector-sign-in/strangers.ts',
+    // Takes a block that is only for Score out of an agent's reply: one text into another.
+    'domain/exchanges/plain-reply.ts',
     // When a goal ended, and which rooms are only its agents' (decision 241). Named in the test on agents below.
     'domain/goals/store.ts',
     'domain/goals/work/room-id.ts',

@@ -38,7 +38,7 @@ export function fakeGoalPlace(db: ScoreDb): GoalPlace {
   const now = (jobId: string) =>
     new Map(db.read((sqlite) => foldersOf(sqlite, jobId)).flatMap((folder) => [...filesIn(folder)]))
   return {
-    look: () => Promise.resolve({ notes: [], leftOut: [], leftOutMore: false }),
+    look: () => Promise.resolve({ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }),
     make({ jobId }) {
       before.set(jobId, now(jobId))
       return Promise.resolve({ root: null, branch: null, base: null, note: null })

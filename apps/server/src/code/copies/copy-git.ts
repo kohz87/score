@@ -17,6 +17,7 @@ import {
 import { refusalOf } from '../git/refusals.ts'
 import { dropFile, keepTransferFolder, putIn, takeOut } from '../git/transfer-file.ts'
 import { isBundle } from '../remote/bundle-file.ts'
+import type { Never } from './brought.ts'
 import { troubleWords } from './copy-words.ts'
 import { LOADED_FROM } from './left-out.ts'
 
@@ -63,6 +64,8 @@ export interface Saved {
   filesLeft: number
   /** What isn't as it should be in the copy, in a sentence. */
   trouble: string | null
+  /** It is one that the person has to know of at once. */
+  isGrave: boolean
   /** Worktrees of sub-agents with work that isn't on the goal's branch. */
   leftBehind: string[]
 }
@@ -83,12 +86,17 @@ export interface CopyGit {
   ): Promise<string[]>
   /** After a job that was cut off. Whether it is begun all the same; else everything is as it was. */
   putBack(copy: GitFolder): Promise<boolean>
-  uncommitted(copy: GitFolder): Promise<number>
+  /** Without files of these names, which are never committed. */
+  uncommitted(copy: GitFolder, names?: readonly string[]): Promise<number>
+  /** Where such a file is in a commit since `base` all the same: a few of the paths. */
+  broughtIn(copy: GitFolder, at: { base: string; id: string; never: Never }): Promise<string[]>
+  /** Whether the branch has the commit. */
+  has(folder: GitFolder, branch: string, id: string): Promise<boolean>
   workLeft(folder: GitFolder, copy: GitFolder, main: string): Promise<WorkLeft>
   /** What the copy's files are now; with a `message` they are committed on `branch` (decision 241). */
   save(
     copy: GitFolder,
-    job: { branch: string; base: string; message: string | null },
+    job: { branch: string; base: string; message: string | null; never?: Never },
   ): Promise<Saved>
   /** The newest commit of a branch; null: there is no such branch. */
   tip(folder: GitFolder, branch: string): Promise<string | null>
@@ -231,16 +239,34 @@ export function createCopyGit(deps: {
     },
     putBack: (copy) =>
       inTurn(copy, async () => (await ask(copy, { act: 'putBack' })).moved === true),
-    uncommitted: (copy) =>
+    broughtIn: (copy, { base, id, never }) =>
       inTurn(copy, async () => {
-        const { files } = await ask(copy, { act: 'work' })
+        const { names } = await ask(copy, { act: 'inBranch', base, id, ...never })
+        if (!names) throw refusalOf('failed', '', 'inBranch')
+        return names.map((name) => nameOf(name) ?? 'A file')
+      }),
+    has: (folder, branch, id) =>
+      inTurn(folder, async () => {
+        const { tips } = await ask(folder, { act: 'unmerged', main: branch, ids: [id] })
+        return tips?.length === 0
+      }),
+    uncommitted: (copy, names = []) =>
+      inTurn(copy, async () => {
+        const { files } = await ask(copy, { act: 'work', names })
         if (files === undefined) throw refusalOf('failed', '', 'work')
         return files
       }),
-    save: (copy, { branch, base, message }) =>
+    save: (copy, { branch, base, message, never = { names: [], ids: [] } }) =>
       inTurn(copy, async () => {
         const body = Buffer.from(message ?? '')
-        const done = await ask(copy, { act: 'save', branch, base, show: SAVED_SHOWN, body })
+        const done = await ask(copy, {
+          act: 'save',
+          branch,
+          base,
+          show: SAVED_SHOWN,
+          body,
+          ...never,
+        })
         const { tree, id = null, counts, files, trouble, left = [] } = done
         if (!tree || !counts || files === undefined) throw refusalOf('failed', '', 'save')
         const named = counts.flatMap(({ path: raw, ...count }) => {
@@ -251,6 +277,7 @@ export function createCopyGit(deps: {
         return {
           ...{ tree, commit: id, files: named, filesLeft: files - named.length },
           trouble: trouble ? troubleWords(trouble.kind, branch, known(trouble.names)) : null,
+          isGrave: trouble?.kind === 'committed',
           leftBehind: known(left),
         }
       }),

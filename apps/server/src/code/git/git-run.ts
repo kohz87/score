@@ -81,9 +81,19 @@ export type CopyAsk =
       aside?: string
     }
   | { act: 'putBack' }
-  | { act: 'work' }
+  | { act: 'work'; names?: readonly string[] }
+  /** `names`, `ids`: files that are in no commit, and Git's ids of their texts (`copies/brought.ts`). */
+  | { act: 'inBranch'; base: string; id: string; names: readonly string[]; ids: readonly string[] }
   /** `body` empty: only looked at. `show`: so many names come back. */
-  | { act: 'save'; branch: string; base: string; show: number; body: Buffer }
+  | {
+      act: 'save'
+      branch: string
+      base: string
+      show: number
+      body: Buffer
+      names: readonly string[]
+      ids: readonly string[]
+    }
   | { act: 'unmerged'; main: string; ids: readonly string[] }
   | { act: 'about'; main: string; remotes: readonly string[]; from: readonly string[] }
 /** `copies/bring-home.ts`, in the person's folder. `into` null: only the branch comes in. `body`: the text of a commit that joins both. */
@@ -164,7 +174,10 @@ const DoneSchema = z.object({
   moved: z.boolean().optional(),
   kept: z.array(z.string()).optional(),
   trouble: z
-    .object({ kind: z.enum(['unfinished', 'moved', 'inside']), names: z.array(bytes) })
+    .object({
+      kind: z.enum(['unfinished', 'moved', 'committed', 'copied', 'inside']),
+      names: z.array(bytes),
+    })
     .optional(),
   left: z.array(bytes).optional(),
   tree: z.string().refine(isId).optional(),
@@ -228,7 +241,9 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
       author,
       ...ask
     } = { body: undefined, author: undefined, ...asked }
-    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save', 'home'].includes(ask.act)
+    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save', 'inBranch', 'home'].includes(
+      ask.act,
+    )
     const mark = randomBytes(16).toString('hex')
     const head = {
       ...{ ...ask, mark, git: gitCommands(author), length: body.length },

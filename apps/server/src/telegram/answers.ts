@@ -2,6 +2,7 @@ import type { MessagePart } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { readAgent } from '../domain/agents.ts'
+import { plainReply } from '../domain/exchanges/plain-reply.ts'
 import { messageFromRow } from '../domain/rooms.ts'
 import { redact } from '../redact.ts'
 import { FIRST_TURNS, FROM_TELEGRAM } from './chains.ts'
@@ -72,7 +73,9 @@ export function lookForAnswers(sqlite: DatabaseSync, now: string): boolean {
       sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id),
     )
     const agentId = author.kind === 'agent' ? author.agentId : ''
-    const said = parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')
+    const said = parts
+      .flatMap((part) => (part.kind === 'text' ? [plainReply(part.text)] : []))
+      .join('\n\n')
     const { files, inScore } = filesIn(parts, agentId)
     const more =
       inScore > 0 ? `${inScore} ${inScore === 1 ? 'file is' : 'files are'} only in Score.` : ''

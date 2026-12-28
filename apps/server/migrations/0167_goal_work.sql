@@ -39,6 +39,8 @@ CREATE TABLE goal_work (
   trouble_told INTEGER NOT NULL DEFAULT 0 CHECK (trouble_told IN (0, 1)),
   -- Worktrees of sub-agents whose work isn't on the goal's branch, by name.
   left_behind TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(left_behind)),
+  -- The person's files that Score put into its copy or above it: name, place and Git's ids of the text. They are never committed.
+  brought TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(brought)),
   CHECK (made = 1 OR base IS NULL)
 ) STRICT;
 

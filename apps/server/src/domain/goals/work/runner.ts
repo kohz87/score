@@ -15,7 +15,7 @@ import { readStep, withoutAgent } from './read-step.ts'
 import { roomForGoal, sayGoal } from './room.ts'
 import { cutRound, nextRound, roundIsLate, roundIsOpen, roundOver } from './round-end.ts'
 import { isReset } from './limit.ts'
-import { noteChange, noteFiles, noteLimit, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
+import { broughtBefore, noteChange, noteFiles, noteLimit, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
 import { giveTurn, haltStep, sayInChat } from './turns.ts'
 import { short } from './words.ts'
 
@@ -113,9 +113,11 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     }
     if (work.made === 0) {
       const { orders } = db.read((sqlite) => newestOrders(sqlite, goalId))
+      const before = db.read((sqlite) => broughtBefore(sqlite, goal))
       const made = await place.make(
         { jobId: work.job_id, agentId: orders.starts },
         orders.bring ?? [],
+        { withKeys: orders.bringWithKeys ?? [], before },
       )
       db.tx((sqlite) => {
         const { root: copy, branch } = made
@@ -154,7 +156,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     await write(goalId, ['running'], (sqlite, now, fresh) => {
       const still = openStep(sqlite, goalId)
       if (still?.n !== open.n || still.state !== open.state) return []
-      const { tree, trouble = null } = saved
+      const { tree, trouble = null, isGrave = false } = saved
       if (late) {
         if (open.state === 'ended' && open.tree !== tree && open.part_id !== null)
           noteChange(sqlite, fresh, open.part_id, tree, now)
@@ -171,7 +173,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
         return giveTurn(sqlite, goalId, tree, now)
       }
       const why = open.turn_id === null ? null : (runOfStep(sqlite, open.turn_id)?.why ?? null)
-      return readStep(sqlite, goalId, { step: still, tree, trouble, why }, now)
+      return readStep(sqlite, goalId, { step: still, tree, trouble, isGrave, why }, now)
     })
     if (open.state === 'next') kick()
     return true
@@ -187,6 +189,11 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       if (fresh.commit_id !== saved.tree) updateGoal(sqlite, id, { commit_id: saved.tree }, now)
       return []
     })
+    if (saved.isGrave) {
+      const note = `${saved.trouble} Take it out of them or end the goal.`
+      await write(id, ['running'], (sqlite, now) => pauseGoal(sqlite, id, { reason: 'asks', note }, now)) // prettier-ignore
+      return true
+    }
     if (!(await runCommands(goal, work, saved))) return false
     await write(id, ['running'], (sqlite, now, fresh) => {
       if (fresh.round !== goal.round || !roundIsOpen(sqlite, fresh)) return []

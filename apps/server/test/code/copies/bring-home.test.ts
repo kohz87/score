@@ -43,7 +43,9 @@ test('a merge without anything new in the project goes straight forward, and the
   const tip = commitIn(work.root, 'new.txt', 'new')
   const seen = await h.home.look(work)
   expect(seen).toEqual({ into: 'main', head: h.at.head(), tip })
+  expect(await h.home.has(work, 'main', tip)).toBe(false)
   await h.home.merge(work, seen)
+  expect(await h.home.has(work, 'main', tip)).toBe(true)
   expect(h.at.head()).toBe(tip)
   expect(h.at.run('rev-parse', 'work').trim()).toBe(tip)
   expect(inCopy(work.root, 'rev-parse', 'work').trim()).toBe(tip)
@@ -119,7 +121,7 @@ test('work that isn’t committed, a branch of the same name and a copy that is 
   const before = stand(h)
   expect(await refusal(h.home.merge(work, seen))).toMatch(/There is a branch with this name/)
   expect(stand(h)).toEqual(before)
-  await h.copies.remove((await h.copies.look(CHAT)).copyId!, { evenWork: true })
+  await h.copies.remove((await h.copies.look(CHAT)).copy!.id, { evenWork: true })
   expect(await refusal(h.home.look(work))).toMatch(/isn’t there any more/)
 })
 
