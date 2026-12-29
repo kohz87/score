@@ -25,7 +25,16 @@ export function AppWindow({
   const client = useQueryClient()
   const appIn = (path: string) => now.folders.find((one) => one.folder === path)?.app ?? null
   const [folder, setFolder] = useState(now.folders[0]!.folder)
-  const [form, setForm] = useState<AppForm>(() => formOf(appIn(folder)))
+  /** What was typed for each folder. */
+  const [typed, setTyped] = useState<Readonly<Record<string, AppForm>>>({})
+  const formIn = (path: string) => typed[path] ?? formOf(appIn(path))
+  const form = formIn(folder)
+  const setForm = (next: AppForm) => setTyped({ ...typed, [folder]: next })
+  /** What was typed comes along into a folder of which nothing is known, unless it is what is known of this one. */
+  const change = (path: string) => {
+    if (!typed[path] && !appIn(path) && !appIn(folder)) setTyped({ ...typed, [path]: form })
+    setFolder(path)
+  }
   const secret = useSecretForm(GONE)
   const body = putOf(form, folder, secret.password)
   const keep = (next: WorkApps) => {
@@ -79,10 +88,7 @@ export function AppWindow({
               <select
                 className="field"
                 value={folder}
-                onChange={(event) => {
-                  setFolder(event.target.value)
-                  setForm(formOf(appIn(event.target.value)))
-                }}
+                onChange={(event) => change(event.target.value)}
               >
                 {now.folders.map(({ folder: path }) => (
                   <option key={path}>{path}</option>

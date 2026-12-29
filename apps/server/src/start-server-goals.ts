@@ -33,7 +33,7 @@ export function buildServerGoals(deps: ServerGoalsDeps): RunningGoals {
     ...{ db, ingest, place, stop, kick, clock, onError },
     services: () => services,
     workOf: (runId) => coding.workOf(runId),
-    hasRoom: () => coding.screens?.hasRoom() ?? true,
+    hasRoom: (copy) => coding.screens?.hasRoom(copy) ?? Promise.resolve(true),
   })
   services.runner = runner
   services.drafter ??= createGoalDrafter({ db, ingest, stop, kick, onError })

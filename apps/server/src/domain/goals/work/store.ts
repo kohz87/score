@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { updateGoal, type GoalRow } from '../store.ts'
 import type { MadePlace, SavedPlace } from './place.ts'
 import { isGoalRoomId } from './room-id.ts'
-import { LOOK_NOW } from './words.ts'
+import { LOOK_AGAIN } from './words.ts'
 
 // The rows of what works on a goal (decision 241). A goal has at most one open step, and a step is one turn: so one agent after
 // another works, and after a restart the open step says where everything stood.
@@ -171,7 +171,7 @@ export const readyNotes = (work: Pick<WorkRow, 'packages' | 'prepare_note'>): st
 export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string | null): void {
   sqlite.prepare('UPDATE goal_work SET merged_into = ? WHERE goal_id = ?').run(into, goalId)
 }
-/** The app of this goal couldn't start for want of memory: from the end of this turn on, its next step waits. Null: it runs. */
+/** The app of this goal couldn't start for want of memory or disk space: from the end of this turn on, its next step waits. Null: it runs. */
 export function noteMemory(sqlite: DatabaseSync, goalId: string, note: string | null): void {
   sqlite.prepare('UPDATE goal_work SET wait_memory = ? WHERE goal_id = ?').run(note, goalId)
 }
@@ -338,7 +338,7 @@ export function runOfStep(
   }
 }
 /** The step `s` counts as a turn of its round. */
-export const COUNTS = `s.status IS 'completed' AND s.halted = 0 AND coalesce((SELECT instr(t.input, '${LOOK_NOW}')
+export const COUNTS = `s.status IS 'completed' AND s.halted = 0 AND coalesce((SELECT instr(t.input, '${LOOK_AGAIN}')
   FROM goal_steps t WHERE t.part_id = s.part_id AND t.n > s.n ORDER BY t.n LIMIT 1), 0) != 1`
 /** Turns of the round that came to their end. One that was cut off, failed or had no memory for the app is given again, so it doesn't count. */
 export const turnsDone = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): number =>

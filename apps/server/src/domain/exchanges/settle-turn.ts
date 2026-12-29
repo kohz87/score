@@ -62,6 +62,8 @@ interface Settled {
   drafts: DomainEventDraft[]
   /** Lines Score adds to the agent's message (a dropped action, an ignored block, a mention that handed nothing off). */
   notices: Extract<MessagePart, { kind: 'notice' }>[]
+  /** The notice that need not be said once the text of an answer to nobody is shown as the agent's words. */
+  unasked?: MessagePart | undefined
 }
 
 /**
@@ -77,6 +79,7 @@ export function settleExchangeTurn(
 ): Settled {
   const drafts: DomainEventDraft[] = []
   const notices: Settled['notices'] = []
+  let unasked: Settled['unasked']
   const turn = turnById(sqlite, mapping.turn_id)
   const jobId = mapping.job_id
   // The capability ends with the turn.
@@ -105,12 +108,11 @@ export function settleExchangeTurn(
     for (const [i, action] of wanted.entries()) {
       const commandId = i === 0 ? 'block' : `block-${i + 1}`
       const receipt = stageAction(sqlite, { turn, commandId, action, channel: 'block' }, now)
-      if (receipt.status === 'refused')
-        notices.push({
-          kind: 'notice',
-          code: 'action_ignored',
-          text: `Score ignored this reply's action: ${receipt.message}`,
-        })
+      if (receipt.status !== 'refused') continue
+      const text = `Score ignored this reply's action: ${receipt.message}`
+      notices.push({ kind: 'notice', code: 'action_ignored', text })
+      if (action.action === 'reply' && receipt.code === 'not_allowed' && !exchange)
+        unasked = notices.at(-1)
     }
     if (block.kind === 'invalid')
       notices.push({ kind: 'notice', code: 'action_ignored', text: block.notice })
@@ -272,5 +274,5 @@ export function settleExchangeTurn(
   drafts.push(...updateJob(sqlite, jobId, { state: jobState(sqlite, jobId, mapping.turn_id) }, now))
   // 3.39.0 (decision 187): a trigger that closes its job when the lead has answered.
   drafts.push(...closeIfAnswered(sqlite, jobId, mapping.turn_id, now))
-  return { drafts, notices }
+  return { drafts, notices, unasked }
 }

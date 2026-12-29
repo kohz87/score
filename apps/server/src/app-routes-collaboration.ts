@@ -159,6 +159,7 @@ export function registerCollaborationRoutes({
     const onError = (error: unknown) => app.log.error({ err: error }, 'A goal failed')
     const parts = { db, ingest, port, coding, place, services, onError }
     const running = buildServerGoals({ ...parts, clock: clock ?? Date.now, kick: dispatch })
+    app.decorate('goals', running)
     app.addHook('onClose', () => running.close())
   }
   registerConversationRoutes(app, { db, ingest, port, ...(clock ? { clock } : {}) })

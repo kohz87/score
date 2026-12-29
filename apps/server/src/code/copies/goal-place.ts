@@ -14,6 +14,7 @@ import { splitCommand } from '../../domain/orchestration/check-command.ts'
 import { HttpError } from '../../errors.ts'
 import type { CheckSpawner } from '../../runtimes/check/spawn-check.ts'
 import { folderKey } from '../../workspace/agent-workspace.ts'
+import { diskShortOf } from '../../work-apps/disk-watch.ts'
 import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import type { GitFolder } from '../git/git-run.ts'
 import { above, bringAbove } from './above.ts'
@@ -95,10 +96,12 @@ export function createGoalPlace(deps: {
   /** Why a command that the person allowed can't run in this folder as it is now; null: it can. */
   refused(command: string, folder: string): string | null
   home?: GoalHome
+  /** Free bytes where this copy is, or without one where copies are made. */
+  free?: (copy: string | null) => Promise<number>
   /** Whether the folder has Git, and how it gets it (decision 258). */
   setup?: GoalGitPlace
 }): GoalPlace {
-  const { copies, store, git, spawn, home, setup } = deps
+  const { copies, store, git, spawn, home, setup, free } = deps
   const folderOf = ({ agentId }: WorkChat, { root }: MadePlace): GitFolder => {
     if (root === null) throw new Error('This goal has no copy.')
     return { ref: `agent:${agentId}`, root, key: folderKey(root) }
@@ -143,9 +146,12 @@ export function createGoalPlace(deps: {
         return { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], git: state }
       const look = await copies.look(chat)
       const { up, names, more, keyed } = await offerOf(look)
-      const packages = await packagesBefore(look.source, look.copy?.root ?? null)
+      const root = look.copy?.root ?? null
+      const packages = await packagesBefore(look.source, root)
+      // Without an answer nothing is said of it.
+      const lowDisk = diskShortOf((await free?.(root).catch(() => null)) ?? Infinity)
       const notes = [...look.notes, ...[up.note, packages].filter((note) => note !== null)]
-      return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed, git: state }
+      return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed, git: state, lowDisk }
     },
     async make(chat, bring, { withKeys = [], before = [] } = {}) {
       const missing = setup ? gitWords(await setup.stateOf(chat)) : null

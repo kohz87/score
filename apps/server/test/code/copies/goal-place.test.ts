@@ -15,7 +15,7 @@ import { CHAT, copies, everything, inCopy, message } from './helpers.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
-function placed() {
+function placed(free?: () => Promise<number>) {
   const all = copies()
   const { at, policy } = all
   const git = createCopyGit({
@@ -30,9 +30,25 @@ function placed() {
     git,
     spawn: makeCheckSpawner(policy),
     refused: () => null,
+    ...(free && { free }),
   })
   return { ...all, place, own: at.at.own }
 }
+
+test('before Start it is known when the disk is too full for the screen of an agent', async () => {
+  const GB = 1024 ** 3
+  const room = { left: 10 * GB }
+  const { place } = placed(async () => {
+    if (room.left < 0) throw new Error('No such folder')
+    return room.left
+  })
+  expect((await place.look(CHAT)).lowDisk).toBeNull()
+  room.left -= 1
+  expect((await place.look(CHAT)).lowDisk).toEqual({ freeGb: 9, needsGb: 10 })
+  // Nothing to say when it can't be looked at.
+  room.left = -1
+  expect((await place.look(CHAT)).lowDisk).toBeNull()
+})
 
 test('the state of the copy is one id for the same files; a round’s commit is on its branch and nowhere else', async () => {
   const { place, own, at } = placed()

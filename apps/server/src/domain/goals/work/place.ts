@@ -63,6 +63,8 @@ export interface SavedPlace {
   held?: readonly GoalNamedFile[]
 }
 export interface PlaceLook {
+  /** The disk of its copy is too full now for an app that agents look at. */
+  lowDisk?: { freeGb: number; needsGb: number } | null
   /** For the person, before Start. */
   notes: string[]
   /** Files the copy won't have and that can be brought along: their names in the project. */

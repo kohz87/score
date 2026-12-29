@@ -7,6 +7,7 @@ import {
   fileRows,
   isPage,
   restLabel,
+  screenNameOf,
   resultFiles,
   viewerClosedSearch,
   viewerLink,
@@ -70,6 +71,19 @@ test('rows are files, drafts, screens and links, newest first, one row per file'
     ['link', 'localhost:5173', 'screen'],
   ])
   expect(rows[0]).toMatchObject({ file: 'api/events.py', by: ['builder', 'reviewer'], at: at(5) })
+})
+
+test('a coding agent has a screen only when it looked at a page; its commands and files are no screen', () => {
+  const agents = [{ id: 'builder', name: 'builder', runtime: 'codex' as const }]
+  const kinds = (surface: 'terminal' | 'editor' | 'browser', runtime?: 'hermes') => {
+    const screens = [{ ...results.screens[0]!, surface }]
+    const team = runtime ? [{ ...agents[0]!, runtime }] : agents
+    return fileRows({ ...results, screens }, screenNameOf(team)).map(({ kind }) => kind)
+  }
+  expect(kinds('terminal')).not.toContain('screen')
+  expect(kinds('editor')).not.toContain('screen')
+  expect(kinds('browser')).toContain('screen')
+  expect(kinds('terminal', 'hermes')).toContain('screen')
 })
 
 test('a page handed over comes first, however old it is', () => {

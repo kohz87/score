@@ -1,4 +1,4 @@
-import { goalCommand } from '@score/contract'
+import { goalCommand, type Message } from '@score/contract'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { apiFetch } from '../../data/api.ts'
@@ -44,7 +44,7 @@ export type ComposerSendInput = {
   topicCommands?: TopicCommands
   references: readonly { jobId: string }[]
   resolveJob?: () => Promise<string>
-  onSent?: () => void
+  onSent?: (message: Message) => void
   onClosedJob?: (jobId: string) => Promise<void>
   text: string
   pending: boolean
@@ -270,7 +270,7 @@ export function useComposerSend({
       update((data) => withMessage(data, result.message, temporary))
       sendKey.current = null
       void saveSentToKnowledge(sent)
-      onSent?.()
+      onSent?.(result.message)
       if (!mounted.current && words === undefined) {
         // The composer moved to another conversation mid-send: only drop the stored draft if it is still what we sent.
         if (loadDraft(draftScope ?? roomId).trim() === written) saveDraft(draftScope ?? roomId, '')

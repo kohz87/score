@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { useTouchPhone } from '../../data/use-media.ts'
 import { requestPlace } from '../room/press-guard.ts'
+import { GoalAnswer } from './GoalAnswer.tsx'
 import { GoalClean } from './GoalClean.tsx'
 import { GoalGit } from './GoalGit.tsx'
 import { GoalNamed } from './GoalNamed.tsx'
@@ -72,6 +73,10 @@ export function GoalPaused({
           <p className="goal-words">{note}</p>
         ))}
       {(git.done || git.missing || git.wasShown) && <GoalGit goalId={goal.id} state={git} />}
+      {/* The question may speak of what only stands there. */}
+      {reason === 'asks' && work && (
+        <GoalAnswer goalId={goal.id} answer={null} title={null} chat={work.chat} />
+      )}
       <GoalNamed goalId={goal.id} files={work?.held ?? []} held />
       {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} on={goal} paused />}
       {then && <p className="goal-paused-sub">{then}</p>}

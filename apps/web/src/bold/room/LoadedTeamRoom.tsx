@@ -17,7 +17,7 @@ import { dropFile } from '../chats/files-model.ts'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from './needs-slots.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
 import { DeleteJobDialog, JobMenu, RenameJobDialog } from './RoomMenus.tsx'
-import { useFollowEnd } from './follow-end.ts'
+import { showOwnGoal, useFollowEnd } from './follow-end.ts'
 import { useEditedMessages } from '../message-edit/edit-store.ts'
 import {
   activeJobs,
@@ -395,7 +395,7 @@ export function LoadedTeamRoom({
           messagesKey={baseMessagesDefinition.key}
           initialText={command ? `/${command} ` : undefined}
           onClosedJob={reopenForComposer}
-          onSent={clearSeek}
+          onSent={(message) => showOwnGoal(message, clearSeek)}
         />
       </div>
       {busyStart && (

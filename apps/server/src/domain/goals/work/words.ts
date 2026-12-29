@@ -101,7 +101,7 @@ const SAY_LINES = (lines: readonly GoalLineView[]) => {
 }
 const HOW_TO_SAY = (example: string, starter: boolean, word: string) =>
   [
-    `End your last message with one block like this, with nothing after it${starter ? '. "nothing_left": true only when nothing of the goal is left to do' : ''}. In "seen" stand only lines you have looked at yourself, by their id; leave it out otherwise. A question that the person has to answer before you can go on goes in as "ask": "…"; the goal waits for them then. "word" stays as it is:`,
+    `End your last message with one block like this, with nothing after it${starter ? '. "nothing_left": true only when nothing of the goal is left to do' : ''}. In "seen" stand only lines you have looked at yourself, by their id; leave it out otherwise. A question that the person has to answer before you can go on goes in as "ask": "…"; the goal waits for them then. They see nothing else of what you wrote, so the question says itself, in a few sentences, all that they need to answer it. "word" stays as it is:`,
     `\`\`\`score-goal\n{"word": "${word}", ${starter ? '"nothing_left": false, ' : ''}"words": "In one sentence: what was done", "seen": [{"line": "${example}", "met": true, "note": "what you saw"}]}\n\`\`\``,
   ].join('\n')
 /** The card at the end shows the starter's last message and nothing else of what was written (decision 256). */
@@ -281,8 +281,9 @@ export const goOnInput = (words: readonly string[], why?: string, task?: string)
   ].join('\n') + (task === undefined ? '' : TASK + task.split(TASK).at(-1)!)
 export const LOST_NOW =
   'Your last turn ended, but Score couldn’t use its answer. What you did in the files is still there. Look at it, do nothing twice, then go on with your part and say again what you found.'
-export const LOOK_NOW =
-  'This computer had too little memory for the app. There is enough now. Open the app, look at what you couldn’t look at before, then go on with your part.'
+/** What the input of a step begins with when the one before it couldn’t look; it stays as it is, for goals that are at work. */
+export const LOOK_AGAIN = 'This computer had too little memory'
+export const LOOK_NOW = `${LOOK_AGAIN} or disk space for the app. There is enough now. Open the app, look at what you couldn’t look at before, then go on with your part.`
 /** The copy can't be committed as it is. */
 export const troubleInput = (words: readonly string[], trouble: string): string =>
   goOnInput(

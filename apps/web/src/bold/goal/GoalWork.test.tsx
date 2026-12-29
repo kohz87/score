@@ -174,6 +174,20 @@ test('the strip says when Score checks, and what a program tells of its turn', a
   expect(lineNow([], workOf({ unread: 2 }), null)).toContain('2 messages for the next step')
 })
 
+test('before Start the card says when the disk is too full for the screen of an agent, and only when one has a screen', async () => {
+  const place = { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], lowDisk: { freeGb: 9, needsGb: 10 } } // prettier-ignore
+  const goal = madeUpGoal()
+  const without = openChat({ ...goal, orders: { ...goal.orders, screens: {} } }, undefined, {
+    place,
+  })
+  await screen.findByRole('button', { name: 'Start' })
+  await waitFor(() => expect(button('Start').hasAttribute('disabled')).toBe(false))
+  expect(screen.queryByText(/free disk space/)).toBeNull()
+  without.unmount()
+  openChat({ ...goal, orders: { ...goal.orders, screens: { builder: 'browser' } } }, undefined, { place }) // prettier-ignore
+  expect((await screen.findByText(/9 GB of free disk space/)).textContent).toContain('needs 10 GB. The goal waits until there is room.') // prettier-ignore
+})
+
 test('before Start the card says what the copy won’t have; ticked files come along', async () => {
   const note = '2 files aren’t saved in Git, so its copy won’t have them.'
   const { sent } = openChat(madeUpGoal(), undefined, {

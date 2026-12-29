@@ -36,8 +36,8 @@ export interface RunnerDeps {
   /** Starts the turns that wait. */
   kick(this: void): void
   workOf(this: void, runId: string): LongWork | null
-  /** Whether enough memory is free for an app. */
-  hasRoom(this: void): boolean
+  /** Whether enough memory is free for an app, and enough of the disk where this copy is. */
+  hasRoom(this: void, copy: string | null): Promise<boolean>
   clock(): number
   onError(this: void, error: unknown): void
 }
@@ -188,7 +188,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       const wants =
         isShort || db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
       if (wants && !isReset(work.wait_until, now())) return false
-      if (isShort && work.wait_memory !== null && !deps.hasRoom()) return false
+      if (isShort && work.wait_memory !== null && !(await deps.hasRoom(work.root))) return false
       if (!wants) {
         await write(goalId, ['running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'limit', note: null }, now)) // prettier-ignore
         return true
@@ -330,6 +330,10 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
         // A draft that nobody waits for any more.
         sqlite.exec(
           "UPDATE goal_steps SET state = 'read' WHERE part_id IS NULL AND state != 'read'",
+        )
+        // Of a goal that stood paused already: what was cut off is given again, and nobody is to blame for it.
+        sqlite.exec(
+          "UPDATE goal_steps SET halted = 1 WHERE state = 'going' OR (state = 'ended' AND status = 'interrupted')",
         )
         const open = sqlite
           .prepare("SELECT id FROM goals WHERE state IN ('waiting', 'running')")

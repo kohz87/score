@@ -13,6 +13,7 @@ import { createGoalRunner, type RunningGoals } from '../../src/domain/goals/work
 import { keepWords } from '../../src/domain/goals/work/store.ts'
 import { goalWork } from '../../src/domain/goals/work/work-view.ts'
 import { MessageRunSchema } from '../../src/domain/message-runs.ts'
+import { HttpError } from '../../src/errors.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import { connections, insertRow } from '../db-helpers.ts'
@@ -20,6 +21,7 @@ import { AT, change, newGoal, newRoom, ROOM, team, view } from './helpers.ts'
 
 // The runner of goals with made-up programs: a turn is a row, and the test says how it ends. The files are one number.
 
+export const STOPPING = 'Score is being stopped, so nothing new starts.'
 export interface Turn {
   turnId: string
   agent: string
@@ -64,6 +66,8 @@ export interface Ready {
   stops: boolean
   /** What the strip showed meanwhile; one for each try. */
   shown: unknown[]
+  /** Git refuses, as it does while Score is being stopped. */
+  refuses: boolean
 }
 export interface World {
   /** Whether enough memory is free for an app. */
@@ -99,6 +103,8 @@ export interface World {
   say(text: string): Promise<void>
   change(orders: Partial<GoalOrders>): void
   restart(): Promise<void>
+  /** Score begins to stop: the runner first, and only then the programs and Git. */
+  shutDown(end?: End): Promise<void>
   settle(): Promise<void>
   /** What the runner's own timer does. */
   look(): Promise<void>
@@ -134,6 +140,7 @@ export async function world(
     minutes: [],
     stops: false,
     shown: [],
+    refuses: false,
     ...given,
   }
   const sqlite = team()
@@ -186,6 +193,7 @@ export async function world(
     },
     locks: () => Promise.resolve(ready.locks),
     save(_chat, _at, message) {
+      if (ready.refuses) return Promise.reject(new HttpError(409, 'stopping', STOPPING))
       if (message && copy.trouble === null) commits.push(message)
       const commit = copy.trouble === null ? 'c' : null
       return Promise.resolve({ tree: `tree-${files}`, commit, files: [], filesLeft: 0, ...copy })
@@ -256,7 +264,7 @@ export async function world(
         kick,
         workOf: () => null,
         clock: () => clock.at,
-        hasRoom: () => room.free,
+        hasRoom: () => Promise.resolve(room.free),
       },
       services: () => services,
       stop: () => finish({ status: 'cancelled', reply: 'Half a' }),
@@ -377,6 +385,17 @@ export async function world(
       await settle()
       // The programs were cut off with the server, and that is found out after its start.
       await finish({ status: 'interrupted', reply: '' })
+      await settle()
+    },
+    async shutDown(end = { status: 'interrupted', reply: '' }) {
+      dead = true
+      await running.close()
+      ready.refuses = true
+      await finish(end)
+      await settle()
+      ready.refuses = false
+      dead = false
+      running = runner()
       await settle()
     },
     notes: () =>

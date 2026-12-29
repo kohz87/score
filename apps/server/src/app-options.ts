@@ -15,6 +15,7 @@ import type { MediaStore } from './media/store.ts'
 import type { PinnedDeps } from './net/pinned-client.ts'
 import type { GoalServices } from './domain/goals/seam.ts'
 import type { GoalPlace } from './domain/goals/work/place.ts'
+import type { RunningGoals } from './domain/goals/work/runner.ts'
 import type { LookingRunner } from './domain/looking/runner.ts'
 import type { TellPhone } from './domain/telling/phone.ts'
 import type { TelegramService } from './telegram/service.ts'
@@ -50,6 +51,8 @@ declare module 'fastify' {
     repeating?: Record<'tick' | 'settle', (stopped?: () => boolean) => Promise<void>>
     /** Present when the server has Code (RT.U4-9): what starts, tidies and ends it. */
     code?: ServerCode
+    /** Present when the server can work on goals. A stopping server ends it first; the app ends it too. */
+    goals?: Pick<RunningGoals, 'close'>
     /** Present when the server owns its home (RT.U5-2). It works from `start` on; the app ends it. */
     telegram?: TelegramService
     /** Present when the server owns its home (decision 232): the door for linked phones. The app shuts it. */

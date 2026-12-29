@@ -111,7 +111,8 @@ function Chat({ goalId }: { goalId: string }) {
   )
 }
 
-type Place = Omit<GoalPlaceResponse, 'git'> & Partial<Pick<GoalPlaceResponse, 'git'>>
+type Late = 'git' | 'lowDisk'
+type Place = Omit<GoalPlaceResponse, Late> & Partial<Pick<GoalPlaceResponse, Late>>
 
 export interface Sent {
   path: string

@@ -1,4 +1,4 @@
-import type { AgentSummary, CodeAboutPart, CodeAboutRequest } from '@score/contract'
+import type { AgentSummary, CodeAboutPart, CodeAboutRequest, Message } from '@score/contract'
 import type { QueryKey } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import type { UploadProgress } from '../../data/api.ts'
@@ -77,7 +77,7 @@ export type ComposerProps = {
   offered?: AgentSummary[]
   leadAgentId?: string | null
   /** The user view's first message opens its room once it is sent (PLAN 8.4). */
-  onSent?: () => void
+  onSent?: (message: Message) => void
   /**
    * Where `/compress` goes when the composer shows no context ring of its own (the new shell's chats keep the ring in
    * their footer): the owner of that ring opens its confirmation.

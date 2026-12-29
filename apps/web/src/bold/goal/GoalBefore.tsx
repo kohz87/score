@@ -131,8 +131,23 @@ function Files({ place, form }: { place: GoalPlaceResponse; form: GoalForm }) {
   )
 }
 
-export const GoalFoot = ({ work, elsewhere }: { work: GoalWork | null; elsewhere: boolean }) => (
+export const GoalFoot = ({
+  work,
+  elsewhere,
+  lowDisk = null,
+}: {
+  work: GoalWork | null
+  elsewhere: boolean
+  /** Only when an agent of the card has a screen. */
+  lowDisk?: GoalPlaceResponse['lowDisk'] | undefined
+}) => (
   <p className="goal-quiet goal-note">
+    {lowDisk && (
+      <>
+        This computer has {lowDisk.freeGb} GB of free disk space, and the screen needs{' '}
+        {lowDisk.needsGb} GB. The goal waits until there is room.{' '}
+      </>
+    )}
     {work && !work.long && (
       <>Long work is off, so each step stops after {work.turnMinutes} minutes. </>
     )}

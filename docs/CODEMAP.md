@@ -1921,6 +1921,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/profiles-controls.ts` — recovery, retry, confirm, refresh, delete safety and close.
 - `apps/server/src/domain/profiles-run.ts` — operation step execution, saving, rebaselining and retirement.
 - `apps/server/src/domain/exchanges/agent-quote.ts` — quotes and redacts agent text handed to another agent.
+- `apps/server/src/domain/exchanges/unasked-answer.ts` — an answer that a coding agent put into the action for another agent’s question, though nobody asked: its text as the agent’s words.
 - `apps/server/src/domain/exchanges/plain-reply.ts` — a reply without the block that hands work on, for the phone app and Telegram.
 - `apps/server/src/domain/exchanges/give.ts` — queues or holds the next turn of an exchange.
 - `apps/server/src/domain/exchanges/settle-turn.ts` — settles a completed exchange turn and its staged actions.

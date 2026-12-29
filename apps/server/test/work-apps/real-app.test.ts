@@ -107,7 +107,7 @@ describe.runIf(found.ok)('the real box of an app', () => {
       'This computer has less than 8 GB of free space left, so Score stopped it.',
     )
     box.disk.left = FREE_TO_START_BYTES - 1
-    await expect(box.start()).rejects.toThrow('so Score starts no app')
+    await expect(box.start()).rejects.toThrow('The app may start when 10 GB are free')
     box.disk.left = Infinity
     await app.end()
     await box.nothingLeft('sleep 7654322')
@@ -224,7 +224,7 @@ describe.runIf(found.ok)('a box with little memory', () => {
 
   test('LW-s-15: none starts without its share and 8 GB more; it is told how much there is', async () => {
     box.memory.left = 9 * 1024 ** 3 - 1
-    expect(box.apps.hasRoom()).toBe(false)
+    expect(await box.apps.hasRoom(box.copy)).toBe(false)
     const waits = await box.start({ command: 'node eats.cjs' }).catch((error: unknown) => error)
     expect(waits).toBeInstanceOf(AppWaits)
     expect(waits).toMatchObject({
@@ -233,8 +233,22 @@ describe.runIf(found.ok)('a box with little memory', () => {
     })
     await box.nothingLeft('eats.cjs')
     box.memory.left = 9 * 1024 ** 3
-    expect(box.apps.hasRoom()).toBe(true)
+    expect(await box.apps.hasRoom(box.copy)).toBe(true)
     box.memory.left = Infinity
+  })
+
+  test('with too little disk space the goal waits as well, and the person is told how much there is', async () => {
+    box.disk.left = 10 * 1024 ** 3 - 1
+    expect(await box.apps.hasRoom(box.copy)).toBe(false)
+    const waits = await box.start({ command: 'node eats.cjs' }).catch((error: unknown) => error)
+    expect(waits).toBeInstanceOf(AppWaits)
+    expect(waits).toMatchObject({
+      note: 'Waits for disk space: 9 GB are free, the app needs 10 GB. Make room, then it goes on by itself',
+      message: expect.stringContaining('This computer has 9 GB of free disk space'),
+    })
+    box.disk.left = 10 * 1024 ** 3
+    expect(await box.apps.hasRoom(box.copy)).toBe(true)
+    box.disk.left = Infinity
   })
 })
 

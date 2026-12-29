@@ -184,7 +184,12 @@ export function GoalForm({
             )}
           </p>
         )}
-        {!change && <GoalFoot work={work} elsewhere={elsewhere} />}
+        {!change && (
+          <GoalFoot
+            {...{ work, elsewhere }}
+            lowDisk={Object.keys(form.filled.orders.screens).length ? git.place?.lowDisk : null}
+          />
+        )}
       </div>
     </section>
   )

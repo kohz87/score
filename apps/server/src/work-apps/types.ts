@@ -45,8 +45,8 @@ export interface AppStart {
 export interface WorkApps {
   /** Why no app can run here, or null. */
   unready(): string | null
-  /** Whether enough memory is free for one more. */
-  hasRoom(): boolean
+  /** Whether enough memory is free for one more, and enough of the disk where this copy is. */
+  hasRoom(copy: string | null): Promise<boolean>
   /** Resolves when it answers. Throws `AppError`; then nothing of it runs. */
   start(asked: AppStart, signal: AbortSignal): Promise<RunningApp>
   /** What a person has to run before an app can have a database, or null. */
@@ -59,13 +59,13 @@ export interface WorkApps {
 }
 /** It was started and didn't come up: twice in a row, and the goal waits for a person. */
 export class AppFailed extends AppError {}
-/** The computer has too little memory for it now, which is no fault of the app: the goal waits, and nothing is counted. */
+/** The computer has too little memory or disk space for it now, which is no fault of the app: the goal waits, and nothing is counted. */
 export class AppWaits extends AppError {
   /** For the person, in one line. */
   readonly note: string
   constructor(why: string, note: string) {
     super(
-      `${why} It isn’t the app’s fault and doesn’t count as one. Do what you can without the app, then end your turn: the goal waits until there is enough memory, and then you get your part again.`,
+      `${why} It isn’t the app’s fault and doesn’t count as one. Do what you can without the app, then end your turn: the goal waits until there is enough, and then you get your part again.`,
     )
     this.note = note
   }

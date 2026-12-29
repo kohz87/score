@@ -235,6 +235,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
       ...{ copies: workCopies, store: createCopyStore(db, now), git: copyGit, spawn },
       refused: scriptRefusal,
       home: goalHome,
+      free: (copy) => realDisk.free(copy ?? workspaceBase(config, db).base),
       // In fake mode nothing starts Git.
       ...(config.mode !== 'fake' && { setup: createGoalGit(db, setup) }),
     }),

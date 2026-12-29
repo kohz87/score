@@ -37,8 +37,8 @@ export interface CodingScreens {
   /** For the routes with what a person says of an app: why none can run now, and the seals of its values. */
   unready(): string | null
   needsPostgres(): string | null
-  /** Whether enough memory is free for one more app. */
-  hasRoom(): boolean
+  /** Whether enough memory is free for one more app, and enough of the disk where this copy is. */
+  hasRoom(copy: string | null): Promise<boolean>
   seals: AppSeals
 }
 

@@ -93,6 +93,32 @@ test('how the app starts is sent with the password; a value that is kept is neve
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
+test('what was typed stays when the folder is changed afterwards; one that Score knows shows its own', async () => {
+  const other = '/srv/example/site'
+  const known = '/srv/example/known'
+  const folders = [
+    { folder, app: null },
+    { folder: other, app: null },
+    { folder: known, app },
+  ]
+  const server = open(true, {}, { ...none, folders })
+  fireEvent.click(await screen.findByRole('button', { name: /1 of 3 folders/ }))
+  type(field('Command'), 'npm start')
+  type(field('Its address'), 'http://localhost:4000')
+  const into = (path: string) => type(field('Folder'), path)
+  const shown = () => [field('Command').value, field('Its address').value]
+  into(known)
+  expect(shown()).toEqual([app.command, app.address])
+  into(folder)
+  expect(shown()).toEqual(['npm start', 'http://localhost:4000'])
+  into(other)
+  expect(shown()).toEqual(['npm start', 'http://localhost:4000'])
+  type(field(/password/i), 'made up')
+  fireEvent.click(button('Save'))
+  await waitFor(() => expect(server.by('PUT')).toHaveLength(1))
+  expect(server.by('PUT')[0]?.body).toMatchObject({ folder: other, command: 'npm start' })
+})
+
 test('a database beside the app; what is missing on the computer is said', async () => {
   const server = open(true, {}, { ...some, needsPostgres: 'sudo apt install postgresql' })
   fireEvent.click(await screen.findByRole('button', { name: /The app npm run dev/ }))
