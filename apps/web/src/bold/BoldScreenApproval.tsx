@@ -10,6 +10,7 @@ import { agentDisplayName } from './bold-agents.ts'
 import { boldJobLink } from './bold-links.ts'
 import { AllowAll } from './room/AllowAll.tsx'
 import { byAge } from './room/approval-queue.ts'
+import { requestPlace } from './room/press-guard.ts'
 import { QueueFoot } from './room/QueueFoot.tsx'
 import { approvalNeedsYou } from './room/room-model.ts'
 import { useRequestQueue } from './room/use-request-queue.ts'
@@ -28,7 +29,7 @@ function ApprovalBar({
   jobs: Job[]
   messages: Message[]
   error: string | null
-  onAnswer: (choice: ApprovalChoice, event?: { detail: number }, list?: ListPress) => void
+  onAnswer: (choice: ApprovalChoice, list?: ListPress) => void
 }) {
   const name = agentDisplayName(agent)
   const retrying = approval.actionable && approval.delivery === 'failed'
@@ -41,7 +42,7 @@ function ApprovalBar({
           agentName={name}
           busy={false}
           error={error}
-          decide={(choice, list) => onAnswer(choice, undefined, list)}
+          decide={onAnswer}
         />
       </div>
     )
@@ -71,20 +72,12 @@ function ApprovalBar({
       </span>
       <span className="bold-screen-approval-actions">
         {approval.actionable && approval.choices.includes('once') && (
-          <button
-            type="button"
-            className="watch-approval__go"
-            onClick={(event) => onAnswer('once', event)}
-          >
+          <button type="button" className="watch-approval__go" onClick={() => onAnswer('once')}>
             {retrying ? 'Retry' : 'Approve'}
           </button>
         )}
         {approval.actionable && approval.choices.includes('deny') && (
-          <button
-            type="button"
-            className="watch-approval__no"
-            onClick={(event) => onAnswer('deny', event)}
-          >
+          <button type="button" className="watch-approval__no" onClick={() => onAnswer('deny')}>
             Deny
           </button>
         )}
@@ -160,7 +153,7 @@ export function BoldScreenAsk({
           tabIndex={-1}
           aria-label="Approval needed"
           data-protected="flex"
-          data-settling={requests.settling ? '' : undefined}
+          ref={requestPlace(requests.place!)}
         >
           {requests.confirming ? (
             <AllowAll
@@ -177,9 +170,7 @@ export function BoldScreenAsk({
               jobs={jobs}
               messages={messages}
               error={requests.errorOf(queue.current.id)}
-              onAnswer={(choice, event, list) =>
-                requests.answer(queue.current, choice, event, list)
-              }
+              onAnswer={(choice, list) => requests.answer(queue.current, choice, list)}
             />
           )}
           <QueueFoot queue={queue} requests={requests} agents={[agent]} />

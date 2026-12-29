@@ -75,9 +75,6 @@ export function afterAnswer(waiting: readonly { id: string }[], id: string): str
 export const moved = (before: readonly string[], now: readonly string[]) =>
   before.some((id, index) => now[index] !== id)
 
-/** How long a card must have been on screen before a press on it counts. */
-export const SETTLE_MS = 500
-
 const LONGEST = 60
 /** The command on one line, for a row or a line that opens the whole of it. */
 export function shortCommand({ command, title }: Pick<Approval, 'command' | 'title'>): string {

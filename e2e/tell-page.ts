@@ -12,24 +12,24 @@ export async function tellPage(page: Page) {
       }
     }
     Object.assign(window, {
-      tellPage(type: string, data: unknown) {
+      tellPage(type: string, data: unknown, seq: number) {
         // Number 1 is under every number the page knows by then, so it stays where it is in the real stream.
-        const frame = JSON.stringify({ seq: 1, ts: '2026-12-23T08:00:00.000Z', type, data })
+        const frame = JSON.stringify({ seq, ts: '2026-12-23T08:00:00.000Z', type, data })
         for (const one of streams)
-          one.dispatchEvent(new MessageEvent(type, { data: frame, lastEventId: '1' }))
+          one.dispatchEvent(new MessageEvent(type, { data: frame, lastEventId: `${seq}` }))
       },
     })
   })
   // A test may be over before its last event is told; the page is gone then, and nobody misses it.
-  return (type: string, data: unknown) =>
+  // A list that was read at a number only hears of what has a higher one.
+  return (type: string, data: unknown, seq = 1) =>
     page
       .evaluate(
-        ([name, value]) =>
-          (window as unknown as { tellPage(type: string, data: unknown): void }).tellPage(
-            name as string,
-            value,
-          ),
-        [type, data] as const,
+        ([name, value, number]) =>
+          (
+            window as unknown as { tellPage(type: string, data: unknown, seq: number): void }
+          ).tellPage(name as string, value, number),
+        [type, data, seq] as const,
       )
       .catch((error: unknown) => {
         if (!page.isClosed() && !/Test ended/.test(String(error))) throw error

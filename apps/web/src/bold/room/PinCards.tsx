@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useNeedsTarget, type PinAnchor } from './needs-slots.tsx'
 import { useTurn } from './one-at-a-time.tsx'
+import { requestPlace } from './press-guard.ts'
 import {
   createContext,
   useCallback,
@@ -73,7 +74,7 @@ export function PinCard({
   region = false,
   anchor,
   count = 1,
-  settling = false,
+  place = pinKey,
   children,
 }: {
   pinKey: string
@@ -88,8 +89,8 @@ export function PinCard({
   anchor?: PinAnchor
   /** How many wait in this card's place, this one with them. */
   count?: number
-  /** It took another one's place a moment ago: a press on it doesn't count yet. */
-  settling?: boolean
+  /** What stands in this card just now, when that isn't always the request itself. */
+  place?: string
   children: ReactNode
 }) {
   const context = useContext(PinsContext)
@@ -105,22 +106,16 @@ export function PinCard({
   const { inSlots, target } = useNeedsTarget(anchor)
   const card = (
     <article
+      ref={requestPlace(place)}
       className={variant ? `bold-request bold-${variant}` : 'bold-request'}
       data-protected="flex"
       data-pin-key={pinKey}
       data-pin-rank={rank}
       data-pin-count={stands > 1 ? stands : undefined}
-      data-settling={settling || turn.settling ? '' : undefined}
       tabIndex={-1}
       style={rank === undefined ? undefined : { order: rank }}
       role={region ? 'region' : undefined}
       aria-label={region ? label : `Needs you: ${label}`}
-      onClickCapture={(event) => {
-        // The card that took an answered one's place: the second press of a double click never reaches its answers.
-        if ((event.target as Element).closest('.bold-queue-row') || turn.settled(event)) return
-        event.preventDefault()
-        event.stopPropagation()
-      }}
     >
       {children}
       {turn.row}

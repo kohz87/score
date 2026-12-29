@@ -117,6 +117,29 @@ test('U4-8b: no key says anything under the bell, pressed once or held down', as
   expect(said).toEqual([])
 })
 
+test('NEW LW-s-34: the dialog that just came is grey for as long as a press on it doesn’t count', async ({
+  page,
+}) => {
+  const { code } = await begin(page)
+  await page.goto(PAGE)
+  await expect(button(page, 'Look and answer')).toBeVisible()
+  await page.clock.pauseAt('2026-12-23T08:05:00.000Z')
+  await button(page, 'Look and answer').click()
+  const yes = card(page).getByRole('button', { name: 'Push 1 commit' })
+  await expect(card(page)).toHaveCSS('opacity', '0.55')
+  await page.clock.fastForward(490)
+  const box = (await yes.boundingBox())!
+  const press = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await press()
+  await expect(card(page)).toHaveCSS('opacity', '0.55')
+  expect(answers(code)).toEqual([])
+  // Half a second from the press that was ignored.
+  await page.clock.fastForward(510)
+  await expect(card(page)).toHaveCSS('opacity', '1')
+  await press()
+  await expect.poll(() => answers(code)).toEqual(['allow'])
+})
+
 test('U4-8b: the Enter that sends a command, held down, answers nothing; the focus goes back after', async ({
   page,
 }) => {
@@ -176,7 +199,8 @@ for (const [width, height] of [
             await one.scrollIntoViewIfNeeded()
             await expect(one).toBeInViewport({ ratio: 1, timeout: 500 })
           }).toPass()
-        expect(await isOnTop(one)).toBe(true)
+        // A card that has only just come there takes no press for a moment, and says so.
+        await expect.poll(() => isOnTop(one)).toBe(true)
       }
       const [body, foot] = await Promise.all(
         ['.code-ask-body', '.code-ask-answers'].map((one) => card(page).locator(one).boundingBox()),

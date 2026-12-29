@@ -1,9 +1,9 @@
 import { CODE_OWN_PROGRAMS, type CodeAsk } from '@score/contract'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { allowLabel, closedWords, fileCount, KIND_NAME, REFUSE, commitCount } from './ask-model.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { useAnswer } from './asks-queries.ts'
 import { exactly, unseen } from './code-words.ts'
-import { useStood } from './use-stood.ts'
 import './ask-card.css'
 
 /**
@@ -25,18 +25,16 @@ export function AskCard({
   onAnswered?: (choice: 'allow' | 'refuse') => void
 }) {
   const { busy, problem, late, answer } = useAnswer(ask, onAnswered)
-  const stood = useStood()
   const refuse = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (focus) refuse.current?.focus()
   }, [focus])
   const closed = closedWords(ask)
-  const press = (choice: 'allow' | 'refuse') => () => {
-    // The second press of a double click, or an Enter still on its way, was meant for what stood here before.
-    if (stood()) void answer(choice)
-  }
+  const press = (choice: 'allow' | 'refuse') => () => void answer(choice)
   return (
     <section
+      // The dialog can come over anything a person is doing: a press or an Enter still on its way was meant for that.
+      ref={requestPlace(`${focus ? 'code-ask-dialog' : 'code-ask'}:${ask.id}`, focus)}
       className="code-ask"
       data-protected="flex"
       data-state={ask.state}

@@ -14,7 +14,7 @@ export function AllowAll({
   requests: readonly Approval[]
   agents: AgentSummary[]
   onBack: () => void
-  onAllow: (event: { detail: number }) => void
+  onAllow: () => void
 }) {
   const title = useRef<HTMLElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
