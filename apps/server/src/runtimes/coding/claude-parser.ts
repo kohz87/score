@@ -11,6 +11,8 @@ import {
   IGNORABLE_BLOCKS,
   IGNORABLE_RECORDS,
   IGNORABLE_SYSTEM,
+  KNOWN_BLOCKS,
+  KNOWN_RECORDS,
   InitEvent,
   LeftOpen,
   MessageEvent,
@@ -30,6 +32,7 @@ import {
   WorkNotice,
 } from './claude-schemas.ts'
 import { claudeCounts } from './claude-usage.ts'
+import { createNotes, isHarmless, kindName } from './unknown-record.ts'
 import { detail, preview, resultText, subStatus, systemKind } from './claude-helpers.ts'
 
 // Claude Code, headless: `claude -p --output-format stream-json --verbose`. Event shapes follow Anthropic's documented
@@ -53,6 +56,17 @@ export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn()
     lossNote ??= note
   }
   let resultSeen = false
+  const notes = createNotes('Claude Code')
+  /**
+   * Of a kind that Score doesn't know, and it is plainly harmless (decision 255): the person is told its name. Before the result only,
+   * which holds the answer itself and says how the turn ended. Never a `system` record: those are where Claude Code tells of
+   * failures, in words nobody can list, so each new one is looked at first (FV #3).
+   */
+  const isOnlyNew = (known: ReadonlySet<string>, type: string, value: object) => {
+    if (resultSeen || known.has(type) || !isHarmless({ ...value, type })) return false
+    notes.unknown(type)
+    return true
+  }
   // task_updated names the task, not the Agent tool call: remembered from the other task_* records.
   const taskCalls = new Map<string, string>()
   // Tasks without a row of their own: a command, and one that no tool call began. News of one that never started stays
@@ -127,6 +141,7 @@ export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn()
       resultSeen = false
     },
     quota: () => quota,
+    notes: notes.all,
     lossReason: () =>
       lossNote ?? (stats.malformed > 0 ? 'Score dropped a record of this turn' : null),
     parse(line) {
@@ -242,8 +257,8 @@ export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn()
             const type = kind.success ? kind.data.type : ''
             const echo = message.data.type === 'user' && (type === 'text' || type === 'thinking')
             if (!echo) stats.unknown++
-            if (!echo && !IGNORABLE_BLOCKS.has(type))
-              lose('Claude Code sent a record Score could not validate')
+            if (!echo && !IGNORABLE_BLOCKS.has(type) && !isOnlyNew(KNOWN_BLOCKS, type, block))
+              lose(`Claude Code sent a record Score could not validate (${kindName(type)})`)
           }
         }
         return events
@@ -318,8 +333,8 @@ export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn()
         }
         if ((value as { subtype?: unknown }).subtype === 'commands_changed') return events
       }
-      // Known envelope without meaning for us: only the allow-listed notices (and non-init system records, hooks…) may be
-      // ignored. A `result` that failed validation is exactly what must not vanish.
+      // Without meaning for us: only the allow-listed notices (and non-init system records, hooks…) may be ignored, and a
+      // record of a new kind that hides nothing. A `result` that failed validation is exactly what must not vanish.
       stats.unknown++
       if (envelopeType === 'system') {
         const notice = SystemNotice.safeParse(value)
@@ -333,8 +348,11 @@ export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn()
           lose(
             `Claude Code sent a system record that Score could not rule out as a failure (${systemKind(value, resultSeen)})`,
           )
-      } else if (!IGNORABLE_RECORDS.has(envelopeType))
-        lose('Claude Code sent a record Score could not validate')
+      } else if (
+        !IGNORABLE_RECORDS.has(envelopeType) &&
+        !isOnlyNew(KNOWN_RECORDS, envelopeType, value as object)
+      )
+        lose(`Claude Code sent a record Score could not validate (${kindName(envelopeType)})`)
       return events
     },
   }

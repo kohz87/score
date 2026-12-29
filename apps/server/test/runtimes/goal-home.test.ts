@@ -30,6 +30,7 @@ const home = {
   look: vi.fn(() => Promise.resolve(seen)),
   merge: vi.fn<GoalHome['merge']>(() => Promise.resolve()),
   has: vi.fn<GoalHome['has']>(() => Promise.resolve(true)),
+  hasRemote: vi.fn<GoalHome['hasRemote']>(() => Promise.resolve(false)),
   push: vi.fn<GoalHome['push']>(() => Promise.resolve(ask as never)),
 }
 const startClean = vi.fn<(root: string) => Promise<void>>(async (root) => {
@@ -89,12 +90,14 @@ const over = (id: string) =>
 
 test('merged and pushed only when pressed, only after its end, and the goal remembers it', async () => {
   const id = await started('Never ends. [slow]')
-  for (const [method, what] of [['GET', 'merge'], ['POST', 'merge'], ['POST', 'push']] as const) // prettier-ignore
+  for (const [method, what] of [['GET', 'merge'], ['GET', 'remote'], ['POST', 'merge'], ['POST', 'push']] as const) // prettier-ignore
     expect((await request(method, `/api/goals/${id}/${what}`, method === 'POST' ? seen : undefined)).json()).toMatchObject({ error: { message: 'This goal is still at work. Wait for its end first.' } }) // prettier-ignore
   await post(`/api/goals/${id}/end`)
   await over(id)
   expect(home.merge).not.toHaveBeenCalled()
   expect(home.push).not.toHaveBeenCalled()
+
+  expect((await request('GET', `/api/goals/${id}/remote`)).json()).toEqual({ remote: false })
 
   // A refusal leaves it unmerged.
   home.merge.mockRejectedValueOnce(new HttpError(409, 'conflict', 'They clash.'))

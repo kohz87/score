@@ -80,6 +80,8 @@ export interface GoalHome {
   merge(work: HomeWork, seen: GoalMergeSeen): Promise<void>
   /** Whether the project's branch has this commit. */
   has(work: HomeWork, into: string, commit: string): Promise<boolean>
+  /** Whether the project has a remote to push to. */
+  hasRemote(work: HomeWork): Promise<boolean>
   /** Only makes the question. `merged`: the branch it was merged into, which then is the one to push. */
   push(work: HomeWork, merged: string | null): Promise<CodeAsk>
 }

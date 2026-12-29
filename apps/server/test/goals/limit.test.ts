@@ -123,7 +123,7 @@ test('a limit of requests, turns or words isn’t the plan’s, also when its wi
     w = await world(goes)
     told(100, isoIn(6 * HOUR))
     await w.end({ status: 'failed', reply: '', error })
-    expect(seen(w).view.paused?.reason, error).toBe('asks')
+    expect(seen(w).view.paused?.reason, error).toBe('step')
     await w.close()
   }
   for (const error of [
@@ -148,5 +148,5 @@ test('another failure is no limit, also when the plan is used up', async () => {
   expect(reportsLimit(w.sqlite, 'atlas')).toBe(true)
   expect(reportsLimit(w.sqlite, 'birch')).toBe(false)
   await w.end({ status: 'failed', reply: '', error: 'Broken' })
-  expect(seen(w).view.paused?.reason).toBe('asks')
+  expect(seen(w).view.paused?.reason).toBe('step')
 })

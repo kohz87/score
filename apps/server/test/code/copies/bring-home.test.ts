@@ -73,6 +73,14 @@ test('with commits on both sides they are joined in one commit of the person’s
   expect(h.at.run('status', '--porcelain')).toBe('')
 })
 
+test('a project says whether there is anywhere to push to (LW-t-13)', async () => {
+  const h = homes()
+  const work = await h.begin()
+  expect(await h.home.hasRemote(work)).toBe(true)
+  h.at.run('remote', 'remove', 'origin')
+  expect(await h.home.hasRemote(work)).toBe(false)
+})
+
 test('what doesn’t fit, an unclean folder and a file in the way change nothing', async () => {
   const h = homes()
   const work = await h.begin()

@@ -7,6 +7,7 @@ import type {
 } from '@score/contract'
 import type { TokenCount } from '../../domain/coding-count.ts'
 import type { ScreenLaunch } from './screen/types.ts'
+import type { ParserNotes } from './unknown-record.ts'
 
 /**
  * What a driver makes of one CLI stream line. Drivers are the only code that knows a CLI's flags and event shapes
@@ -103,6 +104,8 @@ export interface LineParser {
    * `lossReason`.
    */
   finish?(): CodingEvent[]
+  /** What the program sent beside the answer that Score doesn't know, or that it only passes on (decision 255). */
+  notes?(): ParserNotes
   /** The latest quota windows the CLI reported in this stream (PLAN 8.1), if any. Never affects a verdict. */
   quota?(): CodingQuotaWindow[] | null
   /** Bytes the parser (and the candidate result it produced) currently hold; the installation budget charges this. */

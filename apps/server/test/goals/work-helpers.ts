@@ -32,6 +32,8 @@ export interface End {
   changes?: boolean
   /** As it is, without the word of the round. */
   raw?: boolean
+  /** Something of it may still run. */
+  unproven?: boolean
 }
 const withWord = (sqlite: DatabaseSync, id: string, reply: string): string =>
   reply.replaceAll('```score-goal\n{', () => `\`\`\`score-goal\n{"word":"${wordOf(sqlite, id)}",`)
@@ -212,6 +214,7 @@ export async function world(
     error,
     changes,
     raw,
+    unproven,
   }: End = {}) => {
     const row = active()[0]
     if (!row) return
@@ -221,7 +224,7 @@ export async function world(
       ...{ source: 'test', identity: `end:${mapping.turn_id}` },
       apply({ sqlite, now }) {
         sqlite.prepare("UPDATE message_runs SET state = ? WHERE turn_id = ?").run(status === 'completed' ? 'completed' : 'failed', mapping.turn_id) // prettier-ignore
-        sqlite.prepare('UPDATE runs SET status = ?, error = ? WHERE id = ?').run(status === 'timeout' ? 'failed' : status, error ?? null, mapping.run_id ?? '') // prettier-ignore
+        sqlite.prepare('UPDATE runs SET status = ?, error = ?, ended_at = ?, terminal_source = ? WHERE id = ?').run(status === 'timeout' ? 'failed' : status, error ?? null, now, unproven ? 'unconfirmed' : null, mapping.run_id ?? '') // prettier-ignore
         return settleExchangeTurn(sqlite, mapping, mapping.message_id, { status, reply: raw ? reply : withWord(sqlite, id, reply), coding: true }, now).drafts // prettier-ignore
       },
     })

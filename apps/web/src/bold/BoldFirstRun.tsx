@@ -11,7 +11,14 @@ import { agentsQuery } from '../routes/chat/queries.ts'
 import { aboutQuery, useSystemStatus } from '../routes/settings/settings-queries.ts'
 import { useSaveWorkflow, useWorkflows } from '../routes/workflows/workflow-queries.ts'
 import { FirstRunModels } from './FirstRunModels.tsx'
-import { finishFirstRun, hermesStatusCopy, starterPlan, starterRecipes } from './bold-first-run.ts'
+import {
+  codingPrograms,
+  finishFirstRun,
+  hermesStatusCopy,
+  leavesWords,
+  starterPlan,
+  starterRecipes,
+} from './bold-first-run.ts'
 import { pairingProblem } from './bold-errors.ts'
 import { useBoldTeamRoom } from './bold-search-queries.ts'
 import './bold-first-run.css'
@@ -117,6 +124,7 @@ export function BoldFirstRun() {
   const selectedLead = lead ?? room?.leadAgentId ?? ''
   const members = room?.members ?? []
   const agentById = new Map(agents.map((agent) => [agent.id, agent]))
+  const programs = codingPrograms(agents)
   const memberAgents = members.flatMap((id) => {
     const agent = agentById.get(id)
     return agent ? [agent] : []
@@ -234,7 +242,7 @@ export function BoldFirstRun() {
           <h1 id="bold-first-run-title">Run a team of agents from one room.</h1>
           <p>
             {withoutHermes
-              ? 'Score runs your agents on this computer. Nothing of yours leaves it until you add a model endpoint or a connector.'
+              ? leavesWords(programs)
               : 'Score works with the Hermes agents already on this machine. Nothing leaves it unless you connect a channel.'}
           </p>
           {memberAgents.length > 0 && (
@@ -253,7 +261,7 @@ export function BoldFirstRun() {
         >
           <ol className="bold-first-run-list">
             {withoutHermes ? (
-              <FirstRunModels mark={(ok) => <Mark ok={ok} />} />
+              <FirstRunModels withPrograms={programs.length > 0} mark={(ok) => <Mark ok={ok} />} />
             ) : (
               <li className="bold-first-run-card bold-first-run-hermes">
                 <Mark ok={hermes.ok} />

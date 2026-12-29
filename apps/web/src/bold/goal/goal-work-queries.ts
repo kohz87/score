@@ -1,5 +1,6 @@
 import {
   GoalPlaceResponseSchema,
+  GoalRemoteSchema,
   GoalWorkResponseSchema,
   LongWorkResponseSchema,
   type GoalPlaceResponse,
@@ -46,6 +47,15 @@ export function useGoalWork(id: string | null): GoalWork | null {
     [again, id, stream],
   )
   const work = useStreamQuery(definition).data ?? null
+  const runId = work?.now?.kind === 'agent' ? work.now.runId : null
+  // Whether it stands still changes its run, not the goal.
+  useEffect(
+    () =>
+      stream.subscribe((event) => {
+        if (event.type === 'run.updated' && event.data.id === runId) void again()
+      }),
+    [again, runId, stream],
+  )
   const isCopying = work?.now?.kind === 'packages'
   // How far a copy is doesn't change the goal, so nothing tells of it.
   useEffect(() => {
@@ -95,6 +105,30 @@ export function useGoalPlaceLook(id: string, on: boolean): GoalPlaceResponse | n
     [id, on],
   )
   return useStreamQuery(definition).data ?? null
+}
+
+/** Whether there is anywhere to push to. Null: not known yet; when nobody can tell, the push itself says what is wrong. */
+export function useGoalRemote(id: string): boolean | null {
+  const definition = useMemo(
+    () =>
+      defineStreamQuery<boolean>({
+        key: ['goal', id, 'remote'],
+        fetch: async (signal) => ({
+          asOfSeq: 0,
+          data: GoalRemoteSchema.parse(
+            await apiFetch(
+              `goals/${encodeURIComponent(id)}/remote`,
+              signal ? { signal } : undefined,
+            ),
+          ).remote,
+        }),
+        types: [],
+        reduce: (remote) => remote,
+      }),
+    [id],
+  )
+  const { data, status } = useStreamQuery(definition)
+  return data ?? (status === 'error' ? true : null)
 }
 
 /** What a turn tells of itself: its steps and the commands beside it. Null: it tells nothing. */

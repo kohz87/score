@@ -38,6 +38,9 @@ test('a round lists what was found in it; a line opens to its pictures, before a
   const [first, second] = screen.getAllByRole('button', { name: /Thing/ })
   expect(first?.textContent).toBe('HighThing 1Repaired')
   expect(second?.textContent).toBe('HighThing 2To be repaired')
+  // The arrow stays with the last words, so it never stands on a line alone (LW-t-12).
+  expect(first?.lastElementChild?.textContent).toBe('Repaired')
+  expect(first?.lastElementChild?.querySelector('.goal-chevron')).toBeTruthy()
   fireEvent.click(first!)
   const pictures = screen.getAllByRole('img', { name: /as the agent saw it/ })
   expect(pictures.map((one) => one.getAttribute('src'))).toEqual(['/api/media/before-1', '/api/media/after']) // prettier-ignore

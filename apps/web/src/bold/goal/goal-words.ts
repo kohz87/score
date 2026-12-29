@@ -138,7 +138,16 @@ export function evidence(line: GoalLineView): string {
 export const PAUSED: Record<GoalPauseReason, string> = {
   ...{ you: 'You stopped it', brake: 'It gets nowhere, so it paused' },
   ...{ limit: 'A plan’s limit is used up, so it paused', asks: 'It waits for your answer' },
+  ...{ step: 'A step failed, so it paused', problem: 'It can’t go on yet, so it paused' },
   restart: 'Score was started again, so it paused',
+}
+
+/** What the person can do about it, where the reason alone doesn't say. "Go on" does the step again that stood last. */
+export const PAUSED_THEN: Partial<Record<GoalPauseReason, string>> = {
+  brake: 'You can write below what it should try.',
+  asks: 'You can write below, then go on.',
+  step: '“Go on” tries this step once more. What was done before it stays. You can also write below what it should do instead.',
+  problem: '“Go on” tries again. Put it right first, or write below what it should do instead.',
 }
 
 /** "7 h 27 min". */

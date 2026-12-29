@@ -47,6 +47,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Together, so that the arrow never stands alone on a line of its own. */
+[data-ui='bold'] .goal-find-state {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] [aria-expanded='true'] > .goal-find-state > .goal-chevron {
+  transform: rotate(90deg);
+}
+
 [data-ui='bold'] .goal-find-body {
   display: flex;
   flex-direction: column;

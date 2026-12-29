@@ -1,4 +1,5 @@
 import type {
+  Approval,
   CodeAsk,
   GoalPart,
   GoalPlaceResponse,
@@ -129,6 +130,8 @@ export function openChat(
     merge = jsonResponse({}, 500),
     asks = [],
     lost = null,
+    remote = true,
+    approvals = [],
   }: {
     work?: GoalWork
     place?: GoalPlaceResponse
@@ -139,6 +142,9 @@ export function openChat(
     asks?: CodeAsk[]
     /** What would go with the old copy. */
     lost?: string | null
+    /** Whether the project has one. */
+    remote?: boolean
+    approvals?: Approval[]
   } = {},
 ) {
   let goal = first
@@ -165,6 +171,9 @@ export function openChat(
       if (url.endsWith('/goals/goal-1/work')) return jsonResponse({ asOfSeq: 1, work })
       if (url.endsWith('/code/asks')) return jsonResponse({ asks })
       if (url.endsWith('/merge') && init.method !== 'POST') return merge
+      if (url.endsWith('/goals/goal-1/remote')) return jsonResponse({ remote })
+      if (url.includes('/api/approvals?'))
+        return jsonResponse({ asOfSeq: 1, items: approvals, nextCursor: null })
       if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse({ lost })
       if (url.endsWith('/goals/goal-1/place')) return jsonResponse(place)
       if (url.endsWith('/coding-agents/builder/goal-commands')) {

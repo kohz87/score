@@ -1,7 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import type { AgentSummary } from '@score/contract'
+import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 import { RoomEmpty } from './RoomEmpty.tsx'
+
+afterEach(cleanup)
 
 test('a command’s note shows in an empty room too, with its action (Undo)', () => {
   let undone = false
@@ -9,6 +12,7 @@ test('a command’s note shows in an empty room too, with its action (Undo)', ()
     <MemoryRouter>
       <RoomEmpty
         agents={[]}
+        lead={undefined}
         onStart={() => {}}
         notes={[
           {
@@ -25,4 +29,17 @@ test('a command’s note shows in an empty room too, with its action (Undo)', ()
   expect(screen.getByText(/You set builder’s model to deep/)).toBeDefined()
   screen.getByRole('button', { name: 'Undo' }).click()
   expect(undone).toBe(true)
+})
+
+test('an empty room names who leads it (LW-t-11)', () => {
+  const lead = { id: 'atlas', name: 'Atlas' } as AgentSummary
+  const room = (who: AgentSummary | undefined) => (
+    <MemoryRouter>
+      <RoomEmpty agents={[]} lead={who} onStart={() => {}} />
+    </MemoryRouter>
+  )
+  const { rerender } = render(room(lead))
+  expect(screen.getByText(/Atlas splits it up and brings in/)).toBeDefined()
+  rerender(room(undefined))
+  expect(screen.getByText(/The lead splits it up/)).toBeDefined()
 })

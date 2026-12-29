@@ -59,6 +59,18 @@ test('Push shows the card of Code and pushes nothing itself; what is merged is s
   expect(sent.map(({ path }) => path)).toEqual(['/push'])
 })
 
+test('a project without a remote offers no push (LW-t-13)', async () => {
+  const work = workOf({
+    files: [{ path: 'a.ts', added: 1, removed: 0 }],
+    copy: { branch: 'goal-tidy', note: null, mergedInto: null, startClean: null, ready: [] },
+  })
+  const more = <GoalNote goalId="goal-1" round={null} />
+  openChat(atWork({ state: 'ended', ended }), undefined, { work, more, remote: false })
+  expect(await screen.findByRole('button', { name: 'Merge…' })).toBeTruthy()
+  await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith(expect.stringMatching(/goal-1\/remote$/), expect.anything())) // prettier-ignore
+  await new Promise((done) => setTimeout(done, 20))
+  expect(screen.queryByRole('group', { name: 'Push' })).toBeNull()
+})
 test('Start clean is offered when a commit holds what may not go on, and says what it does', async () => {
   const copy = {
     branch: 'goal-tidy',
@@ -67,7 +79,7 @@ test('Start clean is offered when a commit holds what may not go on, and says wh
     startClean: 'offered',
     ready: [] as string[],
   } as const
-  const paused = { reason: 'asks', note: 'local.json is in its commits.', at: ended.at } as const
+  const paused = { reason: 'problem', note: 'local.json is in its commits.', at: ended.at } as const
   const work = workOf({ copy })
   const answer = vi
     .fn<() => Response>()
@@ -125,7 +137,7 @@ test('Remove names what is lost with the old copy, and sends exactly that', asyn
   expect(sent).toEqual([lost, more].map((lost) => ({ path: '/remove-copy', body: { lost } })))
 })
 test('the pause for a commit of the agent offers to let the name go, but not for the text itself', async () => {
-  const paused = { reason: 'asks', note: 'notes.md is in its commits.', at: ended.at } as const
+  const paused = { reason: 'problem', note: 'notes.md is in its commits.', at: ended.at } as const
   const held = [
     { path: 'notes.md', canSave: true },
     { path: 'local.json', canSave: false },

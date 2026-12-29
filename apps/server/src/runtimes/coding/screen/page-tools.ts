@@ -73,7 +73,7 @@ const WORDS: Record<keyof typeof INPUTS, string> = {
   key: 'Presses a key.',
   back: 'Goes back to the page before.',
   scroll: 'Scrolls the page.',
-  size: 'Shows the page this wide and high from now on, such as 390 × 844 for a phone.',
+  size: 'Shows the open page this wide and high from now on, such as 390 × 844 for a phone. Open a page first.',
   wait: 'Waits a moment, or until a text stands on the page.',
   errors:
     'What went wrong on the pages since you last asked: errors of the console, of scripts and of requests.',

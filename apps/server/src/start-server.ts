@@ -230,9 +230,9 @@ export async function startServer(
           })),
         ),
       locator: locatorForMode(config.mode, process.env),
-      home: config.home,
-      policy: rootPolicyFor(config, database),
+      ...{ home: config.home, policy: rootPolicyFor(config, database) },
       onError: (error) => app?.log.error({ err: error }, 'Coding agent run failed'),
+      onNote: (text) => app?.log.warn(text),
     })
     lifecycle.coding = coding
     // A CLI child dies with Score: turns still marked running are interrupted before anything else runs.

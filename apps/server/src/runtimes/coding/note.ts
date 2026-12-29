@@ -257,6 +257,7 @@ export function withBounds(
   return {
     stats: inner.stats,
     ...(inner.lossReason ? { lossReason: () => inner.lossReason!() } : {}),
+    ...(inner.notes ? { notes: () => inner.notes!() } : {}),
     ...(inner.quota ? { quota: () => inner.quota!() } : {}),
     parse: (line) => keep(inner.parse(line)),
     ...(inner.finish ? { finish: () => keep(inner.finish!()) } : {}),

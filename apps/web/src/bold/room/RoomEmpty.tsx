@@ -47,10 +47,13 @@ function GlyphStack({ agents, ids }: { agents: AgentSummary[]; ids: readonly str
 /** Board 09: the first thing a fresh team room shows before there is any job or message. */
 export function RoomEmpty({
   agents,
+  lead,
   onStart,
   notes = [],
 }: {
   agents: AgentSummary[]
+  /** Who leads the room; undefined: nobody yet. */
+  lead: AgentSummary | undefined
   onStart: (text: string) => void
   /** What a command said (`/effort`, `/model`, with Undo) before the room has a job: shown here, as the stream would. */
   notes?: SystemLine[]
@@ -60,8 +63,8 @@ export function RoomEmpty({
       <div className="bold-empty-copy">
         <h2>Your team is ready. What first?</h2>
         <p>
-          Describe it in plain words. lead splits it up and brings in whoever it needs. Each request
-          becomes a job you can follow in its own tab.
+          Describe it in plain words. {lead?.name ?? 'The lead'} splits it up and brings in whoever
+          it needs. Each request becomes a job you can follow in its own tab.
         </p>
       </div>
       <div className="bold-starters">

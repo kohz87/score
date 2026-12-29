@@ -66,7 +66,7 @@ test('a command that the person took off the list is not run any more, also in t
     { state: 'not_met', note: 'It isn’t on the list of this project any more.' },
   ])
   // The next round isn't begun: the person is asked.
-  expect(view).toMatchObject({ state: 'paused', paused: { reason: 'asks' } })
+  expect(view).toMatchObject({ state: 'paused', paused: { reason: 'problem' } })
   w.listed.add('make test')
   await w.goOn()
   await w.end({ changes: true })
@@ -169,7 +169,7 @@ test('a turn that was cut after 30 minutes goes on by itself; one that failed as
   await w.goOn()
   await w.end({ status: 'failed', error: 'Signed out', reply: '' })
   expect(seen(w).view.paused).toMatchObject({
-    reason: 'asks',
+    reason: 'step',
     note: 'atlas didn’t finish: Signed out',
   })
   await w.goOn()

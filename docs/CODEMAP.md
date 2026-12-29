@@ -286,6 +286,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/goal/use-goal-form.ts` — keeps what is written, starts, saves and drafts; `goal-form-model.ts` — the number, the time and the list as typed.
 - `apps/web/src/bold/goal/use-goal-place.tsx` — where a chat shows its open goal: the strip, and the card or the pause at the end of the chat.
 - `apps/web/src/bold/goal/GoalStrip.tsx` — round, count, Change and Stop; `GoalTree.tsx` and `GoalLines.tsx` open from it over the chat. `GoalPaused.tsx` — why it stands still.
+- `apps/web/src/bold/goal/GoalWaits.tsx` — “waits for your yes” in the strip and on the card, with the way to the question.
 - `apps/web/src/bold/goal/GoalEndsToo.tsx` — said before an agent is removed: its goals end with it.
 - `apps/web/src/bold/goal/goal-words.ts` — what strip, tree and cards say; `goal-queries.ts` — reads and presses; `goal-parts.tsx` — small pieces; `goal.css`.
 - `apps/web/src/bold/goal/GoalNote.tsx` — the line of a round and the card at the end, both messages of the chat; `goal-work-queries.ts` — what works on a goal, read again when it changes; `goal-work.css`.
@@ -2194,6 +2195,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/codex-helpers.ts` — Codex retry-notice and agent-message detection helpers.
 - `apps/server/src/runtimes/coding/claude-usage.ts` — tokens of a Claude Code turn by model, sub-agents included.
 - `apps/server/src/runtimes/coding/codex-parser.ts` — Codex JSONL parser, loss handling and command, file and search events.
+- `apps/server/src/runtimes/coding/codex-unknown.ts` — items of Codex that Score doesn't know: which cost the answer, and which are only named.
+- `apps/server/src/runtimes/coding/unknown-record.ts` — whether a record of an unknown kind is plainly harmless, its name, and what a parser notes beside the answer (decision 255).
 - `apps/server/src/runtimes/coding/codex-driver.ts` — Codex driver configuration, arguments, help checks and worker policy.
 - `apps/server/src/runtimes/coding/gone-program.ts` — names a coding program that Score doesn’t start (one of the past, or OpenCode) for the agents and runs stored with it.
 - `apps/server/src/runtimes/coding/removal.ts` — an agent leaves the team in one write, for the person and for Score itself; `removePastAgents` at the start, and the news about it (RT.CC-10).

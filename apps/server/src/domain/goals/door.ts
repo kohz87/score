@@ -109,11 +109,11 @@ export function beginRound(
   const owed = changeIsOwed(sqlite, goal, now)
   if (end.kind === 'rounds' ? goal.round >= end.rounds : timeIsOver(sqlite, goalId, now) && !owed)
     return no('over')
-  const pause = (reason: 'asks' | 'brake', note: string) =>
+  const pause = (reason: 'problem' | 'brake', note: string) =>
     pauseGoal(sqlite, goalId, { reason, note }, now)
   const still = owed ? { ...orders, end: { kind: 'me' as const } } : orders
   const problem = problemOf(sqlite, still, { services, jobId: goal.job_id, round: goal.round, now })
-  if (problem) return no('not_ready', pause('asks', problem))
+  if (problem) return no('not_ready', pause('problem', problem))
   if (inVain(sqlite, goal, null, orders.starts) >= CIRCLE)
     return no('brake', pause('brake', `${CIRCLE} rounds with nothing new.`))
   const round = goal.round + 1

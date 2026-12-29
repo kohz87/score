@@ -46,11 +46,12 @@ export function goalWork(
   const now = (): GoalWork['now'] => {
     if (work?.doing && (goal.state === 'running' || goal.state === 'waiting')) return work.doing
     if (goal.state !== 'running') return null
+    const run = step && step.turn_id !== null ? runOfStep(sqlite, step.turn_id) : null
     if (step)
       return {
         ...{ kind: 'agent', agentId: step.agent_id },
         name: readAgent(sqlite, step.agent_id)?.name ?? step.agent_id,
-        runId: step.turn_id === null ? null : (runOfStep(sqlite, step.turn_id)?.runId ?? null),
+        ...{ runId: run?.runId ?? null, waits: run?.asks ?? false },
       }
     return roundIsOpen(sqlite, goal) ? { kind: 'checks' } : null
   }

@@ -18,6 +18,8 @@ import { SCREEN_SERVER, type CodingScreens, type ScreenLaunch } from './screen/t
 import { CodingRuntimeLaunch } from './service-launch.ts'
 import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
 import type { StoredCodingAgent } from './store.ts'
+import type { TerminalInfo } from './translate-types.ts'
+import type { ParserNotes } from './unknown-record.ts'
 
 const BRIDGE_FILE = fileURLToPath(new URL('./asks/ask-bridge.mjs', import.meta.url))
 const SCREEN_FILE = fileURLToPath(new URL('./screen/screen-bridge.mjs', import.meta.url))
@@ -264,8 +266,20 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     return can
   }
 
+  /** What Score says under the answer; empty: nothing. The log has it whatever became of the turn. */
+  protected async noticeOf(
+    entry: ActiveRun,
+    driver: Driver,
+    notes: ParserNotes | undefined,
+    status: TerminalInfo['status'],
+  ): Promise<string> {
+    const { person = [], log = [] } = notes ?? {}
+    for (const text of [...person, ...log]) this.deps.onNote?.(text)
+    if (status !== 'completed') return ''
+    return [await this.cantAskNote(entry, driver), ...person].filter(Boolean).join('\n\n')
+  }
   /** The sentence under the reply, the first time a version can't ask; `''` afterwards. */
-  protected async cantAskNote(entry: ActiveRun, driver: Driver): Promise<string> {
+  private async cantAskNote(entry: ActiveRun, driver: Driver): Promise<string> {
     if (!entry.cantAsk) return ''
     const { version } = await this.deps.locator.detect(driver)
     const key = `cant_ask:${driver.runtime}@${version ?? 'unknown'}`

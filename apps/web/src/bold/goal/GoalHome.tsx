@@ -11,6 +11,7 @@ import { ApiError, apiFetch } from '../../data/api.ts'
 import { closedWords } from '../code/ask-model.ts'
 import { AskDialog } from '../code/AskDialog.tsx'
 import { putAsk, useAsks } from '../code/asks-queries.ts'
+import { useGoalRemote } from './goal-work-queries.ts'
 
 /** The way of the work to the person (decision 243): into the branch their folder is on, and to the remote. Never by itself. */
 export function GoalHome({
@@ -28,6 +29,7 @@ export function GoalHome({
   const [busy, setBusy] = useState<'look' | 'merge' | 'push' | null>(null)
   const [problem, setProblem] = useState<{ of: 'merge' | 'push'; words: string } | null>(null)
   const into = mergedInto ?? merged
+  const hasRemote = useGoalRemote(goalId)
   const at = (what: string) => `goals/${encodeURIComponent(goalId)}/${what}`
   async function act(what: 'look' | 'merge' | 'push', work: () => Promise<void>) {
     if (busy) return
@@ -109,25 +111,27 @@ export function GoalHome({
           </>
         )}
       </Row>
-      <Row
-        label="Push"
-        problem={problem?.of === 'push' ? problem.words : null}
-        words={
-          <>
-            The branch <span className="goal-mono">{into ?? branch}</span> to its remote.
-            {askId !== null && <PushAsk id={askId} />}
-          </>
-        }
-      >
-        <button
-          type="button"
-          className="btn sm"
-          disabled={busy !== null}
-          onClick={() => void push()}
+      {hasRemote && (
+        <Row
+          label="Push"
+          problem={problem?.of === 'push' ? problem.words : null}
+          words={
+            <>
+              The branch <span className="goal-mono">{into ?? branch}</span> to its remote.
+              {askId !== null && <PushAsk id={askId} />}
+            </>
+          }
         >
-          {busy === 'push' ? 'Looking…' : 'Push…'}
-        </button>
-      </Row>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={busy !== null}
+            onClick={() => void push()}
+          >
+            {busy === 'push' ? 'Looking…' : 'Push…'}
+          </button>
+        </Row>
+      )}
     </div>
   )
 }

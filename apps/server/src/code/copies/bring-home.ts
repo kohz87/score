@@ -21,7 +21,7 @@ const GONE = 'The copy of this goal isn’t there any more, so its work can’t 
 export function createGoalHome(deps: {
   db: ScoreDb
   folders: Pick<CodeFolders, 'openFolder'>
-  git: Pick<CopyGit, 'now' | 'tip' | 'home' | 'uncommitted' | 'broughtIn' | 'has'>
+  git: Pick<CopyGit, 'project' | 'now' | 'tip' | 'home' | 'uncommitted' | 'broughtIn' | 'has'>
   remote: Pick<CodeRemote, 'push'>
   /** Whose name stands on the person's commits; null: they didn't say. */
   author(): CodeAuthor | null
@@ -85,6 +85,11 @@ export function createGoalHome(deps: {
     async has(work, into, commit) {
       const { folder } = await open(work)
       return git.has(folder, into, commit)
+    },
+    async hasRemote({ root }) {
+      const row = store.at(root)
+      if (!row) throw conflict(GONE)
+      return (await git.project(await openProject(folders, row.source_ref))).remotes.length > 0
     },
     async push(work, merged) {
       const { branch } = work

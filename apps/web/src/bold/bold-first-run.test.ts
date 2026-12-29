@@ -1,11 +1,18 @@
-import { WorkflowDefinitionSchema, type SystemStatus } from '@score/contract'
+import {
+  WorkflowDefinitionSchema,
+  type AgentSummary,
+  type Runtime,
+  type SystemStatus,
+} from '@score/contract'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   FIRST_RUN_DONE_KEY,
+  codingPrograms,
   finishFirstRun,
   firstRunDone,
   firstRunView,
   hermesStatusCopy,
+  leavesWords,
   starterPlan,
   starterRecipes,
 } from './bold-first-run.ts'
@@ -47,6 +54,27 @@ test('first run waits for a room with no lead, unless the link forces it or this
   expect(firstRunView(false, false, { leadAgentId: null }, false)).toBe('first-run')
   expect(firstRunView(false, false, { leadAgentId: 'lead' }, false)).toBe('room')
   expect(firstRunView(true, true, { leadAgentId: 'lead' }, true)).toBe('first-run')
+})
+
+test('a link to a chat opens it although nobody leads yet, unless the first run is asked for (LW-t-9)', () => {
+  expect(firstRunView(false, false, { leadAgentId: null }, false, true)).toBe('room')
+  expect(firstRunView(false, false, { leadAgentId: null }, true, true)).toBe('loading')
+  expect(firstRunView(true, false, { leadAgentId: null }, false, true)).toBe('first-run')
+})
+
+test('the first page says that coding programs send to their makers (LW-t-10)', () => {
+  const agent = (runtime: Runtime) => ({ runtime }) as AgentSummary
+  expect(codingPrograms([agent('score'), agent('hermes')])).toEqual([])
+  const programs = codingPrograms([
+    agent('claude-code'),
+    agent('score'),
+    agent('codex'),
+    agent('codex'),
+  ])
+  expect(programs).toEqual(['Claude Code', 'Codex'])
+  expect(leavesWords([])).toContain('Nothing of yours leaves it until')
+  expect(leavesWords(programs)).toContain('What Claude Code and Codex work on goes to their makers')
+  expect(leavesWords(['Codex'])).toContain('What Codex works on goes to its maker')
 })
 
 test('the per-device flag is read and written, and a browser that refuses storage does not break', () => {

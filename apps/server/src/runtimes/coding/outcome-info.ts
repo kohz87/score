@@ -13,6 +13,12 @@ function tooMuch(reasons: readonly string[], label: string): string | null {
   return `Score stopped this run: ${what}. Ask ${label} to write long output to a file and to show only a part of it, then try again.`
 }
 
+const ONLY_ANSWER = 'only its answer was lost'
+/** A turn whose program told of its own proper end and left with exit 0: a record was lost, or there was no final answer. */
+export const LOST_ANSWER = new RegExp(
+  `^[^:()]{1,60} ended without a result Score can use \\(exit 0, ${ONLY_ANSWER}\\): (.*)$`,
+  's',
+)
 /** How a turn ends, from what its last launch left behind. */
 export function infoOf(from: {
   outcome: Attempt
@@ -67,11 +73,21 @@ export function infoOf(from: {
     }
   if (verdict?.eligible && outcome.exitCode === 0 && outcome.signal === null)
     return { status: 'completed', output: verdict.reply, reply: verdict.reply, costKind }
+  // It may have told of a failure as well: that isn't the answer alone.
+  const isOnlyAnswer =
+    outcome.exitCode === 0 &&
+    outcome.signal === null &&
+    outcome.groupGone &&
+    result !== undefined &&
+    verdict?.reason != null &&
+    !verdict.reason.includes('could not rule out')
   return {
     status: 'failed',
     output: text || null,
     error: `${label} ended without a result Score can use${
-      outcome.exitCode === null ? '' : ` (exit ${outcome.exitCode})`
+      outcome.exitCode === null
+        ? ''
+        : ` (exit ${outcome.exitCode}${isOnlyAnswer ? `, ${ONLY_ANSWER}` : ''})`
     }${verdict?.reason ? `: ${verdict.reason}` : stderr ? `: ${stderr}` : ''}`,
     costKind,
   }

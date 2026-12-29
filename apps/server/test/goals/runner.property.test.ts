@@ -8,6 +8,7 @@ import { ask, block, said, seen, world, type End, type World } from './work-help
 
 vi.setConfig({ testTimeout: 120_000 })
 
+const LOST = ' ended without a result Score can use (exit 0, only its answer was lost): Codex sent a record Score could not validate' // prettier-ignore
 const ticks = { seen: [{ line: 'a', met: true, note: 'Seen' }] }
 const ENDS: Record<string, End> = {
   done: {},
@@ -16,6 +17,7 @@ const ENDS: Record<string, End> = {
   'not met': { reply: said('No.', { seen: [{ line: 'a', met: false }] }) },
   'asks birch': { changes: true, reply: ask('birch') },
   'asks cedar': { reply: ask('cedar') },
+  'asks atlas': { reply: ask('atlas') },
   'asks both': {
     reply: block('action', ['birch', 'cedar'].map((to) => ({ action: 'ask', to, question: '?' }))), // prettier-ignore
   },
@@ -24,6 +26,8 @@ const ENDS: Record<string, End> = {
   'met and not met': { reply: said('Hm.', { seen: [{ line: 'a', met: false }, { line: 'a', met: true }] }) }, // prettier-ignore
   'asks nobody known': { reply: ask('zoe') },
   fails: { status: 'failed', error: 'Broken', reply: '' },
+  'answer lost': { status: 'failed', error: `Codex${LOST}`, reply: '' },
+  'answer lost, may still run': { status: 'failed', error: `Codex${LOST}`, reply: '', unproven: true }, // prettier-ignore
   limit: { status: 'failed', error: 'You’ve hit your usage limit.', reply: '' },
   'cut off': { status: 'failed', error: 'Stopped after 30 minutes', reply: '' },
 }
@@ -72,6 +76,7 @@ test('one truthful end state, one turn at a time, nobody from outside the list, 
           doneWhen: [see('a'), { id: 'c', kind: 'command', words: 'make test' }],
         })
         let changed: string[] = []
+        let last = ''
         try {
           for (const name of steps) {
             const { length } = w.begun
@@ -98,6 +103,20 @@ test('one truthful end state, one turn at a time, nobody from outside the list, 
               expect(goal).toBe('running')
               expect(['atlas', 'birch', 'cedar']).toContain(agent)
             }
+            // Only a question waits for an answer.
+            if (view.paused?.reason === 'asks') expect(view.paused.note).toMatch(/ asks: /)
+            // Nothing is tried again by itself without proof that it is over, or twice in a row.
+            if (name === 'answer lost, may still run' && !steps.includes('birch is removed'))
+              expect(w.begun).toHaveLength(length)
+            if (
+              name === 'answer lost' &&
+              last === name &&
+              end.kind !== 'time' &&
+              !steps.includes('birch is removed')
+            )
+              // prettier-ignore
+              expect(view.state).not.toBe('running')
+            last = name
             // Its card still says who isn't there any more.
             if (before.state === 'ended' && name !== 'birch is removed')
               expect(view).toEqual(before)
@@ -129,7 +148,7 @@ test('one truthful end state, one turn at a time, nobody from outside the list, 
     { numRuns: 150 },
   )
   // The commands above do reach all of them.
-  expect([...reached].sort()).toEqual(['asks', 'brake', 'limit', 'met', 'not_met', 'restart', 'running', 'you']) // prettier-ignore
+  expect([...reached].sort()).toEqual(['asks', 'brake', 'limit', 'met', 'not_met', 'problem', 'restart', 'running', 'step', 'you']) // prettier-ignore
 })
 
 test('who is not on the list of the round never gets a turn', async () => {

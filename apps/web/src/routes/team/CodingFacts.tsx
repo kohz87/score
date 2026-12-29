@@ -18,10 +18,9 @@ export function CodingFacts({ coding }: { coding: CodingAgent }) {
         <dt>CLI</dt>
         <dd>
           {runtimeLabel(coding.runtime) ?? coding.runtime} {coding.cli.version ?? ''} ·{' '}
-          {cliStates[coding.cli.state]}
-          {coding.cli.state === 'untested_version' &&
-            coding.cli.problem === null &&
-            ' (newer than tested; Score checked it)'}
+          {coding.cli.state === 'untested_version' && coding.cli.problem === null
+            ? 'Ready (newer than tested; Score checked it)'
+            : cliStates[coding.cli.state]}
           <CodingBackend />
         </dd>
       </div>

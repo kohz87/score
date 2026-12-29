@@ -4579,6 +4579,7 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `GET /api/goals/:id/place` | paired browser | | `GoalPlaceResponse`: `notes` for the person and `leftOut`, files that can be brought along: names in the project, and whole paths of instruction files above it (decision 242). `mayHoldKeys`: such files in which Score can't rule out a key |
 | `GET /api/goals/:id/merge` | paired browser | | `GoalMergeSeen` `{ into, head, tip }`: what a merge would do now (decision 243); `409 conflict` with the reason, also while the goal is at work |
 | `POST /api/goals/:id/merge` | paired browser | `GoalMergeSeen` as it was shown | `GoalWorkResponse` with `copy.mergedInto`; `409 conflict` when something moved on or doesn't fit, and nothing is changed. The same press again only answers |
+| `GET /api/goals/:id/remote` | paired browser | | `GoalRemote` `{ remote }`: whether the project has a remote; without one the page offers no push. `409 conflict` while the goal is at work |
 | `POST /api/goals/:id/push` | paired browser | | `201` `CodeAsk`: the card of section 30; nothing is pushed before its answer |
 | `POST /api/goals/:id/start-clean` | paired browser | | `GoalWorkResponse` with `copy.startClean: 'done'` (decision 247): the chat's next goal gets a new copy, and this one is kept. A paused goal ends with it. Only while `copy.startClean` is `offered`: a commit on the goal's branch has a file that was only brought along. `409 conflict` otherwise, and while the goal or its agent is at work |
 | `GET /api/goals/:id/old-copy` | paired browser | | `GoalOldCopy` `{ lost }`: what would go with the copy that was put aside, in a sentence, or `null`; `409 conflict` unless `copy.startClean` is `done` |
@@ -4591,12 +4592,13 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
   in `bring` doesn't come. None of them is ever committed: with one in a commit of the branch, `merge` and `push` answer `409 conflict` and name it.
 - `work.waitsUntil`: a plan's limit resets then (decision 244). While the goal is `running` its next step waits for it; with `paused.reason` `limit` it is only told.
 - `work.use`: tokens of the coding agents with their price at API prices (`atMost` as in Reports), `spentUsd` of Score's own agents, and `limits`, the newest reading of each plan; `null` before any program said. A gauge: nothing stops a goal for it.
+- `work.now.waits` (of an agent): its run stands still until the person answers a request; a long turn can work on beside an open one. It changes with `run.updated`.
 - `work.leftBehind`: folders of sub-agents in the copy with work that isn't on the goal's branch.
 - `work.findings`: what agents saw to be wrong in the app (decision 251), `GoalFinding` with `picture` (`/api/media/:id`), `state` (`open`; `changed`: files changed since; `fixed`: only after a second look) and `seen`, the last look after the first. `work.app`: `running`, `stopped`, or `null` when no agent of the goal has a screen.
 - `work.notSaved`, `rounds[].notSaved`: files left out of Score's commits because one of that name was brought along once; `work.held`: such files that an agent committed. `canSave`: the person may press `save-file`.
 - `work.waitsShort`: the next step waits a minute, as Score started many programs. `waitsUntil` is only for a plan's limit. `work.waitsMemory`: it waits until enough memory is free for the app, with a sentence for the person; otherwise `null` (decision 254).
 - As long as a goal of a chat is `waiting`, `running` or `paused`, every other turn of that chat ends at its start with a sentence, a retry too.
-- `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks`), `ended` (`met`, `not_met`, `discarded`).
+- `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks` only for a question of an agent, `step` a step failed, `problem` something has to be put right first; decision 255), `ended` (`met`, `not_met`, `discarded`).
 - `lines[].state`: `met` and `not_met` hold for the newest commit; `says`, an agent of its own work; `stale`, it held for an earlier one; `unchecked`.
 - `parts`: who does what in this round, `parentId` from whom; `own` is a sub-agent of the agent itself; `chat` is where its work can be read.
 - Event `goal.changed` `{ id, roomId, jobId }`: whoever shows the goal reads it again. What a long turn tells of itself comes with `long-work.changed`.

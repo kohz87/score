@@ -39,7 +39,9 @@ test('a newer CLI version: checked shows as such with no alert; a broken one say
   await show(
     view({ state: 'untested_version', version: '1.2.0', testedVersions: ['1.0.0'], problem: null }),
   )
-  expect(await screen.findByText(/newer than tested; Score checked it/)).toBeDefined()
+  const said = await screen.findByText(/newer than tested; Score checked it/)
+  // Once, not twice (LW-t-14).
+  expect(said.textContent?.match(/newer than tested/gi)).toHaveLength(1)
   expect(screen.queryByRole('region', { name: 'Needs attention' })).toBeNull()
   cleanup()
   await show(

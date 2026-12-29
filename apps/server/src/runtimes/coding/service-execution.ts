@@ -408,8 +408,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       if (outcome.leftovers && info.status === 'completed')
         info.output =
           `${info.output ?? ''}\n\nSome programs the agent started were still running when it finished, so Score stopped them.`.trim()
-      const cant = info.status === 'completed' ? await this.cantAskNote(entry, driver) : ''
-      if (cant !== '') info.notice = cant
+      const notice = await this.noticeOf(entry, driver, parser.notes?.(), info.status)
+      if (notice !== '') info.notice = notice
       // What stood open went with the program.
       long?.end()
       await entry.endScreen?.()

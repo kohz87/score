@@ -43,8 +43,10 @@ function Finding({ finding, over }: { finding: GoalFinding; over: boolean }) {
           {SEVERITY[severity]}
         </span>
         <span className="goal-find-title">{title}</span>
-        <span className="goal-quiet">{findingState(finding, over)}</span>
-        <Chevron />
+        <span className="goal-find-state goal-quiet">
+          {findingState(finding, over)}
+          <Chevron />
+        </span>
       </button>
       {open && (
         <div id={id} className="goal-find-body">

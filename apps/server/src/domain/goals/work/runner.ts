@@ -77,7 +77,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     const note = said
       ? short(error.message, 500)
       : 'Something went wrong in Score. Its log says more.'
-    return write(goalId, ['waiting', 'running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'asks', note }, now)) // prettier-ignore
+    return write(goalId, ['waiting', 'running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'problem', note }, now)) // prettier-ignore
   }
   const ready = createReady({
     ...{ db, place, services, onError, clock: () => deps.clock() },
@@ -228,7 +228,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     })
     if (saved.isGrave) {
       const note = `${saved.trouble} Take it out of them, end the goal or start clean.`
-      await write(id, ['running'], (sqlite, now) => pauseGoal(sqlite, id, { reason: 'asks', note }, now)) // prettier-ignore
+      await write(id, ['running'], (sqlite, now) => pauseGoal(sqlite, id, { reason: 'problem', note }, now)) // prettier-ignore
       return true
     }
     if (!(await runCommands(goal, work, saved))) return false

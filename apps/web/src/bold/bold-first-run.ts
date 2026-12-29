@@ -1,15 +1,33 @@
-import type {
-  AgentSummary,
-  SystemStatus,
-  WorkflowDefinition,
-  WorkflowEdge,
-  WorkflowInput,
-  WorkflowNode,
+import {
+  OfferedCodingRuntimeSchema,
+  type AgentSummary,
+  type SystemStatus,
+  type WorkflowDefinition,
+  type WorkflowEdge,
+  type WorkflowInput,
+  type WorkflowNode,
 } from '@score/contract'
+import { runtimeLabel } from '../components/runtime-label.ts'
+import { joinNames } from './providers/providers-model.ts'
 
 export const FIRST_RUN_DONE_KEY = 'score.bold.first-run.done'
 
 export type FirstRunRoom = { leadAgentId: string | null }
+
+/** The coding programs that agents work with, by name. Each sends what it works on to its own maker. */
+export const codingPrograms = (agents: readonly AgentSummary[]): string[] => [
+  ...new Set(
+    agents.flatMap(({ runtime }) =>
+      OfferedCodingRuntimeSchema.safeParse(runtime).success ? (runtimeLabel(runtime) ?? []) : [],
+    ),
+  ),
+]
+
+/** What leaves this computer, where there is no Hermes. */
+export const leavesWords = (programs: readonly string[]): string =>
+  programs.length === 0
+    ? 'Score runs your agents on this computer. Nothing of yours leaves it until you add a model endpoint or a connector.'
+    : `Score runs your agents on this computer. What ${joinNames(programs)} ${programs.length === 1 ? 'works on goes to its maker' : 'work on goes to their makers'}. Nothing else leaves it until you add a model endpoint or a connector.`
 
 /** The automatic screen waits for the room; an explicit `?first=run` always wins. */
 function shouldShowFirstRun(
@@ -26,10 +44,12 @@ export function firstRunView(
   finished: boolean,
   room: FirstRunRoom | null | undefined,
   loading: boolean,
+  /** The address names a chat or a room: that is what the person pressed, so it opens. */
+  named = false,
 ): 'first-run' | 'loading' | 'room' {
   if (forced) return 'first-run'
   if (loading) return 'loading'
-  return shouldShowFirstRun(false, finished, room) ? 'first-run' : 'room'
+  return !named && shouldShowFirstRun(false, finished, room) ? 'first-run' : 'room'
 }
 
 export function firstRunDone(): boolean {

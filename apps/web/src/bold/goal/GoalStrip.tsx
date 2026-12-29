@@ -7,6 +7,7 @@ import '../running/running.css'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
 import { GoalUse } from './GoalUse.tsx'
+import { GoalWaits } from './GoalWaits.tsx'
 import { Chevron } from './goal-parts.tsx'
 import { useGoalWork, useRunWork } from './goal-work-queries.ts'
 import { countWords, lineNow, roundWords } from './goal-words.ts'
@@ -114,11 +115,14 @@ export function GoalStrip({
       <div className="goal-strip-foot">
         {/* One line for all three, so that the strip keeps its size. */}
         <p className="goal-strip-line" role={error ? 'alert' : undefined}>
-          {error ??
-            (goal.changed
-              ? `Your change holds from round ${goal.round + 1}`
-              : // The button beside it says how many commands run.
-                lineNow(parts, work, run && running ? { ...run, commands: [] } : run))}
+          {error ?? (
+            <GoalWaits work={work} roomId={goal.roomId}>
+              {goal.changed
+                ? `Your change holds from round ${goal.round + 1}`
+                : // The button beside it says how many commands run.
+                  lineNow(parts, work, run && running ? { ...run, commands: [] } : run)}
+            </GoalWaits>
+          )}
         </p>
         <div className="run-toggles">
           {lines.length > 0 && (

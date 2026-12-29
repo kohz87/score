@@ -62,8 +62,11 @@ const ResultEvent = z.object({
 
 // Records and blocks Score knows it can ignore, named explicitly (FW #5): notices and partial stream events that carry
 // neither the answer nor a failure. Anything else Score can't understand is loss for the whole attempt (it could have
-// been the final result or the error that contradicts an earlier success).
-const IGNORABLE_RECORDS = new Set(['stream_event', 'rate_limit_event', 'keep_alive'])
+// been the final result or the error that contradicts an earlier success), but for a new kind that hides nothing (255).
+// `tool_use_summary`: a line about what was done, for a list of it; the calls themselves have their own records.
+const IGNORABLE_RECORDS = new Set([
+  ...['stream_event', 'rate_limit_event', 'keep_alive', 'tool_use_summary'],
+])
 // System records that are notices (hooks, a retried request, status). Validated: a known subtype that reports an error,
 // an unknown subtype, or any system record after the result could be the failure that contradicts the verdict (FV #3).
 const IGNORABLE_SYSTEM = new Set([
@@ -185,6 +188,15 @@ const WorkNotice = z.union([
   }),
 ])
 const IGNORABLE_BLOCKS = new Set(['image', 'redacted_thinking', 'document'])
+// The kinds Score reads. One of these in another shape is never "new": it is loss, as before (decision 255).
+const KNOWN_BLOCKS = new Set([
+  ...IGNORABLE_BLOCKS,
+  ...['text', 'thinking', 'tool_use', 'tool_result', 'server_tool_use', 'advisor_tool_result'],
+])
+const KNOWN_RECORDS = new Set([
+  ...IGNORABLE_RECORDS,
+  ...['system', 'assistant', 'user', 'result', 'tool_progress'],
+])
 
 export {
   AdvisorResultBlock,
@@ -196,6 +208,8 @@ export {
   IGNORABLE_RECORDS,
   IGNORABLE_SYSTEM,
   InitEvent,
+  KNOWN_BLOCKS,
+  KNOWN_RECORDS,
   LeftOpen,
   MessageEvent,
   NotedResult,

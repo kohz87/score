@@ -21,6 +21,8 @@ export interface CodingRuntimeDeps {
   /** The same folder rules as the Workspace tab (6.1). */
   policy: RootPolicy
   onError?: (error: unknown) => void
+  /** Words for Score's log that are no failure. */
+  onNote?: (text: string) => void
   maxTurnMs?: number
   /** Test seam: how long questions wait (RT.CC-11). */
   askTimes?: { waitMs?: number; turnWaitMs?: number; graceMs?: number }

@@ -2,8 +2,10 @@ import type { AgentSummary, GoalView } from '@score/contract'
 import { useGoal } from './goal-queries.ts'
 import { GoalForm } from './GoalForm.tsx'
 import { GoalLines } from './GoalLines.tsx'
+import { GoalWaits } from './GoalWaits.tsx'
 import { GoalGlyph } from './goal-parts.tsx'
 import { agentWords, endWords } from './goal-words.ts'
+import { useGoalWork } from './goal-work-queries.ts'
 import './goal.css'
 import './goal-form.css'
 
@@ -40,11 +42,16 @@ export function GoalCard({
 
 function GoalAsItIs({ goal, agents }: { goal: GoalView; agents: readonly AgentSummary[] }) {
   const { orders, lines, state } = goal
+  const work = useGoalWork(state === 'running' ? goal.id : null)
   return (
     <section className="goal-card" aria-label="Goal">
       <div className="goal-head">
         <h2>Goal</h2>
-        <span className="goal-quiet">{state === 'filling' ? '' : STATE[state]}</span>
+        <span className="goal-quiet">
+          <GoalWaits work={work} roomId={goal.roomId}>
+            {state === 'filling' ? '' : STATE[state]}
+          </GoalWaits>
+        </span>
       </div>
       <p className="goal-words">{orders.text}</p>
       <div>

@@ -123,6 +123,8 @@ export const GoalWorkSchema = z.object({
         name: z.string(),
         /** What its program tells of itself is read by it. Null: it hasn't started yet. */
         runId: z.string().nullable(),
+        /** It stands still until the person answers a request. A long turn can work on beside an open one. */
+        waits: z.boolean().optional(),
       }),
     ])
     .nullable(),
@@ -167,6 +169,10 @@ export type GoalPlaceResponse = z.infer<typeof GoalPlaceResponseSchema>
 /** What would be lost with the copy that “Start clean” put aside, as the person is told it; null: nothing. */
 export const GoalOldCopySchema = z.strictObject({ lost: z.string().max(2000).nullable() })
 export type GoalOldCopy = z.infer<typeof GoalOldCopySchema>
+
+/** Whether the goal's project has a remote; without one there is nothing to push to. */
+export const GoalRemoteSchema = z.object({ remote: z.boolean() })
+export type GoalRemote = z.infer<typeof GoalRemoteSchema>
 
 /** What a merge would do, as the person saw it: the branch the project is on, its newest commit, and that of the goal's branch. */
 export const GoalMergeSeenSchema = z.strictObject({

@@ -1,16 +1,17 @@
-import type { ExchangeAction } from '@score/contract'
+import type { ExchangeAction, GoalPauseReason } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isCodingId } from '../../../engines/engine-of.ts'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
 import { TOO_FAST } from '../../../runtimes/coding/launch-pace.ts'
+import { LOST_ANSWER } from '../../../runtimes/coding/outcome-info.ts'
 import { endPart, givePart, pauseGoal, pauseInCircle, setPart, tickLine } from '../door.ts'
 import { lineViews } from '../lines.ts'
 import { goalAgents, type KnownAgents } from '../orders.ts'
 import { goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, type GoalRow, type PartRow } from '../store.ts' // prettier-ignore
 import { isFar, usedUp } from './limit.ts'
-import { addStep, lastStepOf, noteChange, noteLimit, noteTrouble, stepRead, stepsOfRound, takeWords, wordsLeft, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
-import { askedInput, backInput, goOnInput, LOOK_NOW, partInput, readSaid, REFUSED, refusedInput, resultOf, short, toldInput, troubleInput, type Said } from './words.ts' // prettier-ignore
+import { addStep, lastStepOf, noteChange, noteLimit, noteTrouble, runOfStep, stepBefore, stepRead, stepsOfRound, takeWords, wordsLeft, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
+import { askedInput, backInput, goOnInput, LOOK_NOW, LOST_NOW, partInput, readSaid, REFUSED, refusedInput, resultOf, short, toldInput, troubleInput, type Said } from './words.ts' // prettier-ignore
 
 // What follows from a turn that has ended (decision 241), in one write: which files changed, which lines were seen, who gets the next
 // turn. Parts are worked on like a stack: the agent that gave one goes on when it has come back. No open step afterwards means
@@ -62,7 +63,7 @@ export function readStep(
   const again = (input: string) =>
     addStep(sqlite, { goalId, partId: part.id, agentId: part.agent_id, input }, now)
   const name = nameIn(known, part.agent_id)
-  const pause = (reason: 'asks' | 'brake' | 'restart' | 'limit', note: string | null) =>
+  const pause = (reason: Exclude<GoalPauseReason, 'you'>, note: string | null) =>
     events.push(...pauseGoal(sqlite, goalId, { reason, note }, now))
 
   // Whatever comes next may need the app, so all of it waits.
@@ -75,17 +76,18 @@ export function readStep(
     stepRead(sqlite, step.n)
     const cut = why !== null && TIMED_OUT.test(why)
     const used = usedUp(sqlite, { turnId: step.turn_id, agentId: step.agent_id, why }, now)
+    const lost = step.halted === 1 || used ? null : lostAnswer(sqlite, step, why)
     again(
       goOnInput(
         takeWords(sqlite, goalId, now),
-        cut ? 'Your turn was cut after its time. Look at what is there, then go on with your part.' : undefined, // prettier-ignore
+        cut ? 'Your turn was cut after its time. Look at what is there, then go on with your part.' : lost ? LOST_NOW : undefined, // prettier-ignore
         step.input,
       ),
     )
-    if (step.halted === 1 || cut) return events
+    if (step.halted === 1 || cut || lost === 'again') return events
     // Score itself was being stopped.
     if (step.status === 'interrupted') pause('restart', null)
-    else if (step.status === 'cancelled') pause('asks', `You stopped ${name}.`)
+    else if (step.status === 'cancelled') pause('step', `You stopped ${name}.`)
     else if (why?.startsWith(TOO_FAST)) noteLimit(sqlite, goalId, now, true)
     else if (used) {
       const far = used.until !== null && isFar(used.until, now)
@@ -102,16 +104,18 @@ export function readStep(
               ? `${name}’s program didn’t say when it resets, so Score can’t tell when to go on.`
               : null,
         )
-    } else pause('asks', `${name} didn’t finish${why ? `: ${short(why)}` : '.'}`)
+    } else if (lost === 'twice')
+      pause('step', `${name} worked to the end twice, but Score couldn’t use the answer: ${short(LOST_ANSWER.exec(why!)![1]!)}`) // prettier-ignore
+    else pause('step', `${name} didn’t finish${why ? `: ${short(why)}` : '.'}`)
   } else if (trouble !== null) {
     // Its agent puts it right; when that didn't help, the person is asked, and "Go on" lets the agent try again.
     stepRead(sqlite, step.n)
     const told = workOfGoal(sqlite, goalId)?.trouble_told === 1
     noteTrouble(sqlite, goalId, true)
     again(troubleInput(takeWords(sqlite, goalId, now), trouble))
-    if (isGrave) pause('asks', `${trouble} When you go on, ${name} is told to put that right. You can also end the goal or start clean.`) // prettier-ignore
+    if (isGrave) pause('problem', `${trouble} When you go on, ${name} is told to put that right. You can also end the goal or start clean.`) // prettier-ignore
     else if (told)
-      pause('asks', `${trouble} ${name} didn’t put it right. Put it right yourself or write below what to do, then go on. You can also end the goal: a new one begins in a clean copy, and what is here stays on a branch of its own.`) // prettier-ignore
+      pause('problem', `${trouble} ${name} didn’t put it right. Put it right yourself or write below what to do, then go on. You can also end the goal: a new one begins in a clean copy, and what is here stays on a branch of its own.`) // prettier-ignore
   } else {
     const reply = step.reply ?? ''
     const said = readSaid(reply, workOfGoal(sqlite, goalId)?.word ?? '')
@@ -154,6 +158,21 @@ export function readStep(
   if (goalRow(sqlite, goalId).state === 'running' && stepsOfRound(sqlite, goal) > MOST_STEPS)
     pause('brake', `Round ${goal.round} has taken ${MOST_STEPS} turns.`)
   return events
+}
+
+/**
+ * Its program worked to its own end and only its answer couldn't be used: such a step is given once more by itself, so that a night doesn't
+ * stand still (decision 255). Never while something of it may still run, and never twice in a row.
+ */
+function lostAnswer(sqlite: DatabaseSync, step: StepRow, why: string | null) {
+  if (why === null || step.turn_id === null || !LOST_ANSWER.test(why)) return null
+  if (runOfStep(sqlite, step.turn_id)?.isGone !== true) return null
+  const before = stepBefore(sqlite, step)
+  const wasLost =
+    before?.status === 'failed' &&
+    before.turn_id !== null &&
+    LOST_ANSWER.test(runOfStep(sqlite, before.turn_id)?.why ?? '')
+  return wasLost ? 'twice' : 'again'
 }
 
 /** It was removed from the team while it had a part: who gave the part goes on without it. */

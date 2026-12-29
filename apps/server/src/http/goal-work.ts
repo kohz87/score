@@ -4,6 +4,7 @@ import {
   GoalMergeSeenSchema,
   GoalOldCopySchema,
   GoalPlaceResponseSchema,
+  GoalRemoteSchema,
   GoalSaveFileSchema,
   GoalWorkResponseSchema,
 } from '@score/contract'
@@ -107,6 +108,10 @@ export function registerGoalWorkRoutes(
     const { id } = ParamsSchema.parse(request.params)
     const { home, at } = workOver(id)
     return GoalMergeSeenSchema.parse(await toldOf(id, home.look(at)))
+  })
+  app.get('/api/goals/:id/remote', guard, async (request) => {
+    const { home, at } = workOver(ParamsSchema.parse(request.params).id)
+    return GoalRemoteSchema.parse({ remote: await home.hasRemote(at) })
   })
   app.post('/api/goals/:id/merge', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)

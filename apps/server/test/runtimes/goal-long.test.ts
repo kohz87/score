@@ -63,7 +63,7 @@ test('without a unit nothing is started: the goal stands still and says why', as
     expect(db.sqlite.prepare('SELECT state FROM goals').get()!['state']).toBe('paused'),
   )
   const { paused, round } = await goal(id)
-  expect([paused?.reason, round, rounds()]).toEqual(['asks', 1, 1])
+  expect([paused?.reason, round, rounds()]).toEqual(['step', 1, 1])
   expect(paused!.note).toContain(NEEDS_UNIT.slice(0, 60))
   expect(processLaunches).toBe(0)
 })

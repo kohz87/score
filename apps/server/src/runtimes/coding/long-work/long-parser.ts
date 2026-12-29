@@ -70,6 +70,7 @@ export function createLongClaudeParser(
   return withBounds({
     stats: inner.stats,
     quota: () => inner.quota?.() ?? null,
+    notes: () => inner.notes?.() ?? { person: [], log: [] },
     lossReason: () => inner.lossReason?.() ?? (halfWay && last ? HALF_WAY : null),
     parse,
     finish: () => {

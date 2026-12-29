@@ -48,7 +48,7 @@ async function madeUp(
       const one = { id, roomId, jobId, state, paused, agentId: atlas, name: 'Atlas', text }
       return route.fulfill({ json: { ...answer, goals: state === 'ended' ? [] : [one] } })
     }
-    if (url.includes('?')) return route.fulfill({ json: { ...answer, goal: goal.state === 'ended' ? null : goal } }) // prettier-ignore
+    if (url.includes('?')) return route.fulfill({ json: { ...answer, goal: goal.state === 'ended' ? null : goal, ...(work && 'findings' in work && { last: goalId }) } }) // prettier-ignore
     if (work && url.endsWith('/work')) return route.fulfill({ json: { ...answer, work: { id: goalId, ...work } } }) // prettier-ignore
     return url.includes(goalId) ? route.fulfill({ json: { ...answer, goal } }) : route.continue()
   })
@@ -167,6 +167,62 @@ for (const colorScheme of ['dark', 'light'] as const)
         await noSideScroll(page)
         await shot(page, name('change'))
 
+        // An agent that stands still for a yes: the line says it, and leads there.
+        const refs = [{ kind: 'run', runId: 'run-1' }, { kind: 'room', roomId: 'work-room' }] // prettier-ignore
+        const approval = {
+          ...{ id: 'ask-1', origin: 'score-run', phase: 'human_pending', status: 'pending', refs },
+          ...{ actionable: true, linkedTo: null, agentId: atlas, title: 'Run a command' },
+          ...{
+            command: 'npm install',
+            cwd: '/srv/app',
+            description: '',
+            choices: ['once', 'deny'],
+          },
+          ...{ createdAt: AT, expiresAt: null, decision: null, delivery: 'none', blocking: null },
+        }
+        await page.route(/\/api\/approvals\?/, (route) =>
+          route.fulfill({ json: { asOfSeq: 1, items: [approval], nextCursor: null } }),
+        )
+        const found = (n: number, title: string, state: string) => ({
+          ...{ n, title, state, round: 1, by: 'Birch', severity: n === 1 ? 'medium' : 'high' },
+          ...{ steps: 'Open it.', shouldBe: 'Whole.', page: '/', width: 390, height: 844 },
+          ...{ picture: '/api/media/one', seen: null, createdAt: AT },
+        })
+        await madeUp(page, goal.id, atlas!, birch!, {}, {
+          ...{ long: true, turnMinutes: 30, copy: null, files: [], filesLeft: 0, rounds: [] },
+          ...{ waitsUntil: null, chat: null, unread: 0 },
+          now: { kind: 'agent', agentId: atlas, name: 'Atlas', runId: 'run-1', waits: true },
+          findings: [
+            found(1, 'The button at the end of the form is cut off on the right side', 'open'),
+            found(2, 'Pale text on the cards', 'changed'),
+          ],
+        }) // prettier-ignore
+        const yes = strip.getByRole('link', { name: 'Atlas waits for your yes' })
+        await expect(yes).toHaveAttribute('href', '/b?room=work-room', { timeout: 20_000 })
+        await expect(page.locator('.goal-card').first()).toContainText('Atlas waits for your yes')
+        // On a phone the panel is closed.
+        await expect(page.locator('.goal-find-state:visible')).toHaveCount(width === 390 ? 0 : 2)
+        await noSideScroll(page)
+        await shot(page, name('waits'))
+        // All of its words are in sight, also on a phone.
+        const isWhole = await yes.evaluate((link) => {
+          const line = link.closest('.goal-strip-line')!
+          const words = document.createRange()
+          words.selectNodeContents(link)
+          const [inner, outer] = [words.getBoundingClientRect(), line.getBoundingClientRect()]
+          const isCut = getComputedStyle(line).overflowY !== 'visible'
+          return !isCut || (inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1)
+        })
+        expect(isWhole).toBe(true)
+        // The arrow of a find stands beside its last words.
+        for (const state of await page.locator('.goal-find-state:visible').all()) {
+          const words = (await state.boundingBox())!
+          const arrow = (await state.locator('.goal-chevron').boundingBox())!
+          expect(arrow.y + arrow.height).toBeLessThanOrEqual(words.y + words.height + 2)
+          expect(words.height).toBeLessThan(30)
+        }
+        await page.unroute(/\/api\/approvals\?/)
+
         const offers = { noStart: null, agents: [], commands: [], commandsIn: null, screens: {}, limit: false, draft: false } // prettier-ignore
         await madeUp(page, goal.id, atlas!, birch!, {
           ...{ state: 'paused', offers },
@@ -182,7 +238,7 @@ for (const colorScheme of ['dark', 'light'] as const)
         const copy = { branch: 'goal-1', note: null, mergedInto: null, startClean: 'offered' }
         await madeUp(
           ...([page, goal.id, atlas!, birch!] as const),
-          { state: 'paused', offers, paused: { reason: 'asks', note: 'What was only brought along for a goal is in this one’s commits: .claude/settings.json.', at: AT } }, // prettier-ignore
+          { state: 'paused', offers, paused: { reason: 'problem', note: 'What was only brought along for a goal is in this one’s commits: .claude/settings.json.', at: AT } }, // prettier-ignore
           { ...{ long: true, turnMinutes: 30, copy, files: [], filesLeft: 0, rounds: [], now: null }, waitsUntil: null, chat: null, unread: 0 }, // prettier-ignore
         )
         const clean = page.getByRole('group', { name: 'Start clean' })

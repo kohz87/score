@@ -1,6 +1,8 @@
 import { boundId, MAX_REPLY_BYTES, rememberId, withBounds } from './note.ts'
 import type { CodingEvent, LineParser } from './types.ts'
 import {
+  CollabItem,
+  collabWorked,
   CommandItem,
   Envelope,
   ErrorNotice,
@@ -10,15 +12,17 @@ import {
   ItemEvent,
   McpItem,
   MessageItem,
+  NoticeItem,
   SearchItem,
   ThreadStarted,
   TurnCompleted,
   TurnFailed,
 } from './codex-schemas.ts'
 import { claimsAgentMessage, isRetryNotice } from './codex-helpers.ts'
+import { createCodexUnknown, lossOf } from './codex-unknown.ts'
 
 // Codex CLI, headless: `codex exec --json`. Event shapes follow OpenAI's documented JSONL stream
-// (thread.started, item.started/completed, turn.completed/failed). Anything else is counted and dropped.
+// (thread.started, item.started/completed, turn.completed/failed). Anything else is counted, and costs the answer or is noted.
 
 export function createCodexParser(cwd?: string): LineParser {
   const inner = createInnerCodexParser(cwd)
@@ -38,6 +42,7 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
     lossNote ??= note
   }
   const started = new Set<string>()
+  const strange = createCodexUnknown()
   // A record after `turn.completed` can't be a notice about the turn: it could contradict the verdict already given.
   let turnEnded = false
   // One terminal per attempt (re-review 6 #1): completed or failed closes the attempt; a later terminal, or a message
@@ -47,9 +52,11 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
     stats,
     ownBytes: () =>
       Buffer.byteLength(lastMessage ?? '') +
+      strange.ownBytes() +
       [...started].reduce((sum, id) => sum + Buffer.byteLength(id), 0),
     lossReason: () =>
       lossNote ?? (stats.malformed > 0 ? 'Score dropped a record of this turn' : null),
+    notes: strange.notes,
     parse(line) {
       let value: unknown
       try {
@@ -88,6 +95,8 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
           lose('Codex reported more than one end of the turn')
           return []
         }
+        const left = strange.end()
+        if (left !== null) lose(left)
         const events: CodingEvent[] = []
         const usage = completed.data.usage
         // `input_tokens` already counts the cached share.
@@ -164,7 +173,7 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
         stats.unknown++
         // A record that isn't an item and isn't allow-listed, or an item record without a usable item (null, no id),
         // may have carried the final message or the failure.
-        lose('Codex sent a record Score could not validate')
+        lose(lossOf(recordType))
         return []
       }
       const { type } = item.data.item
@@ -189,6 +198,7 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
           return []
         }
         lastMessage = message.data.text
+        strange.spoke()
         const text = spoke ? `\n\n${message.data.text}` : message.data.text
         spoke = true
         return [{ kind: 'text', text }]
@@ -222,7 +232,11 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
           events.push({
             kind: 'tool_end',
             callId: id,
-            ok: command.data.status !== 'failed' && (command.data.exit_code ?? 0) === 0,
+            // A command that was refused has no exit code.
+            ok:
+              command.data.status !== 'failed' &&
+              command.data.status !== 'declined' &&
+              (command.data.exit_code ?? 0) === 0,
             preview: command.data.aggregated_output ?? '',
             exitCode: command.data.exit_code ?? null,
           })
@@ -252,20 +266,26 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
           },
         ])
       }
-      if (type === 'mcp_tool_call') {
-        const call = McpItem.safeParse(item.data.item)
+      if (type === 'mcp_tool_call' || type === 'collab_tool_call') {
+        const isCollab = type === 'collab_tool_call'
+        const call = (isCollab ? CollabItem : McpItem).safeParse(item.data.item)
         if (!call.success) {
           stats.unknown++
           lose('Codex sent a record Score could not validate')
           return []
         }
+        const server = 'server' in call.data ? call.data.server : undefined
         const events: CodingEvent[] = []
         if (!started.has(id)) {
           rememberId(started, id)
           events.push({
             kind: 'tool_start',
             callId: id,
-            tool: call.data.server ? `${call.data.server}.${call.data.tool}` : call.data.tool,
+            tool: isCollab
+              ? `subagents.${call.data.tool}`
+              : server
+                ? `${server}.${call.data.tool}`
+                : call.data.tool,
             preview: '',
           })
         }
@@ -273,7 +293,9 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
           events.push({
             kind: 'tool_end',
             callId: id,
-            ok: call.data.status !== 'failed',
+            ok: isCollab
+              ? collabWorked(call.data as Parameters<typeof collabWorked>[0])
+              : call.data.status !== 'failed',
             preview: '',
           })
         return events
@@ -288,7 +310,14 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
         ]
       }
       stats.unknown++
-      if (!IGNORABLE_ITEMS.has(type)) lose('Codex sent a record Score could not validate')
+      if (IGNORABLE_ITEMS.has(type)) return []
+      const said = NoticeItem.safeParse(item.data.item)
+      if (said.success && phase === 'item.completed') {
+        strange.notice(said.data.message)
+        return []
+      }
+      const loss = strange.item(id, phase, item.data.item)
+      if (loss !== null) lose(loss)
       return []
     },
   }

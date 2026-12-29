@@ -252,30 +252,51 @@ export const stepAgain = (sqlite: DatabaseSync, n: number) =>
   sqlite
     .prepare("UPDATE goal_steps SET state = 'next', turn_id = NULL, halted = 0 WHERE n = ? AND state = 'going'")
     .run(n) // prettier-ignore
-/** What the open step's turn is doing in the queue. */
+/** The one before it in the same part. */
+export const stepBefore = (sqlite: DatabaseSync, step: StepRow): StepRow | null =>
+  one(
+    StepSchema,
+    sqlite
+      .prepare('SELECT * FROM goal_steps WHERE part_id = ? AND n < ? ORDER BY n DESC LIMIT 1')
+      .get(step.part_id, step.n),
+  )
+/** What the open step's turn is doing in the queue; `isGone`: it is proven that nothing of it runs any more; `asks`: it stands still until the person answers a request. */
 export function runOfStep(
   sqlite: DatabaseSync,
   turnId: string,
-): { state: string; runId: string | null; why: string | null } | null {
+): {
+  state: string
+  runId: string | null
+  why: string | null
+  isGone: boolean
+  asks: boolean
+} | null {
   const row = sqlite
     .prepare(
-      `SELECT m.state, m.run_id, r.error, (SELECT group_concat(json_extract(p.value, '$.text'), ' ') FROM messages s, json_each(s.parts) p
+      `SELECT m.state, m.run_id, r.error, r.ended_at IS NOT NULL AND r.terminal_source IS NOT 'unconfirmed' AS gone, r.status IS 'waiting_for_approval' AS asks, (SELECT group_concat(json_extract(p.value, '$.text'), ' ') FROM messages s, json_each(s.parts) p
          WHERE s.id = m.message_id AND json_extract(p.value, '$.kind') = 'text') AS said
        FROM message_runs m LEFT JOIN runs r ON r.id = m.run_id WHERE m.turn_id = ?`,
     )
     .get(turnId)
   if (!row) return null
-  const { state, runId, error, said } = z
+  const { state, runId, error, gone, asks, said } = z
     .object({
       state: z.string(),
       run_id: z.string().nullable(),
       error: z.string().nullable(),
+      ...{ gone: z.int(), asks: z.int() },
       said: z.string().nullable(),
     }) // prettier-ignore
     .transform(({ run_id: runId, ...rest }) => ({ ...rest, runId }))
     .parse(row)
   // One that never began says why in its message alone.
-  return { state, runId, why: error ?? (runId === null ? said : null) }
+  return {
+    state,
+    runId,
+    why: error ?? (runId === null ? said : null),
+    isGone: gone === 1,
+    asks: asks === 1,
+  }
 }
 export const stepsOfRound = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): number =>
   Number(

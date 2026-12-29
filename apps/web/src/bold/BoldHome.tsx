@@ -38,7 +38,13 @@ function ChatsHome() {
   const oldRecipesLink = params.get('recipes') === '1'
   params.delete('recipes')
   const team = useBoldTeamRoom()
-  const read = firstRunView(forced || team.notMade, firstRunDone(), team.data?.room, team.isPending)
+  const read = firstRunView(
+    forced || team.notMade,
+    firstRunDone(),
+    team.data?.room,
+    team.isPending,
+    ['with', 'room', 'chat', 'job'].some((name) => params.has(name)),
+  )
   // A room that is open stays open while its read is retried after a failure (the query reports pending again then):
   // unmounting it would drop what the person has open in the side panel, such as a run's decision half filled in.
   const [roomShown, setRoomShown] = useState(false)

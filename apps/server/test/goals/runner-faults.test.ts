@@ -66,7 +66,7 @@ test('a copy that can’t be committed goes back to its agent once, then the per
   await w.end({ changes: true, reply: said('Done.', { nothing_left: true }) })
   expect(w.now()?.input).toMatch(/A merge isn’t finished\. Put that right first/)
   await w.end()
-  expect(seen(w).view.paused).toMatchObject({ reason: 'asks', note: expect.stringContaining('A merge isn’t finished.') }) // prettier-ignore
+  expect(seen(w).view.paused).toMatchObject({ reason: 'problem', note: expect.stringContaining('A merge isn’t finished.') }) // prettier-ignore
   await w.say('Finish the merge, please.')
   await w.goOn()
   expect(w.now()?.input).toContain('Finish the merge, please.')
@@ -84,7 +84,7 @@ test('a file in a commit that never may be there pauses the goal at once and nam
   w = await world({ ...FIVE, stopEarly: true })
   Object.assign(w.copy, { trouble: 'local.json is in its commits.', isGrave: true })
   await w.end({ reply: said('Done.', { nothing_left: true }) })
-  expect(seen(w).view.paused).toMatchObject({ reason: 'asks', note: expect.stringContaining('local.json') }) // prettier-ignore
+  expect(seen(w).view.paused).toMatchObject({ reason: 'problem', note: expect.stringContaining('local.json') }) // prettier-ignore
   // So the card offers "Start clean", until it is out of them.
   const holds = () => w.sqlite.prepare('SELECT holds_brought AS one FROM goal_work').get()!['one']
   expect([w.now(), holds()]).toEqual([null, 1])

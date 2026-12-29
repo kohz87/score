@@ -323,7 +323,8 @@
 [data-ui='bold'] .goal-strip-line {
   flex: 0 1 auto;
   max-width: 100%;
-  overflow: hidden;
+  /* On a phone a link is taller than its line, for the finger. */
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

@@ -86,8 +86,13 @@ export function onlyUntouched(asked: GoalOrders, draft: GoalOrders, now: GoalOrd
 
 export const GoalStateSchema = z.enum(['filling', 'waiting', 'running', 'paused', 'ended'])
 export type GoalState = z.infer<typeof GoalStateSchema>
-/** `you`: the person pressed Stop. `brake`: the same agents three times with nothing new. */
-export const GoalPauseReasonSchema = z.enum(['you', 'brake', 'limit', 'restart', 'asks'])
+/**
+ * `you`: the person pressed Stop. `brake`: the same agents three times with nothing new. `asks`: an agent's question, and nothing
+ * else. `step`: an agent's turn failed. `problem`: something has to be put right first; the note says what.
+ */
+export const GoalPauseReasonSchema = z.enum([
+  ...(['you', 'brake', 'limit', 'restart', 'asks', 'step', 'problem'] as const),
+])
 export type GoalPauseReason = z.infer<typeof GoalPauseReasonSchema>
 export const GoalOutcomeSchema = z.enum(['met', 'not_met', 'discarded'])
 export type GoalOutcome = z.infer<typeof GoalOutcomeSchema>
