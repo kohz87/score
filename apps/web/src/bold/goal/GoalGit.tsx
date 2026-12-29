@@ -105,7 +105,7 @@ function GitRow({
     )
   if (git === null)
     return (
-      <Row title="Git isn’t known yet" words="Score couldn’t look at this folder.">
+      <Row title="Git isn’t known yet" words="Score couldn’t look, so its copy may miss files.">
         {lookAgain}
       </Row>
     )

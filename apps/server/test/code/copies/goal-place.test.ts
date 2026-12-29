@@ -126,11 +126,11 @@ test('the chat got another folder: the next goal gets a copy of that one, and th
   expect((await place.make(CHAT, [])).root).toBe(two.root)
 
   // What would be lost is still told by the project that it was made from.
-  const lost = await place.oldCopy!.lost(one.root!)
+  const { lost, seen } = await place.oldCopy!.lost(one.root!)
   expect(lost).toBe('This copy still has 1 file that isn’t committed and 1 branch or stash that isn’t merged. It would be lost for good.') // prettier-ignore
-  expect(await refusal(place.oldCopy!.remove(one.root!, null))).toContain(lost)
+  expect(await refusal(place.oldCopy!.remove(one.root!, 'another'))).toContain(lost)
   expect(fs.existsSync(one.root!)).toBe(true)
-  await place.oldCopy!.remove(one.root!, lost)
+  await place.oldCopy!.remove(one.root!, seen)
   expect(fs.existsSync(one.root!)).toBe(false)
   expect(fs.existsSync(two.root!)).toBe(true)
   expect(all.errors).toEqual([])
@@ -142,11 +142,11 @@ test('the main branch got another name: a new copy too; and with the old project
   at.run('branch', '-m', 'main', 'master')
   const two = await place.make(CHAT, [])
   expect(two.root).not.toBe(one.root)
-  expect(await place.oldCopy!.lost(one.root!)).toBeNull()
+  expect((await place.oldCopy!.lost(one.root!)).lost).toBeNull()
   fs.renameSync(own, `${own}-away`)
-  const lost = await place.oldCopy!.lost(one.root!)
+  const { lost, seen } = await place.oldCopy!.lost(one.root!)
   expect(lost).toMatch(/can’t tell what is merged/)
-  await place.oldCopy!.remove(one.root!, lost)
+  await place.oldCopy!.remove(one.root!, seen)
   expect(fs.existsSync(one.root!)).toBe(false)
 })
 

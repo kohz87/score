@@ -18,6 +18,22 @@ const PACKAGES = 'node_modules bower_components .pnpm-store .venv'
 const AGAIN =
   '.next .nuxt .turbo .cache .parcel-cache .gradle __pycache__ *.pyc .DS_Store Thumbs.db'
 const lines = (globs: string) => globs.split(' ').join('\n')
+/** What says that a folder of this name is what it seems, beside it or in it. */
+const TELLS: Readonly<Record<string, string[]>> = {
+  node_modules: ['package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock'],
+  bower_components: ['bower.json'],
+  '.venv': ['.venv/pyvenv.cfg'],
+}
+const isOfFile = (glob: string) => ['*.pyc', '.DS_Store', 'Thumbs.db'].includes(glob)
+const made = `${PACKAGES} ${AGAIN}`.split(' ')
+/** The same for a copy that is removed (`git/box-lost.ts`): only what is on this list goes without a word. */
+export const MADE_AGAIN = {
+  files: made.filter(isOfFile),
+  folders: {
+    ...Object.fromEntries(made.filter((glob) => !isOfFile(glob)).map((name) => [name, TELLS[name] ?? []])), // prettier-ignore
+    target: ['Cargo.toml'],
+  } as Record<string, string[]>,
+}
 
 /** The ignore list of a folder that had none. What stays out by its name does so by these very lines. */
 export const IGNORE_LIST = `# Files that may hold keys or passwords

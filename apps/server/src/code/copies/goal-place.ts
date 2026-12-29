@@ -213,7 +213,7 @@ export function createGoalPlace(deps: {
     startClean: (root) => copies.setAside(root),
     oldCopy: {
       lost: async (root) => copies.lost(idAt(root)),
-      remove: async (root, lost) => copies.remove(idAt(root), { evenWork: lost ?? false }),
+      remove: async (root, seen) => copies.remove(idAt(root), { evenWork: seen }),
     },
     run(chat, at, command, signal, minutes) {
       const { root } = folderOf(chat, at)

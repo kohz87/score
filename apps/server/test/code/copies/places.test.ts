@@ -93,7 +93,10 @@ test('names that aren’t UTF-8 and folders without any rights are removed too',
   fs.writeFileSync(Buffer.concat([odd(shut), Buffer.from('/x')]), 'x')
   fs.chmodSync(odd(shut), 0)
   fs.chmodSync(shut, 0)
-  await h.copies.remove(copy.id)
+  // Nothing beside it says how to make these packages again, so the person is told of them first.
+  const { lost, seen } = await h.copies.lost(copy.id)
+  expect(lost).toMatch(/1 file that Git ignores: “node_modules”/)
+  await h.copies.remove(copy.id, { evenWork: seen })
   expect([fs.readdirSync(h.place), h.errors]).toEqual([[], []])
 })
 

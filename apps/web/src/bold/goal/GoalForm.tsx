@@ -157,7 +157,7 @@ export function GoalForm({
                 <button
                   type="button"
                   className="btn primary"
-                  disabled={busy !== null || agentsOn === 0 || git.missing}
+                  disabled={busy !== null || agentsOn === 0 || git.missing || git.looking}
                   onClick={() => over(form.start())}
                 >
                   Start

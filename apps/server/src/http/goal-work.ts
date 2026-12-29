@@ -4,6 +4,7 @@ import {
   GoalMergeSeenSchema,
   GoalPlaceQuerySchema,
   GoalOldCopySchema,
+  GoalRemoveCopySchema,
   GoalPlaceResponseSchema,
   GoalRemoteSchema,
   GoalSaveFileSchema,
@@ -173,16 +174,16 @@ export function registerGoalWorkRoutes(
   app.get('/api/goals/:id/old-copy', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)
     const old = oldCopy(id)
-    return GoalOldCopySchema.parse({ lost: old && (await old.lost(old.root)) })
+    return GoalOldCopySchema.parse(old ? await old.lost(old.root) : { lost: null, seen: 'gone' })
   })
   app.post('/api/goals/:id/remove-copy', guard, (request) => {
     const { id } = ParamsSchema.parse(request.params)
-    const { lost } = GoalOldCopySchema.parse(request.body)
+    const { seen } = GoalRemoveCopySchema.parse(request.body)
     return withKeyedLock(`goal-home:${id}`, async () => {
       const old = oldCopy(id)
       // The same press again, when its answer got lost.
       if (old === null) return workNow(id)
-      await old.remove(old.root, lost)
+      await old.remove(old.root, seen)
       await write(id, () => [])
       return workNow(id)
     })

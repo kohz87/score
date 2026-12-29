@@ -10,6 +10,7 @@ import { z } from 'zod'
 import type { Sandbox } from '../../runtimes/score/tools/sandbox.ts'
 import { withKeyedLock } from '../../keyed-lock.ts'
 import type { Never } from '../copies/brought.ts'
+import type { MADE_AGAIN } from '../git-setup/leave-out.ts'
 import { BOX_PROGRAM } from './box-program.ts'
 import { gitCommands, TIPS_MAX } from './git-args.ts'
 import type { GitRows } from './git-rows.ts'
@@ -84,6 +85,8 @@ export type CopyAsk =
     }
   | { act: 'putBack' }
   | { act: 'work'; names?: readonly string[]; freed?: readonly string[] }
+  /** `brought`: what came along, by its name in the copy; `again`: names that are surely made again (`git-setup/leave-out.ts`). */
+  | { act: 'lost'; brought: readonly { name: string; ids: string[] }[]; again: typeof MADE_AGAIN }
   /** `names`, `ids`: files that are in no commit, and Git's ids of their texts; `freed`: names that may be all the same (`copies/brought.ts`). */
   | ({ act: 'inBranch'; base: string; id: string } & Never)
   /** `body` empty: only looked at. `show`: so many names come back. */
@@ -209,6 +212,8 @@ const DoneSchema = z.object({
     )
     .optional(),
   files: z.int().nonnegative().optional(),
+  ignored: z.object({ count: z.int().nonnegative(), names: z.array(bytes).max(3), more: z.boolean() }).optional(), // prettier-ignore
+  mark: z.hash('sha256').optional(),
   more: z.boolean().optional(),
   worktrees: z.int().nonnegative().optional(),
   about: z
@@ -235,7 +240,7 @@ export type GitAnswer = GitDone | { outcome: GitNo; said: string }
 const MOST = { diff: CODE_DIFF_MAX_BYTES, pack: TRANSFER_MAX_BYTES }
 
 /** They may take longer. */
-const LONG: readonly string[] = ['pack', 'pull', 'job', 'putBack', 'about', 'save', 'inBranch', 'home', 'first', 'firstSet'] // prettier-ignore
+const LONG: readonly string[] = ['pack', 'pull', 'job', 'putBack', 'about', 'lost', 'save', 'inBranch', 'home', 'first', 'firstSet'] // prettier-ignore
 
 export type RunGit = (folder: GitFolder, ask: GitAsk) => Promise<GitAnswer>
 

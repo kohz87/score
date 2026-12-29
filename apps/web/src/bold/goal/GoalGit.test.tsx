@@ -301,6 +301,8 @@ test.each(['none', 'ready'] as const)(
       },
     )
     expect(await screen.findByText('Looking at this folder…')).toBeTruthy()
+    // docs/bugs/v2.md: a goal could begin before anybody saw which files its copy won't have.
+    expect(start().disabled).toBe(true)
     const parts = () => [...start().closest('section')!.children].map(({ className }) => className)
     const before = parts()
     answer()
@@ -315,6 +317,7 @@ test.each(['none', 'ready'] as const)(
     fireEvent.click(link)
     expect(screen.getByRole('checkbox', { name: '.mcp.json' })).toBeTruthy()
     expect(parts()).toEqual(before)
+    expect(start().disabled).toBe(false)
   },
 )
 
@@ -326,7 +329,8 @@ test('a folder that couldn’t be looked at keeps its row, and is looked at agai
       return place({ state: 'ready' })
     },
   })
-  expect(await screen.findByText('Score couldn’t look at this folder.')).toBeTruthy()
+  // It says what that means, and doesn't hold the person up.
+  expect(await screen.findByText('Score couldn’t look, so its copy may miss files.')).toBeTruthy()
   // Start asks once more by itself.
   expect(start().disabled).toBe(false)
   fails = false

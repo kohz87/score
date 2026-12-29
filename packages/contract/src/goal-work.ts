@@ -249,9 +249,17 @@ export const GoalPlaceResponseSchema = z.object({
 })
 export type GoalPlaceResponse = z.infer<typeof GoalPlaceResponseSchema>
 
-/** What would be lost with the copy that “Start clean” put aside, as the person is told it; null: nothing. */
-export const GoalOldCopySchema = z.strictObject({ lost: z.string().max(2000).nullable() })
+const CopySeen = z.string().min(1).max(100)
+/**
+ * What would be lost with the copy that “Start clean” put aside, as the person is told it; null: nothing. `seen`: of the very state
+ * that this is said of. Only that may go.
+ */
+export const GoalOldCopySchema = z.strictObject({
+  lost: z.string().max(4000).nullable(),
+  seen: CopySeen,
+})
 export type GoalOldCopy = z.infer<typeof GoalOldCopySchema>
+export const GoalRemoveCopySchema = GoalOldCopySchema.pick({ seen: true })
 
 /** Whether the goal's project has a remote; without one there is nothing to push to. */
 export const GoalRemoteSchema = z.object({ remote: z.boolean() })

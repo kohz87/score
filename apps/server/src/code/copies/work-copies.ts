@@ -13,6 +13,7 @@ import { branchFor, ownNames } from './copy-branch.ts'
 import { assertIdle, folderOfChat, lifeOf, openProject, type ChatFolder } from './copy-chat.ts'
 import type { ProjectNow } from './copy-git.ts'
 import { checkedCommand, createCopyInstall } from './copy-install.ts'
+import { createCopyLoss } from './copy-loss.ts'
 import { assertRoom } from './copy-room.ts'
 import {
   branchIn,
@@ -26,7 +27,7 @@ import {
   removeCopy,
 } from './copy-place.ts'
 import { createCopyStore, type Chat, type CopyRow } from './copy-store.ts'
-import { AWAY, keptNote, lostWords, MOVED, NOT_THERE, notesOf, REPLACED, SOURCE_GONE, uncommittedNote } from './copy-words.ts' // prettier-ignore
+import { AWAY, keptNote, MOVED, NOT_THERE, notesOf, REPLACED, SOURCE_GONE, uncommittedNote } from './copy-words.ts' // prettier-ignore
 import type { WorkCopies, WorkCopiesDeps, WorkCopy } from './copy-types.ts'
 import { leftOut, missingFrom, missingIn } from './left-out.ts'
 import { bringPackages } from './packages.ts'
@@ -158,17 +159,21 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     const id = randomUUID()
     const job: Job = { main: now.main, head: now.head, branch: branchFor(id, 1, now.main, wanted) }
     const root = copyRoot(place, id, levels)
-    if (instead && !store.replaced(instead.id)) throw conflict(MOVED)
-    store.making({
-      ...{ id, job_id: chat.jobId, agent_id: chat.agentId, root, main: now.main },
-      ...{ source: folder.root, chosen, source_ref: folder.ref },
-    })
+    store.making(
+      {
+        ...{ id, job_id: chat.jobId, agent_id: chat.agentId, root, main: now.main },
+        ...{ source: folder.root, chosen, source_ref: folder.ref },
+      },
+      instead !== null,
+    )
     const row = store.get(id)!
     try {
       await makeCopyFolder(root)
       await git.begin(folderOf(row), now)
       await git.job(folder, folderOf(row), { ...job, known: null })
-      store.began(id, job.branch, job.head)
+      // Until here the chat has its old copy, whatever fails and whenever Score is stopped.
+      if (instead === null) store.began(id, job.branch, job.head)
+      else if (!store.beganInstead(id, job.branch, job.head, instead.id)) throw conflict(MOVED)
     } catch (error) {
       store.removing(id)
       await discard(row).catch(onError)
@@ -250,28 +255,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     return { ref, root, key: folderKey(root) }
   }
 
-  /** Throws with what would be lost, or with why nobody can tell. */
-  async function assertNothingLost(row: CopyRow): Promise<void> {
-    if (!(await isThere(row.root))) return
-    await assertCopy(row)
-    const folder = await sourceOf(row)
-    const { main } = await git.project(folder)
-    const left = await git.workLeft(folder, folderOf(row), main)
-    const words = lostWords(left)
-    if (words !== null) throw new HttpError(409, 'unmerged_work', words, left)
-  }
-
-  /** Why it can't go without a yes; null: nothing would be lost. */
-  async function lossOf(row: CopyRow): Promise<HttpError | null> {
-    try {
-      await settle(row)
-      await assertNothingLost(row)
-      return null
-    } catch (error) {
-      if (error instanceof HttpError && error.message !== AWAY) return error
-      throw error
-    }
-  }
+  const lossOf = createCopyLoss({ git, store, settle, assertCopy, folderOf, sourceOf })
 
   return {
     ready,
@@ -350,7 +334,8 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         const row = store.get(id)
         if (!row) throw noCopy()
         if (!(await placeIsThere(row.root))) throw conflict(AWAY)
-        return row.state === 'ready' ? ((await lossOf(row))?.message ?? null) : null
+        // Of one whose removal had begun the person was told.
+        return row.state === 'ready' ? lossOf(row) : { lost: null, seen: row.state }
       })
     },
     async remove(id, { evenWork = false } = {}) {
@@ -365,8 +350,10 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
           return store.gone(id)
         }
         if (row.state === 'ready') {
-          const why = evenWork === true ? null : await lossOf(row)
-          if (why !== null && why.message !== evenWork) throw why
+          if (evenWork !== true) {
+            const { lost, seen } = await lossOf(row)
+            if (lost !== null && seen !== evenWork) throw new HttpError(409, 'unmerged_work', lost)
+          }
           // A message can have come while this looked: its turn waits, and would then work in the project.
           db.read((sqlite) => assertIdle(sqlite, chatOf(row)))
           store.removing(id)

@@ -81,13 +81,15 @@ test('a copy that is set aside stays as it is, and the chat’s next job gets an
   expect((await h.copies.list()).map(({ id }) => id).sort()).toEqual([copy.id, next.copy.id].sort())
   expect(await refusal(h.copies.remove(copy.id))).toMatch(/isn’t committed/)
   // What the person was told goes, and nothing that came since.
-  const told = (await h.copies.lost(copy.id))!
-  expect(told).toMatch(/1 file that isn’t committed/)
-  expect(await h.copies.lost(next.copy.id)).toBeNull()
+  const told = await h.copies.lost(copy.id)
+  expect(told.lost).toMatch(/1 file that isn’t committed/)
+  expect((await h.copies.lost(next.copy.id)).lost).toBeNull()
   fs.writeFileSync(path.join(copy.root, 'more.txt'), 'x')
-  expect(await refusal(h.copies.remove(copy.id, { evenWork: told }))).toMatch(/2 files that aren’t/)
+  expect(await refusal(h.copies.remove(copy.id, { evenWork: told.seen }))).toMatch(
+    /2 files that aren’t/,
+  )
   expect(fs.existsSync(copy.root)).toBe(true)
-  await h.copies.remove(copy.id, { evenWork: (await h.copies.lost(copy.id))! })
+  await h.copies.remove(copy.id, { evenWork: (await h.copies.lost(copy.id)).seen })
   expect(fs.existsSync(copy.root)).toBe(false)
   expect(turnFolder(sqlite, place)).toEqual({ path: next.copy.root })
 })

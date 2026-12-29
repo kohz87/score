@@ -1,5 +1,5 @@
-import { GoalOldCopySchema } from '@score/contract'
-import { useEffect, useId, useRef, useState } from 'react'
+import { GoalOldCopySchema, type GoalOldCopy as OldCopy } from '@score/contract'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { requestPlace } from '../room/press-guard.ts'
 
@@ -28,34 +28,43 @@ export function GoalOldCopy({ goalId }: { goalId: string }) {
 function RemoveDialog({ goalId, onClose }: { goalId: string; onClose: () => void }) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
-  /** What goes with it, as the server said it; undefined: not known yet. */
-  const [lost, setLost] = useState<string | null | undefined>(undefined)
+  /** What goes with it, as the server said it; null: not known yet. */
+  const [copy, setCopy] = useState<OldCopy | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const at = `goals/${encodeURIComponent(goalId)}`
   useEffect(() => dialog.current?.showModal?.(), [])
+  const look = useCallback(
+    async (signal?: AbortSignal) =>
+      GoalOldCopySchema.parse(await apiFetch(`${at}/old-copy`, { signal })),
+    [at],
+  )
   useEffect(() => {
     const gone = new AbortController()
-    apiFetch(`${at}/old-copy`, { signal: gone.signal })
-      .then((body) => {
-        if (!gone.signal.aborted) setLost(GoalOldCopySchema.parse(body).lost)
+    look(gone.signal)
+      .then((found) => {
+        if (!gone.signal.aborted) setCopy(found)
       })
       .catch((error: unknown) => {
         if (!gone.signal.aborted) setProblem(words(error))
       })
     return () => gone.abort()
-  }, [at])
-  const remove = async () => {
+  }, [look])
+  const remove = async ({ seen }: OldCopy) => {
     setBusy(true)
     setProblem(null)
     try {
-      await apiFetch(`${at}/remove-copy`, { method: 'POST', body: JSON.stringify({ lost }) })
+      await apiFetch(`${at}/remove-copy`, { method: 'POST', body: JSON.stringify({ seen }) })
       onClose()
     } catch (error) {
+      let problem = words(error)
       if (error instanceof ApiError && error.code === 'unmerged_work') {
-        setLost(error.message)
-        setProblem('This has changed since you looked, so nothing was removed. Read it again.')
-      } else setProblem(words(error))
+        problem = 'This has changed since you looked, so nothing was removed. Read it again.'
+        // What was shown holds no more, so there is nothing to press until it is known anew.
+        setCopy(null)
+        await look().then(setCopy, (failed: unknown) => (problem = words(failed)))
+      }
+      setProblem(problem)
       setBusy(false)
     }
   }
@@ -72,9 +81,10 @@ function RemoveDialog({ goalId, onClose }: { goalId: string; onClose: () => void
       }}
     >
       <h2 id={id}>Remove the old copy?</h2>
-      {lost === undefined && problem === null && <p role="status">Looking for work in it…</p>}
-      {lost === null && <p>All work in it is merged. Your project stays as it is.</p>}
-      {lost && <p>{lost} Your project stays as it is.</p>}
+      {copy === null && problem === null && <p role="status">Looking for work in it…</p>}
+      {copy !== null && (
+        <p>{copy.lost ?? 'All work in it is merged.'} Your project stays as it is.</p>
+      )}
       {problem !== null && (
         <p className="chat-rewind-warning" role="alert">
           {problem}
@@ -82,13 +92,13 @@ function RemoveDialog({ goalId, onClose }: { goalId: string; onClose: () => void
       )}
       <div className="chat-rewind-actions" ref={requestPlace(`goal-remove-copy:${goalId}`)}>
         <button type="button" disabled={busy} onClick={onClose}>
-          Cancel
+          {copy?.lost ? 'Keep the copy' : 'Cancel'}
         </button>
         <button
           type="button"
           className="chat-rewind-primary"
-          disabled={busy || lost === undefined}
-          onClick={() => void remove()}
+          disabled={busy || copy === null}
+          onClick={() => copy && void remove(copy)}
         >
           {busy ? 'Removing…' : 'Remove'}
         </button>

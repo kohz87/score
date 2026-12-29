@@ -200,8 +200,9 @@ test('before Start the card says what the copy won’t have; ticked files come a
   // What was opened lies over the card, and goes with Escape or a press beside it.
   fireEvent.keyDown(screen.getByRole('checkbox', { name: 'data.csv' }), { key: 'Escape' })
   expect(screen.queryByRole('group', { name: 'Not in its copy' })).toBeNull()
-  expect(document.activeElement).toBe(button('Not in its copy: 2 come along'))
-  fireEvent.click(button('Not in its copy: 2 come along'))
+  // Both numbers: one ticked file must not hide the rest.
+  expect(document.activeElement).toBe(button('Not in its copy: 2 · 2 ticked'))
+  fireEvent.click(button('Not in its copy: 2 · 2 ticked'))
   fireEvent.pointerDown(document.body)
   expect(screen.queryByRole('group', { name: 'Not in its copy' })).toBeNull()
   fireEvent.click(button('Start'))

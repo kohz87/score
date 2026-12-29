@@ -102,15 +102,18 @@ function worktrees() {
     throw error
   }
 }
-/** Files that aren't committed, and the newest commit of everything that has a name here, a stash too. */
-function work() {
-  const { rows, head } = look()
+/** The newest commit of everything that has a name here, a stash too. */
+function tipsHere(head) {
   const ids = new Set(must('named').out.split('\n').filter(Boolean))
   if (head !== null) ids.add(head)
-  const tips = present([...ids])
+  return present([...ids])
+}
+/** How many files aren't committed. */
+function work() {
+  const { rows } = look()
   const isOne = broughtOnes(null)
   const open = rows.filter((row) => row.kind !== '?' || isOne === null || !isOne(row.path, '').name)
-  return { files: open.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() }
+  return { files: open.length }
 }
 /** Those of these commits that the main branch of the project doesn't have. */
 function unmerged() {

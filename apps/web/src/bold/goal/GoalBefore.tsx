@@ -38,7 +38,10 @@ export function GoalBefore({ place, form }: { place: GoalPlaceResponse; form: Go
   }, [open])
   const { notes, leftOut, leftOutMore, mayHoldKeys } = place
   const { bring = [], bringWithKeys = [] } = form.filled.orders
-  const come = bring.length + bringWithKeys.length
+  // Another folder has other files, and what was ticked for the one before says nothing here.
+  const come =
+    leftOut.filter((path) => bring.includes(path)).length +
+    mayHoldKeys.filter((path) => bringWithKeys.includes(path)).length
   const all = leftOut.length + mayHoldKeys.length
   const link = (what: 'notes' | 'files', words: ReactNode) => (
     <button
@@ -67,11 +70,8 @@ export function GoalBefore({ place, form }: { place: GoalPlaceResponse; form: Go
       {all > 0 &&
         link(
           'files',
-          `${FILES}: ${
-            come
-              ? `${come} ${come === 1 ? 'comes' : 'come'} along`
-              : `${all}${leftOutMore ? ' or more' : ''}`
-          }`,
+          // Short, for on a phone it shares a line with the notes and "Ready".
+          `${FILES}: ${all - come}${leftOutMore ? '+' : ''}${come ? ` · ${come} ticked` : ''}`,
         )}
       {open === 'notes' && notes.length > 0 && (
         <div className="goal-box goal-lies" role="group" aria-label="Notes">
