@@ -5,7 +5,7 @@ import {
   type HomeWork,
   type StreamEvent,
 } from '@score/contract'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
@@ -151,14 +151,28 @@ export function useHomeWork(): Read<HomeWork> | null {
 
 /**
  * The person has this chat before them, so what failed in it leaves Home. An open window isn't enough: only a sign of
- * somebody at it, while it can be seen, says so.
+ * somebody at it, while it can be seen, says so. Where nothing failed there is nothing to say, and looking sends nothing.
  */
 export function useChatOpened(roomId: string | null, jobId: string | null): void {
-  const stream = useStream()
+  const work = useChatWork(roomId, jobId)
+  const isRead = work !== null
+  /** Which turns ended badly; another one is news again. */
+  const failed = (work?.agents ?? [])
+    .filter(({ state }) => state === 'failed' || state === 'restarted')
+    .map(({ agentId, runId }) => `${agentId}:${runId}`)
+    .sort()
+    .join(' ')
+  const byHand = useRef(false)
   useEffect(() => {
-    if (roomId === null) return
+    // Whoever opened the chat just now did it by hand, however long it takes to read it.
+    byHand.current = wasHereJustNow()
+  }, [jobId, roomId])
+  useEffect(() => {
+    if (!isRead) return
+    const isOpening = byHand.current
+    byHand.current = false
+    if (roomId === null || failed === '') return
     let isDue = true
-    let timer: ReturnType<typeof setTimeout> | undefined
     const tell = () => {
       if (!isDue || document.visibilityState !== 'visible') return
       isDue = false
@@ -166,22 +180,7 @@ export function useChatOpened(roomId: string | null, jobId: string | null): void
       // Missed: the next time the chat is opened says it again.
       void apiFetch('work-status/opened', { method: 'POST', body }).catch(() => undefined)
     }
-    // Whoever opened the chat just now did it by hand.
-    if (wasHereJustNow()) tell()
-    const stop = stream.subscribe((event) => {
-      if (event.type !== 'run.updated') return
-      if (event.data.status !== 'failed' && event.data.status !== 'interrupted') return
-      // The server has to know of the failure first.
-      timer ??= setTimeout(() => {
-        timer = undefined
-        isDue = true
-      }, SOON_MS)
-    })
-    const leave = onPerson(tell)
-    return () => {
-      stop()
-      clearTimeout(timer)
-      leave()
-    }
-  }, [jobId, roomId, stream])
+    if (isOpening) tell()
+    return onPerson(tell)
+  }, [failed, isRead, jobId, roomId])
 }

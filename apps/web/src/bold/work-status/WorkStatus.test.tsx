@@ -155,15 +155,23 @@ test('a burst of news is one reading; a page out of sight reads once when it is 
   expect(asked.length).toBe(before + 3)
 })
 
+const Open = () => {
+  useChatOpened('room-1', 'job')
+  return null
+}
+/** The chat after its newest turn failed, or went on. */
+const after = (state: 'failed' | 'done', n = 0) =>
+  workOf([{ ...agentOf('builder', LIST, { state }), runId: `run-${n}` }])
+const failedEvent = (n: number) =>
+  ({ seq: n, type: 'run.updated', at: min(0), data: { status: 'failed' } }) as never
+
 test('a chat counts as opened only after a sign of the person at a page that can be seen', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const { sent } = serve({})
-  const Open = () => {
-    useChatOpened('room-1', 'job')
-    return null
-  }
+  const { sent, answer } = serve({ work: after('failed') })
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
   await vi.advanceTimersByTimeAsync(5_000)
   const view = renderInRoom(<Open />)
+  await pass(100)
   // An open window, a page that scrolls or sets a focus by itself, and a pointer that only rests there.
   fireEvent.scroll(document)
   document.body.tabIndex = -1
@@ -179,8 +187,9 @@ test('a chat counts as opened only after a sign of the person at a page that can
   fireEvent.wheel(document.body)
   expect(sent).toHaveLength(1)
   // It fails while nobody is there: that stays news until somebody is.
-  act(() => view.emit({ seq: 2, type: 'run.updated', at: min(0), data: { status: 'failed' } } as never)) // prettier-ignore
-  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  answer.work = after('failed', 2)
+  act(() => view.emit(failedEvent(2)))
+  await pass(60_000)
   expect(sent).toHaveLength(1)
   act(() => void window.dispatchEvent(new Event('focus')))
   expect(sent).toHaveLength(2)
@@ -188,23 +197,31 @@ test('a chat counts as opened only after a sign of the person at a page that can
   cleanup()
   fireEvent.pointerDown(document.body)
   renderInRoom(<Open />)
+  await pass(100)
   expect(sent).toHaveLength(3)
+})
+
+test('looking at a chat where nothing failed sends nothing, whatever the person does there', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const { asked, sent } = serve({ work: after('done') })
+  fireEvent.pointerDown(document.body)
+  renderInRoom(<Open />)
+  await act(() => vi.advanceTimersByTimeAsync(100))
+  expect(asked).toHaveLength(1)
+  fireEvent.pointerDown(document.body)
+  fireEvent.keyDown(document.body, { key: 'a' })
+  act(() => void window.dispatchEvent(new Event('focus')))
+  expect(sent).toEqual([])
 })
 
 test('whatever happens and in whatever order: a page out of sight reads nothing, only a person opens a chat, and in sight it has the newest', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  const Open = () => {
-    useChatOpened('room-1', 'job')
-    return null
-  }
-  const failed = (n: number) =>
-    ({ seq: n, type: 'run.updated', at: min(0), data: { status: 'failed' } }) as never
   const act1 = fc.constantFrom('hide', 'show', 'change', 'fail', 'wait', 'sign' as const)
   await fc.assert(
     fc.asyncProperty(fc.array(act1, { maxLength: 25 }), async (acts) => {
       look('visible')
       await vi.advanceTimersByTimeAsync(5_000)
-      const { asked, sent } = serve({ work: workOf([agentOf('builder', LIST)]) })
+      const { asked, sent, answer } = serve({ work: after('done') })
       const view = renderInRoom(
         <>
           <StatusCard {...at} onAnswer={onAnswer} />
@@ -223,7 +240,8 @@ test('whatever happens and in whatever order: a page out of sight reads nothing,
         else if (one === 'wait') await pass(SOON_MS + EVERY_MS)
         else if (one === 'sign') fireEvent.pointerDown(document.body)
         else {
-          act(() => view.emit(one === 'fail' ? failed(++seq) : changed(++seq)))
+          if (one === 'fail') answer.work = after('failed', seq)
+          act(() => view.emit(one === 'fail' ? failedEvent(++seq) : changed(++seq)))
           due = { asked: before.asked, sent: one === 'fail' ? before.sent : (due?.sent ?? -1) }
         }
         if (wasHidden && one !== 'show')

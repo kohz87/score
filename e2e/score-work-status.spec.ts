@@ -80,9 +80,13 @@ for (const colorScheme of ['dark', 'light'] as const)
           if (!over) await expect(page.getByRole('heading', { name: 'Agents in this chat' })).toBeVisible() // prettier-ignore
           await expect(card).toHaveCount(0)
           await shot('none')
-          // An open window alone opens no chat for its person; the first move in it does.
-          expect(sent).toEqual([])
+          // Nothing failed there, so whoever looks at it sends nothing.
           await page.mouse.move(40, 40)
+          await page.mouse.move(60, 60)
+          // An open window alone takes no failure off Home; the first move in it does.
+          await open('failed')
+          await showResults()
+          await page.mouse.move(80, 80)
           await page.mouse.move(60, 60)
           await expect.poll(() => sent.length).toBe(1)
 

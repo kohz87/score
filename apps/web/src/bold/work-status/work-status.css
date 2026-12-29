@@ -92,7 +92,8 @@
 [data-ui='bold'] .wst-mark {
   flex: none;
   display: inline-grid;
-  place-items: center;
+  /* A narrow sign too begins where the words above it do. */
+  place-items: center start;
   width: 14px;
   color: var(--muted);
   font-weight: 600;
