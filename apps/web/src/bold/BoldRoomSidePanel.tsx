@@ -204,10 +204,12 @@ function PanelFrame({
   )
   const inRoom = { jobId: chat.jobId, members: chat.members, agents, onNavigate }
   const at = { roomId: chat.roomId, jobId: chat.jobId, members: chat.members }
-  useChatOpened(chat.roomId, chat.jobId)
+  // Which chat it is is known with the chats: reading the work before would show a card that goes and comes again.
+  const knownRoom = chat.source ? chat.roomId : null
+  useChatOpened(knownRoom, chat.jobId)
   // The work of the goal that Results shows, also when that is another chat of the room. Only coding programs keep lists.
   const workJob = useGoalChat(directMode ? null : chat.roomId, chat.jobId).jobId
-  const workRoom = mayRun(directMode ? chat.members : agents) ? chat.roomId : null
+  const workRoom = mayRun(directMode ? chat.members : agents) ? knownRoom : null
   const navigate = useNavigate()
   const work = {
     ...{ jobId: workJob, agents },

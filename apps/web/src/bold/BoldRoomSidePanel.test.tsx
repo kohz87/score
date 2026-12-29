@@ -15,9 +15,12 @@ vi.mock('./chats/ChatSteps.tsx', () => ({
 vi.mock('./chats/PanelResults.tsx', () => ({ PanelResults: () => null }))
 // It has tests of its own, and needs the server too.
 vi.mock('./running/RunningWindow.tsx', () => ({ RunningWindow: () => null }))
-vi.mock('./work-status/StepsWindow.tsx', () => ({ StepsWindow: () => null }))
+const read = vi.hoisted(() => [] as (string | null)[])
+vi.mock('./work-status/StepsWindow.tsx', () => ({
+  StepsWindow: ({ roomId }: { roomId: string | null }) => void read.push(roomId),
+}))
 vi.mock('./work-status/work-queries.ts', () => ({
-  useChatOpened: () => undefined,
+  useChatOpened: (roomId: string | null) => void read.push(roomId),
   useChatWork: () => null,
 }))
 vi.mock('./goal/use-room-goal.tsx', () => ({
@@ -78,4 +81,17 @@ test.each<[string, Partial<Props>, number, number]>([
   panel(part)
   expect(screen.queryAllByTestId('counter')).toHaveLength(counters)
   expect(screen.queryAllByTestId('activity')).toHaveLength(activity)
+})
+
+// docs/bugs/v2.md, NEW LW-u-19: the card came, went and came again while a room loaded.
+test('the work of a chat is read once it is known which chat it is', () => {
+  const group = { id: 'room-1', members: [] } as unknown as Props['openGroup']
+  const coders = agents.map((agent) => ({ ...agent, runtime: 'codex' as const }))
+  read.length = 0
+  panel({ agents: coders, openGroup: group, openGroupJobs: undefined })
+  expect(new Set(read)).toEqual(new Set([null]))
+  cleanup()
+  read.length = 0
+  panel({ agents: coders })
+  expect(new Set(read)).toEqual(new Set(['room-1']))
 })
