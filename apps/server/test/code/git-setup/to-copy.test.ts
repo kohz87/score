@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
+import { FIRST, ownPlace } from '../../../src/code/copies/copy-place.ts'
 import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
 import { createGitRun } from '../../../src/code/git/git-run.ts'
 import { createGitSetup } from '../../../src/code/git-setup/git-setup.ts'
@@ -26,6 +27,7 @@ test('no goal begins before Git is there; after the press it works in a copy, an
   const setup = createGitSetup({
     ...{ folders, places: { home }, run: createGitRun({ sandbox: at.box, rows: NO_ROWS }) },
     home: at.home,
+    workPlace: () => ownPlace(all.base, FIRST, policy),
     ...{ isMade: async () => false, author: () => null, onError: () => undefined },
   })
   const place = createGoalPlace({
@@ -36,7 +38,11 @@ test('no goal begins before Git is there; after the press it works in a copy, an
   expect(await place.look(CHAT)).toMatchObject({ notes: [], leftOut: [], git: { state: 'none' } })
   expect(await refusal(place.make(CHAT, []))).toBe('409 conflict: This folder has no Git yet, and a goal needs it to work in a copy. Press “Set up Git here” first.') // prettier-ignore
   expect(await place.git!.setUp(CHAT, (await place.git!.look(CHAT, NO_CHOICES)).seen, NO_CHOICES)).toMatchObject({ state: 'set' }) // prettier-ignore
-  expect(await place.look(CHAT)).toMatchObject({ git: { state: 'ready' } })
+  // What stays in the project is named, also the file with passwords.
+  const uploads = { name: 'uploads/person.txt', count: 1 }
+  const { git, stays } = await place.look(CHAT)
+  expect(git).toEqual({ state: 'ready' })
+  expect(stays!.first).toEqual(expect.arrayContaining([{ name: '.env', count: 1 }, uploads]))
   const made = await place.make(CHAT, [])
   const root = made.root!
   expect(fs.existsSync(path.join(root, '.env'))).toBe(false)

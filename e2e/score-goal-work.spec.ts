@@ -137,8 +137,19 @@ for (const { colorScheme, width } of looks)
         const copy = { branch: 'goal-1', note: null, mergedInto: 'main', startClean: 'done' }
         await route.fulfill({ json: { ...json, work: { ...json.work, copy, rounds, notSaved } } })
       })
-      const lost = 'This copy still has 1 file that isn’t committed and 14 files that Git ignores: “uploads/report.txt”, “reports/2026/week-52.csv”, “dist/index.js” and 11 more. It would be lost for good.' // prettier-ignore
-      await page.route(/\/old-copy$/, (route) => route.fulfill({ json: { lost, seen: 'one' } }))
+      const old1 = {
+        lost: 'This copy still has 1 file that isn’t committed and 343 files that Git ignores.',
+        seen: 'one',
+        kept: [['notes.md', 1], ['reports/', 3], ['uploads/', 9], ['.pytest_cache/', 330]].map(([name, count]) => ({ name, count })), // prettier-ignore
+        ...{
+          more: { places: 1, files: 1 },
+          goes: ['.next', 'node_modules'],
+          days: 30,
+          stays: null,
+        },
+        where: '~/.score/removed-copies/00000000-0000-4000-8000-000000000001',
+      }
+      await page.route(/\/old-copy$/, (route) => route.fulfill({ json: old1 }))
       await page.reload()
       await expect(met.getByRole('button', { name: 'It’s another file, save it: notes.md' })).toBeVisible() // prettier-ignore
       await expect(page.getByText('a file of that name was brought along once')).toHaveCount(2)
@@ -148,7 +159,10 @@ for (const { colorScheme, width } of looks)
       await shot(page, name('not-saved'))
       await old.click()
       const asks = page.getByRole('dialog', { name: 'Remove the old copy?' })
-      await expect(asks).toContainText('14 files that Git ignores')
+      await expect(asks).toContainText('343 files that Git ignores')
+      await expect(asks.getByRole('listitem')).toHaveCount(5)
+      await expect(asks).toContainText('keeps it for 30 days in ~/.score/removed-copies/')
+      await noSideScroll(page)
       await shot(page, name('remove'))
       await asks.getByRole('button', { name: 'Keep the copy' }).click()
       await expect(asks).toHaveCount(0)

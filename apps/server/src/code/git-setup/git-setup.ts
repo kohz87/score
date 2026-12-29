@@ -44,6 +44,8 @@ export interface GitSetupDeps {
   places: ConfigPlaces
   /** Score's data folder. */
   home: string
+  /** The folder that first versions are made in: a box may work there. Made when it isn't there. */
+  workPlace(this: void): Promise<string>
   onError(this: void, error: unknown): void
   limits?: LookLimits
 }
@@ -99,7 +101,7 @@ export function createGitSetup(deps: GitSetupDeps): GitSetup {
     return done
   }
   /**
-   * The look and the first version of exactly that: the bytes that were looked at are kept in Score's own folder, and Git gets those.
+   * The look and the first version of exactly that: the bytes that were looked at are kept in a folder of Score's own, and Git gets those.
    * `seen`: what the person was shown; when it is something else, only the look comes back. `left`: what Git would still take of what
    * was left out; null: something changed in the meantime, and nothing was saved.
    */
@@ -121,8 +123,8 @@ export function createGitSetup(deps: GitSetupDeps): GitSetup {
       const wasEmpty = isNew && (await hasGitName(base))
       // In a repository that is there Git has to find it, so it lies among Git's own files.
       const at = isNew ? '.' : `.git/${newName()}`
-      const place = isNew ? own.folder : path.join(root, at)
-      if (!isNew) await own.makeAt(place)
+      const place = isNew ? path.join(await deps.workPlace(), newName()) : path.join(root, at)
+      await own.makeAt(place)
       const { keep, numberOf } = await createTexts(place)
       const { look, shown } = await lookAt(folder, isNew, { ...how, keep })
       const nothing = { look, shown, left: null }
@@ -132,7 +134,7 @@ export function createGitSetup(deps: GitSetupDeps): GitSetup {
       if (list) await keep(LIST, list.text)
       const files = [...look.files.map(([name, mode]) => [name, mode] as const), ...(list ? [[LIST, list.mode] as const] : [])] // prettier-ignore
       const made = await ask(
-        { ref, root: isNew ? own.folder : root, key },
+        { ref, root: isNew ? place : root, key },
         {
           ...{ act: 'first', isNew, at, author },
           body: json({

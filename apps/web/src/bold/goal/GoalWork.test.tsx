@@ -211,6 +211,18 @@ test('before Start the card says what the copy won’t have; ticked files come a
   expect([bring, bringWithKeys]).toEqual([['/work/atlas/CLAUDE.md', 'data.csv'], []])
 })
 
+test('files with passwords and uploads are named too, and can’t be ticked', async () => {
+  const stays = { first: [{ name: 'passwords.txt', count: 1 }, { name: 'uploads/', count: 1200 }], places: 5, files: 1210 } // prettier-ignore
+  openChat(madeUpGoal(), undefined, {
+    place: { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], stays },
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Not in its copy: 5' }))
+  const group = within(screen.getByRole('group', { name: /They stay in the project/ }))
+  expect(group.getAllByRole('listitem').map((one) => one.textContent)).toEqual(['passwords.txt1 file', 'uploads/1,200 files', '3 more9 files']) // prettier-ignore
+  expect(screen.queryByText(/Tick what it needs/)).toBeNull()
+  expect(screen.queryByRole('checkbox', { name: /uploads/ })).toBeNull()
+})
+
 test('a goal at work can’t take more files along', async () => {
   const place = { notes: ['Not now'], leftOut: ['data.csv'], leftOutMore: false, mayHoldKeys: [] }
   openChat(atWork(), undefined, { place })

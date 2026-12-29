@@ -18,8 +18,11 @@ test('one file makes and removes copies, Git runs in the box only, and nothing p
     'bring-along.ts',
     'copy-git.ts',
     'copy-place.ts',
+    // Into Score's own data folder, for 30 days (decision 259; removed.test.ts).
+    'copy-tree.ts',
     // Into the copy's own .git first (decision 253; packages.test.ts).
     'packages.ts',
+    'removed-copies.ts',
   ])
   expect(naming(/\brm\(/)).toEqual(['copy-git.ts'])
   const git = texts.find(({ name }) => name === 'copy-git.ts')!.text
@@ -30,7 +33,7 @@ test('one file makes and removes copies, Git runs in the box only, and nothing p
   expect(naming(/makeCopyFolder\(|removeCopy\(/)).toEqual(['copy-place.ts', 'work-copies.ts'])
   // A folder's number may be closed only when nothing uses it any more (`together.ts`).
   const holds = texts.filter(({ text }) => /self\/fd|\bbase\}/.test(text) && !/^\/\*\* At the same/.test(text)) // prettier-ignore
-  expect(holds.map(({ name }) => name).sort()).toEqual(['bring-along.ts', 'copy-place.ts', 'packages.ts']) // prettier-ignore
+  expect(holds.map(({ name }) => name).sort()).toEqual(['bring-along.ts', 'copy-place.ts', 'copy-tree.ts', 'packages.ts', 'removed-copies.ts']) // prettier-ignore
   for (const { name, text } of holds)
     expect(text.match(/Promise\.(?:all|race|any)\(.*/g) ?? [], name).toEqual(
       // Each of these opens and closes its folder itself.

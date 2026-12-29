@@ -74,14 +74,17 @@ test('only what a record names, with the same number on the same disk, is taken 
   }
   put('.git-score-x/results.csv', 'my only copy')
   const { dev, ino } = fs.statSync(mine, { bigint: true })
-  leave('a', { path: mine })
-  leave('b', { path: mine, is: { dev: String(dev), ino: String(ino + 1n) } })
-  leave('c', { path: mine, is: { dev: String(dev + 1n), ino: String(ino) } })
-  leave('d', { path: `${mine}/results.csv`, is: { dev: String(dev), ino: String(ino) } })
+  leave('a', [{ path: mine }])
+  leave('b', [{ path: mine, is: { dev: String(dev), ino: String(ino + 1n) } }])
+  leave('c', [{ path: mine, is: { dev: String(dev + 1n), ino: String(ino) } }])
+  leave('d', [{ path: `${mine}/results.csv`, is: { dev: String(dev), ino: String(ino) } }])
   await works.clear()
   expect(fs.readFileSync(path.join(mine, 'results.csv'), 'utf8')).toBe('my only copy')
   expect(fs.readdirSync(path.join(home, 'code/first'))).toEqual([])
-  leave('e', { path: mine, is: { dev: String(dev), ino: String(ino) } })
+  leave('e', [
+    { path: path.join(root, 'none') },
+    { path: mine, is: { dev: String(dev), ino: String(ino) } },
+  ])
   await works.clear()
   expect(fs.existsSync(mine)).toBe(false)
 })
@@ -112,13 +115,13 @@ test.each(['ENOSPC', 'EIO', 'EACCES', 'ENOENT'])(
     expect(await refusal(press())).toMatch(code === 'ENOSPC' ? /disk is full/ : /couldn’t write/)
     expect(hasGit()).toBe(false)
     expect(fs.readdirSync(root)).toEqual(['a.ts', 'b.ts', 'c.ts'])
-    expect(fs.readdirSync(path.join(at.home, 'score-data/code/first'))).toEqual([])
+    expect(fs.readdirSync(path.join(at.home, '.score/code/first'))).toEqual([])
   },
 )
 
 test('a leftover that is broken or can’t be taken away is kept and noted, and holds nothing else up (BUG LW-g-19)', async () => {
   const { at, put, press, errors, root } = newFolder()
-  const first = path.join(at.home, 'score-data/code/first')
+  const first = path.join(at.home, '.score/code/first')
   const leave = (id: string, record: string) => {
     fs.mkdirSync(path.join(first, id, 'work'), { recursive: true })
     fs.writeFileSync(path.join(first, id, 'place.json'), record)
@@ -127,9 +130,9 @@ test('a leftover that is broken or can’t be taken away is kept and noted, and 
   fs.mkdirSync(stuck)
   const { dev, ino } = fs.statSync(stuck, { bigint: true })
   leave('a', '{"path":')
-  leave('b', '[]')
-  leave('c', JSON.stringify({ path: stuck, is: { dev: String(dev), ino: String(ino) } }))
-  leave('d', JSON.stringify({ path: path.join(root, 'none') }))
+  leave('b', '{}')
+  leave('c', JSON.stringify([{ path: stuck, is: { dev: String(dev), ino: String(ino) } }]))
+  leave('d', JSON.stringify([{ path: path.join(root, 'none') }]))
   failing('rm', 'EBUSY', (one) => one === stuck)
   put('a.ts')
   expect(await press()).toMatchObject({ state: 'set' })
@@ -141,7 +144,7 @@ test('a leftover that is broken or can’t be taken away is kept and noted, and 
 test('a set-up that worked says so, also when its own folder can’t be taken away (BUG LW-g-19)', async () => {
   const { at, put, press, errors, saved } = newFolder()
   put('a.ts')
-  failing('rm', 'EBUSY', (one) => one.startsWith(path.join(at.home, 'score-data')))
+  failing('rm', 'EBUSY', (one) => one.startsWith(path.join(at.home, 'workspaces/_first')))
   expect(await press()).toMatchObject({ state: 'set' })
   expect(saved()).toEqual(['.gitignore', 'a.ts'])
   expect(errors).not.toEqual([])
@@ -155,19 +158,20 @@ test('what is under way is never taken for a leftover, also not by a second part
   }
   const [one, other] = [createOwnWorks(home, never), createOwnWorks(home, never)]
   const work = await one.begin()
-  const place = path.join(root, 'x')
-  await work.makeAt(place)
+  const places = ['x', 'y'].map((name) => path.join(root, name))
+  for (const place of places) await work.makeAt(place)
   await other.clear()
-  expect([fs.existsSync(work.folder), fs.existsSync(place)]).toEqual([true, true])
+  expect(places.map((place) => fs.existsSync(place))).toEqual([true, true])
   await work.end()
-  expect([fs.existsSync(work.folder), fs.existsSync(place)]).toEqual([false, false])
+  expect(places.map((place) => fs.existsSync(place))).toEqual([false, false])
+  expect(fs.readdirSync(path.join(home, 'code/first'))).toEqual([])
 })
 
 /** Another disk than that of the temporary folders, where there is one. */
 const FAR = '/dev/shm'
 const isFar = fs.existsSync(FAR) && fs.statSync(FAR).dev !== fs.statSync(process.env['TMPDIR'] ?? '/tmp').dev // prettier-ignore
 test.runIf(isFar).each(['nobody', 'the person’s own “git init” and “git add”'])(
-  'Score’s data on another disk: the last step is still one step, and %s gets nothing of the half-made one (BUG LW-g-15)',
+  'the agents’ workspaces on another disk: the last step is still one step, and %s gets nothing of the half-made one (BUG LW-g-15)',
   async (who) => {
     const home = fs.mkdtempSync(path.join(FAR, 'score-test-'))
     const real = fsp.rename
@@ -176,7 +180,7 @@ test.runIf(isFar).each(['nobody', 'the person’s own “git init” and “git 
       syncBuiltinESMExports()
       fs.rmSync(home, { recursive: true, force: true })
     })
-    const { put, press, root, git, saved } = newFolder({ home })
+    const { put, press, root, git, saved } = newFolder({ workPlace: async () => home })
     put('a.ts')
     const near: string[] = []
     fsp.rename = async (from, to) => {
@@ -202,6 +206,6 @@ test.runIf(isFar).each(['nobody', 'the person’s own “git init” and “git 
       expect(git('ls-files').trim().split('\n')).toEqual(['.gitignore', 'a.ts'])
     }
     expect(fs.readdirSync(root).sort()).toEqual(['.git', '.gitignore', 'a.ts'])
-    expect(fs.readdirSync(path.join(home, 'code/first'))).toEqual([])
+    expect(fs.readdirSync(home)).toEqual([])
   },
 )

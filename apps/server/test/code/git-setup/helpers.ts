@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { FIRST, ownPlace } from '../../../src/code/copies/copy-place.ts'
 import { BOX_SCRIPT } from '../../../src/code/git/box-program.ts'
 import { createGitRun } from '../../../src/code/git/git-run.ts'
 import {
@@ -13,7 +14,7 @@ import { AGENT, place } from '../helpers.ts'
 /** builder's own folder, without Git, on a real disk and with real Git; only Docker is left out. */
 export function newFolder(deps: Partial<GitSetupDeps> = {}) {
   const at = place()
-  const box = createBox()
+  const box = createBox(at.policy)
   const errors: unknown[] = []
   /** What the box's program gets in front of it, and whether this Score still runs. */
   const next: { prelude: string | null; isDead: () => boolean } = {
@@ -34,7 +35,8 @@ export function newFolder(deps: Partial<GitSetupDeps> = {}) {
     isMade: async () => false,
     author: () => null,
     places: { home: at.home },
-    home: path.join(at.home, 'score-data'),
+    home: path.join(at.home, '.score'),
+    workPlace: () => ownPlace(path.join(at.home, 'workspaces'), FIRST, at.policy),
     onError: (error) => void errors.push(error),
     ...deps,
   }

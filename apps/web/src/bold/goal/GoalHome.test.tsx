@@ -131,14 +131,18 @@ test('a copy that a later goal replaced says why, and can be removed', async () 
   expect(screen.queryByText('Start clean')).toBeNull()
 })
 test('Remove names what is lost with the old copy, and sends exactly that', async () => {
-  const words = (n: number) =>
-    `This copy still has ${n} files that Git ignores: “uploads/report.txt” and ${n - 1} more. It would be lost for good.`
+  const words = (n: number) => `This copy still has ${n} files that Git ignores.`
   // The last time there is as much as before, and yet it is another: only `seen` tells.
   const lost = vi.fn<() => object>()
   lost
-    .mockReturnValueOnce({ lost: words(2), seen: 'one' })
+    .mockReturnValueOnce({
+      lost: words(2),
+      seen: 'one',
+      kept: [{ name: 'uploads/', count: 1 }],
+      more: { places: 3, files: 1 },
+    })
     .mockReturnValueOnce({ lost: words(3), seen: 'two' })
-    .mockReturnValueOnce({ lost: null, seen: 'three' })
+    .mockReturnValueOnce({ lost: null, seen: 'three', goes: ['node_modules'] })
   const changed = () => jsonResponse({ error: { code: 'unmerged_work', message: 'x' } }, 409)
   const copy = {
     branch: 'goal-tidy',
@@ -158,9 +162,9 @@ test('Remove names what is lost with the old copy, and sends exactly that', asyn
   const box = within(screen.getByRole('dialog', { name: 'Remove the old copy?' }))
   const remove = box.getByRole<HTMLButtonElement>('button', { name: 'Remove' })
   expect(remove.disabled).toBe(true)
-  expect(
-    await box.findByText(/2 files that Git ignores: “uploads\/report.txt” and 1 more/),
-  ).toBeTruthy()
+  expect(await box.findByText(/2 files that Git ignores/)).toBeTruthy()
+  expect(box.getAllByRole('listitem').map((one) => one.textContent)).toEqual(['uploads/1 file', '3 more1 file']) // prettier-ignore
+  expect(box.getByText('Score keeps it for 30 days in ~/kept/a, then it goes by itself.')).toBeTruthy() // prettier-ignore
   expect(box.getByRole('button', { name: 'Keep the copy' })).toBeTruthy()
   expect(box.queryByText(/merged/)).toBeNull()
   expect(sent).toEqual([])
@@ -170,12 +174,23 @@ test('Remove names what is lost with the old copy, and sends exactly that', asyn
   expect((await box.findByRole('alert')).textContent).toContain('nothing was removed')
   await waitFor(() => expect(remove.disabled).toBe(false))
   fireEvent.click(remove)
-  expect(await box.findByText(/All work in it is merged/)).toBeTruthy()
+  expect(await box.findByText(/found no work in it that isn’t merged/)).toBeTruthy()
+  expect(box.getByText(/for 30 days .* go at once: node_modules\./)).toBeTruthy()
   expect(box.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   await waitFor(() => expect(remove.disabled).toBe(false))
   fireEvent.click(remove)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(sent).toEqual(['one', 'two', 'three'].map((seen) => ({ path: '/remove-copy', body: { seen } }))) // prettier-ignore
+})
+test('a copy that is too large to keep aside can’t be removed, and the dialog says why', async () => {
+  const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: 'done', replaced: false, ready: [] as string[] } as const // prettier-ignore
+  const stays = 'Beside packages and caches this copy has 3 GB, so it stays.'
+  openChat(atWork({ state: 'ended', ended }), () => jsonResponse({}), { lost: () => ({ stays }), work: workOf({ copy }), more: <GoalNote goalId="goal-1" round={null} /> }) // prettier-ignore
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove the old copy' }))
+  const box = within(screen.getByRole('dialog', { name: 'Remove the old copy?' }))
+  expect(await box.findByText(stays)).toBeTruthy()
+  expect(box.queryByText(/for 30 days/)).toBeNull()
+  expect(box.getByRole<HTMLButtonElement>('button', { name: 'Remove' }).disabled).toBe(true)
 })
 test('the pause for a commit of the agent offers to let the name go, but not for the text itself', async () => {
   const paused = { reason: 'problem', note: 'notes.md is in its commits.', at: ended.at } as const

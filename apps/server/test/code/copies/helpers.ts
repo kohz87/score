@@ -69,9 +69,7 @@ export function copies(deps: Partial<WorkCopiesDeps> = {}, at = world()): Copies
   })
   db.sqlite.prepare("UPDATE jobs SET id = 'job' WHERE room_id = 'room'").run()
 
-  const policy: RootPolicy = {
-    ...{ home: person, forbidden: ['.score', '.ssh'].map((name) => path.join(person, name)) },
-  }
+  const { policy } = at.at
   const errors: unknown[] = []
   const server = (more: Partial<WorkCopiesDeps> = {}) =>
     createWorkCopies({
