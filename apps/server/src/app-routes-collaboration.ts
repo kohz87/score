@@ -152,7 +152,7 @@ export function registerCollaborationRoutes({
   }
   const place = goalPlace?.(db) ?? (config.mode === 'fake' ? undefined : app.code?.goals)
   const services = { ...goals }
-  registerGoalRoutes(app, { db, ingest, services })
+  registerGoalRoutes(app, { db, ingest, place, services })
   const appRuns = (goalId: string) => coding?.screens?.appRuns(goalId) ?? false
   registerGoalWorkRoutes(app, { db, ingest, place, appRuns, services })
   if (place && coding) {

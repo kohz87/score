@@ -85,6 +85,7 @@ export function registerHermesCopyRoutes(app: FastifyInstance, deps: HermesCopyD
       agentId,
       body,
     )
+    app.code?.git.begin(`agent:${agentId}`)
     await deps.landNotes?.()
     await readAgentAgain(deps, agentId)
     return EngineChangedSchema.parse(changed)

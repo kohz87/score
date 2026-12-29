@@ -95,7 +95,7 @@ export async function setWorkspaceBase(
  * Makes `<base>/<id>`, and the base when it is missing, after both pass the rules; answers the resolved folder. `mode` is for
  * a folder that is made now: one that is there already keeps its own. With `onlyNew` such a folder is refused, a link too,
  * unless it is one of `onlyNew.own`, this agent's own: it can hold another agent's work. `onlyNew.plan` is told of the folder
- * right before it is made.
+ * right before it is made, and `made` once it was, unless it was there already.
  */
 export async function makeAgentWorkspace(
   base: string,
@@ -104,7 +104,12 @@ export async function makeAgentWorkspace(
   {
     mode = 0o777,
     onlyNew,
-  }: { mode?: number; onlyNew?: { own: readonly string[]; plan?: (folder: string) => void } } = {},
+    made,
+  }: {
+    mode?: number
+    onlyNew?: { own: readonly string[]; plan?: (folder: string) => void }
+    made?: (folder: string) => Promise<void>
+  } = {},
 ): Promise<string> {
   const folder = join(base, id)
   const rules = await baseRules(base, policy)
@@ -122,6 +127,7 @@ export async function makeAgentWorkspace(
     )
   const refused = (await checkFutureRoot(base, rules)) ?? (await checkFutureRoot(folder, policy))
   if (refused !== null) throw new HttpError(422, 'workspace_unavailable', refused)
+  let isNew = false
   try {
     await mkdir(base, { recursive: true })
     if (onlyNew?.plan) {
@@ -132,7 +138,8 @@ export async function makeAgentWorkspace(
       )
       if (free) onlyNew.plan(real)
     }
-    await mkdir(folder, { recursive: !onlyNew, mode })
+    // Of one that was there already, `recursive` says nothing.
+    isNew = (await mkdir(folder, { recursive: !onlyNew, mode })) !== undefined || Boolean(onlyNew)
   } catch (error) {
     if (!onlyNew || (error as NodeJS.ErrnoException).code !== 'EEXIST')
       throw new HttpError(422, 'workspace_unavailable', `Score can’t make a folder in ${base}.`)
@@ -145,5 +152,6 @@ export async function makeAgentWorkspace(
   }
   const checked = await checkRoot(folder, policy)
   if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
+  if (isNew) await made?.(checked.real)
   return checked.real
 }

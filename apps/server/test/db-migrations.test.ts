@@ -156,6 +156,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'knowledge_tags',
     'line_comments',
     'long_commands',
+    'made_folders',
     'main_agent_rules',
     'mcp_access',
     'mcp_posts',

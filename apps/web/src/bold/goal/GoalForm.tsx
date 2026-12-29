@@ -3,11 +3,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { PHONE_QUERY, useMediaQuery } from '../../data/use-media.ts'
 import { dayWords, lastRound, namesAt, nextAt, ordersOf } from './goal-form-model.ts'
 import { GoalBefore, GoalFoot } from './GoalBefore.tsx'
-import { useGoalPlaceLook, useGoalWork } from './goal-work-queries.ts'
+import { useGoalWork } from './goal-work-queries.ts'
 import { GoalAgents } from './GoalAgents.tsx'
+import { GoalGit } from './GoalGit.tsx'
 import { GoalMore } from './GoalMore.tsx'
 import { Choice, GoalGlyph, Tick } from './goal-parts.tsx'
 import { toMessageBox, useGoalForm, type GoalForm as Form } from './use-goal-form.ts'
+import { useGoalGit } from './use-goal-git.ts'
 
 const ENDS = [
   ['rounds', 'After rounds'],
@@ -42,7 +44,7 @@ export function GoalForm({
   const starter = goal.agents.find(({ starts }) => starts)?.name ?? 'The agent'
   const { noStart } = goal.offers
   const work = useGoalWork(change ? null : goal.id)
-  const place = useGoalPlaceLook(goal.id, !change && noStart === null)
+  const git = useGoalGit(goal.id, !change && noStart === null)
   /** What was pressed took the card away. */
   const over = (act: Promise<boolean>) =>
     void act.then((done) => {
@@ -90,11 +92,12 @@ export function GoalForm({
         <>
           <GoalText {...{ id, form, goal, agents }}>{wrong('text')}</GoalText>
           <GoalAgents {...{ form, goal, agents }} />
+          <GoalGit goalId={goal.id} state={git} />
         </>
       )}
       <GoalEnds {...{ id, form }}>{wrong('end')}</GoalEnds>
       <GoalMore {...{ form, goal, only }} />
-      <GoalBefore {...{ place, form }} />
+      <GoalBefore place={git.place} form={form} />
       <div>
         {!change && noStart && <p className="goal-no-start">{noStart}</p>}
         <div className="goal-acts">
@@ -128,7 +131,7 @@ export function GoalForm({
                 <button
                   type="button"
                   className="btn primary"
-                  disabled={busy !== null}
+                  disabled={busy !== null || git.missing}
                   onClick={() => over(form.start())}
                 >
                   Start

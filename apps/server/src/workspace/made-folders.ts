@@ -91,3 +91,31 @@ export async function madeFolderOf(db: ScoreDb, agentId: string): Promise<string
   const birth = await birthOf(row.folder)
   return birth?.inode === row.inode && birth.bornNs === row.born_ns ? row.folder : null
 }
+
+/** Right after Score made a folder for a coding agent or a room, whoever works in it later (decision 258). */
+export async function noteNewFolder(db: ScoreDb, folder: string, now: string): Promise<void> {
+  const birth = await birthOf(folder)
+  if (birth)
+    db.tx((sqlite) =>
+      sqlite
+        .prepare(
+          'INSERT OR REPLACE INTO made_folders (folder, inode, born_ns, made_at) VALUES (?, ?, ?, ?)',
+        )
+        .run(folder, birth.inode, birth.bornNs, now),
+    )
+}
+
+/** Whether Score made this folder: only when it is still the very one that was written down. */
+export async function isMadeByScore(db: ScoreDb, folder: string): Promise<boolean> {
+  const birth = await birthOf(folder)
+  if (birth === null) return false
+  const known = db.read((sqlite) =>
+    sqlite
+      .prepare(
+        `SELECT 1 FROM made_folders WHERE folder = ?1 AND inode = ?2 AND born_ns = ?3
+         UNION ALL SELECT 1 FROM agent_folders WHERE folder = ?1 AND inode = ?2 AND born_ns = ?3`,
+      )
+      .get(folder, birth.inode, birth.bornNs),
+  )
+  return known !== undefined
+}

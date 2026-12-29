@@ -20,6 +20,7 @@ import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { makeAgentWorkspace } from '../workspace/base.ts'
+import { noteNewFolder } from '../workspace/made-folders.ts'
 import { checkRoot, type RootPolicy } from '../workspace/policy.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { sessionKey } from './session.ts'
@@ -122,7 +123,11 @@ export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngin
       if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
       real = checked.real
     } else if (isCodingRuntime(to))
-      real = await makeAgentWorkspace(deps.workspaceBase(), agentId, policy, { mode: 0o700 })
+      real = await makeAgentWorkspace(deps.workspaceBase(), agentId, policy, {
+        mode: 0o700,
+        made: (folder) =>
+          noteNewFolder(db, folder, new Date(deps.clock?.() ?? Date.now()).toISOString()),
+      })
 
     let changed: EngineChanged | undefined
     await ingest.submit({
@@ -136,6 +141,7 @@ export function registerAgentEngineRoutes(app: FastifyInstance, deps: AgentEngin
       },
     })
     deps.endScreen(agentId)
+    app.code?.git.begin(`agent:${agentId}`)
     await readAgentAgain(deps, agentId)
     return EngineChangedSchema.parse(changed)
   })

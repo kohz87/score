@@ -26,6 +26,7 @@ import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { isCodingId } from '../engines/engine-of.ts'
+import { noteNewFolder } from '../workspace/made-folders.ts'
 import { checkRoot, expandHome, type RootPolicy } from '../workspace/policy.ts'
 import { requestIdempotency } from './idempotency.ts'
 
@@ -94,6 +95,12 @@ export function registerWorkspacesRoutes(
         checked = await checkRoot(target, policy)
         // The new folder did not pass (e.g. it is a forbidden one): take back what was just made.
         if (!checked.ok) await rmdir(target).catch(() => undefined)
+        else
+          await noteNewFolder(
+            db,
+            checked.real,
+            new Date(options.clock?.() ?? Date.now()).toISOString(),
+          )
       }
     }
     if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
@@ -143,6 +150,7 @@ export function registerWorkspacesRoutes(
         return []
       },
     })
+    app.code?.git.begin(`project:${id}`)
     return reply
       .code(201)
       .send(SharedWorkspaceSchema.parse(db.read((s) => getSharedWorkspace(s, id))))

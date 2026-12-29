@@ -18,10 +18,12 @@ import { goalAgents, onTheList } from '../domain/goals/orders.ts'
 import type { GoalServices } from '../domain/goals/seam.ts'
 import { goalRow, lastStarted, newestOrders, openGoal } from '../domain/goals/store.ts'
 import { goalView, startedGoals } from '../domain/goals/view.ts'
+import type { GoalPlace } from '../domain/goals/work/place.ts'
 import { defaultJobId } from '../domain/job-sessions.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
+import { assertHasGit } from './goal-git.ts'
 
 const ParamsSchema = z.object({ id: z.string().min(1) })
 const QuerySchema = z.object({ roomId: z.string().min(1), jobId: z.string().min(1).optional() })
@@ -31,7 +33,17 @@ const OVER = 'The goal was started or discarded meanwhile, so the draft was thro
 /** The card of a goal (decision 240). It is made by the person's message; everything here needs a paired browser. */
 export function registerGoalRoutes(
   app: FastifyInstance,
-  { db, ingest, services }: { db: ScoreDb; ingest: Pick<Ingest, 'submit'>; services: GoalServices },
+  {
+    db,
+    ingest,
+    place,
+    services,
+  }: {
+    db: ScoreDb
+    ingest: Pick<Ingest, 'submit'>
+    place?: Pick<GoalPlace, 'git'> | undefined
+    services: GoalServices
+  },
 ): void {
   const guard = { preHandler: [humanGuard(app.pairing)] }
   const read = (id: string) => {
@@ -75,6 +87,7 @@ export function registerGoalRoutes(
   app.post('/api/goals/:id/start', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)
     const { version } = GoalVersionRequestSchema.parse(request.body)
+    await assertHasGit(db, place, id)
     const goal = await write(id, (sqlite, now) => startGoal(sqlite, id, version, { services, now }))
     services.runner?.wake(id)
     return goal

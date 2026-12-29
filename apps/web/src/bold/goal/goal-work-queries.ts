@@ -86,8 +86,11 @@ export function useGoalRound(id: string, round: number) {
   }
 }
 
-/** Where it would work: asked once, when the card is opened, because Git has to look. */
-export function useGoalPlaceLook(id: string, on: boolean): GoalPlaceResponse | null {
+/** Where it would work: asked once, when the card is opened, because Git has to look, and `again` after Git was set up. */
+export function useGoalPlaceLook(
+  id: string,
+  on: boolean,
+): { place: GoalPlaceResponse | null; again: () => Promise<void> } {
   const definition = useMemo(
     () =>
       defineStreamQuery<GoalPlaceResponse | null>({
@@ -108,7 +111,8 @@ export function useGoalPlaceLook(id: string, on: boolean): GoalPlaceResponse | n
       }),
     [id, on],
   )
-  return useStreamQuery(definition).data ?? null
+  const again = useStreamQueryRefetch(definition)
+  return { place: useStreamQuery(definition).data ?? null, again }
 }
 
 /** Whether there is anywhere to push to. Null: not known yet; when nobody can tell, the push itself says what is wrong. */

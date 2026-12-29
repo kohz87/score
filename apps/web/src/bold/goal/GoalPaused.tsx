@@ -2,12 +2,14 @@ import type { AgentSummary, GoalView } from '@score/contract'
 import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { GoalClean } from './GoalClean.tsx'
+import { GoalGit } from './GoalGit.tsx'
 import { GoalNamed } from './GoalNamed.tsx'
 import { actOnGoal } from './goal-queries.ts'
 import { toMessageBox } from './use-goal-form.ts'
 import { GoalTree } from './GoalTree.tsx'
 import { clock, PAUSED, PAUSED_THEN } from './goal-words.ts'
 import { useGoalWork } from './goal-work-queries.ts'
+import { useGoalGit } from './use-goal-git.ts'
 
 /** A goal that stands still: why, and what the person can do about it. */
 export function GoalPaused({
@@ -27,6 +29,9 @@ export function GoalPaused({
   const work = useGoalWork(
     reason === 'limit' || reason === 'problem' || reason === 'asks' ? goal.id : null,
   )
+  /** Without a copy it may be the folder's Git that is missing. */
+  const git = useGoalGit(goal.id, reason === 'problem' && work !== null && work.copy === null)
+  const then = git.missing ? null : git.done ? '“Go on” begins the goal.' : PAUSED_THEN[reason]
   const resets = reason === 'limit' ? work?.waitsUntil : null
   const act = (what: 'go-on' | 'end') => {
     setBusy(true)
@@ -49,17 +54,18 @@ export function GoalPaused({
         {PAUSED[reason]}
       </h2>
       {resets && Date.parse(resets) > opened && <p>It resets at {clock(resets)}.</p>}
-      {note && <p className="goal-words">{note}</p>}
+      {note && !git.done && <p className="goal-words">{note}</p>}
+      {git.git?.state !== 'made' && <GoalGit goalId={goal.id} state={git} />}
       <GoalNamed goalId={goal.id} files={work?.held ?? []} held />
       {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} paused />}
-      {PAUSED_THEN[reason] && <p className="goal-paused-sub">{PAUSED_THEN[reason]}</p>}
+      {then && <p className="goal-paused-sub">{then}</p>}
       {goal.offers.noStart && <p>{goal.offers.noStart}</p>}
       <div className="goal-acts">
         {!goal.offers.noStart && (
           <button
             type="button"
             className="btn goal-go"
-            disabled={busy}
+            disabled={busy || git.missing}
             onClick={() => act('go-on')}
           >
             Go on
