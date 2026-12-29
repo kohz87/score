@@ -147,6 +147,11 @@ export const GoalWorkSchema = z.object({
   /** What its steps have used so far. Null: no program has said yet. */
   use: GoalUseSchema.nullable().default(null),
   findings: z.array(GoalFindingSchema).default([]),
+  /**
+   * What the agent who starts answered last, whole, without its words for Score. Only once the goal has ended; null: it never
+   * answered. `round`: in which one.
+   */
+  answer: z.object({ text: z.string(), round: z.int().positive() }).nullable().optional(),
   /** The copy's app, that Score runs while an agent looks at it. Null: no agent of the goal has a screen. */
   app: z.enum(['running', 'stopped']).nullable().default(null),
 })

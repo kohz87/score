@@ -6,6 +6,11 @@ import type { DatabaseSync } from 'node:sqlite'
 /** A message with a summary part; exactly the words of the index `messages_summaries` (0118). */
 export const HAS_SUMMARY = `instr(parts, '"kind":"summary"') > 0`
 
+/** A line of Score about a goal: it has only ids, so in a list for an agent it would be a reply without words. */
+export const HAS_GOAL_NOTE = `instr(parts, '"kind":"goal_note"') > 0`
+/** The same, or the card: an agent is told of a goal once it has ended (`goals/told-in-chat.ts`). */
+export const HAS_GOAL = `(${HAS_GOAL_NOTE} OR instr(parts, '"kind":"goal"') > 0)`
+
 /** Unread is counted no further than this. */
 export const UNREAD_MAX = 1000
 

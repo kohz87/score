@@ -5,7 +5,7 @@ import { redact, redactBounded } from '../../redact.ts'
 import type { MessageRun } from '../message-runs.ts'
 import { ANSWERS, instructionOf, messagesOf } from '../turn-messages.ts'
 import { agentText, picturesSaid } from '../message-text.ts'
-import { HAS_SUMMARY } from '../message-reads.ts'
+import { HAS_GOAL, HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
 import { answersQuestion, routesWork } from './actions.ts'
@@ -145,7 +145,7 @@ function jobMessages(
   const repeated = turn.hop === 0 ? messagesOf(sqlite, turn) : []
   // `+`: read along the job's own index, so another job's messages in the room are never gone through.
   const visible = `+room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0
-    AND id NOT IN (SELECT value FROM json_each(?)) AND NOT (${HAS_SUMMARY}) AND NOT EXISTS (SELECT 1 FROM message_runs q WHERE q.job_id = messages.job_id AND q.state = 'pending'
+    AND id NOT IN (SELECT value FROM json_each(?)) AND NOT (${HAS_SUMMARY}) AND NOT ${HAS_GOAL} AND NOT EXISTS (SELECT 1 FROM message_runs q WHERE q.job_id = messages.job_id AND q.state = 'pending'
       AND q.agent_id = ? AND q.hop = 0 AND q.turn_id != ? AND ${ANSWERS('q', 'messages.id')})`
   // Nor a message that waits as a turn of its own for this agent: it would do the same twice.
   const args = [turn.room_id, jobId, JSON.stringify(repeated), turn.agent_id, turn.turn_id]

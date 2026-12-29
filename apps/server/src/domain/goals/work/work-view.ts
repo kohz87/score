@@ -6,6 +6,7 @@ import { readAgent } from '../../agents.ts'
 import { findGoal, ordersInForce } from '../store.ts'
 import type { ApiPriceOf } from '../../prices/api-price.ts'
 import { findingsOf } from './findings.ts'
+import { answerOf, type Answer } from './answer.ts'
 import { goalUse } from './goal-use.ts'
 import { roundIsOpen } from './round-end.ts'
 import {
@@ -29,6 +30,8 @@ export function cleanOf(sqlite: DatabaseSync, { root, holds_brought }: WorkRow) 
 }
 
 /** What the strip, the lines in the chat and the panel show beside the card. */
+const shownAnswer = (answer: Answer | null) => answer && { text: answer.text, round: answer.round }
+
 export function goalWork(
   sqlite: DatabaseSync,
   id: string,
@@ -80,6 +83,7 @@ export function goalWork(
     ...{ leftBehind: work?.left_behind ?? [], notSaved: work?.not_saved ?? [], held: work?.held ?? [] }, // prettier-ignore
     use: work ? goalUse(sqlite, id, priceOf) : null,
     findings: findingsOf(sqlite, goal),
+    ...(goal.state === 'ended' ? { answer: shownAnswer(answerOf(sqlite, id)) } : {}),
     app: Object.keys(screens).length === 0 ? null : appRuns(id) ? 'running' : 'stopped',
   }
 }

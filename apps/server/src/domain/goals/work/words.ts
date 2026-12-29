@@ -34,22 +34,30 @@ const NOTHING: Said = { nothingLeft: false, words: '', ask: '', seen: [] }
 const LAST = /(?:^|\n)```score-goal[ \t]*\r?\n((?:(?!```)[\s\S])*?)\r?\n```$/
 const ACTION_LAST = /(?:^|\n)```score-action[ \t]*\r?\n(?:(?!\n```)[\s\S])*\n```$/
 
+/** Where the block that counts stands in the reply. Null: none does. */
+export function saidAt(reply: string, word: string) {
+  // Both only take away from the end, so the place is the one in the reply.
+  const found = LAST.exec(reply.trimEnd().replace(ACTION_LAST, '').trimEnd())
+  if (!found || word === '') return null
+  let value: unknown
+  try {
+    value = JSON.parse(found[1]!)
+  } catch {
+    return null
+  }
+  const said = SaidSchema.safeParse(value)
+  if (!said.success || said.data.word !== word) return null
+  return { said: said.data, start: found.index, end: found.index + found[0].length }
+}
+
 /**
  * Only a whole block at the very end counts, with the word that this round has; a block for handing on may follow it. Whatever
  * else looks like one, such as a text quoted from a file, says nothing, so that no doubt ever ends a goal.
  */
 export function readSaid(reply: string, word: string): Said {
-  const found = LAST.exec(reply.trimEnd().replace(ACTION_LAST, '').trimEnd())
-  if (!found || word === '') return NOTHING
-  let value: unknown
-  try {
-    value = JSON.parse(found[1]!)
-  } catch {
-    return NOTHING
-  }
-  const said = SaidSchema.safeParse(value)
-  if (!said.success || said.data.word !== word) return NOTHING
-  const { nothing_left: nothingLeft, words, ask, seen } = said.data
+  const said = saidAt(reply, word)?.said
+  if (!said) return NOTHING
+  const { nothing_left: nothingLeft, words, ask, seen } = said
   return {
     ...{ nothingLeft, words: short(words, SAID_MAX), ask: short(ask, SAID_MAX) },
     seen: seen.map((one) => ({ ...one, note: short(one.note) })),
@@ -96,6 +104,9 @@ const HOW_TO_SAY = (example: string, starter: boolean, word: string) =>
     `End your last message with one block like this, with nothing after it${starter ? '. "nothing_left": true only when nothing of the goal is left to do' : ''}. In "seen" stand only lines you have looked at yourself, by their id; leave it out otherwise. A question that the person has to answer before you can go on goes in as "ask": "…"; the goal waits for them then. "word" stays as it is:`,
     `\`\`\`score-goal\n{"word": "${word}", ${starter ? '"nothing_left": false, ' : ''}"words": "In one sentence: what was done", "seen": [{"line": "${example}", "met": true, "note": "what you saw"}]}\n\`\`\``,
   ].join('\n')
+/** The card at the end shows the starter's last message and nothing else of what was written (decision 256). */
+const ANSWER =
+  'Your last message is the answer that the person reads. They see nothing else of what you or the others wrote. So what they asked for stands in it itself, whole: the text, the list, the finding, the verdict with its reasons, not a report that it is done. That holds also when it was finished in an earlier message or round. Of changed files, say in a few words what is different.'
 const personWrote = (words: readonly string[]) =>
   words.length ? ['', 'The person wrote meanwhile:', ...words.map((text) => `> ${text.replaceAll('\n', '\n> ')}`)] : [] // prettier-ignore
 
@@ -161,6 +172,7 @@ export function roundInput(ask: RoundAsk): string {
         ]
       : []),
     'Do as much of the goal as makes sense in one go. The next round begins with you again.',
+    ANSWER,
     ...(orders.stopEarly ? [] : ['The person wants it to go on until the end above, also when it looks done: look for what could be better.']), // prettier-ignore
     ...personWrote(words),
     '',
@@ -227,7 +239,7 @@ export const backInput = (
     ),
     ...personWrote(words),
     '',
-    'Go on with your part. End with the score-goal block as before, or give another part.',
+    'Go on with your part. When it is done, your last message has what was asked for itself, whole, and what came back of it that matters: it is read without anything written before. End with the score-goal block as before, or give another part.',
   ].join('\n')
 
 export const REFUSED = {

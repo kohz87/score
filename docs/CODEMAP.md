@@ -289,7 +289,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/goal/GoalWaits.tsx` — “waits for your yes” in the strip and on the card, with the way to the question.
 - `apps/web/src/bold/goal/GoalEndsToo.tsx` — said before an agent is removed: its goals end with it.
 - `apps/web/src/bold/goal/goal-words.ts` — what strip, tree and cards say; `goal-queries.ts` — reads and presses; `goal-parts.tsx` — small pieces; `goal.css`.
-- `apps/web/src/bold/goal/GoalNote.tsx` — the line of a round and the card at the end, both messages of the chat; `goal-work-queries.ts` — what works on a goal, read again when it changes; `goal-work.css`.
+- `apps/web/src/bold/goal/GoalNote.tsx` — the line of a round and the card at the end, both messages of the chat; `GoalAnswer.tsx` — the answer on that card, folded when long; `goal-work-queries.ts` — what works on a goal, read again when it changes; `goal-work.css`.
 - `apps/web/src/bold/goal/GoalHome.tsx` — Merge and Push on the card at the end (decision 243).
 - `apps/web/src/bold/goal/GoalClean.tsx` — “Start clean” on the paused card and the card at the end (decision 247). `GoalOldCopy.tsx` — the old copy, and the window before it is removed. `GoalNamed.tsx` — files left out for their name, and “It’s another file, save it” (decision 248).
 - `apps/web/src/bold/goal/GoalBefore.tsx` — before Start: what the copy won’t have, the files to bring along, and that steps stop after 30 minutes when long work is off.
@@ -1606,13 +1606,13 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/goals/door.ts` — rounds, parts, ticks, pauses and the end: for the runner only (`scripts/goal-door-static.test.mjs`).
 - `apps/server/src/domain/goals/seam.ts` — what a runner and a drafter have to be, and what this Score offers; given to `buildApp` as `goals`.
 - `apps/server/src/domain/goals/orders.ts` — who is on the list and what is missing; `lines.ts` — which line is met, and who may say so; `draft.ts` — reads a draft strictly.
-- `apps/server/src/domain/goals/store.ts` — the rows; `view.ts` — `GoalView`; `at-work.ts` — keeps the message, the chat and its versions of a goal that was started, and ends an agent’s goals when it leaves; `chat-after.ts` — closes a chat that stayed open for its goal.
+- `apps/server/src/domain/goals/store.ts` — the rows; `view.ts` — `GoalView`; `at-work.ts` — keeps the message, the chat and its versions of a goal that was started, and ends an agent’s goals when it leaves; `chat-after.ts` — closes a chat that stayed open for its goal; `told-in-chat.ts` — what the chat’s agent is told once of a goal that has ended (decision 256).
 - `apps/server/src/http/goals.ts` — the routes of section 34; `http/rooms/post-goal.ts` — `/goal` in a chat.
 - `apps/server/src/domain/goals/work/runner.ts` — reads where a goal stands, does the one next thing, writes it only when it still stands so; `store.ts` — its rows.
 - `apps/server/src/domain/goals/work/read-step.ts` — what follows from a turn that ended: files, ticks, who is next; `round-end.ts` — how rounds begin and end, and when the goal is over.
 - `apps/server/src/domain/goals/work/turns.ts` — a step as a turn, its end by Score, the lines in the chat; `gate.ts` — which turn may start in a goal’s room, and what an ended one leaves.
 - `apps/server/src/domain/goals/work/room.ts`, `room-id.ts` — the one room for all goals of a chat; `words.ts` — what agents are told, and what of their answer counts; `own-parts.ts` — sub-agents in the tree.
-- `apps/server/src/domain/goals/work/drafter.ts` — “Draft it for me”: one short turn that may only read; `place.ts` — what a place to work in has to do; `named-files.ts` — the person lets a file’s name go (decision 248); `work-view.ts` — `GoalWork`; `goal-use.ts` — what a goal has used so far.
+- `apps/server/src/domain/goals/work/drafter.ts` — “Draft it for me”: one short turn that may only read; `place.ts` — what a place to work in has to do; `named-files.ts` — the person lets a file’s name go (decision 248); `work-view.ts` — `GoalWork`; `answer.ts` — the last answer of the agent who starts; `goal-use.ts` — what a goal has used so far.
 - `apps/server/src/domain/goals/work/limit.ts` — whether a plan’s limit ended a turn, and when it resets (decision 244); `ready.ts` — the packages and commands that get a goal’s copy ready (decision 253).
 - `apps/server/src/domain/goals/work/findings.ts`, `app-failures.ts` — what agents found in the app and who is told; when an app that doesn't start pauses the goal (decision 251).
 - `apps/server/src/work-apps/box/` — the first program in the box of such an app, `app.mjs`, and the PostgreSQL beside it, `database.mjs`.

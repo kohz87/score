@@ -47,7 +47,10 @@ function otherwise(part: MessagePart): string | null {
 /** `beside`: with the result of a task, how many files of its work aren't in this message (`filesBeside`). */
 export function messageView(
   message: Message,
-  shown: Pick<ShownElsewhere, 'filesIn'>,
+  shown: Pick<ShownElsewhere, 'filesIn'> & {
+    /** The answer on the end card of a goal. */
+    answerOf?: (this: void, goalId: string) => string | null
+  },
   beside = 0,
 ): AppMessage {
   const parts: AppPart[] = []
@@ -72,6 +75,9 @@ export function messageView(
           ...{ kind: 'other', text },
           ...(add ? { add: { agentId: add.agentId, state: add.state } } : {}),
         })
+      const answer =
+        part.kind === 'goal_note' && part.round === null ? shown.answerOf?.(part.goalId) : null
+      if (answer) parts.push({ kind: 'text', text: answer, fromOthers: false })
     }
   }
   const told = message.parts.find((part) => part.kind === 'text' && part.toTelegram)

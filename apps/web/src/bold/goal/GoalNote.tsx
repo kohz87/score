@@ -1,7 +1,8 @@
 import type { GoalFile, GoalView, GoalWork } from '@score/contract'
 import { useId, useState } from 'react'
 import { useGoal } from './goal-queries.ts'
-import { useGoalRound, useGoalWork } from './goal-work-queries.ts'
+import { useGoalRound, useGoalWorkRead } from './goal-work-queries.ts'
+import { GoalAnswer } from './GoalAnswer.tsx'
 import { GoalClean } from './GoalClean.tsx'
 import { GoalFindings } from './GoalFindings.tsx'
 import { foundWords } from './goal-findings-model.ts'
@@ -73,8 +74,10 @@ function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
 
 function GoalEnd({ goalId }: { goalId: string }) {
   const { data: goal } = useGoal(goalId)
-  const work = useGoalWork(goalId)
-  if (!goal?.ended) return <p className="goal-quiet">Opening the goal…</p>
+  const { work, failed } = useGoalWorkRead(goalId)
+  // What was read while it worked has no answer yet. The card comes when all of it is there, so it doesn't grow by itself.
+  if (!goal?.ended || (work?.answer === undefined && !failed))
+    return <p className="goal-quiet">Opening the goal…</p>
   return (
     <GoalEnded
       goal={goal}
@@ -86,6 +89,8 @@ function GoalEnd({ goalId }: { goalId: string }) {
       held={work?.held ?? []}
       use={work?.use ?? null}
       findings={work?.findings ?? []}
+      answer={work?.answer ?? null}
+      chat={work?.chat ?? null}
     />
   )
 }
@@ -107,6 +112,8 @@ export function GoalEnded({
   held = [],
   use = null,
   findings = [],
+  answer = null,
+  chat = null,
 }: {
   goal: GoalView
   files: readonly GoalFile[]
@@ -117,12 +124,16 @@ export function GoalEnded({
   held?: GoalWork['held']
   use?: GoalWork['use']
   findings?: GoalWork['findings']
+  answer?: GoalWork['answer']
+  chat?: GoalWork['chat']
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const { ended, startedAt, round, lines } = goal
   const ran = lines.some(({ kind, state }) => kind === 'command' && state === 'met')
   const count = files.length + left
+  const isMet = ended!.outcome === 'met'
+  const title = isMet && answer?.round === round ? null : `Last answer, in round ${answer?.round}`
   return (
     <section className="goal-card" aria-label={titleOf(goal)}>
       <div>
@@ -133,8 +144,10 @@ export function GoalEnded({
             {startedAt && ` · ${lasted(startedAt, ended!.at)}`}
           </span>
         </div>
-        {ended!.note && <p className="goal-words">{ended!.note}</p>}
+        {/* When it is met that is what the round says, in the line above the card. */}
+        {ended!.note && !(answer && !title) && <p className="goal-words">{ended!.note}</p>}
       </div>
+      <GoalAnswer goalId={goal.id} {...{ answer, title, chat }} />
       {lines.length > 0 && (
         <div>
           <h3>Done when</h3>

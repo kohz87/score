@@ -8,6 +8,8 @@ import { lookAtApp } from './fake-screen.mjs'
 const block = (kind, value) => `\n\n\`\`\`score-${kind}\n${JSON.stringify(value)}\n\`\`\``
 const last = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.slice(1).find(Boolean)
 
+const HAIKU = 'Agents hum at night  \none hand drew the staff they share  \nmorning reads the score'
+
 export const isGoal = (prompt) => prompt.includes('score-goal') || prompt.includes('{"goal": "…"')
 
 /** The answer, or null: it never comes. */
@@ -17,12 +19,24 @@ async function answer(prompt, args) {
   if (prompt.includes('{"goal": "…"'))
     return JSON.stringify({ goal: 'A clear goal.', doneWhen: ['It is there.'] })
   if (prompt.includes('Your answer goes back to')) {
+    if (prompt.includes('Is this haiku good?'))
+      return `Is this haiku good? Yes. Approved.${said({ words: 'Approved it' })}`
     const round = Number(last(prompt, /Look at round (\d+)/g) ?? 0)
     const seen = [...prompt.matchAll(/^- \[([\w-]+)\] /gm)].map(([, line]) => ({
       ...{ line, met: round >= 3, note: round >= 3 ? 'I looked at it' : 'Something is missing' },
     }))
     const saw = await lookAtApp(args, round)
     return `I looked at round ${round}.${saw}${said({ words: 'Looked at it', seen })}`
+  }
+  // Decision 256: written first, looked at by another one, and only then the last answer, which has what the prompt asks for.
+  if (last(prompt, /(write a haiku)/g))
+    return `Here is the haiku:\n\n${HAIKU}${block('action', { action: 'ask', to: 'birch', question: 'Is this haiku good?' })}`
+  if (prompt.includes('Is this haiku good? Yes.')) {
+    const itself = prompt.includes('what was asked for itself, whole')
+    const text = itself
+      ? `${HAIKU}\n\n**Verdict of birch:** approved, no changes.`
+      : 'It is written and approved.'
+    return `${text}${said({ nothing_left: true, words: 'Wrote the haiku, had birch review it, and passed on the verdict.' })}`
   }
   const round = last(prompt, /This is round (\d+)/g)
   if (round !== undefined) {

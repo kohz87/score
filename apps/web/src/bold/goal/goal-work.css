@@ -110,6 +110,42 @@
   gap: var(--s2);
 }
 
+/* The answer, on lines of one height (`ROW` in GoalAnswer.tsx), so that the fold is where it should be. */
+[data-ui='bold'] .goal-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+[data-ui='bold'] .goal-answer > div {
+  width: 100%;
+  min-width: 0;
+}
+
+[data-ui='bold'] .goal-answer .chat-md {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+[data-ui='bold'] .goal-answer .chat-md ul {
+  list-style: disc;
+}
+
+[data-ui='bold'] .goal-answer-folded {
+  max-height: calc(12 * 21px);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3 * 21px), transparent);
+}
+
+[data-ui='bold'] .goal-whole-work {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
 [data-ui='bold'] .goal-named {
   display: flex;
   flex-wrap: wrap;
@@ -134,7 +170,7 @@
     min-height: 44px;
   }
 
-  [data-ui='bold'] :is(.goal-round-head, .goal-room-line a) {
+  [data-ui='bold'] :is(.goal-round-head, .goal-room-line a, .goal-whole-work, .goal-answer > .btn) {
     min-height: 44px;
   }
 }

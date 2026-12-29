@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { noSideScroll, shot, withAgents } from './goal-helpers.ts'
 
 // Made-up programs work on a goal (decision 241): Atlas writes a file each round and has Birch look, who finds it good in the third.
@@ -17,6 +17,53 @@ async function openCard(page: Page, atlas: string, goal: string) {
   const card = page.getByRole('region', { name: 'Goal', exact: true }).last()
   await expect(card.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 20_000 }) // prettier-ignore
   return card
+}
+
+const HAIKU = 'Agents hum at night  \none hand drew the staff they share  \nmorning reads the score\n\n**Verdict of Birch:** approved, no changes. The line about the staff has two meanings, and both fit.' // prettier-ignore
+const LIST = ['## What is unclear in the form', 'I went through it at both widths. These are the places where a visitor would stop:', ...['The first field doesn’t say which **date** it wants.', 'The button `Send` is below the fold on a phone.', 'A missing answer is named only at the top of the page.', 'The help text repeats the label and says nothing new.', 'Two steps are both called “Details”.', 'After sending, nothing says that it worked.', 'The way back loses what was written.', 'The upload doesn’t say how large a file may be.'].map((line, n) => `${n + 1}. ${line}`), '### What I would do first', 'Name the missing answer beside its field, and say that the form was sent. Both are small and help everybody who fills it in.'].join('\n\n').replace(/\n\n(?=[2-8]\. )/g, '\n') // prettier-ignore
+
+/** What the person asked for stands on the card, folded when it is long, and leads to all that was written (decision 256). */
+async function theAnswer(page: Page, met: Locator) {
+  const work = /\/api\/goals\/[^/]+\/work$/
+  const { width, height } = page.viewportSize()!
+  const all = met.getByRole('button', { name: 'Show all' })
+  for (const [kind, text] of Object.entries({ short: HAIKU, long: LIST })) {
+    await page.route(work, async (route) => {
+      const json = (await (await route.fetch()).json()) as { work: object }
+      const answer = { text, round: 3 }
+      await route.fulfill({ json: { ...json, work: { ...json.work, answer } } })
+    })
+    await page.reload()
+    await expect(met).toContainText(kind === 'short' ? 'Verdict of Birch' : 'What is unclear')
+    await expect(all).toHaveCount(kind === 'short' ? 0 : 1)
+    if (process.env['SCORE_GOAL_SHOTS']) {
+      // High enough for the whole card.
+      await page.setViewportSize({ width, height: 1200 })
+      for (const colorScheme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme })
+        await met.scrollIntoViewIfNeeded()
+        await shot(page, `answer-${kind}-${width}-${colorScheme}`)
+      }
+      await page.setViewportSize({ width, height })
+    }
+    await noSideScroll(page)
+    await page.unroute(work)
+  }
+  // The words stay where they are when the rest opens under them.
+  await page.setViewportSize({ width, height: 500 })
+  await all.scrollIntoViewIfNeeded()
+  const words = met.getByText('The way back loses what was written.')
+  const top = async () => Math.round((await words.boundingBox())!.y)
+  const before = await top()
+  await all.click()
+  await expect(met.getByRole('button', { name: 'Show less' })).toHaveCount(1)
+  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1)
+  await page.setViewportSize({ width, height })
+  await met.getByRole('link', { name: 'Read the whole work' }).click()
+  await expect(page).toHaveURL(/room=.*message=goal/)
+  await expect(page.getByText('Look at round 3, please.').first()).toBeVisible()
+  await page.getByRole('link', { name: '← Goal' }).click()
+  await expect(met).toBeVisible()
 }
 
 for (const { colorScheme, width } of looks)
@@ -73,6 +120,8 @@ for (const { colorScheme, width } of looks)
       await shot(page, name('room'))
       await page.getByRole('link', { name: '← Goal' }).click()
       await expect(met).toBeVisible()
+
+      await theAnswer(page, met)
 
       // Fake mode has no copy, so this is as the server would say it: a file left out for its name, and an old copy.
       await page.route(/\/api\/goals\/[^/]+\/work$/, async (route) => {
