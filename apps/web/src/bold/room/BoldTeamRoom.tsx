@@ -1,7 +1,7 @@
 import type { AgentSummary, Job, OutsideSession, Room } from '@score/contract'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useStreamQuery } from '../../data/query-client.ts'
+import { useReadAhead, useStreamQuery } from '../../data/query-client.ts'
 import { DeleteRoomDialog } from '../../routes/chat/DeleteRoomDialog.tsx'
 import { ShareDialog } from '../../routes/chat/ShareDialog.tsx'
 import { roomsQuery } from '../../routes/chat/queries.ts'
@@ -10,6 +10,7 @@ import { dropFile } from '../chats/files-model.ts'
 import { NO_HEAD, type HeadSlots } from '../chats/room-head-slots.ts'
 import { GoalRoom } from '../goal/GoalRoom.tsx'
 import { LoadedTeamRoom } from './LoadedTeamRoom.tsx'
+import { roomChatMessagesQuery } from './chat-page-queries.ts'
 import { RoomUnavailable, RoomWaiting } from './RoomEntryStates.tsx'
 import { RoomTitle } from './RoomMenus.tsx'
 import { isEveryoneRoom } from './room-model.ts'
@@ -44,6 +45,8 @@ export function BoldTeamRoom({
   const definition = useMemo(() => teamRoomQuery(override), [override])
   const { data: roomRead, status } = useStreamQuery(definition)
   const room = roomRead?.room ?? null
+  // The address names the chat: its messages are asked for with the chat, not after it.
+  useReadAhead(useMemo(() => (override ? roomChatMessagesQuery(override) : null), [override]))
   const teamDefinition = useMemo(() => teamRoomQuery(null), [])
   const { data: teamRead } = useStreamQuery(teamDefinition)
   const teamRoom = teamRead?.room ?? null

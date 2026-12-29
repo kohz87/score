@@ -122,15 +122,20 @@ export const visualFixturesCore: Record<string, unknown> = {
   // The tab keyboard test lands on the History tab, which reads this.
   '/api/agents/builder/history': { items: [], nextCursor: null },
   '/api/rooms': RoomsSnapshotSchema.parse(recorded['/api/rooms']),
-  // 3.21.0: the chat list reads every room's jobs for its second line and its order; these rooms have none here.
+  // The chat list reads the jobs, efforts and models of all chats, each in one go; these rooms have none here.
+  '/api/jobs': (() => {
+    const read = recorded['/api/rooms'] as { rooms: { id: string }[]; directs: { id: string }[] }
+    return { asOfSeq: 1, rooms: [...read.rooms, ...read.directs].map(({ id }) => id), items: [] }
+  })(),
+  '/api/chat-efforts': { asOfSeq: 1, items: [] },
+  '/api/chat-models': { asOfSeq: 1, items: [] },
+  // The open chat reads its own.
   ...Object.fromEntries(
     (() => {
       const read = recorded['/api/rooms'] as { rooms: { id: string }[]; directs: { id: string }[] }
-      // 3.33.0: and each chat's efforts (its chat list tag); none set here.
       return [...read.rooms, ...read.directs].flatMap((room) => [
         [`/api/rooms/${room.id}/jobs?closed=include`, { asOfSeq: 1, items: [] }],
         [`/api/rooms/${room.id}/efforts`, { asOfSeq: 1, items: [] }],
-        // 3.35.0: and each chat's models (the same tag), none set here.
         [`/api/rooms/${room.id}/models`, { asOfSeq: 1, items: [] }],
       ])
     })(),

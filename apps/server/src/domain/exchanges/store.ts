@@ -3,7 +3,7 @@
 export { jobFromRow } from './job-view.ts'
 export { pauseOptions } from './exchange-view.ts'
 export { jobRow, exchangeRow, OPEN_EXCHANGE } from './row-reads.ts'
-export { listJobs, listExchanges } from './row-lists.ts'
+export { allJobRows, listJobs, listExchanges } from './row-lists.ts'
 export { jobEvent } from './job-view.ts'
 export { exchangeEvent } from './exchange-view.ts'
 export { updateJob, updateExchange, openExchange } from './row-writes.ts'

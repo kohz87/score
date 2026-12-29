@@ -1732,6 +1732,7 @@ likely to be the entry point for a change.
 - `apps/server/test/workspace/workspace-fixtures.ts` — shared temp home, root policy, event log, workspace opener and error-code helpers for the workspace tests.
 - `apps/server/src/hub/ingest.ts` — the single ordered event ingest path.
 - `apps/server/src/hub/sse.ts` — browser SSE endpoint and fan-out.
+- `apps/server/src/http/all-jobs.ts` — `GET /api/jobs`: the jobs of every chat in one request, read in parts so others get their turn.
 - `apps/server/src/http/chat-efforts.ts` — routes for an agent's effort per chat (contract section 20).
 - `apps/server/src/http/chat-models.ts` — routes for an agent's model per chat (contract section 21).
 - `apps/server/src/http/repeating.ts` — recipe schedules, assignments, and the timer for Score's own repeating work (section 22).

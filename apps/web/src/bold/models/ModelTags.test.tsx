@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { AgentSummary, StreamEvent } from '@score/contract'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ChatRowEffort } from '../efforts/ChatRowEffort.tsx'
@@ -51,6 +51,9 @@ function stub(
         return jsonResponse({ asOfSeq: 0, items: chatModels })
       if (path.endsWith('/rooms/room-1/efforts'))
         return jsonResponse({ asOfSeq: 0, items: chatEfforts })
+      if (path.endsWith('/api/chat-models')) return jsonResponse({ asOfSeq: 0, items: chatModels })
+      if (path.endsWith('/api/chat-efforts'))
+        return jsonResponse({ asOfSeq: 0, items: chatEfforts })
       if (path.endsWith('/agents/builder/efforts'))
         return jsonResponse({
           agentId: 'builder',
@@ -96,6 +99,31 @@ test('the chat list row shows the combined tag, amber for a model set differentl
   const tag = await screen.findByText('deep')
   expect(tag.closest('.bold-chat-effort')!.className).toContain('bold-effort--max')
   expect(tag.closest('.bold-chat-effort')!.textContent).toBe('deep · its own')
+})
+
+test('the chat list row follows a change of this chat only, and going back to its own', async () => {
+  stub([], [])
+  const { emit } = renderInRoom(<ChatRowEffort roomId="room-1" agentId="builder" />)
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  let seq = 0
+  const change = (type: 'effort.changed' | 'model.changed', roomId: string, data: object) =>
+    act(() =>
+      emit({
+        ...{ seq: ++seq, ts: '2026-11-03T09:00:00.000Z', type },
+        data: { roomId, agentId: 'builder', reason: 'person', ...data },
+      } as unknown as StreamEvent),
+    )
+  const tag = () => document.querySelector('.bold-chat-effort')?.textContent
+  change('effort.changed', 'room-2', { effort: 'low' })
+  change('effort.changed', 'room-1', { effort: 'high' })
+  await waitFor(() => expect(tag()).toBe('its own · high'))
+  change('model.changed', 'room-1', { model: 'example-large', label: 'deep' })
+  await waitFor(() => expect(tag()).toBe('deep · high'))
+  change('model.changed', 'room-2', { model: null, label: null })
+  change('effort.changed', 'room-1', { effort: null })
+  await waitFor(() => expect(tag()).toBe('deep · its own'))
+  change('model.changed', 'room-1', { model: null, label: null })
+  await waitFor(() => expect(tag()).toBeUndefined())
 })
 
 test('the chat list row shows nothing when the chat sets neither', async () => {

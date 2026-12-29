@@ -67,9 +67,6 @@ function waiting() {
     if (path === '/api/team-rooms') return ok([team, crew])
     if (path === '/api/rooms')
       return { body: { asOfSeq: 12, rooms: [], directs: [direct], projects: [] } }
-    if (path === '/api/rooms/crew/jobs')
-      return ok([job('job-crew', 'Review crew', { roomId: 'crew', isDefault: true })])
-    if (path === '/api/rooms/dm-builder/jobs') return ok([])
     if (/^\/api\/jobs\/[^/]+\/exchanges$/.test(path)) return ok([])
     if (path === '/api/tasks')
       return {
@@ -115,7 +112,14 @@ const sizes = [
 const RULE = (width: number) => (width > 600 ? 1 : 0)
 
 async function openNeeds(page: Page) {
-  await mockBoldRoom(page, { handle: waiting(), exchanges: [] })
+  await mockBoldRoom(page, {
+    handle: waiting(),
+    exchanges: [],
+    jobsOfRooms: {
+      crew: [job('job-crew', 'Review crew', { roomId: 'crew', isDefault: true })],
+      'dm-builder': [],
+    },
+  })
   await pair(page)
   await page.goto('/b/needs-you')
   await expect(page.getByRole('dialog', { name: 'Needs you' })).toBeVisible()

@@ -27,6 +27,7 @@ async function waiting(page: Page) {
   })
   await mockBoldRoom(page, {
     exchanges: [],
+    jobsOfRooms: { crew: [], docs: [] },
     handle: ({ method, path }: RoomRequest) => {
       if (method !== 'GET') return undefined
       if (path === '/api/approvals')
@@ -43,8 +44,7 @@ async function waiting(page: Page) {
           },
         }
       if (path === '/api/team-rooms') return list([team, ...rooms])
-      if (/^\/api\/(rooms\/(crew|docs)\/jobs|orchestrations|workflow-runs)$/.test(path))
-        return list([])
+      if (/^\/api\/(orchestrations|workflow-runs)$/.test(path)) return list([])
       return undefined
     },
   })

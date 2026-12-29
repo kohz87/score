@@ -66,6 +66,13 @@ const jobs: Record<string, object[]> = {
   ],
 }
 
+/** `GET /api/jobs`: the jobs of every room, by the room's id. */
+const everyJob = (byRoom: Record<string, object[]>) =>
+  Response.json({
+    asOfSeq: 1,
+    rooms: Object.keys({ 'team-room': [], 'dm-builder': [], ...byRoom }),
+    items: Object.values(byRoom).flat(),
+  })
 const list = (items: unknown[]) => Response.json({ asOfSeq: 1, items, nextCursor: null })
 const asks = { needsYou: [{ kind: 'paused', reason: 'person' }], status: 'paused' }
 const orphanDetail = () => ({
@@ -115,6 +122,7 @@ function fixtures() {
     if (path === 'team-rooms') return reply(list([team, crew]))
     if (path === 'rooms')
       return reply(Response.json({ asOfSeq: 1, rooms: [release], directs: [direct], projects: [] }))
+    if (path === 'jobs') return reply(everyJob(jobs))
     const roomJobs = /^rooms\/([^/]+)\/jobs$/.exec(path)
     if (roomJobs) return reply(list(jobs[roomJobs[1]!] ?? []))
     if (path === 'jobs/job-crew/exchanges')
@@ -293,8 +301,8 @@ test('a stopped run whose job is closed still shows its card, with a way to the 
     (job as { id: string }).id === 'job-run' ? { ...job, state: 'closed' } : job,
   )
   vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
-    new URL(String(input), 'http://x').pathname === '/api/rooms/release/jobs'
-      ? Promise.resolve(list(closed))
+    new URL(String(input), 'http://x').pathname === '/api/jobs'
+      ? Promise.resolve(everyJob({ ...jobs, release: closed }))
       : served(input),
   )
   open('/b/needs-you')
@@ -353,7 +361,7 @@ test('a chat the list leaves out is still read, and only waiting jobs have their
       return Promise.resolve(
         Response.json({ asOfSeq: 1, rooms: [release, archived], directs: [direct], projects: [] }),
       )
-    if (path === '/api/rooms/old/jobs') return Promise.resolve(list([report]))
+    if (path === '/api/jobs') return Promise.resolve(everyJob({ ...jobs, old: [report] }))
     return served(input)
   })
   vi.stubGlobal('fetch', fetch)

@@ -70,15 +70,17 @@ export function setChatModel(
   return { replaced, drafts: [changed(roomId, agentId, chosen, 'person')] }
 }
 
-export function chatModelsOfRoom(sqlite: DatabaseSync, roomId: string): ChatModel[] {
+/** The agents set to another model in this chat, or in every chat when none is named. */
+export function chatModelsOfRoom(sqlite: DatabaseSync, roomId: string | null): ChatModel[] {
   return z
     .array(RowSchema)
     .parse(
       sqlite
         .prepare(
-          'SELECT room_id, agent_id, model, provider, label FROM chat_models WHERE room_id = ? ORDER BY agent_id',
+          `SELECT room_id, agent_id, model, provider, label FROM chat_models
+           ${roomId === null ? '' : 'WHERE room_id = ?'} ORDER BY room_id, agent_id`,
         )
-        .all(roomId),
+        .all(...(roomId === null ? [] : [roomId])),
     )
     .map(toChatModel)
 }

@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test'
+import { fulfillAllJobs } from './all-jobs-fixture.ts'
 import { mockBoldRoom, type BoldRoomReply, type RoomRequest } from './bold-room-fixtures.ts'
 import { pair } from './pair.ts'
 import { visualFixtures } from './visual-fixtures.ts'
@@ -291,17 +292,24 @@ export async function mockRoomMenus(
       deletedRooms.add(importedRoom.id)
       return route.fulfill({ status: 204 })
     }
+    const teamJobs = (closed: boolean) => [
+      defaultTeamJob,
+      activityJob,
+      notesJob,
+      ...(closed ? [closedJob] : []),
+      ...(createdJob ? [createdJob] : []),
+    ]
+    if (method === 'GET' && path === '/api/jobs')
+      return fulfillAllJobs(route, {
+        [team.id]: teamJobs(true),
+        [older.id]: [oldJob],
+        [importedRoom.id]: [importedJob],
+      })
     if (method === 'GET' && path === `/api/rooms/${team.id}/jobs`)
       return response(route, {
         // A newer snapshot once the job exists, as the real server's sequence would be.
         asOfSeq: createdJob ? 13 : 12,
-        items: [
-          defaultTeamJob,
-          activityJob,
-          notesJob,
-          ...(url.searchParams.get('closed') === 'include' ? [closedJob] : []),
-          ...(createdJob ? [createdJob] : []),
-        ],
+        items: teamJobs(url.searchParams.get('closed') === 'include'),
       })
     if (method === 'POST' && path === `/api/rooms/${team.id}/jobs`) {
       const payload = (typeof body === 'object' && body !== null ? body : {}) as Json

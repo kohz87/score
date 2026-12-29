@@ -74,18 +74,20 @@ export function setChatEffort(
   return [changed(roomId, agentId, effort, 'person')]
 }
 
+/** The agents set to another effort in this chat, or in every chat when none is named. */
 export function chatEffortsOfRoom(
   sqlite: DatabaseSync,
-  roomId: string,
+  roomId: string | null,
 ): { roomId: string; agentId: string; effort: string }[] {
   return z
     .array(RowSchema)
     .parse(
       sqlite
         .prepare(
-          'SELECT room_id, agent_id, effort FROM chat_efforts WHERE room_id = ? ORDER BY agent_id',
+          `SELECT room_id, agent_id, effort FROM chat_efforts
+           ${roomId === null ? '' : 'WHERE room_id = ?'} ORDER BY room_id, agent_id`,
         )
-        .all(roomId),
+        .all(...(roomId === null ? [] : [roomId])),
     )
     .map((row) => ({ roomId: row.room_id, agentId: row.agent_id, effort: row.effort }))
 }

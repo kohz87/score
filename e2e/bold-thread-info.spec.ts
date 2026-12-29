@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { fulfillAllJobs } from './all-jobs-fixture.ts'
 import { mockBoldRoom } from './bold-room-fixtures.ts'
 import {
   at,
@@ -45,6 +46,7 @@ for (const viewport of sizes) {
         if (path === '/api/team-room')
           return json({ asOfSeq: 12, room: recipeRoom, jobs: recipeJobs })
         if (path === '/api/rooms/team-room/jobs') return json({ asOfSeq: 12, items: recipeJobs })
+        if (path === '/api/jobs') return fulfillAllJobs(route, { 'team-room': recipeJobs })
         if (path === '/api/orchestrations') return json({ asOfSeq: 12, items: [orchestration] })
         if (/^\/api\/jobs\/[^/]+\/exchanges$/.test(path)) return json({ asOfSeq: 12, items: [] })
         if (path === '/api/rooms/team-room/messages')

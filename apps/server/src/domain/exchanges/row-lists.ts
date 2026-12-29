@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { exchangeFromRow } from './exchange-view.ts'
 import { jobFromRow } from './job-view.ts'
 import { EXCHANGE_SELECT, OPEN_EXCHANGE } from './row-reads.ts'
-import { ExchangeRowSchema, JobRowSchema } from './row-schemas.ts'
+import { ExchangeRowSchema, JobRowSchema, type JobRow } from './row-schemas.ts'
 
 /** The room's jobs, the default first; closed ones only when asked (`closed`: the job menu's "Closed jobs"). */
 export function listJobs(sqlite: DatabaseSync, roomId: string, { closed = false } = {}): Job[] {
@@ -19,6 +19,22 @@ export function listJobs(sqlite: DatabaseSync, roomId: string, { closed = false 
         .all(roomId),
     )
     .map((row) => jobFromRow(sqlite, row))
+}
+
+/**
+ * The rows of the jobs of every room where people talk, closed ones too, each room's default first, and which rooms those are.
+ * The hidden room of a run (on @mentions) has only its default job and is left out.
+ */
+export function allJobRows(sqlite: DatabaseSync): { rooms: string[]; rows: JobRow[] } {
+  const talked = "(kind = 'direct' OR role = 'team' OR routing != 'mentions')"
+  const rooms = sqlite.prepare(`SELECT id FROM rooms WHERE ${talked} ORDER BY id`).all()
+  const rows = sqlite
+    .prepare(
+      `SELECT * FROM jobs WHERE deleted_at IS NULL AND room_id IN (SELECT id FROM rooms WHERE ${talked})
+       ORDER BY room_id, is_default DESC, created_at, id`,
+    )
+    .all()
+  return { rooms: rooms.map(({ id }) => String(id)), rows: z.array(JobRowSchema).parse(rows) }
 }
 
 /** Every exchange that goes on or waits, and the newest finished ones: a job may have thousands (decision 197). */

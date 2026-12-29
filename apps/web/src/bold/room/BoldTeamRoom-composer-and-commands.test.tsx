@@ -250,6 +250,8 @@ test('on a phone, a chat that finishes loading late leaves the focus in the empt
   const release = stubLateJobs()
   renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?room=room-old'])
   await screen.findByRole('heading', { level: 1, name: '#activity-feed' })
+  // The page has drawn itself before a person can tap anything.
+  await frames()
   const field = document.body.appendChild(document.createElement('textarea'))
   field.focus()
   release()

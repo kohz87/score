@@ -155,6 +155,14 @@ beforeEach(() => {
             ],
           }),
         )
+      if (path === '/api/jobs')
+        return Promise.resolve(
+          Response.json({
+            asOfSeq: 1,
+            rooms: ['team-room', 'feed', directBuilder.id],
+            items: Object.values(jobs).flat(),
+          }),
+        )
       const jobsOf = /^\/api\/rooms\/([^/]+)\/jobs$/.exec(path)
       if (jobsOf)
         return Promise.resolve(
