@@ -2,30 +2,30 @@
  * Signs that somebody is at this page: an open window alone isn't one, nor is a page that scrolls or sets a focus by itself.
  * The browser also tells of a pointer that rests while the page moves under it, so a move counts only from one place to another.
  */
-type Listener = (isMove: boolean) => void
+type Listener = () => void
 const listeners = new Set<Listener>()
 let last = -Infinity
 let place: string | null = null
 
-function tell(isMove: boolean) {
+function tell() {
   if (document.visibilityState !== 'visible') return
   last = Date.now()
-  for (const listener of [...listeners]) listener(isMove)
+  for (const listener of [...listeners]) listener()
 }
 if (typeof window !== 'undefined') {
   for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove'])
-    window.addEventListener(type, () => tell(false), { capture: true, passive: true })
+    window.addEventListener(type, tell, { capture: true, passive: true })
   window.addEventListener(
     'pointermove',
     ({ screenX, screenY }) => {
       const was = place
       place = `${screenX} ${screenY}`
-      if (was !== null && was !== place) tell(true)
+      if (was !== null && was !== place) tell()
     },
     { capture: true, passive: true },
   )
   // The window's own focus: that of something in it doesn't come this far.
-  window.addEventListener('focus', () => tell(true))
+  window.addEventListener('focus', tell)
 }
 
 export function onPerson(listener: Listener): () => void {

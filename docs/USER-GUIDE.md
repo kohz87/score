@@ -767,7 +767,7 @@ A tick means that the agent says so; Score hasn't looked. **All steps** opens th
 to what one of them asks you. Under the step stands what runs beside it: commands, and agents that Claude Code started itself. **Output** shows the last lines, **Stop** ends only that one.
 One that failed stays there until you opened its output; what is over is under **Activity**. The list stays until the agent writes the next one. An agent that keeps no list has no card.
 Where Results is hidden, as on a phone, the strip above the message box has the count; press it for the list, and for a goal also for who does what and what it has used so far.
-On **Home** the card above the chat shows every chat where an agent works, waits for you or failed; press a line to go there. A chat that failed leaves Home once you opened it. With nothing at work there is no card. While you look at Home nothing moves: work that begins then has its card the next time you open Home.
+On **Home** the card above the chat shows every chat where an agent works, waits for you or failed; press a line to go there. A chat that failed leaves Home once you opened it. With nothing at work there is no card. While you look at Home nothing moves: work that begins then shows as a button at the top, such as **2 at work** (on a phone a sign and the number); press it for the card.
 
 **Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
 **Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. The card says that it isn't ready yet

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
 import { agents, disposeRoomTest, jsonResponse, mockFetch, renderInRoom } from '../room/room-test-utils.tsx' // prettier-ignore
+import { HomeCardProvider } from './HomeCard.tsx'
 import { HomeStatus } from './HomeStatus.tsx'
 import { RoomStrip } from './RoomStrip.tsx'
 import { StatusCard } from './StatusCard.tsx'
@@ -263,7 +264,11 @@ const homeOf = (lines: HomeWorkLine[]): HomeWork => {
 test('Home: a line leads to its chat; many are cut, and the window has them all in groups', async () => {
   const lines = [line(0, { kind: 'asks', ask: 'May I?' }), line(1, { kind: 'failed' }), ...[2, 3, 4, 5, 6].map((n) => line(n))] // prettier-ignore
   serve({ home: homeOf(lines) })
-  renderInRoom(<HomeStatus />)
+  renderInRoom(
+    <HomeCardProvider isDrawn={false}>
+      <HomeStatus />
+    </HomeCardProvider>,
+  )
   const root = await card()
   expect(root.textContent).toContain('5 at work · 1 waits for you · 1 failed')
   const links = within(root).getAllByRole('link')
@@ -279,7 +284,11 @@ test('Home: a line leads to its chat; many are cut, and the window has them all 
 
 test('Home with nothing at work is as it was', async () => {
   const { asked } = serve({ home: homeOf([]) })
-  renderInRoom(<HomeStatus />)
+  renderInRoom(
+    <HomeCardProvider isDrawn={false}>
+      <HomeStatus />
+    </HomeCardProvider>,
+  )
   await waitFor(() => expect(asked).toHaveLength(1))
   await act(async () => Promise.resolve())
   expect(screen.queryByRole('region')).toBeNull()

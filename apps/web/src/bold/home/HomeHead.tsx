@@ -7,6 +7,7 @@ import { useMenuPlacement } from '../room/menu-placement.ts'
 import { DotsIcon, moveInMenu, useMenu } from '../room/menu-primitives.tsx'
 import { timeAgo } from '../../routes/knowledge/knowledge-paths.ts'
 import { useClock } from '../../data/use-clock.ts'
+import { HomeWorkButton } from '../work-status/HomeWorkButton.tsx'
 import { useChooseMain } from './use-choose-main.ts'
 import { useNewChat } from './use-new-chat.ts'
 
@@ -49,14 +50,17 @@ export function HomeHead({
   return (
     <header className="bold-room-head bold-home-head">
       <AgentGlyph agent={agent} size="md" bare decorative mood={agentMood(agent)} />
-      <div className="bold-room-head-main">
-        <h1 className="roomtitle" tabIndex={-1}>
-          {agentDisplayName(agent)}
-        </h1>
-        <p className="bold-home-quiet">
-          <span className="bold-home-wide">Your main agent · {wide}</span>
-          <span className="bold-home-narrow">{narrow}</span>
-        </p>
+      <div className="bold-home-who">
+        <div className="bold-room-head-main">
+          <h1 className="roomtitle" tabIndex={-1}>
+            {agentDisplayName(agent)}
+          </h1>
+          <p className="bold-home-quiet">
+            <span className="bold-home-wide">Your main agent · {wide}</span>
+            <span className="bold-home-narrow">{narrow}</span>
+          </p>
+        </div>
+        <HomeWorkButton />
       </div>
       <Link className="btn ghost" to="/b/settings/rules">
         What it may do

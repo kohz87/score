@@ -5,6 +5,7 @@ import { agentsQuery } from '../../routes/chat/queries.ts'
 import { directChatsQuery } from '../direct/direct-queries.ts'
 import { ChooseMain } from './ChooseMain.tsx'
 import { HomeChat } from './HomeChat.tsx'
+import { ReadHomeWork } from '../work-status/HomeCard.tsx'
 import { homeQuery, type Home } from './home-queries.ts'
 // The chat's parts load these through their own pages; Home can be the first page there is.
 import '../../components/agent-glyph.css'
@@ -23,7 +24,13 @@ const Note = ({ alert = false, children }: { alert?: boolean; children: string }
 )
 
 /** Home (RT.U5-1): the one ongoing chat with the main agent, or who that shall be. */
-export function HomePage() {
+export const HomePage = () => (
+  <>
+    <ReadHomeWork />
+    <OpenHome />
+  </>
+)
+function OpenHome() {
   const { data: home, status } = useStreamQuery(homeQuery)
   const agents = useStreamQuery(agentsQuery)
   if (!home && status === 'error') return <Note alert>Couldn’t load Home. Try again.</Note>

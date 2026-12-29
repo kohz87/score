@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { box, open, search } from './home-samples.ts'
 import { makeRoom, say } from './rooms.ts'
@@ -264,7 +265,7 @@ test('with fifteen waiting: the first suggestion is in view, and the card stands
 test('with work going on: the brief can be used beneath the card, and work that begins or ends meanwhile moves nothing', async ({
   browser,
 }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(300_000)
   const page = await open(browser, '/b/settings/rules')
   await leads(page)
   await ask(page, 'post', '/api/home/new-chat', {})
@@ -275,8 +276,10 @@ test('with work going on: the brief can be used beneath the card, and work that 
   const scenes = homeScenes('r', 'j')
   let scene = 'home-none'
   let read = 0
+  let takes = 0
   await page.route('**/api/work-status/home', async (route) => {
     read += 1
+    if (takes > 0) await new Promise((done) => setTimeout(done, takes))
     await route.fulfill({ json: { asOfSeq: 0, home: scenes[scene] } })
   })
   const elsewhere = await makeRoom(page, 'elsewhere', ['builder'], 'builder')
@@ -288,39 +291,85 @@ test('with work going on: the brief can be used beneath the card, and work that 
     await expect.poll(() => read, { timeout: 15_000 }).toBeGreaterThan(before)
     await page.waitForTimeout(300)
   }
-  const stream = page.locator('.roomcol .stream')
   const give = row(page, 'thing 0').getByRole('button', { name: 'Give to' })
-  const places = async () => [await stream.boundingBox(), await brief(page).boundingBox(), await give.boundingBox()] // prettier-ignore
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    const status = width === 390 ? page.getByRole('button', { name: /^Work status/ }) : card(page, 'Work status') // prettier-ignore
-    const opened = async (first: string) => {
-      scene = first
-      await page.goto('/b/home')
-      await expect(
-        brief(page).getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
-      ).toBeInViewport()
-      await expect(give).toBeVisible()
-      // Home is open once its first answer is there.
-      await page.waitForTimeout(2_500)
-      await give.scrollIntoViewIfNeeded()
-    }
-    await opened('home-none')
-    await expect(status).toHaveCount(0)
-    const before = await places()
-    await becomes('home-some')
-    expect(await places(), `began at ${width}`).toEqual(before)
-    await expect(status).toHaveCount(0)
+  const told = page.getByRole('button', { name: /show the work status$/ })
+  const beneath = [
+    page.locator('.roomcol .stream'),
+    ...[brief(page), give, page.locator('.bold-home-composer'), box(page)],
+    page.locator('.bold-home-head').getByRole('link', { name: 'What it may do' }),
+    page.getByRole('button', { name: 'Home menu' }),
+  ]
+  const places = () => Promise.all(beneath.map((one) => one.boundingBox()))
+  for (const colorScheme of ['light', 'dark'] as const)
+    for (const width of [390, 1440]) {
+      const at = `${width}-${colorScheme}`
+      const shot = async (what: string) => {
+        const folder = process.env['SCORE_WORK_SHOTS']
+        if (folder) await page.screenshot({ path: join(folder, `${what}-${at}.png`) })
+      }
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      const status = width === 390 ? page.getByRole('button', { name: /^Work status/ }) : card(page, 'Work status') // prettier-ignore
+      const opened = async (first: string) => {
+        scene = first
+        await page.goto('/b/home')
+        await expect(
+          brief(page).getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+        ).toBeInViewport()
+        await expect(give).toBeVisible()
+        await still(page)
+        await give.scrollIntoViewIfNeeded()
+      }
+      // Nothing was at work: whatever begins and ends is told of in the head, and not a pixel moves.
+      await opened('home-none')
+      await expect(status).toHaveCount(0)
+      await expect(told).toHaveCount(0)
+      const before = await places()
+      for (const next of ['home-some', 'home-trouble', 'home-none', 'home-many', 'home-one']) {
+        await becomes(next)
+        await expect(told).toHaveCount(next === 'home-none' ? 0 : 1)
+        expect(await places(), `${next} at ${at}`).toEqual(before)
+        await expect(status).toHaveCount(0)
+        expect(await inside(page)).toBe(true)
+        if (next === 'home-trouble') {
+          await expect(told).toContainText('1')
+          if (width > 390) await expect(told).toHaveText(/1 waits for you$/)
+        }
+        if (width === 390 && next !== 'home-none')
+          expect((await told.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await shot(`new-${next}`)
+      }
+      // Only the person's press brings the card.
+      await told.click()
+      await expect(status).toBeVisible()
+      await expect(told).toHaveCount(0)
+      await expect(width === 390 ? status : status.getByRole('heading')).toBeFocused()
+      await shot('new-brought')
 
-    await opened('home-some')
-    await expect(status).toBeVisible()
-    await expect(give).toBeInViewport({ ratio: 1 })
-    const with3 = await places()
-    await becomes('home-none')
-    expect(await places(), `ended at ${width}`).toEqual(with3)
-    await expect(status).toContainText('Nothing is at work now.')
-    expect(await inside(page)).toBe(true)
-  }
+      // It was there from the first picture on: it stays, also with nothing at work.
+      await opened('home-some')
+      await expect(status).toBeVisible()
+      await expect(give).toBeInViewport({ ratio: 1 })
+      const with3 = await places()
+      for (const next of ['home-none', 'home-many', 'home-none']) {
+        await becomes(next)
+        expect(await places(), `with the card, ${next} at ${at}`).toEqual(with3)
+        await expect(told).toHaveCount(0)
+      }
+      await expect(status).toContainText('Nothing is at work now.')
+      await shot('ended')
+      expect(await inside(page)).toBe(true)
+
+      // The first answer comes after the first picture.
+      takes = 2_000
+      await opened('home-one')
+      await expect(status).toHaveCount(0)
+      const early = await places()
+      await expect(told).toBeVisible()
+      expect(await places(), `a late answer at ${at}`).toEqual(early)
+      await expect(status).toHaveCount(0)
+      takes = 0
+    }
   await page.unroute('**/api/home/looking')
   await ask(page, 'put', '/api/home/main', { agentId: null })
   await page.context().close()

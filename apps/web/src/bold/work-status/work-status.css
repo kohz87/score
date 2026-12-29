@@ -149,7 +149,7 @@
 }
 
 /* What came under the pointer a moment ago can't be pressed yet (press-guard.ts). */
-[data-ui='bold'] :is(.wst-press, .wst-home, .wst-home-bar)[data-settling] {
+[data-ui='bold'] :is(.wst-press, .wst-home, .wst-home-line)[data-settling] {
   opacity: 0.55 !important;
   pointer-events: none !important;
 }

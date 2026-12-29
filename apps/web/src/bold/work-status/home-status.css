@@ -81,8 +81,21 @@
   padding-left: 36px;
 }
 
-[data-ui='bold'] .wst-home-bar {
+[data-ui='bold'] .wst-home h2:focus {
+  outline: none;
+}
+
+[data-ui='bold'] .wst-home-line {
   display: none;
+}
+
+/* In the head: what stands before it gives way, and nothing comes after it that could move. */
+[data-ui='bold'] .wst-home-new {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  white-space: nowrap;
 }
 
 /* In the window every word can be read. */
@@ -123,9 +136,25 @@
     display: none;
   }
 
+  [data-ui='bold'] .wst-home-line {
+    display: block;
+    flex: none;
+  }
+
+  /* Beside "What it may do" there is only room for the sign and the number. */
+  [data-ui='bold'] .wst-home-new {
+    gap: var(--s1);
+    justify-content: center;
+    min-width: 44px;
+    padding-inline: var(--s2);
+  }
+
+  [data-ui='bold'] .wst-home-new-words {
+    display: none;
+  }
+
   [data-ui='bold'] .wst-home-bar {
     display: flex;
-    flex: none;
     align-items: center;
     gap: 10px;
     box-sizing: border-box;

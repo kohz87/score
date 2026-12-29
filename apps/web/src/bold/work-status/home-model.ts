@@ -20,6 +20,15 @@ export function homeWords({ asks, failed, works }: HomeWork['counts']): string {
     .join(' · ')
 }
 
+/** Only what can't wait, for the button in the head: "1 waits for you", else "1 failed", else "2 at work". */
+export function pressingWords({ asks, failed, works }: HomeWork['counts']): {
+  count: number
+  words: string
+} {
+  if (asks > 0) return { count: asks, words: asks === 1 ? 'waits for you' : 'wait for you' }
+  return failed > 0 ? { count: failed, words: 'failed' } : { count: works, words: 'at work' }
+}
+
 /** The sign of the one line on a phone: what can't wait comes first. */
 export const homeMark = ({ asks, failed }: HomeWork['counts']): Mark =>
   asks > 0 ? 'asks' : failed > 0 ? 'failed' : 'now'

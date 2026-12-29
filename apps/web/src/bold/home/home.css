@@ -7,6 +7,20 @@
   height: 32px;
 }
 
+/* The name gives way to the button beside it, so the head never gets a second row for it. */
+[data-ui='bold'] .bold-home-who {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-home-who > .bold-room-head-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 [data-ui='bold'] .bold-home-head p {
   margin: 0;
   overflow: hidden;

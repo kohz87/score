@@ -31,6 +31,7 @@ import { SentItem } from './SentItem.tsx'
 import { useBriefFirst } from './use-brief-first.ts'
 import { useBrief } from './use-brief.tsx'
 import { WorkCard } from './WorkCard.tsx'
+import { HomeCardProvider } from '../work-status/HomeCard.tsx'
 import { HomeStatus } from '../work-status/HomeStatus.tsx'
 import { useChatOpened } from '../work-status/work-queries.ts'
 
@@ -102,127 +103,129 @@ export function HomeChat({
       ?.id ?? null
   return (
     <NeedsSlotsProvider>
-      <div className="roomgrid bold-chats bold-home" data-ui-page="home">
-        <section className="roomcol" aria-label={`Home, your chat with ${name}`}>
-          <HomeHead agent={main} candidates={candidates} looking={looking} />
-          {looking?.problem && (
-            <p className="bold-home-quiet bold-home-why" role="status">
-              {looking.problem}
-            </p>
-          )}
-          {home.outside && <OutsideLine outside={home.outside} />}
-          <RoomRequests roomId={room.id} jobs={jobs} agents={agents} selectedJob="all" />
-          <HomeStatus />
-          <div className="stream" ref={streamRef}>
-            <RoomMessageStream
-              roomId={room.id}
-              jobs={jobs}
-              agents={agents}
-              showDeleted={showDeleted}
-              seek={null}
-              onSeeked={nowhere}
-              systemLines={systemLines}
-              onlyJobId={chat.id}
-              between={between}
-              messageExtras={(message) => {
-                const given = work.get(message.id)
-                return given
-                  ? {
-                      below: (
-                        <>
-                          {byGift(given).map((group) =>
-                            group.length > 1 ? (
-                              <GiftTasks
-                                key={giftKey(group)}
-                                tasks={group}
-                                agents={agents}
-                                onHome
-                              />
-                            ) : (
-                              group.map((task) => (
-                                <WorkCard
-                                  key={task.id}
-                                  {...{ task, agents, say }}
-                                  held={held.has(task.id)}
-                                  byRule={held.get(task.id) === true}
+      <HomeCardProvider isDrawn={brief !== null || messages.isSuccess}>
+        <div className="roomgrid bold-chats bold-home" data-ui-page="home">
+          <section className="roomcol" aria-label={`Home, your chat with ${name}`}>
+            <HomeHead agent={main} candidates={candidates} looking={looking} />
+            {looking?.problem && (
+              <p className="bold-home-quiet bold-home-why" role="status">
+                {looking.problem}
+              </p>
+            )}
+            {home.outside && <OutsideLine outside={home.outside} />}
+            <RoomRequests roomId={room.id} jobs={jobs} agents={agents} selectedJob="all" />
+            <HomeStatus />
+            <div className="stream" ref={streamRef}>
+              <RoomMessageStream
+                roomId={room.id}
+                jobs={jobs}
+                agents={agents}
+                showDeleted={showDeleted}
+                seek={null}
+                onSeeked={nowhere}
+                systemLines={systemLines}
+                onlyJobId={chat.id}
+                between={between}
+                messageExtras={(message) => {
+                  const given = work.get(message.id)
+                  return given
+                    ? {
+                        below: (
+                          <>
+                            {byGift(given).map((group) =>
+                              group.length > 1 ? (
+                                <GiftTasks
+                                  key={giftKey(group)}
+                                  tasks={group}
+                                  agents={agents}
+                                  onHome
                                 />
-                              ))
-                            ),
-                          )}
-                          {inSeveralGifts(given) && (
-                            <SeveralTasks kind="start" tasks={given} agents={agents} />
+                              ) : (
+                                group.map((task) => (
+                                  <WorkCard
+                                    key={task.id}
+                                    {...{ task, agents, say }}
+                                    held={held.has(task.id)}
+                                    byRule={held.get(task.id) === true}
+                                  />
+                                ))
+                              ),
+                            )}
+                            {inSeveralGifts(given) && (
+                              <SeveralTasks kind="start" tasks={given} agents={agents} />
+                            )}
+                          </>
+                        ),
+                      }
+                    : undefined
+                }}
+              />
+            </div>
+            <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
+            <div className="bold-room-composer bold-home-composer">
+              <Composer
+                roomId={room.id}
+                roomName={name}
+                agents={[main]}
+                offered={others}
+                leadAgentId={main.id}
+                roomMode
+                placeholder={`Ask for anything. ${name} does it or gives it to the right agent.`}
+                messagesKey={roomChatMessagesQuery(room.id, null, chat.id).key}
+                draftScope="home"
+                reach={reachFrom(to, main.id, agents, directOf)}
+                topicCommands={{ ...commands, items: [] }}
+                onClosedJob={(jobId) => reopenJob(queryClient, jobId)}
+                onSent={() => {
+                  setTo(null)
+                  toEnd()
+                }}
+                footer={({ text, head, finishedReplies, compactSignal, compactSubject }) => {
+                  const target = reaches(text, to, main.id, agents).agent ?? main
+                  const here = target.id === main.id
+                  return (
+                    <ContextBar
+                      head={head}
+                      toControl={
+                        <>
+                          <HomeTo
+                            target={target}
+                            main={main}
+                            others={others}
+                            rooms={lists.groups}
+                            onPick={setTo}
+                          />
+                          {here && others[0] && (
+                            <span className="bold-home-quiet bold-home-hint">
+                              Write @{(others.find(({ id }) => id === 'builder') ?? others[0]).id}{' '}
+                              to reach an agent directly
+                            </span>
                           )}
                         </>
-                      ),
-                    }
-                  : undefined
-              }}
-            />
-          </div>
-          <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
-          <div className="bold-room-composer bold-home-composer">
-            <Composer
-              roomId={room.id}
-              roomName={name}
-              agents={[main]}
-              offered={others}
-              leadAgentId={main.id}
-              roomMode
-              placeholder={`Ask for anything. ${name} does it or gives it to the right agent.`}
-              messagesKey={roomChatMessagesQuery(room.id, null, chat.id).key}
-              draftScope="home"
-              reach={reachFrom(to, main.id, agents, directOf)}
-              topicCommands={{ ...commands, items: [] }}
-              onClosedJob={(jobId) => reopenJob(queryClient, jobId)}
-              onSent={() => {
-                setTo(null)
-                toEnd()
-              }}
-              footer={({ text, head, finishedReplies, compactSignal, compactSubject }) => {
-                const target = reaches(text, to, main.id, agents).agent ?? main
-                const here = target.id === main.id
-                return (
-                  <ContextBar
-                    head={head}
-                    toControl={
-                      <>
-                        <HomeTo
-                          target={target}
-                          main={main}
-                          others={others}
-                          rooms={lists.groups}
-                          onPick={setTo}
-                        />
-                        {here && others[0] && (
-                          <span className="bold-home-quiet bold-home-hint">
-                            Write @{(others.find(({ id }) => id === 'builder') ?? others[0]).id} to
-                            reach an agent directly
-                          </span>
-                        )}
-                      </>
-                    }
-                    runEffort={here ? runEffort : undefined}
-                    roomKind="direct"
-                    finishedReplies={finishedReplies}
-                    compactSignal={compactSignal}
-                    compactSubject={compactSubject}
-                    roomId={here ? room.id : (directOf(target.id) ?? room.id)}
-                    to={[]}
-                    subjectId={target.id}
-                    agents={agents}
-                    ownerId={null}
-                    topic={here ? chat : undefined}
-                  />
-                )
-              }}
-            />
-          </div>
-        </section>
-        <HomeSide
-          rooms={lists.groups}
-          agents={lists.directs.filter((entry) => entry.id !== main.id)}
-        />
-      </div>
+                      }
+                      runEffort={here ? runEffort : undefined}
+                      roomKind="direct"
+                      finishedReplies={finishedReplies}
+                      compactSignal={compactSignal}
+                      compactSubject={compactSubject}
+                      roomId={here ? room.id : (directOf(target.id) ?? room.id)}
+                      to={[]}
+                      subjectId={target.id}
+                      agents={agents}
+                      ownerId={null}
+                      topic={here ? chat : undefined}
+                    />
+                  )
+                }}
+              />
+            </div>
+          </section>
+          <HomeSide
+            rooms={lists.groups}
+            agents={lists.directs.filter((entry) => entry.id !== main.id)}
+          />
+        </div>
+      </HomeCardProvider>
     </NeedsSlotsProvider>
   )
 }

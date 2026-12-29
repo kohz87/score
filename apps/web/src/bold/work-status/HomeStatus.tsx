@@ -1,5 +1,5 @@
 import type { HomeWork, HomeWorkLine } from '@score/contract'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { roomsQuery } from '../../routes/chat/queries.ts'
@@ -10,8 +10,7 @@ import { forWords } from '../running/running-model.ts'
 import { requestPlace } from '../room/press-guard.ts'
 import { useServerNow } from '../running/running-queries.ts'
 import { homeMark, homeRows, homeTotal, homeWords, LINE_MARK, lineWords, nameOf, NOTHING } from './home-model.ts' // prettier-ignore
-import { useHomeCard } from './use-home-card.ts'
-import { useHomeWork } from './work-queries.ts'
+import { useHomeCard } from './HomeCard.tsx'
 import { WorkDialog } from './WorkDialog.tsx'
 import { WorkMark } from './WorkRows.tsx'
 import '../goal/goal.css'
@@ -80,24 +79,25 @@ const GROUPS = [
   ['works', 'At work', 1],
 ] as const
 
-/** Above the chat on Home: what is at work in all chats. On a phone it is one line that opens the same. Nothing at work when Home is opened: nothing. */
+/** Above the chat on Home: what is at work in all chats. On a phone it is one line that opens the same. Whether it stands there says HomeCard.tsx. */
 export function HomeStatus() {
-  const work = useHomeWork()
+  const { work, isIn, isBrought } = useHomeCard()
   const [isOpen, setOpen] = useState(false)
   const now = useServerNow(work, work !== null)
-  const isIn = useHomeCard(work)
   if (!work || !isIn) return null
-  return <Shown {...{ work, now, isOpen, setOpen }} />
+  return <Shown {...{ work, now, isBrought, isOpen, setOpen }} />
 }
 
 function Shown({
   work,
   now,
+  isBrought,
   isOpen,
   setOpen,
 }: {
   work: HomeWork
   now: number
+  isBrought: boolean
   isOpen: boolean
   setOpen: (open: boolean) => void
 }) {
@@ -105,12 +105,22 @@ function Shown({
   const { rows, more } = homeRows(work)
   const isIdle = homeTotal(work) === 0
   const words = isIdle ? NOTHING : homeWords(work.counts)
+  const title = useRef<HTMLHeadingElement>(null)
+  const bar = useRef<HTMLButtonElement>(null)
+  // The button that brought it is gone. Only one of the two is drawn, and what isn't takes no focus.
+  useLayoutEffect(() => {
+    if (!isBrought) return
+    title.current?.focus({ preventScroll: true })
+    if (document.activeElement !== title.current) bar.current?.focus({ preventScroll: true })
+  }, [isBrought])
   return (
     <>
       {/* Known to the guard of the page: when it comes, what it pushes down can't be pressed at once, nor it itself there. */}
       <section className="wst-home" aria-label="Work status" ref={requestPlace('home-status')}>
         <div className="wst-head">
-          <h2>Work status</h2>
+          <h2 ref={title} tabIndex={-1}>
+            Work status
+          </h2>
           {/* An empty line, so that the head keeps its height. */}
           <span className="goal-quiet">{isIdle ? <>&nbsp;</> : words}</span>
         </div>
@@ -126,18 +136,20 @@ function Shown({
           )}
         </div>
       </section>
-      <button
-        type="button"
-        className="wst-home-bar"
-        ref={requestPlace('home-status-bar')}
-        aria-label={`Work status: ${words}`}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <WorkMark mark={isIdle ? 'next' : homeMark(work.counts)} />
-        <span>{words}</span>
-        <Chevron />
-      </button>
+      <span className="wst-home-line" ref={requestPlace('home-status-bar')}>
+        <button
+          ref={bar}
+          type="button"
+          className="wst-home-bar"
+          aria-label={`Work status: ${words}`}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          <WorkMark mark={isIdle ? 'next' : homeMark(work.counts)} />
+          <span>{words}</span>
+          <Chevron />
+        </button>
+      </span>
       {isOpen && (
         <WorkDialog onClose={() => setOpen(false)}>
           <div className="wst-groups">

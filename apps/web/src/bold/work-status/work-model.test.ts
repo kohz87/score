@@ -3,7 +3,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { HOME_SLOTS, homeMark, homeRows, homeWords, lineWords } from './home-model.ts'
+import {
+  HOME_SLOTS,
+  homeMark,
+  homeRows,
+  homeWords,
+  lineWords,
+  pressingWords,
+} from './home-model.ts'
 import { cardOf, isSeveral, noteOf, partsOf, roomWords, SLOTS, smallOf, stateWords, type Section } from './work-model.ts' // prettier-ignore
 import { agentOf, itemOf, min, steps, workOf } from './work-samples.ts'
 
@@ -180,6 +187,12 @@ test('Home: never more than its lines, the first chats first, and free room for 
 test('Home in words', () => {
   expect(homeWords({ asks: 1, failed: 1, works: 2 })).toBe('2 at work · 1 waits for you · 1 failed')
   expect(homeWords({ asks: 2, failed: 0, works: 0 })).toBe('2 wait for you')
+  expect(pressingWords({ asks: 1, failed: 1, works: 2 })).toEqual({
+    count: 1,
+    words: 'waits for you',
+  })
+  expect(pressingWords({ asks: 0, failed: 1, works: 2 })).toEqual({ count: 1, words: 'failed' })
+  expect(pressingWords({ asks: 0, failed: 0, works: 2 })).toEqual({ count: 2, words: 'at work' })
   expect([homeMark({ asks: 1, failed: 1, works: 1 }), homeMark({ asks: 0, failed: 1, works: 1 }), homeMark({ asks: 0, failed: 0, works: 1 })]).toEqual(['asks', 'failed', 'now']) // prettier-ignore
   expect(lineWords(line(1, []))).toBe('Write')
   // Without words of its own: a question isn't a yes.
