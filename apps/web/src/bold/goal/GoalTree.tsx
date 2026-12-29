@@ -1,21 +1,29 @@
-import type { AgentSummary, GoalPart } from '@score/contract'
+import type { AgentSummary, GoalPart, GoalView } from '@score/contract'
 import { Link } from 'react-router'
 import { boldRoomLink } from '../bold-links.ts'
 import { GoalGlyph } from './goal-parts.tsx'
-import { PART_WORDS, partTree, type PartNode } from './goal-words.ts'
+import { isGuest, PART_WORDS, partTree, THIS_GOAL, type PartNode } from './goal-words.ts'
+
+type OnIt = Pick<GoalView, 'room' | 'agents'>
+/** Not one that has left the room, or the card: what it did still stands here. */
+const isOutsider = ({ room, agents }: OnIt, id: string) =>
+  isGuest(room, id) && agents.some(({ agentId }) => agentId === id)
 
 /** Who does what in this round, from whom, and how far it is. A press on a name opens that agent's work. */
 export function GoalTree({
   parts,
   agents,
+  on,
   paused,
 }: {
   parts: readonly GoalPart[]
   agents: readonly AgentSummary[]
+  /** Of a goal in a room: who works on it for this goal only. */
+  on: OnIt
   /** Nobody works now: what isn't done stands still. */
   paused: boolean
 }) {
-  return <Branch nodes={partTree(parts)} {...{ agents, paused }} />
+  return <Branch nodes={partTree(parts)} {...{ agents, on, paused }} />
 }
 
 function Branch({
@@ -24,6 +32,7 @@ function Branch({
 }: {
   nodes: PartNode[]
   agents: readonly AgentSummary[]
+  on: OnIt
   paused: boolean
 }) {
   return (
@@ -54,16 +63,20 @@ function Branch({
 const AgentPart = ({
   part,
   agents,
+  on,
   paused,
 }: {
   part: GoalPart
   agents: readonly AgentSummary[]
+  on: OnIt
   paused: boolean
 }) => (
   <>
     <GoalGlyph id={part.agentId} agents={agents} />
     <b>{part.name}</b>
-    <span className="goal-part-words goal-wide">{part.words}</span>
+    <span className="goal-part-words goal-wide">
+      {[part.words, ...(isOutsider(on, part.agentId) ? [THIS_GOAL] : [])].join(' · ')}
+    </span>
     <PartState part={part} paused={paused} />
   </>
 )

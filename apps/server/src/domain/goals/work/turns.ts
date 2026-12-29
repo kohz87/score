@@ -8,9 +8,10 @@ import { reserveMessageRun } from '../../message-runs.ts'
 import { roomMembers } from '../../exchanges/actions.ts'
 import { storeMessage } from '../../rooms.ts'
 import { setPart } from '../door.ts'
-import { chatAgent, goalRow, newestOrders, updateGoal, type GoalRow } from '../store.ts'
+import { chatAgent, goalRow, newestOrders, ordersInForce, roomOfGoal, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import { withApp } from './findings.ts'
-import { openStep, runOfStep, stepAgain, stepGoes, stepHalted, stepHears, takeWords, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
+import { beginAsGuest } from './guest.ts'
+import { openStep, runOfStep, stepAgain, stepGoes, stepHalted, stepHears, takeWords, workOfGoal, type Before, type StepRow } from './store.ts' // prettier-ignore
 import { readFirst, withWords } from './words.ts'
 
 // A step as a turn in the goal's room, its end by Score, and the lines in the chat (decision 241).
@@ -18,7 +19,7 @@ import { readFirst, withWords } from './words.ts'
 function reserve(
   sqlite: DatabaseSync,
   step: StepRow,
-  at: { roomId: string; messageId: string; tree: string | null },
+  at: { roomId: string; messageId: string } & Before,
   now: string,
 ): void {
   const id = reserveMessageRun(
@@ -31,14 +32,14 @@ function reserve(
     },
     now,
   )
-  stepGoes(sqlite, step.n, id.slice('reply:'.length), at.tree)
+  stepGoes(sqlite, step.n, id.slice('reply:'.length), at)
 }
 
 /** The turn of the step that waits. The caller's write; nothing when the goal doesn't run any more. */
 export function giveTurn(
   sqlite: DatabaseSync,
   goalId: string,
-  tree: string,
+  { tree, head }: { tree: string; head: string | null },
   now: string,
 ): DomainEventDraft[] {
   const goal = goalRow(sqlite, goalId)
@@ -62,7 +63,8 @@ export function giveTurn(
   const room = sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id)
   const roomId = String(room!['room_id'])
   const input = withApp(sqlite, { id: goalId, commit_id: tree }, step.input, looks)
-  reserve(sqlite, { ...step, input }, { roomId, messageId: work.message_id, tree }, now)
+  beginAsGuest(sqlite, step, { jobId: work.job_id, messageId: work.message_id })
+  reserve(sqlite, { ...step, input }, { roomId, messageId: work.message_id, tree, head }, now)
   return setPart(sqlite, goalId, partId, {
     ...{ state: 'working', chat: { roomId, jobId: work.job_id } },
     ...(work.root === null ? {} : { copy: work.root }),
@@ -76,7 +78,7 @@ export function giveDraftTurn(
   now: string,
 ): void {
   const step = openStep(sqlite, goalId)
-  if (step?.state === 'next') reserve(sqlite, step, { ...at, tree: null }, now)
+  if (step?.state === 'next') reserve(sqlite, step, { ...at, tree: null, head: null }, now)
 }
 
 /**
@@ -108,7 +110,10 @@ export function sayInChat(
   round: number | null,
   now: string,
 ): DomainEventDraft[] {
-  const agentId = chatAgent(sqlite, goal)
+  // In a room, who had the goal first in this round.
+  const agentId = roomOfGoal(sqlite, goal)
+    ? ordersInForce(sqlite, goal).orders.starts
+    : chatAgent(sqlite, goal)
   if (agentId === null) return []
   return storeMessage(
     sqlite,

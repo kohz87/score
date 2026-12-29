@@ -58,6 +58,7 @@ export function goalWork(
       }
     return roundIsOpen(sqlite, goal) ? { kind: 'checks' } : null
   }
+  const unread = goal.state === 'ended' ? [] : wordsLeft(sqlite, id)
   return {
     ...{ id, long: worksLong(sqlite, starts), turnMinutes: TURN_MINUTES },
     copy: work?.branch
@@ -79,7 +80,7 @@ export function goalWork(
     waitsShort: waits && work.wait_memory === null,
     waitsMemory: waits ? work.wait_memory : null,
     chat: work && at ? { roomId: String(at['room_id']), jobId: work.job_id } : null,
-    unread: goal.state === 'ended' ? 0 : wordsLeft(sqlite, id).length,
+    ...{ unread: unread.length, unreadIds: unread.map((one) => one.message_id) },
     ...{ leftBehind: work?.left_behind ?? [], notSaved: work?.not_saved ?? [], held: work?.held ?? [] }, // prettier-ignore
     use: work ? goalUse(sqlite, id, priceOf) : null,
     findings: findingsOf(sqlite, goal),

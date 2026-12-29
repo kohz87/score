@@ -10,6 +10,7 @@ import { isOlderRoom } from './room-menu-model.ts'
 
 export function RoomTitle({
   current,
+  title,
   teamRoom,
   teamJobCount,
   rooms,
@@ -21,6 +22,8 @@ export function RoomTitle({
   onDelete,
 }: {
   current: Room | null
+  /** Instead of its name. */
+  title?: string | undefined
   teamRoom: Room | null
   teamJobCount: number | null
   rooms: Room[]
@@ -37,7 +40,7 @@ export function RoomTitle({
   return (
     <RoomHead
       kicker={current ? `Room · ${count} ${count === 1 ? 'agent' : 'agents'}` : 'Room'}
-      title={current?.name ?? 'Team room'}
+      title={title ?? current?.name ?? 'Team room'}
       badge={
         <>
           {current && isOlderRoom(current) && <span className="bold-room-kind">Older room</span>}

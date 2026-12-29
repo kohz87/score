@@ -88,6 +88,9 @@ export function BoldTeamRoom({
 
   useTitleFocus(phone, `${override}|${requestedPhoneJobId}`, phoneJobId)
 
+  // Where agents work on the goal of a room; that of a one-to-one chat keeps the name of its agent (decision 257).
+  const isInRoom = [...rooms, ...teamRooms].some(({ id }) => id === current?.goalOf?.roomId)
+
   const selectRoom = (target: Room) => {
     const next = new URLSearchParams(params)
     if (isEveryoneRoom(target)) next.delete('room')
@@ -117,6 +120,7 @@ export function BoldTeamRoom({
     <>
       <RoomTitle
         current={current}
+        title={isInRoom ? 'Goal' : undefined}
         teamRoom={teamRoom}
         teamJobCount={teamJobCount}
         rooms={rooms}

@@ -1,5 +1,6 @@
 import type { GoalUse, LongWork } from '@score/contract'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { disposeRoomTest, jsonResponse } from '../room/room-test-utils.tsx'
 import { GoalNote } from './GoalNote.tsx'
@@ -217,6 +218,17 @@ test('the panel shows what is met and what the goal changed, and nothing before 
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Goal at work' })).toBeNull())
   expect(screen.getByRole('region', { name: 'Files the goal changed' }).textContent).toContain('src/list.ts') // prettier-ignore
   expect(screen.getByRole('region', { name: 'Done when' }).textContent).toContain('npm test')
+})
+
+// docs/bugs/v2.md: the strip said nothing of it until something else changed.
+test('a message for the goal is on the strip as soon as it is sent', async () => {
+  const work = workOf()
+  const { emit } = openChat(atWork(), undefined, { work })
+  const strip = await screen.findByRole('region', { name: 'Goal at work' })
+  await waitFor(() => expect(strip.textContent).toContain('2 of 3 met'))
+  work.unread = 1
+  act(() => emit({ seq: 3, type: 'message.created', at: '2026-10-24T09:00:00.000Z', data: { id: 'm-9', roomId: 'direct-builder', author: { kind: 'you' }, parts: [], createdAt: '2026-10-24T09:00:00.000Z' } } as never)) // prettier-ignore
+  await waitFor(() => expect(strip.textContent).toContain('1 message for the next step'))
 })
 
 test('while packages are copied the strip reads again by itself how far it is', async () => {

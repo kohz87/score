@@ -138,6 +138,8 @@ export const GoalWorkSchema = z.object({
   chat: z.object({ roomId: z.string(), jobId: z.string() }).nullable(),
   /** Messages of the person that the next step reads. */
   unread: z.int().nonnegative(),
+  /** Which ones they are. */
+  unreadIds: z.array(z.string()).optional(),
   /** Worktrees of sub-agents with work that isn't on the goal's branch: folders in its copy. */
   leftBehind: z.array(z.string()).default([]),
   /** Files that Score’s commits leave out for their name. */

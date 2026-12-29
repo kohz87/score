@@ -1,8 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { goalNames, type CommandResult, type Message, type Room } from '@score/contract'
+import {
+  GOAL_AGENTS_MAX,
+  goalNames,
+  type CommandResult,
+  type Message,
+  type Room,
+} from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { makeGoal } from '../../domain/goals/acts.ts'
+import { boardOfRoom } from '../../domain/boards/board-room-id.ts'
+import { membersFor } from '../../domain/goals/in-room.ts'
 import { goalAgents, holdsGoals } from '../../domain/goals/orders.ts'
+import { isCodingId } from '../../engines/engine-of.ts'
 import { defaultJobId } from '../../domain/job-sessions.ts'
 import { messageFromRow, storeMessage } from '../../domain/rooms.ts'
 import { noteTyped } from '../../domain/telling/typed.ts'
@@ -11,6 +20,7 @@ import type { PostMessageDeps, WrittenElsewhere } from './post-message.ts'
 import type { MessageBody } from './route-schemas.ts'
 
 const ELSEWHERE = '/goal works in a one-to-one chat with a Codex or Claude Code agent.'
+const NOBODY = '/goal works in a room when a Codex or Claude Code agent is a member.'
 const bad = (message: string) => new HttpError(400, 'bad_request', message)
 
 /** Score's own answer to /goal (decision 240), whatever sent it: the message shows the card, and no agent is given anything. */
@@ -29,15 +39,11 @@ export async function postGoal(
   if (from?.typed === null || from?.strangers)
     throw bad('/goal has to be your own message. Write it in the chat.')
   if (from) throw bad('Start long work in Score itself: open the chat there.')
-  const agentId = room.leadAgentId
-  if (room.kind !== 'direct' || !agentId || !db.read((sqlite) => holdsGoals(sqlite, agentId)))
-    throw bad(ELSEWHERE)
-  const able = db.read(goalAgents).map((agent) => agent.agentId)
-  if (!able.includes(agentId))
-    throw new HttpError(409, 'conflict', 'This agent can’t take a goal now.')
+  const { agentId, able, others } = db.read((sqlite) => whoWorks(sqlite, room))
   // Named in front of /goal, they are on the list as if they had been added there; nobody is left out without a word.
-  const added = goalNames(body.text).filter((name) => name !== agentId)
-  const unable = added.find((name) => !able.includes(name))
+  const names = goalNames(body.text).filter((name) => name !== agentId)
+  const added = [...new Set([...names, ...others])].slice(0, GOAL_AGENTS_MAX)
+  const unable = names.find((name) => !able.includes(name))
   if (unable) throw bad(`There is no agent called @${unable} that can work on a goal.`)
   if (body.edits) throw bad('An edit can’t become a goal. Send /goal as a new message.')
   if (body.attachments?.length || body.refs?.length || body.code)
@@ -69,6 +75,22 @@ export async function postGoal(
     },
   })
   return { message, routedTo: [], command: null }
+}
+
+/** Who starts, who else is on the card, and who may be named. In a room its members are on it from the start (decision 257). */
+function whoWorks(sqlite: DatabaseSync, room: Room) {
+  const all = goalAgents(sqlite).map((agent) => agent.agentId)
+  if (room.kind === 'direct') {
+    const agentId = room.leadAgentId
+    if (!agentId || !holdsGoals(sqlite, agentId)) throw bad(ELSEWHERE)
+    if (!all.includes(agentId))
+      throw new HttpError(409, 'conflict', 'This agent can’t take a goal now.')
+    return { agentId, able: all, others: [] }
+  }
+  const able = all.filter((id) => isCodingId(sqlite, id))
+  const { starts, others } = membersFor(sqlite, room.id, able)
+  if (starts === null || boardOfRoom(room.id) !== null) throw bad(NOBODY)
+  return { agentId: starts, able, others }
 }
 
 const stored = (sqlite: DatabaseSync, id: string): Message =>

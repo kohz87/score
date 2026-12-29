@@ -85,11 +85,13 @@ export function GoalBefore({ place, form }: { place: GoalPlaceResponse | null; f
   )
 }
 
-export const GoalFoot = ({ work }: { work: GoalWork | null }) => (
+export const GoalFoot = ({ work, elsewhere }: { work: GoalWork | null; elsewhere: boolean }) => (
   <p className="goal-quiet goal-note">
     {work && !work.long && (
       <>Long work is off, so each step stops after {work.turnMinutes} minutes. </>
     )}
-    No agent gets more access than it has on its page.
+    {elsewhere
+      ? 'Start it on a computer. The card waits here.'
+      : 'No agent gets more access than it has on its page.'}
   </p>
 )

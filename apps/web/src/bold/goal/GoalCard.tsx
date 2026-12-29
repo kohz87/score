@@ -1,5 +1,6 @@
 import type { AgentSummary, GoalView } from '@score/contract'
 import { useGoal } from './goal-queries.ts'
+import { GoalFolder } from './GoalFolder.tsx'
 import { GoalForm } from './GoalForm.tsx'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalWaits } from './GoalWaits.tsx'
@@ -8,6 +9,7 @@ import { agentWords, endWords } from './goal-words.ts'
 import { useGoalWork } from './goal-work-queries.ts'
 import './goal.css'
 import './goal-form.css'
+import './goal-room.css'
 
 const STATE = {
   waiting: 'Starts soon',
@@ -61,7 +63,7 @@ function GoalAsItIs({ goal, agents }: { goal: GoalView; agents: readonly AgentSu
             <li key={agent.agentId} className="goal-chip goal-chip--still">
               <GoalGlyph id={agent.agentId} agents={agents} />
               {agent.name}
-              {agentWords(agent).map((words) => (
+              {agentWords(agent, goal.room).map((words) => (
                 <span key={words} className="goal-quiet">
                   {words}
                 </span>
@@ -70,6 +72,7 @@ function GoalAsItIs({ goal, agents }: { goal: GoalView; agents: readonly AgentSu
           ))}
         </ul>
       </div>
+      <GoalFolder goal={goal} starts={orders.starts} />
       <div>
         <span className="goal-label">Ends</span>
         <p>

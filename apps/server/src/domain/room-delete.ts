@@ -4,7 +4,9 @@ import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { deleteToolRowsOfRoom, roomIsStopping, stillStopping } from '../runtimes/score/tool-rows.ts'
 import { deleteScoreRowsOfRoom } from '../runtimes/score/transcript.ts'
-import { isGoalRoomAtWork } from './goals/work/store.ts'
+import { assertRoomHasNoGoal, goalOfRoom } from './goals/at-work.ts'
+import { forgetGoals } from './goals/store.ts'
+import { goalRoomsOf, isGoalRoomAtWork } from './goals/work/store.ts'
 import { releaseMessageMedia, releaseShareMedia } from './media-refs.ts'
 import { isHeld, ownerOfRoom } from './orchestration/ownership.ts'
 import { project } from './score-tasks/rows.ts'
@@ -43,8 +45,14 @@ function isWorking(sqlite: DatabaseSync, roomId: string): boolean {
 function blockedBy(sqlite: DatabaseSync, roomId: string, kind: string): RoomDeletePlan['blocked'] {
   if (kind === 'direct') return 'direct'
   if (isHeld(ownerOfRoom(sqlite, roomId))) return 'orchestration_owned'
-  return isWorking(sqlite, roomId) || roomIsStopping(sqlite, roomId) ? 'room_busy' : null
+  if (goalOfRoom(sqlite, roomId) !== null) return 'goal'
+  return isBusy(sqlite, roomId) ? 'room_busy' : null
 }
+/** Also in the rooms where its goals were worked on: they go with it. */
+const isBusy = (sqlite: DatabaseSync, roomId: string): boolean =>
+  [roomId, ...goalRoomsOf(sqlite, roomId)].some(
+    (id) => isWorking(sqlite, id) || roomIsStopping(sqlite, id),
+  )
 
 /** What deleting the room removes, for the confirmation dialog (PLAN 5.36). Changes nothing. */
 export function roomDeletePlan(sqlite: DatabaseSync, roomId: string): RoomDeletePlan {
@@ -73,6 +81,7 @@ export function roomDeletePlan(sqlite: DatabaseSync, roomId: string): RoomDelete
       ),
     briefs: count(sqlite, 'SELECT count(*) AS n FROM briefs WHERE room_id = ?', roomId),
     blocked: blockedBy(sqlite, roomId, room.kind),
+    goal: goalOfRoom(sqlite, roomId),
   }
 }
 
@@ -108,10 +117,15 @@ export function deleteRoom(
       },
     )
   }
+  if (blocked === 'goal') assertRoomHasNoGoal(sqlite, roomId, 'delete')
   if (blocked === 'room_busy')
     throw isWorking(sqlite, roomId)
       ? new HttpError(409, 'room_busy', 'An agent is working in this room; stop it first.')
       : stillStopping()
+  // The rooms where its goals were worked on hold nothing that anybody could find without it.
+  const ofGoals = goalRoomsOf(sqlite, roomId).flatMap((id) =>
+    deleteRoom(sqlite, id, roomRow(sqlite, id).name, nowIso, options),
+  )
   const orchestration = sqlite
     .prepare('SELECT id FROM orchestrations WHERE room_id = ?')
     .get(roomId) as { id: string } | undefined
@@ -150,6 +164,7 @@ export function deleteRoom(
     ])
       sqlite.prepare(`DELETE FROM ${table} WHERE brief_id = ?`).run(id)
   sqlite.prepare('DELETE FROM goal_rooms WHERE room_id = ?').run(roomId)
+  forgetGoals(sqlite, roomId)
   sqlite.prepare('DELETE FROM plan_start_runs WHERE room_id = ?').run(roomId)
   // 3.28.0: calls waiting for this room's job go with the room.
   const dropped = dropQueue(sqlite, roomId, CHAT_DELETED, nowIso, options)
@@ -217,5 +232,11 @@ export function deleteRoom(
     .all(roomId)
     .map((row) => project(sqlite, String(row['id']), nowIso))
   sqlite.prepare('DELETE FROM rooms WHERE id = ?').run(roomId)
-  return [...startedBy, ...dropped, ...tasks, { type: 'room.deleted', data: { id: roomId } }]
+  return [
+    ...ofGoals,
+    ...startedBy,
+    ...dropped,
+    ...tasks,
+    { type: 'room.deleted', data: { id: roomId } },
+  ]
 }

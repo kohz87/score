@@ -57,7 +57,7 @@ export function GoalPaused({
       {note && !git.done && <p className="goal-words">{note}</p>}
       {git.git?.state !== 'made' && <GoalGit goalId={goal.id} state={git} />}
       <GoalNamed goalId={goal.id} files={work?.held ?? []} held />
-      {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} paused />}
+      {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} on={goal} paused />}
       {then && <p className="goal-paused-sub">{then}</p>}
       {goal.offers.noStart && <p>{goal.offers.noStart}</p>}
       <div className="goal-acts">

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { GoalDoing } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../../db/index.ts'
+import { copyOf } from '../orders.ts'
 import type { GoalServices } from '../seam.ts'
 import { goalEvent, type GoalRow } from '../store.ts'
 import type { GoalPlace, WorkChat } from './place.ts'
@@ -76,7 +77,9 @@ export function createReady({ db, place, services, write, clock, onError }: Read
     ): Promise<void> {
       const at = placeOfWork(work)
       const listed = () =>
-        db.read((sqlite) => services().prepare?.(sqlite, chat.agentId, goal.job_id)) ?? []
+        db.read((sqlite) =>
+          services().prepare?.(sqlite, chat.agentId, goal.job_id, copyOf(sqlite, goal)),
+        ) ?? []
       const commands = listed()
       const stateNow = async () =>
         commands.length === 0 ? '' : digest([(await place.locks?.(at)) ?? '', commands])

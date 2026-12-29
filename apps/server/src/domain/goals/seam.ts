@@ -24,12 +24,15 @@ export interface GoalDrafter {
 export interface GoalServices {
   runner?: GoalRunner | undefined
   drafter?: GoalDrafter | undefined
-  /** The commands that Score itself may run for a line: the list of the project that this agent works on in this chat. */
-  commands?(sqlite: DatabaseSync, agentId: string, jobId: string): string[]
+  /**
+   * The commands that Score itself may run for a line: the list of the project that this agent works on in this chat; with `copy`, of
+   * the project that this copy was made of.
+   */
+  commands?(sqlite: DatabaseSync, agentId: string, jobId: string, copy?: string): string[]
   /** Those that prepare a copy of it, in their order (decision 253). */
-  prepare?(sqlite: DatabaseSync, agentId: string, jobId: string): string[]
+  prepare?(sqlite: DatabaseSync, agentId: string, jobId: string, copy?: string): string[]
   /** That project's folder; null: there is no list. */
-  commandsIn?(sqlite: DatabaseSync, agentId: string, jobId: string): string | null
+  commandsIn?(sqlite: DatabaseSync, agentId: string, jobId: string, copy?: string): string | null
   screens?(sqlite: DatabaseSync, agentId: string): GoalScreen[]
   /** Whether its program tells when the limit of the plan is used up. */
   reportsLimit?(sqlite: DatabaseSync, agentId: string): boolean

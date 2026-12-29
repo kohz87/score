@@ -12,7 +12,7 @@ import { assertAgentAdmits } from './agent-lifecycle.ts'
 import { agentText } from './message-text.ts'
 import { defaultJobId } from './job-sessions.ts'
 import { reserveMessageRun } from './message-runs.ts'
-import { HAS_GOAL_NOTE, HAS_SUMMARY } from './message-reads.ts'
+import { HAS_GOAL, HAS_SUMMARY } from './message-reads.ts'
 import { rewindingRooms } from './room-rewinding.ts'
 import { messageFromRow, roomRow } from './rooms.ts'
 import { coveredMessageHidden, visibleSummaries, type SummaryPart } from './summary-stale.ts'
@@ -45,7 +45,8 @@ export function sanitizeSummaryText(text: string): string {
 
 const textOf = (message: Message) => agentText(message.parts)
 const isSummary = (message: Message) => message.parts.some((part) => part.kind === 'summary')
-const isGoalNote = (message: Message) => message.parts.some((part) => part.kind === 'goal_note')
+const isOfGoal = (message: Message) =>
+  message.parts.some((part) => part.kind === 'goal_note' || part.kind === 'goal')
 const line = (message: Message) =>
   `${message.author.kind === 'you' ? 'you' : message.author.agentId}: ${redact(textOf(message))}`
 
@@ -70,7 +71,7 @@ function transcript(
           'SELECT * FROM messages WHERE room_id = ? AND job_id = ? AND deleted_at IS NULL AND id != ? ORDER BY created_at, id',
         )
         .all(roomId, jobId, excludeId ?? '')
-  return rows.map(messageFromRow).filter((message) => !isSummary(message) && !isGoalNote(message))
+  return rows.map(messageFromRow).filter((message) => !isSummary(message) && !isOfGoal(message))
 }
 
 export interface UsableSummary {
@@ -122,7 +123,7 @@ export function summaryContext(
   const after = sqlite
     .prepare(
       `SELECT * FROM messages WHERE +room_id = ? AND job_id = ? AND deleted_at IS NULL AND id NOT IN (SELECT value FROM json_each(?))
-         AND NOT (${HAS_SUMMARY}) AND NOT (${HAS_GOAL_NOTE}) AND (created_at, id) > (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`,
+         AND NOT (${HAS_SUMMARY}) AND NOT ${HAS_GOAL} AND (created_at, id) > (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`,
     )
     .all(
       roomId,

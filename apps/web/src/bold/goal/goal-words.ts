@@ -1,3 +1,4 @@
+import { goalTurns } from '@score/contract'
 import type { GoalAgent, GoalEnd, GoalLineView, GoalPart, GoalPauseReason, GoalView, GoalWork, LongWork } from '@score/contract' // prettier-ignore
 
 import { dayWords } from './goal-form-model.ts'
@@ -17,6 +18,21 @@ export function roundWords({ round, end }: Pick<GoalView, 'round' | 'end'>): str
   return `Round ${round}${
     end.kind === 'rounds' ? ` of ${end.rounds}` : end.kind === 'time' ? `, until ${clock(end.at)}` : ', until you stop it' // prettier-ignore
   }`
+}
+
+/** What so many rounds mean, beside their number (decision 257). */
+export function turnsWords(
+  rounds: number | null,
+  agents: number,
+  /** The round that runs. */ round = 0,
+): string {
+  if (rounds === null || agents === 0) return 'rounds'
+  const [word, who] = [rounds === 1 ? 'round' : 'rounds', agents === 1 ? 'agent' : 'agents']
+  if (round === 0)
+    return `${word}, at most ${goalTurns(rounds, agents)} turns with ${agents} ${who}`
+  // Rounds before may have had other agents, so only what is still to come is counted.
+  if (rounds <= round) return word
+  return `${word}, at most ${goalTurns(rounds - round, agents)} more turns after round ${round} with ${agents} ${who}`
 }
 
 export const endWords = (end: GoalEnd): string =>
@@ -172,7 +188,17 @@ export function lasted(from: string, to: string): string {
   return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`
 }
 
-export const agentWords = ({ starts, screen }: Pick<GoalAgent, 'starts' | 'screen'>): string[] => [
+type InRoom = GoalView['room']
+export const THIS_GOAL = 'for this goal only'
+/** From outside of the goal's room: it works for this goal, and never becomes a member (decision 257). */
+export const isGuest = (room: InRoom, agentId: string): boolean =>
+  !!room && !room.members.includes(agentId)
+
+export const agentWords = (
+  { agentId, starts, screen }: Pick<GoalAgent, 'agentId' | 'starts' | 'screen'>,
+  room: InRoom = null,
+): string[] => [
   ...(starts ? ['starts'] : []),
+  ...(isGuest(room, agentId) ? [THIS_GOAL] : []),
   ...(screen ? [screen] : []),
 ]

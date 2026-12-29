@@ -119,7 +119,9 @@ export const RoomDeletePlanSchema = z.object({
   runs: z.int().nonnegative(),
   briefs: z.int().nonnegative(),
   /** Why it can't be deleted now; null when it can. */
-  blocked: z.enum(['room_busy', 'orchestration_owned', 'direct']).nullable(),
+  blocked: z.enum(['room_busy', 'orchestration_owned', 'direct', 'goal']).nullable(),
+  /** With `goal`: where the goal that is at work stands (decision 257). */
+  goal: z.object({ jobId: z.string(), messageId: z.string() }).nullable().optional(),
 })
 export type RoomDeletePlan = z.infer<typeof RoomDeletePlanSchema>
 

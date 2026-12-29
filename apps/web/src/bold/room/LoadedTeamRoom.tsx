@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { useEditRoomParams } from './use-edit-room-params.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
-import { agentDisplayName, canTalkTo } from '../bold-agents.ts'
+import { canTalkTo } from '../bold-agents.ts'
 import { Composer } from '../../routes/chat/Composer.tsx'
 import { saveDraft, saveGivenDraft } from '../../routes/chat/composer-model.ts'
 import { useShowDeleted } from '../../routes/chat/deleted-toggle.ts'
@@ -21,6 +21,7 @@ import { useFollowEnd } from './follow-end.ts'
 import { useEditedMessages } from '../message-edit/edit-store.ts'
 import {
   activeJobs,
+  boxWords,
   holdsSeveralJobs,
   isActiveJob,
   isEveryoneRoom,
@@ -35,6 +36,7 @@ import { useEffortChat } from '../efforts/use-effort-chat.ts'
 import type { SystemLine } from './topic-divider.tsx'
 import { roomChatMessagesQuery } from './chat-page-queries.ts'
 import { changeCachedJob } from './room-queries.ts'
+import { useRoomGoal } from '../goal/use-room-goal.tsx'
 import { RoomJobStrip } from './RoomJobStrip.tsx'
 import { RoomJobLifecycleNotice } from './RoomJobLifecycleNotice.tsx'
 import { StartedBy } from './StartedBy.tsx'
@@ -205,8 +207,6 @@ export function LoadedTeamRoom({
   const lead = agents.find((agent) => agent.id === room.leadAgentId)
   // Removed agents stay in `agents` for the history's names; @ and To offer only agents that can take a message (3.7.10).
   const talkable = useMemo(() => agents.filter(canTalkTo), [agents])
-  const olderRoom = isOlderRoom(room)
-  const toLabel = lead ? `To: ${agentDisplayName(lead)}` : 'No lead yet — use @name'
 
   // The job's ⋯ menu: on the dividers of an older chat that holds several jobs, and on the job bar otherwise (on every
   // width: the phone's chat head holds only the chat's own menu, 3.28.0 gate).
@@ -260,6 +260,10 @@ export function LoadedTeamRoom({
     onBusy: (busy, options) => setBusyStart({ busy, options }),
   })
 
+  const goal = useRoomGoal({
+    ...{ room, agents, jobId: composerJobId ?? defaultJobId, commands: topicCommands },
+    onShow: (messageId) => editParams((next) => next.set('message', messageId)),
+  })
   const runEffort = useEffortChat(room.id, 'group', agents, sayLine)
   function startWith(text: string) {
     saveGivenDraft(room.id, text)
@@ -349,12 +353,14 @@ export function LoadedTeamRoom({
             systemLines={systemLines}
             topicMenu={jobMenu}
             onSeeked={clearSeek}
-            onShowGraph={onShowGraph}
+            {...{ onShowGraph, messageExtras: goal.extras }}
           />
+          {goal.atEnd}
         </div>
       )}
       <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
       <div className="bold-room-composer">
+        {goal.strip}
         <Composer
           key={`${composerKey}-${command ?? ''}`}
           roomId={room.id}
@@ -365,32 +371,27 @@ export function LoadedTeamRoom({
           jobId={composerJobId}
           hold={holdForTopic ? 'Loading the job…' : undefined}
           roomMode
-          toLabel={toLabel}
-          placeholder={
-            empty
-              ? 'Describe the work'
-              : olderRoom
-                ? 'Message this room'
-                : 'Message the chat · @ someone · / for commands'
+          {...(goal.box ?? boxWords(lead, empty, isOlderRoom(room)))}
+          topicCommands={goal.commands}
+          footer={({ to, subject, finishedReplies, compactSignal, compactSubject, head }) =>
+            goal.footer(head) ?? (
+              <ContextBar
+                head={head}
+                runEffort={runEffort}
+                finishedReplies={finishedReplies}
+                compactSignal={compactSignal}
+                compactSubject={compactSubject}
+                roomId={room.id}
+                to={to}
+                subjectId={subject}
+                agents={agents}
+                ownerId={room.leadAgentId}
+                topic={sendJob}
+                subagentJob={currentJob ?? allJobs.find((job) => job.isDefault)}
+                showTopic={severalJobs}
+              />
+            )
           }
-          topicCommands={topicCommands}
-          footer={({ to, subject, finishedReplies, compactSignal, compactSubject, head }) => (
-            <ContextBar
-              head={head}
-              runEffort={runEffort}
-              finishedReplies={finishedReplies}
-              compactSignal={compactSignal}
-              compactSubject={compactSubject}
-              roomId={room.id}
-              to={to}
-              subjectId={subject}
-              agents={agents}
-              ownerId={room.leadAgentId}
-              topic={sendJob}
-              subagentJob={currentJob ?? allJobs.find((job) => job.isDefault)}
-              showTopic={severalJobs}
-            />
-          )}
           messagesKey={baseMessagesDefinition.key}
           initialText={command ? `/${command} ` : undefined}
           onClosedJob={reopenForComposer}

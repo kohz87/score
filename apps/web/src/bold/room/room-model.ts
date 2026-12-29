@@ -1,5 +1,6 @@
 import {
   EXCHANGE_LIMITS,
+  type AgentSummary,
   type Approval,
   type Exchange,
   type ExchangeOption,
@@ -8,6 +9,7 @@ import {
   type TaskSummary,
   taskNeedsPerson,
 } from '@score/contract'
+import { agentDisplayName } from '../bold-agents.ts'
 import { requestState } from './approval-queue.ts'
 
 export function jobStateLabel(job: Job): string {
@@ -193,3 +195,13 @@ export function theActiveJob(jobs: readonly Job[]): Job | null {
 export function holdsSeveralJobs(jobs: readonly Job[]): boolean {
   return activeJobs(jobs).length > 1
 }
+
+/** Whom the message box of a room writes to, and what stands in it while it is empty. */
+export const boxWords = (lead: AgentSummary | undefined, empty: boolean, older: boolean) => ({
+  toLabel: lead ? `To: ${agentDisplayName(lead)}` : 'No lead yet — use @name',
+  placeholder: empty
+    ? 'Describe the work'
+    : older
+      ? 'Message this room'
+      : 'Message the chat · @ someone · / for commands',
+})

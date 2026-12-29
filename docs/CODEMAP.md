@@ -295,6 +295,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/goal/GoalBefore.tsx` — before Start: what the copy won’t have, the files to bring along, and that steps stop after 30 minutes when long work is off.
 - `apps/web/src/bold/goal/GoalGit.tsx` — Git of the folder (decision 258): the row on the card and in a pause, and the window; `GoalGitLook.tsx` — what may hold a password, what is left out and what is saved, by name, with the person's choices; `use-goal-git.ts` — its state, and whether Start waits for it; `goal-git.css`.
 - `apps/web/src/bold/goal/GoalPanel.tsx` — “Done when” and “Changed files” in the right panel; `GoalRoom.tsx` — the agents’ own room of a goal, only to read; `GoalUse.tsx` — what a goal has used, in the strip’s details and on the end card; `GoalWork.test.tsx` — all of these.
+- `apps/web/src/bold/goal/use-room-goal.tsx` — a goal in a room (decision 257): the strip, the message box that writes to it, a second `/goal`; `SecondGoal.tsx`, `GoalLeft.tsx` (who takes over), `RoomGoalPanel.tsx` (the panel beside the room), `GoalRoomAgents.tsx` and `GoalFolder.tsx` (its card), `goal-room.css`; `GoalInRoom.test.tsx` — all of these.
 - `apps/web/src/main.tsx` — browser bootstrap: routers, providers, stream, theme and service worker.
 - `apps/web/src/App.tsx` — route table and classic/bold shell choice.
 - `apps/web/src/bold/BoldLibrary.tsx` — the Knowledge page: state, queries, width, and the layout of list, note and dialogs.
@@ -871,6 +872,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/chats/RoomFilesProvider-redrawn.test.tsx` — a pressed file opens although its message is drawn anew meanwhile.
 - `apps/web/src/bold/chats/WaitingCue.tsx` — "N need you · Back to the chat" in an open file's bar while it lies over the chat.
 - `apps/web/src/bold/chats/PanelResults.tsx` — the Results tab: Files and results, then Agents in this chat with Watch for a screen.
+- `apps/web/src/bold/chats/AgentsInChat.tsx` — the agents in that tab, with their state or what they do for the chat’s goal.
 - `apps/web/src/bold/chats/ChatSteps.tsx` — reads the messages the room has loaded for the Activity tab and its count.
 - `apps/web/src/bold/chats/loaded-pages.ts` — which older message pages a chat's stream has on screen (cursors only).
 - `apps/web/src/bold/BoldShell-panel.test.tsx` — full screen keeps the draft and ends by itself, Escape, the viewer, focus, the tab per chat, the width, the sheet, and Activity with older pages.
@@ -1610,9 +1612,11 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/goals/seam.ts` — what a runner and a drafter have to be, and what this Score offers; given to `buildApp` as `goals`.
 - `apps/server/src/domain/goals/orders.ts` — who is on the list and what is missing; `lines.ts` — which line is met, and who may say so; `draft.ts` — reads a draft strictly.
 - `apps/server/src/domain/goals/store.ts` — the rows; `view.ts` — `GoalView`; `at-work.ts` — keeps the message, the chat and its versions of a goal that was started, and ends an agent’s goals when it leaves; `chat-after.ts` — closes a chat that stayed open for its goal; `told-in-chat.ts` — what the chat’s agent is told once of a goal that has ended (decision 256).
+- `apps/server/src/domain/goals/in-room.ts` — goals in rooms (decision 257): who is on a new card, who has left, what the card shows of the room.
 - `apps/server/src/http/goals.ts` — the routes of section 34; `http/rooms/post-goal.ts` — `/goal` in a chat.
 - `apps/server/src/domain/goals/work/runner.ts` — reads where a goal stands, does the one next thing, writes it only when it still stands so; `store.ts` — its rows.
 - `apps/server/src/domain/goals/work/read-step.ts` — what follows from a turn that ended: files, ticks, who is next; `round-end.ts` — how rounds begin and end, and when the goal is over.
+- `apps/server/src/domain/goals/work/open-work.ts` — when a round is full, and what of it goes into the next one (decision 257); `brake.ts` — how often a turn that came to nothing is given again; `guest.ts` — what an agent from outside the room gets.
 - `apps/server/src/domain/goals/work/turns.ts` — a step as a turn, its end by Score, the lines in the chat; `gate.ts` — which turn may start in a goal’s room, and what an ended one leaves.
 - `apps/server/src/domain/goals/work/room.ts`, `room-id.ts` — the one room for all goals of a chat; `words.ts` — what agents are told, and what of their answer counts; `own-parts.ts` — sub-agents in the tree.
 - `apps/server/src/domain/goals/work/drafter.ts` — “Draft it for me”: one short turn that may only read; `place.ts` — what a place to work in has to do; `named-files.ts` — the person lets a file’s name go (decision 248); `work-view.ts` — `GoalWork`; `answer.ts` — the last answer of the agent who starts; `goal-use.ts` — what a goal has used so far.
@@ -2331,6 +2335,8 @@ likely to be the entry point for a change.
 
 - `apps/server/test/goals/` — goals: the command in a whole app, and the properties of states, list, ticks and draft; `runner.test.ts`, `runner.property.test.ts` — the runner with made-up turns (`work-helpers.ts`): rounds, Stop, restarts, the time; `runner-faults.test.ts` — what agents, copy and team can do wrong; `goal-use.test.ts` — what a goal used; `to-goal.test.ts`.
 - `apps/server/test/goals/changed-script.test.ts` — an allowed command whose script was changed in the copy.
+- `apps/server/test/goals/rooms.test.ts`, `rooms.property.test.ts`, `goal-in-room.test.ts` — goals in rooms; `rounds.property.test.ts` — two turns for each agent in a round; `last-round.test.ts`, `turns.property.test.ts` — the last round, and the most turns there can be; `brake.test.ts` — which turns stop a goal and which don't; `leavers.test.ts` — the rounds after somebody has left; `guests.property.test.ts` — an agent from outside is told of its goal only; `goal-while-working.test.ts`, `left-and-archived.test.ts` (`room-helpers.ts`) — `/goal` beside agents at work, who left, an archived room.
+- `apps/server/test/goals/ways-from-outside.test.ts`, `ways-from-inside.test.ts` (`ways-helpers.ts`) — a goal in a room of a whole server, and each way into its chat: Telegram, a phone, a trigger; tasks, schedules, hand-offs, what is told once, cards, “Let lead decide”.
 - `apps/server/test/runtimes/goal-runner.test.ts` — goals with the whole server and the made-up programs (`fixtures/coding/fake-goal.mjs`); `goal-long.test.ts` — with long turns. `goal-home.test.ts` — Merge and Push over HTTP. `apps/server/test/code/copies/goal-place.test.ts` — the copy, its commits and what comes along; `above.test.ts`, `bring-home.test.ts`, `goal-trouble.test.ts` (a copy left half done, sub-agents’ folders), `keys-in.test.ts`, `never-committed.test.ts` (brought files stay out of every commit), `packages.test.ts` beside it; `apps/server/test/goals/ready.test.ts` — how a copy gets ready; `apps/server/test/goals/limit.test.ts` — a plan’s limit; `apps/server/test/phone/goal-notices.test.ts` — ended, stuck, waits for you.
 - `apps/server/test/work-apps/` — screens of coding agents in a goal (`world.ts`), the app's settings and lines, and `real-app.test.ts` and `real-database.test.ts` with the real box (`real-box.ts`, `pg-client.mjs`). `apps/server/test/runtimes/coding-screen-bridge.test.ts` — the tool server as each program starts it (`fixtures/coding/fake-screen.mjs`).
 - `apps/server/test/telling/` — agents write to the person: `who`, `limits` and `once` (properties, over `helpers.ts`), `tell` (the tool), `helper-agents` (what a helper and a made-up field get), `telling-join` (the whole server), `words` (yes and no, properties), `typed-join` (every way a message, task or job is stored: whose words).
@@ -2758,6 +2764,7 @@ likely to be the entry point for a change.
 - `e2e/score-goal.spec.ts` — `/goal` in fake mode: the card is filled in, kept and discarded; at work and paused with made-up answers; 1440, 1920 and 390 px.
 - `e2e/score-goal-git.spec.ts` — no Git, set up from the card, and the pause without it, with made-up answers; 1440, 1920 and 390 px.
 - `e2e/score-goal-work.spec.ts` — made-up programs work on a goal: three rounds with two agents, their room, Stop, “Go on” and End; `e2e/goal-helpers.ts` — the two agents, and pictures (`SCORE_GOAL_SHOTS`).
+- `e2e/score-goal-room.spec.ts` — a goal in a room: the card, somebody from outside, a second `/goal`, the delete window, who takes over; 1440, 1920 and 390 px, dark and light.
 - `e2e/score-running.spec.ts` — “Running now” with made-up answers: strip, list, card and window at 1440, 1920 and 390 px; nothing outside moves.
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.

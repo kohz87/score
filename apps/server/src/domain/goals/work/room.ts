@@ -3,8 +3,8 @@ import type { DomainEventDraft } from '../../../hub/ingest.ts'
 import { readAgent } from '../../agents.ts'
 import { defaultJobId } from '../../job-sessions.ts'
 import { insertRoom, roomChanged, storeMessage } from '../../rooms.ts'
-import { goalAgents, onTheList } from '../orders.ts'
-import { chatAgent, newestOrders, type GoalRow } from '../store.ts'
+import { agentsOf, onTheList } from '../orders.ts'
+import { chatAgent, newestOrders, roomOfGoal, type GoalRow } from '../store.ts'
 import { newGoalRoomId } from './room-id.ts'
 import { roomOfChat, type GoalRoom } from './store.ts'
 
@@ -26,20 +26,26 @@ export function roomForGoal(
   now: string,
 ): { room: GoalRoom; events: DomainEventDraft[] } {
   const { orders } = newestOrders(sqlite, goal.id)
-  const listed = onTheList(orders, goalAgents(sqlite)).agents.map(({ agentId }) => agentId)
+  const listed = onTheList(orders, agentsOf(sqlite, goal.id)).agents.map(({ agentId }) => agentId)
   const members = listed.length ? listed : [orders.starts]
   const old = roomOfChat(sqlite, goal.job_id)
-  if (old) return { room: old, events: membersAre(sqlite, old.room_id, members, now) }
+  // Its agents work in the project of the chat, if that has one: the one of now, for the chat's may be another than last time.
+  const inProject = (roomId: string) =>
+    sqlite
+      .prepare(
+        'UPDATE rooms SET workspace_id = (SELECT workspace_id FROM rooms WHERE id = ?) WHERE id = ?',
+      )
+      .run(goal.room_id, roomId)
+  if (old) {
+    inProject(old.room_id)
+    return { room: old, events: membersAre(sqlite, old.room_id, members, now) }
+  }
   const roomId = newGoalRoomId()
   const agent = chatAgent(sqlite, goal) ?? orders.starts
-  const name = freeName(sqlite, `Goals of ${readAgent(sqlite, agent)?.name ?? agent}`)
+  const whose = roomOfGoal(sqlite, goal)?.name ?? readAgent(sqlite, agent)?.name ?? agent
+  const name = freeName(sqlite, `Goals of ${whose}`)
   insertRoom(sqlite, { id: roomId, name, kind: 'room', leadAgentId: null, members }, now)
-  // Its agents work in the project of the chat, if that has one.
-  sqlite
-    .prepare(
-      'UPDATE rooms SET workspace_id = (SELECT workspace_id FROM rooms WHERE id = ?) WHERE id = ?',
-    )
-    .run(goal.room_id, roomId)
+  inProject(roomId)
   const room = { chat_job_id: goal.job_id, room_id: roomId, job_id: defaultJobId(sqlite, roomId)! }
   sqlite
     .prepare(

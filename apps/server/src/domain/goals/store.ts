@@ -13,6 +13,15 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 
 // The rows of goals (decision 240), read and written in one place.
 
+const GoneSchema = z.object({
+  agentId: z.string(),
+  /** From the time it was there. */
+  name: z.string(),
+  from: z.enum(['room', 'team']),
+  /** The round in which it left: that one stays as long as it was. */
+  round: z.int().default(0),
+})
+export type Gone = z.infer<typeof GoneSchema>
 const GoalRowSchema = z.object({
   id: z.string(),
   room_id: z.string(),
@@ -32,6 +41,8 @@ const GoalRowSchema = z.object({
   ended_at: z.string().nullable(),
   outcome: GoalOutcomeSchema.nullable(),
   end_note: z.string().nullable(),
+  /** In a room: who was on the card and has left. */
+  gone: z.string().transform((text) => z.array(GoneSchema).parse(JSON.parse(text))),
 })
 export type GoalRow = z.infer<typeof GoalRowSchema>
 
@@ -49,6 +60,9 @@ const PartRowSchema = z.object({
   work_room_id: z.string().nullable(),
   work_job_id: z.string().nullable(),
   restarts: z.int(),
+  changed: z.int(),
+  commit_id: z.string().nullable(),
+  result: z.string().nullable(),
 })
 export type PartRow = z.infer<typeof PartRowSchema>
 
@@ -86,11 +100,27 @@ export function openGoal(sqlite: DatabaseSync, jobId: string): GoalRow | null {
   return row === undefined ? null : GoalRowSchema.parse(row)
 }
 
-/** The agent whose own chat the goal stands in. */
-export const chatAgent = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'room_id'>): string | null =>
+/** Null: it stands in a one-to-one chat. Else its room. */
+export function roomOfGoal(
+  sqlite: DatabaseSync,
+  goal: Pick<GoalRow, 'room_id'>,
+): { id: string; name: string } | null {
+  const row = sqlite
+    .prepare("SELECT id, name FROM rooms WHERE id = ? AND kind != 'direct'")
+    .get(goal.room_id)
+  return row === undefined ? null : { id: String(row['id']), name: String(row['name']) }
+}
+
+/** Who speaks for the goal `g` of the room `r`: the agent of a one-to-one chat; in a room, who starts by the newest card. */
+export const GOAL_AGENT = `CASE WHEN r.kind = 'direct' THEN r.lead_agent_id ELSE
+  (SELECT json_extract(o.orders, '$.starts') FROM goal_orders o WHERE o.goal_id = g.id ORDER BY o.n DESC LIMIT 1) END`
+export const chatAgent = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id'>): string | null =>
   (
-    sqlite.prepare('SELECT lead_agent_id AS id FROM rooms WHERE id = ?').get(goal.room_id) as
-      { id: string | null } | undefined
+    sqlite
+      .prepare(
+        `SELECT ${GOAL_AGENT} AS id FROM goals g JOIN rooms r ON r.id = g.room_id WHERE g.id = ?`,
+      )
+      .get(goal.id) as { id: string | null } | undefined
   )?.id ?? null
 
 export interface Orders {
@@ -166,7 +196,14 @@ export function writeOrders(
       .run(text, now, goalId, n)
 }
 
-type Change = Partial<Omit<GoalRow, 'id' | 'room_id' | 'job_id' | 'message_id'>>
+type Change = Partial<Omit<GoalRow, 'id' | 'room_id' | 'job_id' | 'message_id' | 'gone'>>
+export function noteGone(sqlite: DatabaseSync, goalId: string, gone: readonly Gone[]): void {
+  sqlite.prepare('UPDATE goals SET gone = ? WHERE id = ?').run(JSON.stringify(gone), goalId)
+}
+/** The goals of chats that are deleted for good, with everything that hangs on them. */
+export function forgetGoals(sqlite: DatabaseSync, roomId: string): void {
+  sqlite.prepare('DELETE FROM goals WHERE room_id = ?').run(roomId)
+}
 /** The columns come from the type, never from a request. */
 export function updateGoal(sqlite: DatabaseSync, goalId: string, change: Change, now: string) {
   const names = Object.keys(change) as (keyof Change)[]
