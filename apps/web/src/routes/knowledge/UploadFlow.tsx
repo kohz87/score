@@ -66,7 +66,8 @@ export function useUploadFlow(onFinished?: (summary: UploadSummary) => void) {
   const [decision, setDecision] = useState<Decision | null>(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
-  const running = useRef(false)
+  /** Ends with the upload before this one. */
+  const before = useRef<Promise<unknown>>(Promise.resolve())
 
   const ask = <T,>(make: (resolve: (value: T) => void) => Decision): Promise<T> =>
     new Promise<T>((resolve) =>
@@ -78,13 +79,15 @@ export function useUploadFlow(onFinished?: (summary: UploadSummary) => void) {
       ),
     )
 
-  async function start(items: UploadItem[], folder: string): Promise<UploadSummary> {
+  /** Files that come while others are still being added (dropped on the page, say) wait for their turn. */
+  function start(items: UploadItem[], folder: string): Promise<UploadSummary> {
+    const mine = before.current.then(() => run(items, folder))
+    before.current = mine.catch(() => undefined)
+    return mine
+  }
+
+  async function run(items: UploadItem[], folder: string): Promise<UploadSummary> {
     const summary: UploadSummary = { saved: [], unzipped: [], problems: [] }
-    if (running.current) {
-      summary.problems.push('Another upload is still running')
-      return summary
-    }
-    running.current = true
     setBusy(true)
     const track =
       (name: string, index: number, count: number, step: Progress['step']) =>
@@ -209,7 +212,6 @@ export function useUploadFlow(onFinished?: (summary: UploadSummary) => void) {
         }
       }
     } finally {
-      running.current = false
       setBusy(false)
       setProgress(null)
       void queryClient.invalidateQueries({ queryKey: knowledgeKey })

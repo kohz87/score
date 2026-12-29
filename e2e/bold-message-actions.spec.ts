@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
 
 // PLAN 2.0.11: the message actions (Edit, Copy, Retry, Pin, Delete) and the chat delete are in the one-to-one chat too,
@@ -12,6 +12,17 @@ const sizes = [
 ] as const
 
 const side = (page: Page) => page.locator('#bold-room-stream') // 3.22.0: a one-to-one is the chat's one conversation (no side-panel thread)
+
+/**
+ * Presses an action of a message, as a person with a mouse does: what comes late under a reply (the files it changed) moves the
+ * chat up, and the actions show only on the message under the mouse, so it is pointed at again.
+ */
+async function press(message: Locator, name: string | RegExp) {
+  await expect(async () => {
+    await message.hover({ timeout: 2_000 })
+    await message.getByRole('button', { name }).click({ timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
+}
 
 async function makeChat(page: Page, agent: string, text: string) {
   const made = await page.request.post(`/api/agents/${agent}/chats`, { headers: web, data: {} })
@@ -77,20 +88,18 @@ for (const { name, viewport, agent } of sizes) {
       await settled(page, chat.roomId, chat.id)
       const mine = side(page).locator('.bold-message', { hasText: `First ${tag}` })
       await expect(mine).toBeVisible()
-      await mine.hover()
-      await expect(mine.getByRole('button', { name: 'Edit message from You' })).toBeVisible()
-      await mine.getByRole('button', { name: 'Copy message from You' }).click()
-      await expect(mine.getByRole('button', { name: 'Copy message from You' })).toHaveText('Copied')
+      await press(mine, 'Copy message from You')
+      await expect(mine.getByText('Copied')).not.toHaveCount(0)
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`First ${tag}`)
 
-      await mine.getByRole('button', { name: 'Pin message from You' }).click()
-      await expect(mine.getByRole('button', { name: 'Unpin message from You' })).toBeVisible()
+      await press(mine, 'Pin message from You')
+      await expect(mine.locator('button[aria-label="Unpin message from You"]')).not.toHaveCount(0)
 
       // Edit (RT.U1-19): the message turns into a text box in its place and the composer keeps its draft; on Send the
       // rewind happens and the correction replaces it.
       const composer = page.getByPlaceholder(`Message ${agent} privately`)
       await composer.fill('A draft of mine')
-      await mine.getByRole('button', { name: 'Edit message from You' }).click()
+      await press(mine, 'Edit message from You')
       const box = side(page).getByRole('textbox', { name: 'Your message' })
       await expect(box).toHaveValue(`First ${tag}`)
       await box.fill(`Corrected ${tag}`)
@@ -118,18 +127,13 @@ for (const { name, viewport, agent } of sizes) {
           ),
         })
       await settled(page, chat.roomId, chat.id)
-      await replies.last().hover()
-      await replies
-        .last()
-        .getByRole('button', { name: /^Try another reply from/ })
-        .click()
+      await press(replies.last(), /^Try another reply from/)
       // The new reply is a second version of the same message (one message with a pager), not a new message.
       await expect(side(page).getByText('2 / 2')).toBeVisible({ timeout: 30_000 })
       await settled(page, chat.roomId, chat.id)
 
       const mine = side(page).locator('.bold-message', { hasText: `Question ${tag}` })
-      await mine.hover()
-      await mine.getByRole('button', { name: 'Delete message from You' }).click()
+      await press(mine, 'Delete message from You')
       const rewind = page.getByRole('dialog', { name: 'Delete this message?' })
       await rewind.getByRole('button', { name: /^Rewind and delete/ }).click()
       await expect(side(page).getByText(`Question ${tag}`)).toHaveCount(0, { timeout: 20_000 })
