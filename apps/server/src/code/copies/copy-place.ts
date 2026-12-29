@@ -108,7 +108,7 @@ export async function filesAbove(root: string): Promise<string[]> {
 }
 
 /** Whether something lies there; a link counts. */
-export const isThere = (root: string): Promise<boolean> =>
+export const isThere = (root: string | Buffer): Promise<boolean> =>
   lstat(root).then(
     () => true,
     (error: unknown) => {
@@ -147,30 +147,45 @@ export async function isHalfSwitched(root: string): Promise<boolean> {
   return isThere(`${git.base}/${SWITCHING}`).finally(() => git.close())
 }
 
+/** Asked of everything but folders right before it goes, with its way from the folder at the top, as latin1. False: it has to stay. */
+export type MayGo = (at: Buffer, way: string) => Promise<boolean>
+
 /** Removes a copy with all that is in it and in its own folders above. Of a link only the link goes, and another disk is left alone. */
-export async function removeCopy(root: string, id: string): Promise<void> {
+export async function removeCopy(root: string, id: string, mayGo?: MayGo): Promise<void> {
   const { place, way } = partsOf(root, id)
   // Away, and so perhaps the copy isn't gone.
   if (!(await isThere(place))) throw new Error('Score’s folder for copies isn’t there.')
   const held = await heldOpen(place)
   try {
-    await removeTree(held.base, Buffer.from(way[0]!), (await lstat(`${held.base}/.`)).dev)
+    await removeTree(held.base, Buffer.from(way[0]!), (await lstat(`${held.base}/.`)).dev, mayGo)
   } finally {
     await held.close()
   }
 }
 
 /** Names are bytes: not every one is UTF-8. `disk`: the only one that anything is removed from. */
-export async function removeTree(parent: string, name: Buffer, disk: number): Promise<void> {
+export async function removeTree(
+  parent: string,
+  name: Buffer,
+  disk: number,
+  mayGo?: MayGo,
+  way = '',
+): Promise<void> {
   const own = Buffer.concat([Buffer.from(`${parent}/`), name])
   const gone = (error: unknown) => {
     if (codeOf(error) !== 'ENOENT') throw error
   }
+  const drop = async (file: Buffer, at: string) => {
+    if (mayGo && !(await mayGo(file, at)) && (await isThere(file)))
+      throw new Error('A file in this copy isn’t as it was kept, so it stays.')
+    await unlink(file).catch(gone)
+  }
+  const wayOf = (one: Buffer) => `${way === '' ? '' : `${way}/`}${one.toString('latin1')}`
   let folder
   try {
     folder = await open(own, FOLDER)
   } catch (error) {
-    if (['ENOTDIR', 'ELOOP'].includes(codeOf(error) ?? '')) return unlink(own).catch(gone)
+    if (['ENOTDIR', 'ELOOP'].includes(codeOf(error) ?? '')) return drop(own, way)
     return gone(error)
   }
   try {
@@ -182,8 +197,9 @@ export async function removeTree(parent: string, name: Buffer, disk: number): Pr
     const entries = await readdir(base, { withFileTypes: true, encoding: 'buffer' })
     const files = entries.filter((entry) => !entry.isDirectory())
     const inIt = Buffer.from(`${base}/`)
-    await together(files, (file) => unlink(Buffer.concat([inIt, file.name])).catch(gone))
-    for (const entry of entries) if (entry.isDirectory()) await removeTree(base, entry.name, disk)
+    await together(files, (file) => drop(Buffer.concat([inIt, file.name]), wayOf(file.name)))
+    for (const { name: one } of entries.filter((entry) => entry.isDirectory()))
+      await removeTree(base, one, disk, mayGo, wayOf(one))
   } finally {
     await folder.close()
   }

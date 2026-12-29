@@ -121,6 +121,10 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
   index: write('update-index', '-z', '--index-info'),
   refresh: write('update-index', '-q', '--refresh'),
   entries: read('ls-files', '--stage', '-z'),
+  /** With a sign for each that Git was told to overlook, and the two ways to make it look again. */
+  overlooked: read('ls-files', '-v', '-z'),
+  lookAgain: write('update-index', '--no-assume-unchanged', '-z', '--stdin'),
+  lookAgainToo: write('update-index', '--no-skip-worktree', '-z', '--stdin'),
   blobs: read('cat-file', '--batch'),
   store: write('hash-object', '-w', '--no-filters', '--stdin-paths'),
   /** Without force: a file that is there stays. */
