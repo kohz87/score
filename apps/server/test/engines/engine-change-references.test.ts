@@ -47,6 +47,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   bot_takeovers: { agent_id: 'hermes only', owner: 'no agent' },
   briefs: { started_by: 'history only' },
   chat_efforts: { agent_id: 'moves along' }, // checked against the new engine's levels at the next turn
+  chat_failures: { agent_id: 'moves along' }, // news for Home until somebody opens the chat
   chat_models: { agent_id: 'changed' },
   // `ref` names the folder the person had open, an agent's own or a project's: the folder stays the agent's.
   code_asks: { ref: 'moves along', decided_by: 'no agent' },
@@ -208,6 +209,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   wf_tokens: { produced_by: 'no agent', consumed_by: 'no agent' },
   // The folder a chat's long work goes on in; only a coding agent works there.
   work_copies: { agent_id: 'moves along' },
+  work_lists: { agent_id: 'moves along' }, // the steps it kept stay with its chat
   workflow_versions: { definition: 'checked' },
   workspace_agents: { agent_id: 'moves along' },
 }

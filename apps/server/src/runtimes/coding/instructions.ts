@@ -66,6 +66,10 @@ export function blockHash(frame: string): string {
 
 const SEPARATOR = '\n\n---\n\n'
 
+/** Score's own words for a session that is open already, before the message of the person. */
+export const fromScore = (words: string, message: string): string =>
+  `From Score, the app you work in, not from the person. It holds from now on; don't answer it:\n\n${words}${SEPARATOR}${message}`
+
 /**
  * The first message of a Codex turn with the instructions in front. `sent` is the hash the session
  * last received ('' for a new session). Unchanged ⇒ the message as it is.

@@ -221,30 +221,37 @@ export function rememberCliSession(
   sqlite
     .prepare(
       `INSERT INTO coding_sessions (job_id, agent_id, session_id, updated_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (job_id, agent_id) DO UPDATE SET session_id = excluded.session_id, updated_at = excluded.updated_at`,
+       ON CONFLICT (job_id, agent_id) DO UPDATE SET steps_hash = CASE WHEN session_id = excluded.session_id THEN steps_hash END,
+         session_id = excluded.session_id, updated_at = excluded.updated_at`,
     )
     .run(jobId, agentId, sessionId, now)
 }
-/** The hash of the role/instructions block this session last received ('' = none; also for sessions from before 8.8). */
-export function cliSessionInstructions(
-  sqlite: DatabaseSync,
-  jobId: string,
-  agentId: string,
-): string {
+export const NOTHING_TOLD = { sent: '', stepsSent: '' }
+/**
+ * What this session has, as hashes ('' = nothing): the role/instructions block it last received, and Score's words on keeping its
+ * steps. Sessions from before Score sent either have nothing.
+ */
+export function cliSessionTold(sqlite: DatabaseSync, jobId: string, agentId: string) {
   const row = sqlite
-    .prepare('SELECT instructions_hash FROM coding_sessions WHERE job_id = ? AND agent_id = ?')
-    .get(jobId, agentId) as { instructions_hash: string | null } | undefined
-  return row?.instructions_hash ?? ''
+    .prepare(
+      'SELECT instructions_hash AS sent, steps_hash AS steps FROM coding_sessions WHERE job_id = ? AND agent_id = ?',
+    )
+    .get(jobId, agentId) as { sent: string | null; steps: string | null } | undefined
+  return { sent: row?.sent ?? '', stepsSent: row?.steps ?? '' }
 }
+/** `steps` null: nothing new was said of them. */
 export function rememberCliInstructions(
   sqlite: DatabaseSync,
   jobId: string,
   agentId: string,
-  hash: string,
+  { sent, steps }: { sent: string; steps: string | null },
 ): void {
   sqlite
-    .prepare('UPDATE coding_sessions SET instructions_hash = ? WHERE job_id = ? AND agent_id = ?')
-    .run(hash === '' ? null : hash, jobId, agentId)
+    .prepare(
+      `UPDATE coding_sessions SET instructions_hash = ?, steps_hash = coalesce(?, steps_hash)
+       WHERE job_id = ? AND agent_id = ?`,
+    )
+    .run(sent === '' ? null : sent, steps, jobId, agentId)
 }
 export function forgetCliSession(sqlite: DatabaseSync, jobId: string, agentId: string): void {
   sqlite

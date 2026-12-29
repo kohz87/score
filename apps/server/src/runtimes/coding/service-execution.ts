@@ -6,7 +6,7 @@ import { subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
 import { infoOf, stoppedInfo } from './outcome-info.ts'
 import { driverFor } from './drivers.ts'
-import { blockHash, frameOf, OWN_STEPS } from './instructions.ts'
+import { frameOf, OWN_STEPS } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
@@ -23,9 +23,10 @@ import {
 } from './service-types.ts'
 import {
   cliSessionFor,
-  cliSessionInstructions,
+  cliSessionTold,
   forgetCliSession,
   getCodingAgent,
+  NOTHING_TOLD,
   rememberCliInstructions,
   type StoredCodingAgent,
 } from './store.ts'
@@ -267,7 +268,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         ...{ byFile: driver.instructions === 'file', frame, note: long?.note },
         steps: keepsSteps && driver.stepsAs ? OWN_STEPS[driver.stepsAs] : '',
         memory: this.deps.memory?.(agent.id) ?? '',
-        sent: resume && job ? cliSessionInstructions(db.sqlite, job, agent.id) : '',
+        ...(resume && job ? cliSessionTold(db.sqlite, job, agent.id) : NOTHING_TOLD),
         ...{ resumed: resume !== null, message: input, temporary },
       })
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
@@ -433,7 +434,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         (threadId !== null || resume !== null)
       )
         try {
-          rememberCliInstructions(db.sqlite, job, agent.id, blockHash(frame))
+          rememberCliInstructions(db.sqlite, job, agent.id, delivery.told)
         } catch (error) {
           this.deps.onError?.(error)
         }

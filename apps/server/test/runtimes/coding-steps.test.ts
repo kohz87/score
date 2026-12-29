@@ -159,6 +159,44 @@ test('an agent that may change something is asked to keep a list, one that only 
   expect({ has, env }).toEqual({ has: [true, false, true], env: [true, false, false] })
 })
 
+test('a session that was open before Score asked for steps is told once, as Score’s words, and again only when it begins anew', async () => {
+  await addAgent({ id: 'cody', name: 'Cody', runtime: 'codex', permission: 'workspace-write' })
+  await addAgent({ permission: 'workspace-write' })
+  await makeRoom()
+  let turns = 0
+  const turn = async (who: string) => {
+    await say(`@${who} [fixture:basic] go`)
+    await finished(++turns)
+    return calls().at(-1)!
+  }
+  const isOff = (call: { args: string[] }) => call.args.includes('--system-prompt-snapshot')
+  const prompts = async () => (await turn('cody')).prompt
+  // It began with them.
+  expect(await prompts()).toContain(OWN_STEPS.items)
+  expect(await prompts()).not.toContain('From Score')
+  expect(isOff(await turn('coder'))).toBe(false)
+  expect(isOff(await turn('coder'))).toBe(false)
+  // As it stands after the update.
+  db.sqlite.exec('UPDATE coding_sessions SET steps_hash = NULL')
+  const told = await prompts()
+  expect(told.startsWith('From Score, the app you work in, not from the person.')).toBe(true)
+  expect(told.indexOf('go')).toBeGreaterThan(told.indexOf(OWN_STEPS.items))
+  expect(await prompts()).not.toContain('From Score')
+  // Claude Code would go on with the prompt it recorded, so each turn gives it the new one.
+  for (let n = 0; n < 2; n++) expect(isOff(await turn('coder'))).toBe(true)
+  // One that only looks now is told nothing, and hears it when it may work again.
+  db.sqlite.exec("UPDATE coding_sessions SET steps_hash = NULL; UPDATE coding_agents SET permission = 'read-only'") // prettier-ignore
+  expect(await prompts()).not.toContain(OWN_STEPS.items)
+  expect(isOff(await turn('coder'))).toBe(false)
+  db.sqlite.exec("UPDATE coding_agents SET permission = 'workspace-write'")
+  expect(await prompts()).toContain('From Score')
+  // A new session has them from its start.
+  db.sqlite.exec("DELETE FROM coding_sessions WHERE agent_id = 'cody'")
+  const anew = await prompts()
+  expect(anew).toContain(OWN_STEPS.items)
+  expect(anew).not.toContain('From Score')
+}, 60_000)
+
 test('a chat that isn’t there', async () => {
   await makeRoom()
   expect((await request('GET', '/api/work-status?roomId=nowhere')).statusCode).toBe(404)
