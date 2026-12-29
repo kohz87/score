@@ -36,7 +36,7 @@ test('U5-1e: the card is a protected surface, and a look says nothing of it or o
   expect(opening).toMatch(/className="bold-opening"\s+data-protected="block"/)
   expect(opening).toMatch(/className="bold-opening-score" data-protected="block"/)
   expect(opening).toMatch(/className="bold-opening-mark" data-protected="block"/)
-  expect(at('bold/SeveralTasks.tsx')).toMatch(/className="bold-several" data-protected="flex"/)
+  expect(at('bold/SeveralTasks.tsx')).toMatch(/className="bold-several"\s+data-protected="flex"/)
   expect(
     at('bold/TaskNeed.tsx').match(/className="bold-need" data-protected="flex"/g),
   ).toHaveLength(2)

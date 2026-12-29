@@ -229,6 +229,8 @@ for (const scheme of ['dark', 'light'] as const) {
         await expect(page.locator(`${PANEL} [data-pin-key]:focus`)).toHaveCount(1)
 
         await card.getByRole('button', { name: 'Allow', exact: true }).focus()
+        // It came where the question was: for a moment it takes no key either.
+        await expect(card).not.toHaveAttribute('data-settling')
         await page.keyboard.press('Enter')
         await expect(card).toHaveCount(0)
         await page.goto('/b?open=1')

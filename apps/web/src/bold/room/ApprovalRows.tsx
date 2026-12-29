@@ -1,7 +1,8 @@
 import type { AgentSummary, Approval, ApprovalChoice } from '@score/contract'
-import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
+import { requestPlace } from './press-guard.ts'
 import { rowShowsAll, shortCommand } from './approval-queue.ts'
 
 const cardOf = (list: Element | null) => list?.closest<HTMLElement>('.bold-approval')
@@ -28,7 +29,7 @@ export function ApprovalRows({
   errorOf: (id: string) => string | null
   /** Brings a request up as the whole card. */
   onOpen: (id: string) => void
-  onAnswer: (approval: Approval, choice: ApprovalChoice, event: { detail: number }) => void
+  onAnswer: (approval: Approval, choice: ApprovalChoice) => void
 }) {
   const list = useRef<HTMLUListElement>(null)
   const pressed = useRef<number | null>(null)
@@ -69,10 +70,14 @@ export function ApprovalRows({
         const error =
           errorOf(approval.id) ??
           (approval.delivery === 'failed' ? 'Couldn’t deliver your answer. Try again.' : null)
-        const answer = (choice: ApprovalChoice) => (event: MouseEvent) =>
-          onAnswer(approval, choice, event)
+        const answer = (choice: ApprovalChoice) => () => onAnswer(approval, choice)
         return (
-          <li key={approval.id} tabIndex={-1} data-request={approval.id}>
+          <li
+            key={approval.id}
+            ref={requestPlace(`approval:${approval.id}`)}
+            tabIndex={-1}
+            data-request={approval.id}
+          >
             <span className="bold-queue-who">
               {agent && <AgentGlyph agent={agent} size="xs" decorative />}
               <b>{approval.subagentId ? `A subagent of ${name}` : name}</b>

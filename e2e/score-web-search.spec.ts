@@ -103,7 +103,10 @@ for (const width of [1440, 390])
       await send(page, 'And now? [fake:search busy]')
       // A yes covers one search: this one asks again.
       const again = page.getByRole('button', { name: 'Approve', exact: true }).first()
-      await again.click({ timeout: 15_000 })
+      await expect(again).toBeVisible({ timeout: 15_000 })
+      // Where another request just was, a press doesn't count for half a second.
+      await page.waitForTimeout(650)
+      await again.click()
       await expect(stream).toContainText('limiting searches', { timeout: 20_000 })
       await openRun(page, 1)
       const failed = stream.locator('details.chat-step').last()

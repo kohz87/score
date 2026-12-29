@@ -59,6 +59,8 @@ export function NeedsAsks({ code: { open, after, shown, allowed } }: { code: Cod
               pinKey={`ask:${ask.id}`}
               since={ask.at}
               label={`${KIND_NAME[ask.kind]} from Code`}
+              // The card and the question in it are one request: they wait and turn grey together.
+              place={`code-ask:${ask.id}`}
             >
               <div className="bold-request-head">
                 <b>{KIND_NAME[ask.kind]} needs your approval</b>

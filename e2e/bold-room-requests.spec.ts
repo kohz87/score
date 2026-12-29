@@ -59,6 +59,8 @@ forEachRoomViewport((at) => {
       )?.body,
     ).toEqual({ choice: 'once' })
 
+    // Where the first one was, no other takes a press for a moment, also when it is scrolled there.
+    await page.waitForTimeout(650)
     await review.getByRole('button', { name: 'Send back', exact: true }).click()
     await review.getByLabel('Note for the author').fill('Add the 2.3 migration steps.')
     await review.getByRole('button', { name: 'Send back', exact: true }).click()

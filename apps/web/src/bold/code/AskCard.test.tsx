@@ -211,18 +211,22 @@ test('U4-8b: a card that was just drawn takes no press, and Refuse has the focus
   fireEvent.click(button('Push 2 commits'))
   fireEvent.click(button('Refuse'))
   expect(calls).toEqual([])
-  now.mockReturnValue(1500)
+  // Half a second from the last press that was ignored.
+  now.mockReturnValue(1999)
   fireEvent.click(button('Push 2 commits'))
   expect(calls).toHaveLength(1)
 })
-test('U4-8b: a key that is held down does nothing to a card that came under it', () => {
+test('U4-8b: a key that is held down does nothing to a card that came under it', async () => {
   draw(<AskDialog ask={makeAsk('push')} folderName="score" onClose={() => {}} />)
   letStand()
   for (const key of ['Enter', ' '])
     for (const name of ['Refuse', 'Push 2 commits']) {
       expect(fireEvent.keyDown(button(name), { key, repeat: true })).toBe(false)
       expect(fireEvent.keyDown(button(name), { key })).toBe(true)
+      fireEvent.keyUp(button(name), { key })
     }
+  // The guard forgets the key right after it came up.
+  await new Promise((done) => setTimeout(done))
 })
 
 test('an answer carries the digest of the card on the screen, once, whatever is pressed meanwhile', async () => {
