@@ -32,6 +32,11 @@ export const exchangeCases = [
   ['ExchangeSchema', exchange, { ...exchange, round: 0 }],
   ['JobsResponseSchema', { asOfSeq: 1, items: [job] }, { items: [job] }],
   [
+    'AllJobsResponseSchema',
+    { asOfSeq: 1, items: [job], rooms: ['room-1', 'room-2'] },
+    { asOfSeq: 1, items: [job] },
+  ],
+  [
     'TasksSnapshotSchema',
     { asOfSeq: 1, columns: { planned: [], working: [], in_review: [], needs_you: [], done: [] } },
     { asOfSeq: 1, columns: { someday: [] } },
