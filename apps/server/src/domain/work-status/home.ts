@@ -2,10 +2,10 @@ import { HOME_WORK_MOST, type HomeWork, type HomeWorkLine } from '@score/contrac
 import type { DatabaseSync } from 'node:sqlite'
 import { chatName } from '../plain-names.ts'
 import { isChatShown } from '../shown-chats.ts'
-import { chatWork, goalAtWork, liveState, sum } from './chat.ts'
 import { failuresOf } from './failures.ts'
-import { readList } from './lists.ts'
+import { countsOf, readList } from './lists.ts'
 import { pausesOf } from './pauses.ts'
+import { liveState, standingsOf, type Known } from './standing.ts'
 import type { KeptList, Step } from './step-list.ts'
 import { liveTurns, openAsks, type LiveTurn } from './turns.ts'
 
@@ -37,7 +37,8 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
   }
 
   const asks = openAsks(sqlite)
-  for (const turn of liveTurns(sqlite)) {
+  const known: Known = { turns: liveTurns(sqlite), asks, failures: failuresOf(sqlite) }
+  for (const turn of known.turns) {
     const ask = turn.runId === null ? null : (asks.get(turn.runId) ?? null)
     const list = listOf(turn)
     const kind = liveState(turn, ask) === 'asks' ? 'asks' : 'works'
@@ -59,24 +60,23 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
     put(jobId, { kind: 'asks', agentId, ask, reason, restarted: false, at: since, list: null })
   }
   const own = sqlite.prepare('SELECT list FROM work_lists WHERE run_id = ?')
-  for (const { jobId, agentId, runId, at: since, status } of failuresOf(sqlite)) {
+  for (const { jobId, agentId, runId, at: since, status } of known.failures) {
     const row = own.get(runId)
     const list = row ? readList(row['list']) : null
     const restarted = status === 'interrupted'
     put(jobId, { kind: 'failed', agentId, ask: null, reason: null, restarted, at: since, list })
   }
   // Between two turns of a goal Score itself looks, or it waits for a limit.
+  const left = sqlite.prepare(
+    'SELECT list FROM work_lists WHERE job_id = ? AND work = ? ORDER BY started_at DESC, rowid DESC LIMIT 1',
+  )
   for (const row of sqlite
-    .prepare("SELECT job_id, updated_at FROM goals WHERE state = 'running'")
+    .prepare("SELECT id, round, job_id, updated_at FROM goals WHERE state = 'running'")
     .all()) {
     const jobId = String(row['job_id'])
     if (chats.has(jobId)) continue
-    const left = sqlite
-      .prepare(
-        'SELECT list FROM work_lists WHERE job_id = ? AND work = ? ORDER BY started_at DESC, rowid DESC LIMIT 1',
-      )
-      .get(jobId, goalAtWork(sqlite, jobId)?.work ?? '')
-    const list = left ? readList(left['list']) : null
+    const last = left.get(jobId, `goal:${String(row['id'])}:${String(row['round'])}`)
+    const list = last ? readList(last['list']) : null
     const waits = list && { ...list, steps: list.steps.map((step) => step.state === 'doing' ? { ...step, state: 'to_do' as const } : step) } // prettier-ignore
     put(jobId, { kind: 'works', agentId: null, ask: null, reason: null, restarted: false, at: String(row['updated_at']), list: waits }) // prettier-ignore
   }
@@ -96,21 +96,30 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
   })
   lines.sort(byRank)
   const count = (kind: HomeWorkLine['kind']) => lines.filter((line) => line.kind === kind).length
+  const shown = lines.slice(0, HOME_WORK_MOST)
+  const countIn = countsIn(sqlite, shown.map(({ jobId }) => jobId), known) // prettier-ignore
   return {
     ...{ at, counts: { asks: count('asks'), failed: count('failed'), works: count('works') } },
-    ...{
-      lines: lines
-        .slice(0, HOME_WORK_MOST)
-        .map((line) => ({ ...line, ...countsIn(sqlite, line.jobId, at) })),
-      linesLeft: Math.max(0, lines.length - HOME_WORK_MOST),
-    },
+    lines: shown.map((line) => ({ ...line, ...countIn(line.jobId) })),
+    linesLeft: lines.length - shown.length,
   }
 }
 
 /** As the chat itself counts, without what an earlier request left there. */
-function countsIn(sqlite: DatabaseSync, jobId: string, at: string) {
-  const bare = { at, turns: [], items: [], itemsLeft: 0, over: [] }
-  return sum(chatWork(sqlite, jobId, bare).agents.filter(({ listIsOver }) => !listIsOver))
+function countsIn(sqlite: DatabaseSync, jobIds: string[], known: Known) {
+  const chats = standingsOf(sqlite, jobIds, known)
+  return (jobId: string) => {
+    const counts = { done: 0, total: 0 }
+    const { agents, heads } = chats.get(jobId)!
+    for (const { agentId, work } of agents) {
+      const head = heads.get(agentId)
+      if (head?.work !== work) continue
+      const { done, total } = countsOf(readList(head.list))
+      counts.done += done
+      counts.total += total
+    }
+    return counts
+  }
 }
 
 function lineOf(parts: Part[]) {

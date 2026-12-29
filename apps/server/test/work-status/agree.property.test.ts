@@ -14,6 +14,7 @@ const stepArb = fc.oneof(
   fc.constant({ kind: 'open' as const }),
   fc.record({ kind: fc.constant('pause' as const), canGoOn: fc.boolean() }),
   fc.constant({ kind: 'answer' as const }),
+  fc.record({ kind: fc.constant('exchange' as const), as: fc.constantFrom('answered', 'no_decision') }), // prettier-ignore
   fc.record({ kind: fc.constant('delete' as const), agent }),
   fc.record({ kind: fc.constant('goal' as const), to: fc.constantFrom('round', 'met', 'not_met', 'you', 'step', 'on') }), // prettier-ignore
 )
@@ -42,9 +43,6 @@ test('for any history, a chat and Home never contradict each other', () => {
         over(one.runId, as)
         one.end = as
         one.isNews = as === 'failed' || as === 'interrupted'
-        if (as === 'completed')
-          for (const before of turns.slice(0, turns.indexOf(one)))
-            if (before.of === one.of && before.end !== null) before.isNews = false
       }
       const pauses = new Set<string>()
       steps.forEach((step, i) => {
@@ -59,6 +57,8 @@ test('for any history, a chat and Home never contradict each other', () => {
           } else {
             if (step.of === 'new') chain = runId
             const exchange_id = step.of === 'e1' ? `x-${id}` : null
+            if (exchange_id && !turns.some(({ of }) => of === 'e1'))
+              put('exchanges', { id: exchange_id, job_id: jobId, kind: 'ask', from_agent_id: 'a', to_agent_id: 'b', state: 'live' }) // prettier-ignore
             turn(runId, jobId, { agent_id: step.agent, chain_id: exchange_id ? runId : chain, exchange_id }) // prettier-ignore
           }
           if (step.hasList) list(runId, s('Read', 'done'), s('Write', 'doing'))
@@ -77,8 +77,16 @@ test('for any history, a chat and Home never contradict each other', () => {
           pause(runId, jobId, step.canGoOn ? {} : { held: null })
           if (step.canGoOn) pauses.add(runId)
         } else if (step.kind === 'answer') {
-          sqlite.prepare("UPDATE exchanges SET state = 'done' WHERE job_id = ?").run(jobId)
+          sqlite
+            .prepare(
+              "UPDATE exchanges SET state = 'done' WHERE job_id = ? AND state = 'waiting_on_you'",
+            )
+            .run(jobId)
           pauses.clear()
+        } else if (step.kind === 'exchange') {
+          sqlite.prepare("UPDATE exchanges SET state = 'done', outcome = ?, updated_at = ? WHERE id = ?").run(step.as, tick(), `x-${id}`) // prettier-ignore
+          if (step.as === 'answered')
+            for (const one of turns) if (one.of === 'e1' && one.end !== null) one.isNews = false
         } else if (step.kind === 'delete') {
           const last = turns.findLast((one) => one.agent === step.agent)
           if (!last?.end || last.isDeleted) return

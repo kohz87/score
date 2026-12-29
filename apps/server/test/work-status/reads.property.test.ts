@@ -43,10 +43,8 @@ test('any order of records, ends, restarts and stops: done is what the agent sai
       const jobId = chat(`any${++n}`)
       const told = new Map<string, Set<string>>()
       let chain = 'first'
-      const chains: string[] = []
       turns.forEach(({ agent, lists, end, sameWork, stopped }, i) => {
         if (!sameWork) chain = `chain-${i}`
-        chains.push(chain)
         const runId = turn(`r${n}-${i}`, jobId, { agent_id: agent, chain_id: chain, stop_requested_at: stopped ? NOW : null }) // prettier-ignore
         const done = told.get(agent) ?? new Set<string>()
         told.set(agent, done)
@@ -88,9 +86,8 @@ test('any order of records, ends, restarts and stops: done is what the agent sai
           ['a', 'b', 'c'].some((agent) => {
             const at = turns.findLastIndex((one) => one.agent === agent)
             const last = turns[at]
-            const isSettled = turns.some((one, i) => i > at && one.end === 'completed' && chains[i] === chains[at]) // prettier-ignore
             const isLive = turns.some((one) => one.agent === agent && LIVE.includes(one.end))
-            return !isLive && last && !last.stopped && !isSettled && ['failed', 'interrupted'].includes(last.end) // prettier-ignore
+            return !isLive && last && !last.stopped && ['failed', 'interrupted'].includes(last.end) // prettier-ignore
           }),
       )
     }),
@@ -273,12 +270,13 @@ test('with 2,000 chats that rest, Home reads none of them', () => {
   }
   sqlite.exec('COMMIT')
   list(turn('live', chat('live')), s('Read', 'doing'))
-  const plans: string[] = []
+  const [plans, asked]: [string[], string[]] = [[], []]
   const prepare = sqlite.prepare.bind(sqlite)
   const watched = new Proxy(sqlite, {
     get: (db, key) =>
       key === 'prepare'
         ? (sql: string) => {
+            asked.push(sql)
             const bare = sql.replace(/\?\d*/g, () => 'NULL')
             plans.push(...prepare(`EXPLAIN QUERY PLAN ${bare}`).all().map((row) => `${String(row['detail'])} IN ${sql}`)) // prettier-ignore
             return prepare(sql)
@@ -286,6 +284,14 @@ test('with 2,000 chats that rest, Home reads none of them', () => {
         : (Reflect.get(db, key) as unknown),
   })
   expect(homeWork(watched, NOW).lines).toHaveLength(1)
+  // No reply is opened, and the lists of all chats are read together.
+  expect(asked.filter((sql) => /\bparts\b/.test(sql))).toEqual([])
+  const reads = asked.length
+  list(turn('live2', chat('live2')), s('Read', 'doing'))
+  asked.length = 0
+  expect(homeWork(watched, NOW).lines).toHaveLength(2)
+  // Only the name of the second chat, and whether it is shown.
+  expect(asked.length - reads).toBeLessThanOrEqual(2)
   chatWork(watched, 'job-live', NOTHING, true)
   const big = /^SCAN (?:m|r|l|j|message_runs|runs|work_lists|jobs|rooms|messages)\b/
   expect(plans.filter((plan) => big.test(plan))).toEqual([])

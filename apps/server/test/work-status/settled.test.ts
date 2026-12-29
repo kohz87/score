@@ -21,7 +21,7 @@ import {
 
 const kinds = () => home().lines.map(({ jobId, kind }) => [jobId, kind])
 
-test('what came after a failure and ended well settles it: in the goal, and in what was asked', () => {
+test('a goal or an exchange that ended well settles what failed on the way', () => {
   const jobId = chat('settled')
   const step = goal(jobId, 'g')
   step('one', 1, 'b')
@@ -31,20 +31,37 @@ test('what came after a failure and ended well settles it: in the goal, and in w
   sqlite.exec("UPDATE goals SET state = 'ended', outcome = 'met', ended_at = updated_at")
   expect(kinds()).toEqual([])
 
-  // Asked by a, b fails, and a goes on without it. A new request of the person has nothing to do with it.
-  turn('asked', jobId, { agent_id: 'b', chain_id: 'x' })
-  over('asked', 'failed')
-  turn('else', jobId, { agent_id: 'a', chain_id: 'y' })
-  over('else', 'completed')
-  expect(kinds()).toEqual([[jobId, 'failed']])
-  turn('after', jobId, { agent_id: 'a', chain_id: 'x' })
-  over('after', 'completed')
-  expect(kinds()).toEqual([])
-  // By the exchange, though a decision of the person gave the turn another beginning.
+  // By the exchange that ended well, but not by another turn of it, nor when it fails after that.
+  const ends = (id: string, state: string, outcome: string | null) =>
+    sqlite.prepare('UPDATE exchanges SET state = ?, outcome = ?, updated_at = ? WHERE id = ?').run(state, outcome, tick(), id) // prettier-ignore
+  const asked = { kind: 'ask', from_agent_id: 'a', to_agent_id: 'b', state: 'live', job_id: jobId }
+  put('exchanges', { ...asked, id: 'e' })
   turn('held', jobId, { agent_id: 'b', chain_id: 'z', exchange_id: 'e' })
   over('held', 'failed')
   turn('again', jobId, { agent_id: 'c', chain_id: 'w', exchange_id: 'e' })
   over('again', 'completed')
+  expect(kinds()).toEqual([[jobId, 'failed']])
+  ends('e', 'stopped', null)
+  expect(kinds()).toEqual([[jobId, 'failed']])
+  ends('e', 'done', 'no_decision')
+  expect(kinds()).toEqual([[jobId, 'failed']])
+  ends('e', 'done', 'answered')
+  expect(kinds()).toEqual([])
+  turn('late', jobId, { agent_id: 'b', exchange_id: 'e' })
+  over('late', 'failed')
+  expect(kinds()).toEqual([[jobId, 'failed']])
+})
+
+test('one message to two: that the other one ends well later is no answer to the failure of the first', () => {
+  const jobId = chat('both')
+  turn('first', jobId, { agent_id: 'a', chain_id: 'x' })
+  over('first', 'failed')
+  turn('second', jobId, { agent_id: 'b', chain_id: 'x' })
+  over('second', 'completed')
+  expect(kinds()).toEqual([[jobId, 'failed']])
+  // Its own next turn is.
+  turn('third', jobId, { agent_id: 'a', chain_id: 'y' })
+  over('third', 'completed')
   expect(kinds()).toEqual([])
 })
 

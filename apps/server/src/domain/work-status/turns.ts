@@ -41,38 +41,36 @@ export function liveTurns(sqlite: DatabaseSync, jobId?: string): LiveTurn[] {
 }
 
 const LastSchema = z.object({
+  jobId: z.string(),
   ...{ agentId: z.string(), runId: z.string(), chain: z.string(), roomId: z.string() },
   ...{ messageId: z.string(), goalId: z.string().nullable(), round: z.int().nullable() },
   ...{ status: z.string(), startedAt: z.string(), endedAt: z.string().nullable() },
   ...{ stopped: z.int(), forAgent: z.string().nullable() },
 })
 export type LastTurn = z.infer<typeof LastSchema> & { work: string }
-/** The newest turn that began, of each of these agents in the chat. */
+/** The newest turn that began, of each of these agents in its chat. */
 export function lastTurns(
   sqlite: DatabaseSync,
-  jobId: string,
-  agentIds: readonly string[],
-): Map<string, LastTurn> {
-  if (agentIds.length === 0) return new Map()
+  agents: readonly (readonly [jobId: string, agentId: string])[],
+): LastTurn[] {
+  if (agents.length === 0) return []
   const rows = sqlite
     .prepare(
       `SELECT * FROM (
-         SELECT m.agent_id AS agentId, m.run_id AS runId, m.chain_id AS chain, m.room_id AS roomId, m.message_id AS messageId,
-           p.goal_id AS goalId, p.round, r.status, r.started_at AS startedAt, r.ended_at AS endedAt,
+         SELECT want.value ->> 0 AS jobId, m.agent_id AS agentId, m.run_id AS runId, m.chain_id AS chain, m.room_id AS roomId,
+           m.message_id AS messageId, p.goal_id AS goalId, p.round, r.status, r.started_at AS startedAt, r.ended_at AS endedAt,
            m.stop_requested_at IS NOT NULL OR r.error IS 'history_reset' AS stopped, ${GIVEN_BY} AS forAgent,
-           row_number() OVER (PARTITION BY m.agent_id ORDER BY r.started_at DESC, r.rowid DESC) AS n
-         FROM message_runs m JOIN runs r ON r.id = m.run_id
+           row_number() OVER (PARTITION BY want.key ORDER BY r.started_at DESC, r.rowid DESC) AS n
+         FROM json_each(?) want CROSS JOIN message_runs m ON m.agent_id = want.value ->> 1 AND m.job_id IN ${jobsOf('want.value ->> 0')}
+         CROSS JOIN runs r ON r.id = m.run_id
          LEFT JOIN goal_steps s ON s.turn_id = m.turn_id LEFT JOIN goal_parts p ON p.id = s.part_id
-         WHERE m.job_id IN ${jobsOf('?1')} AND m.agent_id IN (SELECT value FROM json_each(?2))
-           AND ${inChat('m')} AND ${stands('m')}) WHERE n = 1`,
+         WHERE ${inChat('m')} AND ${stands('m')}) WHERE n = 1`,
     )
-    .all(jobId, JSON.stringify(agentIds))
-  return new Map(
-    z
-      .array(LastSchema)
-      .parse(rows)
-      .map((turn) => [turn.agentId, { ...turn, work: workOf(turn) }]),
-  )
+    .all(JSON.stringify(agents))
+  return z
+    .array(LastSchema)
+    .parse(rows)
+    .map((turn) => ({ ...turn, work: workOf(turn) }))
 }
 
 /** The newest step that the reply of a turn shows, in one line; not one of its own sub-agents. */

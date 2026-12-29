@@ -11,8 +11,9 @@ import { homeWork } from '../domain/work-status/home.ts'
 import { chatOpened } from '../domain/work-status/lists.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
-import { snapshot } from '../hub/snapshot.ts'
+import { headSeq, snapshot } from '../hub/snapshot.ts'
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
+import { sharedReading } from './shared-reading.ts'
 
 const QuerySchema = ChatOpenedSchema.extend({
   /** Whole lists, and the earlier rounds of the goal. */
@@ -42,10 +43,14 @@ export function registerWorkStatusRoutes(
     })
     return ChatWorkResponseSchema.parse({ asOfSeq, work: data })
   })
-  app.get('/api/work-status/home', () => {
-    const { asOfSeq, data } = snapshot(db, (sqlite) => homeWork(sqlite, new Date().toISOString()))
-    return HomeWorkResponseSchema.parse({ asOfSeq, home: data })
-  })
+  const home = sharedReading(
+    () => {
+      const { asOfSeq, data } = snapshot(db, (sqlite) => homeWork(sqlite, new Date().toISOString()))
+      return HomeWorkResponseSchema.parse({ asOfSeq, home: data })
+    },
+    () => db.read(headSeq),
+  )
+  app.get('/api/work-status/home', home)
   const guard = { preHandler: [humanGuard(app.pairing)] }
   app.post('/api/work-status/opened', guard, async (request, reply) => {
     const job = db.read((sqlite) => chatOf(sqlite, ChatOpenedSchema.parse(request.body)))
