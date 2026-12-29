@@ -178,9 +178,11 @@ test('before Start the card says what the copy won’t have; ticked files come a
     },
     work: workOf({ long: false }),
   })
-  expect(await screen.findByText(note)).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: '1 note' }))
+  expect(within(screen.getByRole('group', { name: 'Notes' })).getByText(note)).toBeTruthy()
   expect(await screen.findByText(/Long work is off, so each step stops after 30 minutes/)).toBeTruthy() // prettier-ignore
-  fireEvent.click(button(/^Not in its copy/))
+  fireEvent.click(button('Not in its copy: 4'))
+  expect(screen.queryByText(note)).toBeNull()
   const above = screen.getByRole('group', { name: /folders above the project.*never into Git/ })
   expect(within(above).getAllByRole('checkbox')).toHaveLength(1)
   fireEvent.click(screen.getByRole('checkbox', { name: '/work/atlas/CLAUDE.md' }))
@@ -188,6 +190,13 @@ test('before Start the card says what the copy won’t have; ticked files come a
   // One with a doubt stands apart, and only its own tick takes it along.
   const keys = within(screen.getByRole('group', { name: /may hold a key or password/ }))
   expect(keys.getByRole('checkbox', { name: '.mcp.json', checked: false })).toBeTruthy()
+  // What was opened lies over the card, and goes with Escape or a press beside it.
+  fireEvent.keyDown(screen.getByRole('checkbox', { name: 'data.csv' }), { key: 'Escape' })
+  expect(screen.queryByRole('group', { name: 'Not in its copy' })).toBeNull()
+  expect(document.activeElement).toBe(button('Not in its copy: 2 come along'))
+  fireEvent.click(button('Not in its copy: 2 come along'))
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('group', { name: 'Not in its copy' })).toBeNull()
   fireEvent.click(button('Start'))
   await waitFor(() => expect(sent).toHaveLength(2))
   const { bring, bringWithKeys = [] } = sent[0]!.body.orders!

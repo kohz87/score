@@ -11,7 +11,7 @@ import {
   ordersOf,
   roundsOf,
 } from './goal-form-model.ts'
-import { GoalBefore, GoalFoot } from './GoalBefore.tsx'
+import { GoalFoot } from './GoalBefore.tsx'
 import { useGoalWork } from './goal-work-queries.ts'
 import { GoalAgents } from './GoalAgents.tsx'
 import { GoalGit } from './GoalGit.tsx'
@@ -117,14 +117,13 @@ export function GoalForm({
           {agentsOn > 0 && (
             <>
               <GoalFolder goal={goal} starts={starts} />
-              <GoalGit goalId={goal.id} state={git} />
+              <GoalGit goalId={goal.id} state={git} form={form} />
             </>
           )}
         </>
       )}
       <GoalEnds {...{ id, form, goal }}>{wrong('end')}</GoalEnds>
       <GoalMore {...{ form, goal, only }} />
-      <GoalBefore place={git.place ?? git.before?.place ?? null} form={form} still={!git.place} />
       <div>
         {!change && noStart && <p className="goal-no-start">{noStart}</p>}
         <div className="goal-acts" ref={requestPlace(`goal-${mode}:${goal.id}`)}>

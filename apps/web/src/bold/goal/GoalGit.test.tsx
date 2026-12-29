@@ -265,21 +265,80 @@ test('where Score can’t set it up, the row says why and looks again when asked
   await waitFor(() => expect(button('Set up Git here')).toBeTruthy())
 })
 
-test('a folder that Score made says so in one quiet line; one with Git says nothing', async () => {
+test('a folder that Score made says so in the row; one with Git has the same row, with what is known of it', async () => {
   openChat(madeUpGoal(), undefined, { place: place({ state: 'made' }) })
-  expect(await screen.findByText('Score made this folder, so Git is already there.')).toBeTruthy()
+  expect(await screen.findByText('Score made this folder.')).toBeTruthy()
   expect(start().disabled).toBe(false)
   disposeRoomTest()
   openChat(madeUpGoal(), undefined, { place: { ...place({ state: 'ready' }), notes: ['Known.'] } })
-  expect(await screen.findByText('Known.')).toBeTruthy()
-  expect(document.body.textContent).not.toMatch(/Git/)
+  fireEvent.click(await screen.findByRole('button', { name: '1 note' }))
+  expect(screen.getByText('Known.')).toBeTruthy()
+  expect(screen.getByRole('group', { name: 'This folder has Git' })).toBeTruthy()
+})
+
+// docs/bugs/v2.md: what came late stood between the last setting and Start, and pushed Start down (NEW GG-9).
+test.each(['none', 'ready'] as const)(
+  'what is known of a folder comes into the row that is there from the start (%s)',
+  async (first) => {
+    let state: GoalGit['state'] = first
+    let answer = () => {}
+    const wait = new Promise<void>((done) => (answer = done))
+    const known = { notes: ['Known.'], leftOut: ['data.csv'], mayHoldKeys: ['.mcp.json'] }
+    openChat(
+      madeUpGoal(),
+      ({ path }) => {
+        if (path !== '/git') return undefined
+        state = 'ready'
+        return jsonResponse({ state: 'set', files: 24, out: 3, loose: [] })
+      },
+      {
+        async place() {
+          await wait
+          const now = place({ state } as GoalGit)
+          return state === 'ready' ? { ...now, ...known } : now
+        },
+        gitLook: () => jsonResponse(look),
+      },
+    )
+    expect(await screen.findByText('Looking at this folder…')).toBeTruthy()
+    const parts = () => [...start().closest('section')!.children].map(({ className }) => className)
+    const before = parts()
+    answer()
+    if (first === 'none') {
+      const dialog = await openWindow()
+      await within(dialog).findByText('Left out')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Set up Git' }))
+      await screen.findByText('24 files saved. 3 left out.')
+    }
+    const link = await screen.findByRole('button', { name: 'Not in its copy: 2' })
+    expect(link.closest('.goal-git')).toBeTruthy()
+    fireEvent.click(link)
+    expect(screen.getByRole('checkbox', { name: '.mcp.json' })).toBeTruthy()
+    expect(parts()).toEqual(before)
+  },
+)
+
+test('a folder that couldn’t be looked at keeps its row, and is looked at again when asked', async () => {
+  let fails = true
+  openChat(madeUpGoal(), undefined, {
+    place: () => {
+      if (fails) throw new Error('away')
+      return place({ state: 'ready' })
+    },
+  })
+  expect(await screen.findByText('Score couldn’t look at this folder.')).toBeTruthy()
+  // Start asks once more by itself.
+  expect(start().disabled).toBe(false)
+  fails = false
+  fireEvent.click(button('Look again'))
+  expect(await screen.findByText('This folder has Git')).toBeTruthy()
 })
 
 // docs/bugs/v2.md: any narrow window counted as a phone, and a phone held sideways as none.
 test('a real phone says that it is set up on a computer, and says nothing else; a narrow window has the button', async () => {
   narrow(true)
   openChat(madeUpGoal(), undefined, { place: place({ state: 'none' }) })
-  expect(await screen.findByText('A goal needs it to work in a copy. Set it up on a computer.')).toBeTruthy() // prettier-ignore
+  expect(await screen.findByText('Set it up on a computer.')).toBeTruthy() // prettier-ignore
   expect(screen.queryByRole('button', { name: 'Set up Git here' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
   expect(screen.queryByText(/Start it on a computer/)).toBeNull()

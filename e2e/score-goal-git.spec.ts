@@ -44,6 +44,17 @@ const long = {
   isSure: false,
   seen: 'b'.repeat(64),
 }
+/** What is known of a folder only when Git is there. */
+const KNOWN = {
+  notes: ['2 files in the project aren’t committed, so the copy doesn’t have those changes. In the project they stay as they are.'], // prettier-ignore
+  leftOut: ['/srv/projects/CLAUDE.md', 'data.csv', 'pictures/large.png'],
+  ...{ leftOutMore: false, mayHoldKeys: ['.mcp.json', 'settings.local.json'] },
+}
+const placeOf = (git: { state: string }) => ({
+  ...{ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] },
+  ...(git.state === 'ready' ? KNOWN : {}),
+  git,
+})
 type Choices = Record<'save' | 'leave', string[]>
 /** As the server answers it. */
 const chosen = (of: typeof look, { save, leave }: Choices) => ({
@@ -85,13 +96,13 @@ for (const width of [1440, 1920, 390])
     test.setTimeout(180_000)
     const { page, shots } = await open(browser, width)
     await withAgents(page, `git${width}`, async ([atlas]) => {
-      let git: object = { state: 'none' }
+      let git: { state: string; why?: string } = { state: 'none' }
+      let late = () => Promise.resolve()
       let isPaused = false
-      await page.route(/\/api\/goals\/[^/]+\/place\?/, (route) =>
-        route.fulfill({
-          json: { ...{ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }, git },
-        }),
-      )
+      await page.route(/\/api\/goals\/[^/]+\/place\?/, async (route) => {
+        await late()
+        await route.fulfill({ json: placeOf(git) })
+      })
       let shown = long
       await page.route(/\/api\/goals\/[^/]+\/git\/look$/, (route) =>
         route.fulfill({ json: chosen(shown, route.request().postDataJSON() as Choices) }),
@@ -131,13 +142,24 @@ for (const width of [1440, 1920, 390])
         await expect(setUp).toHaveCount(0)
         // One reason, not two.
         await expect(card).not.toContainText('Start it on a computer.')
+        // It stands where it did while the folder was looked at.
+        const missing = await partsOf(card)
+        let answer = () => {}
+        const answered = new Promise<void>((done) => (answer = done))
+        late = () => answered
+        await page.reload()
+        await expect(row).toContainText('Looking at this folder…')
+        expect(await partsOf(card)).toEqual(missing)
+        answer()
+        await expect(row).toContainText('No Git here yet')
         // Held sideways it is the same phone.
         await page.setViewportSize({ width: 844, height: 390 })
         await expect(row).toContainText('Set it up on a computer.')
         await expect(setUp).toHaveCount(0)
         await page.setViewportSize({ width: 390, height: 844 })
       } else {
-        const at = async () => (await ends.boundingBox())!.y - (await row.boundingBox())!.y
+        const at = async () =>
+          Promise.all([ends, row, start].map(async (one) => (await one.boundingBox())!))
         const before = await at()
         await setUp.click()
         const dialog = page.getByRole('dialog', { name: 'Set up Git in this folder?' })
@@ -207,13 +229,45 @@ for (const width of [1440, 1920, 390])
         await expect(row).toContainText('25 files saved. 3 left out.')
         await expect(start).toBeEnabled()
         // Nothing on the card moved.
-        expect(await at()).toBe(before)
+        expect(await at()).toEqual(before)
         await shots('set')
       }
 
+      // One that had Git already: Start stands where it does while the folder is looked at, and so it does under what is opened.
+      git = { state: 'ready' }
+      let answer = () => {}
+      const answered = new Promise<void>((done) => (answer = done))
+      late = () => answered
+      await page.reload()
+      await expect(row).toContainText('Looking at this folder…')
+      const waiting = await partsOf(card)
+      const foot = card.locator('.goal-acts')
+      const stands = async () => (width === 390 ? null : foot.boundingBox())
+      const stood = await stands()
+      answer()
+      await expect(row).toContainText('✓ Ready')
+      const files = row.getByRole('button', { name: 'Not in its copy: 5' })
+      await files.click()
+      const choice = card.getByRole('group', { name: 'Not in its copy' })
+      await choice.getByRole('checkbox', { name: 'data.csv' }).check()
+      await expect(choice).toContainText('These may hold a key or password.')
+      if (width !== 390) await expect(choice).toBeInViewport({ ratio: 1 })
+      expect(await choice.evaluate((at) => at.scrollWidth - at.clientWidth)).toBe(0)
+      expect(await partsOf(card)).toEqual(waiting)
+      expect(await stands()).toEqual(stood)
+      await shots('files')
+      await page.keyboard.press('Escape')
+      await expect(choice).toHaveCount(0)
+      await row.getByRole('button', { name: '1 note' }).click()
+      await expect(card.getByRole('group', { name: 'Notes' })).toContainText('aren’t committed')
+      await shots('notes')
+      await page.keyboard.press('Escape')
+      await shots('ready')
+      expect(await stands()).toEqual(stood)
+
       git = { state: 'made' }
       await page.reload()
-      const made = card.getByText('Score made this folder, so Git is already there.')
+      const made = card.getByText('Score made this folder.')
       await expect(made).toBeVisible()
       await made.scrollIntoViewIfNeeded()
       await shots('made')
@@ -269,10 +323,8 @@ for (const width of [1440, 1920, 390])
         const has = new Set<string>()
         const startsOf = (url: string) => new URL(url).searchParams.get('starts')!
         await page.route(/\/api\/goals\/[^/]+\/place\?/, (route) => {
-          const git = { state: has.has(startsOf(route.request().url())) ? 'ready' : 'none' }
-          return route.fulfill({
-            json: { ...{ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }, git },
-          })
+          const state = has.has(startsOf(route.request().url())) ? 'ready' : 'none'
+          return route.fulfill({ json: placeOf({ state }) })
         })
         type Asked = Choices & { starts: string }
         await page.route(/\/api\/goals\/[^/]+\/git\/look$/, (route) => {
@@ -309,6 +361,7 @@ for (const width of [1440, 1920, 390])
         const setUp = async (whose: string) => {
           await expect(start).toBeDisabled()
           const before = await partsOf(card)
+          const stood = await start.boundingBox()
           await card.getByRole('button', { name: 'Set up Git here' }).click()
           await expect(dialog).toContainText(`~/${whose}`)
           await dialog.getByRole('button', { name: 'Set up Git' }).click()
@@ -316,6 +369,7 @@ for (const width of [1440, 1920, 390])
           await expect(row).toContainText('25 files saved. 3 left out.')
           await expect(start).toBeEnabled()
           // Only the button in the row is gone.
+          expect(await start.boundingBox()).toEqual(stood)
           const after = await partsOf(card)
           expect(before.length - after.length).toBe(1)
           expect(before.filter((one) => !after.some((two) => `${one}` === `${two}`))).toHaveLength(

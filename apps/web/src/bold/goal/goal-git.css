@@ -1,16 +1,43 @@
 /* Git of the folder a goal works from (decision 258): one row on the card, of one height in each state, and the window. */
 [data-ui='bold'] .goal-git .goal-home {
   box-sizing: border-box;
+  flex-wrap: nowrap;
   min-height: 73px;
+  /* Room for two lines under the title, so that the links beside them make it no higher. */
+  padding-block: 5px;
 }
 
-/* What is known of a folder: a part of the card like its neighbours, and quiet while another folder is looked at. */
-[data-ui='bold'] .goal-still {
+[data-ui='bold'] .goal-git .goal-home > div:first-child {
+  flex-basis: 150px;
+}
+
+[data-ui='bold'] .goal-git .goal-home-acts {
+  flex: none;
+  align-items: center;
+  gap: var(--s4);
+}
+
+/* What is known of the folder: links in the row; what they open lies over the card. */
+[data-ui='bold'] .goal-known {
   display: contents;
 }
 
-[data-ui='bold'] .goal-still[inert] > * {
-  opacity: 0.55;
+[data-ui='bold'] .goal-known > .goal-lies {
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: stretch;
+  gap: var(--s3);
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-ui='bold'] .goal-known > .goal-lies > * {
+  flex: none;
+}
+
+[data-ui='bold'] .goal-known p {
+  margin: 0;
 }
 
 /* On the paused card the new sentence stands in the room of the old one, so that nothing under it moves. */
@@ -211,10 +238,14 @@
   font-size: 13px;
 }
 
-@container (max-width: 400px) {
+/* The links and the button stand in a line of their own, in each state. */
+@container (max-width: 500px) {
+  [data-ui='bold'] .goal-git .goal-home {
+    flex-wrap: wrap;
+  }
+
   [data-ui='bold'] .goal-git .goal-home-acts {
     flex: 0 0 100%;
-    align-items: center;
     min-height: 44px;
   }
 }
