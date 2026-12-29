@@ -11,6 +11,7 @@ import { ApiError, apiFetch } from '../../data/api.ts'
 import { closedWords } from '../code/ask-model.ts'
 import { AskDialog } from '../code/AskDialog.tsx'
 import { putAsk, useAsks } from '../code/asks-queries.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { useGoalRemote } from './goal-work-queries.ts'
 
 /** The way of the work to the person (decision 243): into the branch their folder is on, and to the remote. Never by itself. */
@@ -67,6 +68,8 @@ export function GoalHome({
     <div className="goal-folds">
       <Row
         label="Merge"
+        // The question comes where the button that asked for it was.
+        place={`goal-merge${seen ? '-now' : ''}:${goalId}`}
         problem={problem?.of === 'merge' ? problem.words : null}
         words={
           into ? (
@@ -114,6 +117,7 @@ export function GoalHome({
       {hasRemote && (
         <Row
           label="Push"
+          place={`goal-push:${goalId}`}
           problem={problem?.of === 'push' ? problem.words : null}
           words={
             <>
@@ -140,9 +144,12 @@ function Row({
   label,
   words,
   problem,
+  place,
   children,
 }: {
   label: string
+  /** For the press guard. */
+  place: string
   words: ReactNode
   problem: string | null
   children: ReactNode
@@ -158,7 +165,9 @@ function Row({
           </p>
         )}
       </div>
-      <div className="goal-home-acts">{children}</div>
+      <div className="goal-home-acts" ref={requestPlace(place)}>
+        {children}
+      </div>
     </div>
   )
 }

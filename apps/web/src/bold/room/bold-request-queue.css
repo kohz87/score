@@ -11,7 +11,15 @@
    A row of the list and Code's question have the mark themselves, so the card around them doesn't grey them. */
 [data-ui='bold'] .bold-request[data-settling] > :not(.bold-queue-row, .bold-queue-list, .code-ask),
 [data-ui='bold'] .bold-queue-list > li[data-settling],
-[data-ui='bold'] :is(.bold-queue-ask, .bold-several, .goal-acts)[data-settling] {
+[data-ui='bold']
+  :is(
+    .bold-queue-ask,
+    .bold-several,
+    .goal-acts,
+    .goal-home-acts,
+    .chat-rewind-actions,
+    .btn
+  )[data-settling] {
   opacity: 0.55 !important;
   pointer-events: none !important;
 }

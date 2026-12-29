@@ -1,6 +1,7 @@
 import type { GoalNamedFile } from '@score/contract'
 import { useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
+import { requestPlace } from '../room/press-guard.ts'
 
 const SHOWN = 5
 
@@ -67,6 +68,7 @@ function NamedFile({
       </p>
       {canSave && (
         <button
+          ref={requestPlace(`goal-named:${goalId}:${path}`)}
           type="button"
           className="btn sm"
           aria-label={`It’s another file, save it: ${path}`}

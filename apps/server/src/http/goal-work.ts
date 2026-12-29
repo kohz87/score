@@ -158,14 +158,15 @@ export function registerGoalWorkRoutes(
       return workNow(id)
     })
   })
-  /** The copy that "Start clean" put aside. Null: it is gone. */
+  /** The copy that "Start clean" or a later goal put aside. Null: it is gone. */
   const oldCopy = (id: string) => {
-    const { work, clean } = db.read((sqlite) => {
+    const { work, clean, isThere } = db.read((sqlite) => {
       goalRow(sqlite, id)
       const work = workOfGoal(sqlite, id)
-      return { work, clean: work && cleanOf(sqlite, work) }
+      const isThere = sqlite.prepare('SELECT 1 FROM work_copies WHERE root = ?').get(work?.root ?? '') // prettier-ignore
+      return { work, clean: work && cleanOf(sqlite, work), isThere: isThere !== undefined }
     })
-    if (!place?.oldCopy || work?.root == null || work.holds_brought === 0 || clean === 'offered')
+    if (!place?.oldCopy || work?.root == null || (isThere && clean !== 'done'))
       throw new HttpError(409, 'conflict', 'This goal has no old copy.')
     return clean === null ? null : { ...place.oldCopy, root: work.root }
   }

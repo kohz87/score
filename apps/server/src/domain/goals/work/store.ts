@@ -55,6 +55,7 @@ const StepSchema = z.object({
 })
 export type StepRow = z.infer<typeof StepSchema>
 
+const TellSchema = z.object({ id: z.string(), room_id: z.string(), job_id: z.string() })
 const RoomSchema = z.object({ chat_job_id: z.string(), room_id: z.string(), job_id: z.string() })
 export type GoalRoom = z.infer<typeof RoomSchema>
 
@@ -129,6 +130,17 @@ export const broughtBefore = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | '
       const work = workOfGoal(sqlite, String(id))
       return work?.root ? [{ root: work.root, brought: work.brought }] : []
     })
+/** The last goal in the copy that this goal couldn't go on in, whose card leads to it from now on; null: there is none. */
+export function goalOfReplaced(sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'job_id'>) {
+  const row = sqlite
+    .prepare(
+      `SELECT g.id, g.room_id, g.job_id FROM goal_work w JOIN goals g ON g.id = w.goal_id
+       JOIN work_copies c ON c.root = g.work_copy
+       WHERE g.job_id = ? AND g.id != ? AND c.set_aside_at IS NOT NULL ORDER BY w.rowid DESC LIMIT 1`,
+    )
+    .get(goal.job_id, goal.id)
+  return row === undefined ? null : one(TellSchema, row)
+}
 /** Its copy and branch are the goal's own (`setGoalCopy`). */
 export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace): void {
   sqlite

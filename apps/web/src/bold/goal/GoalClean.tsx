@@ -2,9 +2,13 @@ import type { GoalWork } from '@score/contract'
 import { useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { GoalOldCopy } from './GoalOldCopy.tsx'
+import { requestPlace } from '../room/press-guard.ts'
 import './goal-work.css'
 
-/** A new copy for the chat's next goal, when a commit of this one holds what may not go on (decision 247). */
+/**
+ * A new copy for the chat's next goal, when a commit of this one holds what may not go on (decision 247), and the way to a copy that a
+ * later goal couldn't go on in.
+ */
 export function GoalClean({
   goalId,
   copy,
@@ -18,6 +22,19 @@ export function GoalClean({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   if (!copy?.startClean) return null
+  if (copy.replaced)
+    return (
+      <div className="goal-home" role="group" aria-label="Old copy">
+        <div>
+          <b>Old copy</b>
+          <p className="goal-quiet">
+            A later goal in this chat has a new copy, as the project folder or its main branch is
+            another one now.
+          </p>
+          <GoalOldCopy goalId={goalId} />
+        </div>
+      </div>
+    )
   const start = () => {
     setBusy(true)
     setProblem(null)
@@ -51,7 +68,7 @@ export function GoalClean({
         )}
       </div>
       {copy.startClean === 'offered' && (
-        <div className="goal-home-acts">
+        <div className="goal-home-acts" ref={requestPlace(`goal-clean:${goalId}`)}>
           <button type="button" className="btn sm" disabled={busy} onClick={start}>
             Start clean
           </button>

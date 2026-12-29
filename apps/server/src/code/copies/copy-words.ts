@@ -5,6 +5,11 @@ import type { About, WorkLeft } from './copy-git.ts'
 
 export const MOVED =
   'This copy was made from another folder than the one this chat works in now, so the next job wasn’t begun. Remove the copy, then start again.'
+/** The next goal of a chat that got another folder. */
+export const REPLACED =
+  'The project folder or its main branch is another one than before, so this goal has a new copy. The old copy is kept, and can be removed from the card of the goal before.'
+export const SOURCE_GONE =
+  'The folder that this copy was made from isn’t there any more, so Score can’t tell what is merged.'
 export const NOT_THERE =
   'The folder of this copy isn’t there any more, or it is a link now. Remove the copy from the list, then start again.'
 /** Why a goal can't begin in its folder yet, and what to do; null: it can (decision 258). */

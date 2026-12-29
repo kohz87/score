@@ -4,6 +4,7 @@ import { useChatRunning, useRows } from '../running/running-queries.ts'
 import { useListAsked } from '../running/running-window.ts'
 import { RunningCount, RunningOverChat } from '../running/RunningCount.tsx'
 import '../running/running.css'
+import { requestPlace } from '../room/press-guard.ts'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
 import { SecondGoal } from './SecondGoal.tsx'
@@ -108,6 +109,7 @@ export function GoalStrip({
           Change
         </button>
         <button
+          ref={requestPlace(`goal-stop:${goal.id}`)}
           type="button"
           className="btn sm ghost"
           disabled={stopping}

@@ -191,6 +191,23 @@ test('the old copy goes only after “Start clean”, with what the person was t
   expect(oldCopy.remove).toHaveBeenCalledTimes(2)
 })
 
+// docs/bugs/v2.md: after the chat's folder had changed nothing led to the old copy.
+test('a copy that a later goal replaced can be removed from the end card, also when nothing in it needs a clean start', async () => {
+  const id = await started('Never ends. [slow]')
+  copyRow()
+  await post(`/api/goals/${id}/end`)
+  await over(id)
+  expect(await copyOf(id)).toMatchObject({ startClean: null, replaced: false })
+  expect((await request('GET', `/api/goals/${id}/old-copy`)).statusCode).toBe(409)
+  db.sqlite.prepare('UPDATE work_copies SET set_aside_at = ?').run(AT)
+  expect(await copyOf(id)).toMatchObject({ startClean: 'done', replaced: true })
+  expect((await post(`/api/goals/${id}/start-clean`)).statusCode).toBe(409)
+  expect((await request('GET', `/api/goals/${id}/old-copy`)).json()).toEqual({ lost: 'It has 2 files.' }) // prettier-ignore
+  const removed = await post(`/api/goals/${id}/remove-copy`, { lost: 'It has 2 files.' })
+  expect(removed.json()).toMatchObject({ work: { copy: { startClean: null, replaced: false } } })
+  expect((await post(`/api/goals/${id}/remove-copy`, { lost: null })).statusCode).toBe(200)
+})
+
 test('“It’s another file” is committed at once after the end, and can be merged again', async () => {
   const id = await started('Never ends. [slow]')
   const save = () => post(`/api/goals/${id}/save-file`, { path: 'notes.md' })

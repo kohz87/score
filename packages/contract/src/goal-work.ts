@@ -101,6 +101,8 @@ export const GoalWorkSchema = z.object({
       mergedInto: z.string().nullable(),
       /** A commit on its branch has a file that was only brought along. `done`: the chat's next goal gets a new copy. */
       startClean: z.enum(['offered', 'done']).nullable().default(null),
+      /** With `done`: a later goal of the chat has another folder, and so a copy of its own. */
+      replaced: z.boolean().default(false),
       /** Sentences: what became of the installed packages, and which command to prepare it failed. */
       ready: z.array(z.string()).default([]),
     })

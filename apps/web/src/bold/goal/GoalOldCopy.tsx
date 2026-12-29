@@ -1,6 +1,7 @@
 import { GoalOldCopySchema } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
+import { requestPlace } from '../room/press-guard.ts'
 
 const words = (error: unknown) =>
   error instanceof ApiError ? error.message : 'That didn’t work. Try again.'
@@ -79,7 +80,7 @@ function RemoveDialog({ goalId, onClose }: { goalId: string; onClose: () => void
           {problem}
         </p>
       )}
-      <div className="chat-rewind-actions">
+      <div className="chat-rewind-actions" ref={requestPlace(`goal-remove-copy:${goalId}`)}>
         <button type="button" disabled={busy} onClick={onClose}>
           Cancel
         </button>

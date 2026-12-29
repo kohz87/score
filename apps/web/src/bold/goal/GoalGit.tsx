@@ -8,6 +8,7 @@ import {
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { useTouchPhone } from '../../data/use-media.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { Look, many, type Choose } from './GoalGitLook.tsx'
 import { GoalBefore } from './GoalBefore.tsx'
 import type { GoalForm } from './use-goal-form.ts'
@@ -265,7 +266,7 @@ function GitDialog({
       ) : (
         <Look {...{ look, choose, alert }} isBusy={busy || saved !== null} />
       )}
-      <div className="chat-rewind-actions">
+      <div className="chat-rewind-actions" ref={requestPlace(`goal-git:${goalId}`)}>
         {saved === null && (
           <button ref={cancel} type="button" disabled={busy} onClick={onClose}>
             Cancel

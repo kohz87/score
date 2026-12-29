@@ -58,6 +58,8 @@ export interface Ready {
   members?: string[]
   /** What really runs a command. */
   run?: GoalPlace['run']
+  /** The copy of the next goals. */
+  root?: string
   /** The person presses Stop while the packages are copied, once. */
   stops: boolean
   /** What the strip showed meanwhile; one for each try. */
@@ -164,7 +166,13 @@ export async function world(
     make: (_chat, bring, { before = [] } = {}) => {
       earlier.push(before.map((one) => one.brought.map(({ name }) => name)))
       const brought = [...above, ...bring].map((name) => ({ name, place: name, ids: [] }))
-      return Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null, brought })
+      return Promise.resolve({
+        root: ready.root ?? '/copy',
+        branch: 'work-1',
+        base: 'base',
+        note: null,
+        brought,
+      })
     },
     packages(_at, { signal, progress }) {
       progress(1, 2)

@@ -69,6 +69,17 @@ export function createCopyStore(db: ScoreDb, clock: () => number) {
             )
             .run(now(), id).changes === 1,
       ),
+    /** The same for a goal that begins now and has no copy yet. False: a goal works in this very one. */
+    replaced: (id: string): boolean =>
+      db.tx(
+        (sqlite) =>
+          sqlite
+            .prepare(
+              `UPDATE work_copies SET set_aside_at = ? WHERE id = ? AND set_aside_at IS NULL AND NOT EXISTS (
+                 SELECT 1 FROM goals g WHERE g.work_copy = work_copies.root AND g.state != 'ended')`,
+            )
+            .run(now(), id).changes === 1,
+      ),
     /** Before the file is there, and for good. */
     remember: (source: string, { place, ids }: Brought) =>
       void db.durableTx((sqlite) => {
