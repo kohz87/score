@@ -86,13 +86,17 @@ async function tab(page: Page, name: string) {
   if ((await chosen.getAttribute('aria-selected')) !== 'true') await chosen.click()
 }
 
-const everyTaskGone = async (page: Page) => {
+/** The board with so many tasks done and no others. More than a column shows at first puts “Show more” under them. */
+const doneTasks = (count: number) => async (page: Page) => {
   await page.route('**/api/tasks**', async (route) => {
-    const snapshot = await (await route.fetch()).json()
-    const columns = Object.fromEntries(Object.keys(snapshot.columns).map((id) => [id, []]))
-    await route.fulfill({ json: { ...snapshot, columns } })
+    const json = await (await route.fetch()).json()
+    const some = { ...(Object.values(json.columns).flat()[0] as object), column: 'done' }
+    for (const id of Object.keys(json.columns)) json.columns[id] = []
+    json.columns.done = Array.from({ length: count }, (_, n) => ({ ...some, id: `done-${n}` }))
+    await route.fulfill({ json })
   })
   await go('/b/tasks', heading('Tasks'))(page)
+  if (count) await expect(page.getByRole('button', { name: /^Show more/ })).toBeVisible()
 }
 /** A page with nothing on it, by the empty answer of one address. */
 const without = (path: string, api: string, json: object, name: string) => async (page: Page) => {
@@ -125,7 +129,7 @@ const empty: Place[] = [
     },
     frame: 'tool',
   },
-  { name: 'tasks-empty', open: everyTaskGone, frame: 'page' },
+  { name: 'tasks-empty', open: doneTasks(0), frame: 'page' },
   {
     name: 'agents-empty',
     open: without('/b/agents', '**/api/agents', { asOfSeq: 1, items: [] }, 'Agents'),
@@ -192,6 +196,7 @@ export const samplePlaces: Place[] = [
     ),
   },
   { name: 'tasks', open: go('/b/tasks', heading('Tasks')), frame: 'page' },
+  { name: 'tasks-many-done', open: doneTasks(11), frame: 'page' },
   {
     name: 'task-new',
     open: async (page) => {

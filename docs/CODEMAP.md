@@ -699,6 +699,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-add-agent-types.ts` — the engines on offer, drafts, runs and result types with option labels.
 - `apps/web/src/bold/bold-add-agent.css` — the dialog and its form; imports `bold-add-agent-appearance.css` (look) and `bold-add-agent-hermes.css` (review, archive, steps).
 - `apps/web/src/bold/BoldAddAgentForm.test.tsx`, `apps/web/src/bold/BoldAddAgent.test.tsx`, `apps/web/src/bold/bold-team-add-agent.test.tsx` — the dialog with Score's own engine, with Codex, with Hermes; over `add-agent-test-helpers.tsx`.
+- `apps/web/src/bold/bold-add-agent-look.test.tsx` — a Hermes preview outlives a change of the look Score chose.
 - `e2e/add-agent-helpers.ts` — fills the form for a Hermes agent, and waits for the new agent's page.
 - `apps/web/src/bold/BoldStartJob.tsx` — start-job public entry, protected surfaces and dialog composition.
 - `apps/web/src/bold/BoldStartJobFields.tsx` — chat, work description and recipe fields.
@@ -921,7 +922,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/approval-queue.test.ts` — U1-20a on the model, U1-20c and U1-20d (properties).
 - `apps/web/src/bold/room/approval-lines.ts` — the words of refused and ended requests, and which messages share one place (pure).
 - `apps/web/src/bold/room/use-request-queue.ts` — the queue’s state and the one way an answer is given.
-- `apps/web/src/bold/room/use-settled.ts` — a press counts only once what it is on has been on screen for a moment.
+- `apps/web/src/bold/room/use-settled.ts` — a press counts only once what it is on has been on screen for a moment, and the sign of that; tested in `use-settled.property.test.tsx`.
 - `apps/web/src/bold/room/ApprovalRequest.tsx` — the inside of the whole card: command, place, answers, error.
 - `apps/web/src/bold/room/RequestTask.tsx` — which task, or else which job, a permission request is for, also in the bell.
 - `apps/web/src/bold/room/ApprovalRows.tsx` — the other requests as rows, with Allow and Don’t allow.

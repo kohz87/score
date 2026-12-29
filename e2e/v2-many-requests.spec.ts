@@ -157,6 +157,36 @@ for (const size of sizes) {
       await expect(page.locator('[data-pin-key]:focus-within, [data-pin-key]:focus')).toHaveCount(1)
     })
 
+    test('NEW LW-s-29: slow to draw, a card that looks ready answers the press', async ({
+      page,
+    }) => {
+      const { sent } = await open(page)
+      await settle(page)
+      // Each next card takes nearly as long to draw as a press on it has to wait, on a page that is always drawing something.
+      await page.evaluate(() => {
+        const frame = () => requestAnimationFrame(frame)
+        frame()
+        for (const name of ['appendChild', 'insertBefore'] as const) {
+          const real = Node.prototype[name] as (...args: unknown[]) => Node
+          Object.assign(Node.prototype, {
+            [name](this: Node, ...args: unknown[]) {
+              const [node] = args
+              const until = performance.now() + 450
+              if (node instanceof Element && node.matches('.bold-approval-body'))
+                while (performance.now() < until);
+              return real.apply(this, args)
+            },
+          })
+        }
+      })
+      for (const n of [1, 2, 3]) {
+        // Pressed the moment it can be.
+        await answerButton(page, 'Allow').click()
+        await showing(page, n + 1)
+        expect(sent).toEqual(ids.slice(0, n))
+      }
+    })
+
     test('“Allow all” shows the subject and the sender of every mail', async ({ page }) => {
       const { sent } = await open(page, undefined, mail)
       await settle(page)
