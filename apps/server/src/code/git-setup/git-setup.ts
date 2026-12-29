@@ -53,9 +53,10 @@ const MESSAGE = 'First version, saved by Score\n'
 const json = (value: unknown) => Buffer.from(JSON.stringify(value))
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 const isOpen = ({ state }: GoalGit) => state === 'none' || state === 'empty'
-const seenOf = (look: FolderLook, isNew: boolean): string =>
+/** Of this very folder: another one with the same files in it is another one. */
+const seenOf = (root: string, look: FolderLook, isNew: boolean): string =>
   createHash('sha256')
-    .update(JSON.stringify([isNew, look]))
+    .update(JSON.stringify([root, isNew, look]))
     .digest('hex')
 
 export function createGitSetup(deps: GitSetupDeps): GitSetup {
@@ -87,7 +88,7 @@ export function createGitSetup(deps: GitSetupDeps): GitSetup {
   const lookAt = async ({ root }: OpenFolder, isNew: boolean, how: LookAs) => {
     const lists = await personsLists(places, isNew ? null : path.join(root, '.git'))
     const look = await lookAtFolder(root, lists, { limits: deps.limits, ...how })
-    const more = { root, home: places.home, isSure: lists.isSure, seen: seenOf(look, isNew) }
+    const more = { root, home: places.home, isSure: lists.isSure, seen: seenOf(root, look, isNew) }
     return { look, shown: shownOf(look, more) }
   }
   /** Null: something changed in the meantime, and there is no first version. */

@@ -8,7 +8,7 @@ import {
   type LongWork,
   type StreamEvent,
 } from '@score/contract'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { apiFetch } from '../../data/api.ts'
 import {
   useOnReconnect,
@@ -92,21 +92,24 @@ export function useGoalRound(id: string, round: number) {
   }
 }
 
-/** Where it would work: asked once, when the card is opened, because Git has to look, and `again` after Git was set up. */
+/**
+ * Where it would work: asked once for each agent who may start and each folder, because Git has to look, and `again` after Git was set
+ * up. `folder` says which one of `starts` it is. `pending`: there is no answer for this one yet.
+ */
 export function useGoalPlaceLook(
   id: string,
-  on: boolean,
-): { place: GoalPlaceResponse | null; again: () => Promise<void> } {
+  { starts, folder, on }: { starts: string; folder: string; on: boolean },
+): { place: GoalPlaceResponse | null; pending: boolean; again: () => Promise<void> } {
   const definition = useMemo(
     () =>
       defineStreamQuery<GoalPlaceResponse | null>({
-        key: ['goal', id, 'place', on],
+        key: ['goal', id, 'place', on, starts, folder],
         fetch: async (signal) => ({
           asOfSeq: 0,
           data: on
             ? GoalPlaceResponseSchema.parse(
                 await apiFetch(
-                  `goals/${encodeURIComponent(id)}/place`,
+                  `goals/${encodeURIComponent(id)}/place?${new URLSearchParams({ starts }).toString()}`,
                   signal ? { signal } : undefined,
                 ),
               )
@@ -115,10 +118,18 @@ export function useGoalPlaceLook(
         types: [],
         reduce: (place) => place,
       }),
-    [id, on],
+    [folder, id, on, starts],
   )
   const again = useStreamQueryRefetch(definition)
-  return { place: useStreamQuery(definition).data ?? null, again }
+  const { data, status } = useStreamQuery(definition)
+  // Whoever comes back to a folder may have done something there since.
+  const asked = useRef(definition)
+  useEffect(() => {
+    const isBack = asked.current !== definition && data !== undefined
+    asked.current = definition
+    if (isBack) void again()
+  }, [again, data, definition])
+  return { place: data ?? null, pending: on && status === 'pending', again }
 }
 
 /** Whether there is anywhere to push to. Null: not known yet; when nobody can tell, the push itself says what is wrong. */

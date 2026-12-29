@@ -6,6 +6,7 @@ import { lineOf, waitingRows } from '../../src/domain/what-waits.ts'
 import { goalRow, newestOrders } from '../../src/domain/goals/store.ts'
 import { goalsTold } from '../../src/domain/goals/told-in-chat.ts'
 import { roomForGoal } from '../../src/domain/goals/work/room.ts'
+import { goalProjectId } from '../../src/domain/workspaces.ts'
 import { AT, see } from './helpers.ts'
 import { ask, said, seen, world, type World } from './work-helpers.ts'
 
@@ -169,6 +170,29 @@ test('afterwards each member that answers next is told of it, whether it was on 
   const turn = { room_id: roomId(), job_id: view().jobId, purpose: null }
   for (const agent_id of ['atlas', 'birch', 'cedar'])
     expect(goalsTold(w.sqlite, { ...turn, agent_id })).toContain('> The whole list.')
+})
+
+// docs/bugs/v2.md: with a starter who isn't in the project, the goal left the room's folder for that agent's own.
+test('the room’s folder is that of the goal, whoever starts; in a one-to-one chat only for an agent in the project', async () => {
+  w = await inRoom({}, ['atlas', 'cedar'], false)
+  const { sqlite } = w
+  sqlite.exec(`INSERT INTO workspaces (id, name, path, created_at) VALUES ('site', 'Site', '/srv/site', '${AT}');
+    INSERT INTO workspace_agents (workspace_id, agent_id) VALUES ('site', 'atlas')`)
+  sqlite.prepare("UPDATE rooms SET workspace_id = 'site' WHERE id = ?").run(roomId())
+  const site = { path: '/srv/site', owner: null }
+  expect(view().room!.folders).toEqual({ atlas: site, birch: site })
+  const jobId = view().jobId
+  const { room } = roomForGoal(sqlite, goalRow(sqlite, w.id), AT)
+  const of = (agentId: string, at = jobId) => goalProjectId(sqlite, { jobId: at, agentId })
+  expect([of('birch'), of('birch', room.job_id)]).toEqual(['site', 'site'])
+  // Where it is worked on follows the chat, also when that got another folder since.
+  sqlite.prepare('UPDATE rooms SET workspace_id = NULL WHERE id = ?').run(roomId())
+  expect([of('birch'), of('birch', room.job_id)]).toEqual([null, null])
+  expect(view().room!.folders['birch']).toMatchObject({ owner: 'birch' })
+  sqlite
+    .prepare("UPDATE rooms SET kind = 'direct', workspace_id = 'site' WHERE id = ?")
+    .run(roomId())
+  expect([of('atlas', room.job_id), of('birch', room.job_id)]).toEqual(['site', null])
 })
 
 // docs/bugs/v2.md: the room of an earlier goal kept the folder that the chat had then.

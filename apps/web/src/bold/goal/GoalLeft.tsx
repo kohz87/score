@@ -1,6 +1,7 @@
 import type { AgentSummary, GoalView } from '@score/contract'
 import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { actOnGoal, takeOver } from './goal-queries.ts'
 import { GoalTree } from './GoalTree.tsx'
 import { toMessageBox } from './use-goal-form.ts'
@@ -49,7 +50,7 @@ export function GoalLeft({
       </p>
       {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} on={goal} paused />}
       <p className="goal-paused-sub">What is saved so far stays.</p>
-      <div className="goal-acts">
+      <div className="goal-acts" ref={requestPlace(`goal-left:${goal.id}:${left.agentId}`)}>
         {goal.agents.map(({ agentId, name }, index) => (
           <button
             key={agentId}

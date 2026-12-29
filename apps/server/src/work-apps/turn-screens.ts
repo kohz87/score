@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { folderOfChat } from '../code/copies/copy-chat.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { appWorks, noteAppFailure } from '../domain/goals/work/app-failures.ts'
 import { addFinding, seenAgain } from '../domain/goals/work/findings.ts'
@@ -10,12 +9,11 @@ import { recordFrame, retainFrameImage } from '../domain/watch-store.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import type { MediaStore } from '../media/store.ts'
-import { realOf } from '../runtimes/coding/asks/files.ts'
 import { createScreenTurn, type ScreenTurnDeps, type TurnApp } from '../runtimes/coding/screen/screen-turn.ts' // prettier-ignore
 import type { CodingScreens, ScreenTurn } from '../runtimes/coding/screen/types.ts'
 import { hasBrowser } from '../runtimes/coding/store.ts'
 import type { AppDesks } from '../start-server-desks.ts'
-import { appCommands } from '../runtimes/coding/long-work/goal-list.ts'
+import { appCommands, goalFolder } from '../runtimes/coding/long-work/goal-list.ts'
 import { appCommandProblem } from './settings.ts'
 import { appOfFolder, type AppSeals } from './store.ts'
 import { AppError, AppFailed, AppWaits, type RunningApp, type WorkApps } from './types.ts'
@@ -56,17 +54,12 @@ export function keepsDatabase(sqlite: DatabaseSync, goalId: string): boolean {
     .get(goalId)
   return row !== undefined && row['state'] !== 'ended'
 }
-/** The real folder of the project that a goal works on. */
+/** The real folder of the project that a goal works on: the one its copy was made of, whoever has the goal now. */
 function projectOf(sqlite: DatabaseSync, goalId: string): string | null {
   const work = workOfGoal(sqlite, goalId)
   if (!work) return null
   const { starts } = newestOrders(sqlite, goalId).orders
-  try {
-    return realOf(folderOfChat(sqlite, { agentId: starts, jobId: work.job_id }).chosen)
-  } catch (error) {
-    if (error instanceof HttpError) return null
-    throw error
-  }
+  return goalFolder(sqlite, starts, work.job_id, work.root ?? undefined)
 }
 
 export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {

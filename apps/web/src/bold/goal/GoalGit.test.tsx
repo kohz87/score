@@ -35,11 +35,14 @@ const openWindow = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Set up Git here' }))
   return screen.findByRole('dialog', { name: 'Set up Git in this folder?' })
 }
-const onPhone = () =>
+/** A window under 600 px, on a real phone or not. */
+const narrow = (touch: boolean) => {
+  vi.stubGlobal('screen', { width: 390, height: 844 })
   vi.stubGlobal('matchMedia', (query: string) => ({
-    ...{ matches: query.includes('width < 600px'), media: query },
-    ...{ addEventListener: () => undefined, removeEventListener: () => undefined },
+    matches: query.includes('coarse') ? touch : query.includes('width < 600px'),
+    ...{ media: query, addEventListener: () => undefined, removeEventListener: () => undefined },
   }))
+}
 
 test('without Git, Start waits; the window shows what is saved and what not, and the press sends exactly that', async () => {
   let git: GoalGit = { state: 'none' }
@@ -68,7 +71,10 @@ test('without Git, Start waits; the window shows what is saved and what not, and
   fireEvent.click(within(dialog).getByRole('button', { name: 'Set up Git' }))
   expect(await screen.findByText('7 files saved. 3 left out.')).toBeTruthy()
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(sent.at(-1)).toEqual({ path: '/git', body: { seen: look.seen, save: [], leave: [] } })
+  expect(sent.at(-1)).toEqual({
+    path: '/git',
+    body: { seen: look.seen, starts: 'builder', save: [], leave: [] },
+  })
   expect(start().disabled).toBe(false)
   // The row stays, so nothing on the card moves.
   await new Promise((done) => setTimeout(done, 20))
@@ -105,7 +111,7 @@ test('a folder that changed in between is shown again, and only the new list is 
   press()
   expect(await screen.findByText('1 file saved.')).toBeTruthy()
   expect(sent.map(({ body }) => body)).toEqual(
-    [look, later].map(({ seen }) => ({ seen, save: [], leave: [] })),
+    [look, later].map(({ seen }) => ({ seen, starts: 'builder', save: [], leave: [] })),
   )
 })
 
@@ -158,9 +164,9 @@ test('“Leave out” and “Save it”: Score looks again with the choice, the 
     {
       place: place({ state: 'none' }),
       gitLook: (choices) => {
-        asked.push(choices)
-        if (refuses) return refusal('There is too much in this folder: more than 400 MB.')
         const { save, leave } = choices
+        asked.push({ save, leave })
+        if (refuses) return refusal('There is too much in this folder: more than 400 MB.')
         return jsonResponse({
           ...look,
           maybe: look.maybe.map((one) => ({ ...one, isOut: leave.includes(one.name) })),
@@ -195,7 +201,7 @@ test('“Leave out” and “Save it”: Score looks again with the choice, the 
   ])
   fireEvent.click(within(dialog).getByRole('button', { name: 'Set up Git' }))
   await screen.findByText('7 files saved. 4 left out.')
-  expect(sent.at(-1)!.body).toEqual({ save: ['.env.local'], leave: ['src/a.ts'], seen: '3'.repeat(64) }) // prettier-ignore
+  expect(sent.at(-1)!.body).toEqual({ starts: 'builder', save: ['.env.local'], leave: ['src/a.ts'], seen: '3'.repeat(64) }) // prettier-ignore
 })
 
 test('what an ignore list lets in again is said before the press, and what only Git found right after it (BUG LW-g-6)', async () => {
@@ -269,11 +275,24 @@ test('a folder that Score made says so in one quiet line; one with Git says noth
   expect(document.body.textContent).not.toMatch(/Git/)
 })
 
-test('the phone says that it is set up on a computer', async () => {
-  onPhone()
+// docs/bugs/v2.md: any narrow window counted as a phone, and a phone held sideways as none.
+test('a real phone says that it is set up on a computer, and says nothing else; a narrow window has the button', async () => {
+  narrow(true)
   openChat(madeUpGoal(), undefined, { place: place({ state: 'none' }) })
   expect(await screen.findByText('A goal needs it to work in a copy. Set it up on a computer.')).toBeTruthy() // prettier-ignore
   expect(screen.queryByRole('button', { name: 'Set up Git here' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+  expect(screen.queryByText(/Start it on a computer/)).toBeNull()
+  disposeRoomTest()
+  // With Git the phone is the only reason left.
+  openChat(madeUpGoal(), undefined, { place: place({ state: 'ready' }) })
+  expect(await screen.findByText(/Start it on a computer. The card waits here./)).toBeTruthy()
+  disposeRoomTest()
+  narrow(false)
+  openChat(madeUpGoal(), undefined, { place: place({ state: 'none' }) })
+  expect(await screen.findByRole('button', { name: 'Set up Git here' })).toBeTruthy()
+  expect(start().disabled).toBe(true)
+  expect(screen.queryByText(/on a computer/)).toBeNull()
 })
 
 test('a pause for missing Git says what to do, not that it waits for an answer, and goes on after the press (BUG LW-g-1)', async () => {

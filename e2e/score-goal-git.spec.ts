@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Browser, type Locator } from '@playwright/test'
 import { noSideScroll, shot, withAgents } from './goal-helpers.ts'
+import { makeRoom } from './rooms.ts'
 
 // Git by default (decision 258): the row on the card, the window and the pause. Fake mode has no Git, so what the server says of the
 // folder is made up; with real Git: apps/server/test/code/git-setup/.
@@ -52,25 +53,41 @@ const chosen = (of: typeof look, { save, leave }: Choices) => ({
   out: of.out.map((one) => ({ ...one, isSaved: save.includes(one.name) })),
 })
 
+/** 390 px is a real phone, not only a narrow window. */
+async function open(browser: Browser, width: number) {
+  const phone = width === 390
+  const page = await browser.newPage({
+    ...{ reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL! },
+    viewport: { width, height: phone ? 844 : width === 1920 ? 1080 : 900 },
+    ...(phone ? { hasTouch: true, isMobile: true } : {}),
+  })
+  page.setDefaultTimeout(20_000)
+  const shots = async (what: string) => {
+    await noSideScroll(page)
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme })
+      await shot(page, `git-${what}-${width}-${colorScheme}`)
+    }
+  }
+  return { page, shots, phone }
+}
+/** Where each part of a card stands, by its own top. */
+const partsOf = (card: Locator) =>
+  card.evaluate((at) => {
+    const { top } = at.getBoundingClientRect()
+    return [...at.querySelectorAll('.goal-label, .goal-git, .goal-ends, .goal-folds, .btn')]
+      .map((one) => one.getBoundingClientRect())
+      .map((box) => [box.x, box.y - top, box.width, box.height].map(Math.round))
+  })
+
 for (const width of [1440, 1920, 390])
   test(`no Git, set up from the card, at ${width}px`, async ({ browser }) => {
     test.setTimeout(180_000)
-    const page = await browser.newPage({
-      ...{ reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL! },
-      viewport: { width, height: width === 390 ? 844 : width === 1920 ? 1080 : 900 },
-    })
-    page.setDefaultTimeout(20_000)
-    const shots = async (what: string) => {
-      await noSideScroll(page)
-      for (const colorScheme of ['dark', 'light'] as const) {
-        await page.emulateMedia({ colorScheme })
-        await shot(page, `git-${what}-${width}-${colorScheme}`)
-      }
-    }
+    const { page, shots } = await open(browser, width)
     await withAgents(page, `git${width}`, async ([atlas]) => {
       let git: object = { state: 'none' }
       let isPaused = false
-      await page.route(/\/api\/goals\/[^/]+\/place$/, (route) =>
+      await page.route(/\/api\/goals\/[^/]+\/place\?/, (route) =>
         route.fulfill({
           json: { ...{ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }, git },
         }),
@@ -97,12 +114,14 @@ for (const width of [1440, 1920, 390])
       await page.goto(`/b?with=${atlas}`)
       const box = page.getByRole('combobox', { name: /^Message/ })
       await box.fill('/goal Make the pages easy to use on a phone.')
-      await box.press('Enter')
+      await page.getByRole('button', { name: /^Send/ }).first().click()
       const card = page.getByRole('region', { name: 'Goal', exact: true })
       const row = card.locator('.goal-git .goal-home')
       await expect(row).toContainText('No Git here yet')
       const start = card.getByRole('button', { name: 'Start', exact: true })
-      await expect(start).toBeDisabled()
+      const waits = () =>
+        width === 390 ? expect(start).toHaveCount(0) : expect(start).toBeDisabled()
+      await waits()
       const ends = card.getByText('Ends', { exact: true }).first()
       await row.scrollIntoViewIfNeeded()
       await shots('none')
@@ -110,6 +129,13 @@ for (const width of [1440, 1920, 390])
       if (width === 390) {
         await expect(row).toContainText('Set it up on a computer.')
         await expect(setUp).toHaveCount(0)
+        // One reason, not two.
+        await expect(card).not.toContainText('Start it on a computer.')
+        // Held sideways it is the same phone.
+        await page.setViewportSize({ width: 844, height: 390 })
+        await expect(row).toContainText('Set it up on a computer.')
+        await expect(setUp).toHaveCount(0)
+        await page.setViewportSize({ width: 390, height: 844 })
       } else {
         const at = async () => (await ends.boundingBox())!.y - (await row.boundingBox())!.y
         const before = await at()
@@ -197,7 +223,7 @@ for (const width of [1440, 1920, 390])
       git = { state: 'cant', why }
       await page.reload()
       await expect(row).toContainText(why)
-      await expect(start).toBeDisabled()
+      await waits()
       await row.scrollIntoViewIfNeeded()
       await shots('cant')
 
@@ -205,14 +231,121 @@ for (const width of [1440, 1920, 390])
       isPaused = true
       await page.reload()
       const paused = page.getByRole('region', { name: 'It can’t go on yet, so it paused' })
-      await expect(paused).toContainText(NOTE)
       await expect(paused).toContainText('No Git here yet')
+      if (width === 390) await expect(paused).not.toContainText('Press “Set up Git here”')
+      else await expect(paused).toContainText(NOTE)
       await expect(paused).not.toContainText('answer')
       await expect(paused.getByRole('button', { name: 'Go on' })).toBeDisabled()
       await shots('paused')
+      if (width !== 390) {
+        const before = await partsOf(paused)
+        await paused.getByRole('button', { name: 'Set up Git here' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Set up Git in this folder?' })
+        await dialog.getByRole('button', { name: 'Set up Git' }).click()
+        await expect(paused).toContainText('“Go on” begins the goal.')
+        await expect(paused.getByRole('button', { name: 'Go on' })).toBeEnabled()
+        // The button in the row is gone; everything else is where it was.
+        const after = await partsOf(paused)
+        expect(after).toEqual(before.filter((_, n) => n !== 1))
+        await shots('paused-set')
+      }
       isPaused = false
       await page.reload()
       await card.getByRole('button', { name: 'Discard' }).click()
     })
+    await page.close()
+  })
+
+for (const width of [1440, 1920, 390])
+  test(`Git of a goal in a room, by who starts, at ${width}px`, async ({ browser }) => {
+    test.setTimeout(180_000)
+    const { page, shots, phone } = await open(browser, width)
+    await withAgents(
+      page,
+      `gitroom${width}`,
+      async ([atlas, birch]) => {
+        const room = await makeRoom(page, 'website', [atlas!, birch!], atlas)
+        /** What was asked of whose folder. */
+        const has = new Set<string>()
+        const startsOf = (url: string) => new URL(url).searchParams.get('starts')!
+        await page.route(/\/api\/goals\/[^/]+\/place\?/, (route) => {
+          const git = { state: has.has(startsOf(route.request().url())) ? 'ready' : 'none' }
+          return route.fulfill({
+            json: { ...{ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }, git },
+          })
+        })
+        type Asked = Choices & { starts: string }
+        await page.route(/\/api\/goals\/[^/]+\/git\/look$/, (route) => {
+          const { starts, ...choices } = route.request().postDataJSON() as Asked
+          return route.fulfill({ json: { ...chosen(look, choices), folder: `~/${starts}` } })
+        })
+        await page.route(/\/api\/goals\/[^/]+\/git$/, (route) => {
+          has.add((route.request().postDataJSON() as Asked).starts)
+          return route.fulfill({ json: { state: 'set', files: 25, out: 3, loose: [] } })
+        })
+
+        await page.goto(`/b?room=${room.id}`)
+        await page.getByRole('combobox', { name: /^(Message|Write to|Describe)/ }).fill('/goal Build the start page.') // prettier-ignore
+        await page.getByRole('button', { name: /^Send/ }).first().click()
+        const card = page.getByRole('region', { name: 'Goal', exact: true })
+        const row = card.locator('.goal-git .goal-home')
+        await expect(row).toContainText('No Git here yet')
+        await expect(card).toContainText('Atlas’s own folder, this room has none')
+        await row.scrollIntoViewIfNeeded()
+        await shots('room-none')
+        const letStart = async (name: string) => {
+          await card.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+          await card.getByRole('button', { name: 'Let it start' }).click()
+          await expect(card).toContainText(`${name}’s own folder, this room has none`)
+        }
+        if (phone) {
+          await expect(row).toContainText('Set it up on a computer.')
+          await expect(card).not.toContainText('Start it on a computer.')
+          await expect(card.getByRole('button', { name: 'Set up Git here' })).toHaveCount(0)
+          return
+        }
+        const start = card.getByRole('button', { name: 'Start', exact: true })
+        const dialog = page.getByRole('dialog', { name: 'Set up Git in this folder?' })
+        const setUp = async (whose: string) => {
+          await expect(start).toBeDisabled()
+          const before = await partsOf(card)
+          await card.getByRole('button', { name: 'Set up Git here' }).click()
+          await expect(dialog).toContainText(`~/${whose}`)
+          await dialog.getByRole('button', { name: 'Set up Git' }).click()
+          await expect(dialog).toHaveCount(0)
+          await expect(row).toContainText('25 files saved. 3 left out.')
+          await expect(start).toBeEnabled()
+          // Only the button in the row is gone.
+          const after = await partsOf(card)
+          expect(before.length - after.length).toBe(1)
+          expect(before.filter((one) => !after.some((two) => `${one}` === `${two}`))).toHaveLength(
+            1,
+          )
+        }
+        await setUp(atlas!)
+        await shots('room-set')
+        await letStart('Birch')
+        await expect(row).toContainText('No Git here yet')
+        await shots('room-other')
+        await setUp(birch!)
+        // The first one's is remembered.
+        await letStart('Atlas')
+        await expect(row).toContainText('25 files saved.')
+        await expect(start).toBeEnabled()
+        // A narrow window on a computer has the button too.
+        has.clear()
+        await page.setViewportSize({ width: 480, height: 800 })
+        await page.reload()
+        await card.getByRole('button', { name: 'Set up Git here' }).click()
+        await expect(dialog.getByRole('button', { name: 'Set up Git' })).toBeInViewport({
+          ratio: 1,
+        })
+        await shots('room-narrow')
+        await dialog.getByRole('button', { name: 'Cancel' }).click()
+        await card.getByRole('button', { name: 'Discard' }).click()
+      },
+      'claude-code',
+      ['Atlas', 'Birch'],
+    )
     await page.close()
   })

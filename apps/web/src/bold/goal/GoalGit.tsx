@@ -7,9 +7,9 @@ import {
 } from '@score/contract'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
-import { PHONE_QUERY, useMediaQuery } from '../../data/use-media.ts'
+import { useTouchPhone } from '../../data/use-media.ts'
 import { Look, many, type Choose } from './GoalGitLook.tsx'
-import type { GitDone, GoalGitState } from './use-goal-git.ts'
+import type { GitDone, GitFolder, GoalGitState } from './use-goal-git.ts'
 import './goal-work.css'
 import './goal-git.css'
 
@@ -24,17 +24,35 @@ const MISSING: Record<Exclude<Git['state'], 'ready' | 'made' | 'cant'>, [string,
   empty: ['Nothing is saved in Git here yet', 'A goal needs a first version to work in a copy.'],
 }
 
-/** Git of the folder a goal works from, under the line of that folder (decision 258). Nothing when it was there already. */
-export function GoalGit({
-  goalId,
-  state: { git, done, set, again },
+/**
+ * Git of the folder a goal works from, under the line of that folder (decision 258). Nothing when it was there already. The window stays
+ * with the folder it was opened for, whoever starts by then.
+ */
+export function GoalGit({ goalId, state }: { goalId: string; state: GoalGitState }) {
+  const [open, setOpen] = useState<GitFolder | null>(null)
+  return (
+    <>
+      <GitRow state={state} onSetUp={() => setOpen(state.at)} />
+      {open && (
+        <GitDialog
+          {...{ goalId, starts: open.starts }}
+          onDone={(saved) => state.set(open, saved).finally(() => setOpen(null))}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
+  )
+}
+
+function GitRow({
+  state: { git, done, before, again },
+  onSetUp,
 }: {
-  goalId: string
   state: GoalGitState
+  onSetUp: () => void
 }) {
-  const [open, setOpen] = useState(false)
   const [looking, setLooking] = useState(false)
-  const phone = useMediaQuery(PHONE_QUERY)
+  const phone = useTouchPhone()
   if (done)
     return (
       <Row
@@ -46,6 +64,16 @@ export function GoalGit({
         </span>
       </Row>
     )
+  if (before) {
+    const { state: was } = before.place.git
+    if (before.done || (was !== 'ready' && was !== 'made'))
+      return (
+        <Row title="Looking at this folder…" words="A goal needs Git in it.">
+          <span />
+        </Row>
+      )
+    return was === 'made' ? <p className="goal-quiet">Looking at this folder…</p> : null
+  }
   if (git === null || git.state === 'ready') return null
   if (git.state === 'made')
     return <p className="goal-quiet">Score made this folder, so Git is already there.</p>
@@ -67,25 +95,13 @@ export function GoalGit({
     )
   const [title, words] = MISSING[git.state]
   return (
-    <>
-      <Row title={title} words={phone ? `${words} Set it up on a computer.` : words}>
-        {!phone && (
-          <button type="button" className="btn sm" onClick={() => setOpen(true)}>
-            Set up Git here
-          </button>
-        )}
-      </Row>
-      {open && (
-        <GitDialog
-          goalId={goalId}
-          onDone={(saved) => {
-            setOpen(false)
-            set(saved)
-          }}
-          onClose={() => setOpen(false)}
-        />
+    <Row title={title} words={phone ? `${words} Set it up on a computer.` : words}>
+      {!phone && (
+        <button type="button" className="btn sm" onClick={onSetUp}>
+          Set up Git here
+        </button>
       )}
-    </>
+    </Row>
   )
 }
 
@@ -103,19 +119,24 @@ function Row({ title, words, children }: { title: string; words: string; childre
   )
 }
 
-const lookAt = async (at: string, choices: GoalGitChoices, signal?: AbortSignal) =>
+type Asked = GoalGitChoices & { starts: string }
+const lookAt = async (at: string, asked: Asked, signal?: AbortSignal) =>
   GoalGitLookSchema.parse(
-    await apiFetch(`${at}/look`, { method: 'POST', body: JSON.stringify(choices), signal }),
+    await apiFetch(`${at}/look`, { method: 'POST', body: JSON.stringify(asked), signal }),
   )
+const NONE: GoalGitChoices = { save: [], leave: [] }
 
 /** What would be saved and what not. The press saves exactly this; when the folder is another one by then, it is shown again. */
 function GitDialog({
   goalId,
+  starts,
   onDone,
   onClose,
 }: {
   goalId: string
-  onDone: (saved: GitDone) => void
+  /** The agent whose folder is shown. */
+  starts: string
+  onDone: (saved: GitDone) => Promise<void>
   onClose: () => void
 }) {
   const id = useId()
@@ -128,7 +149,7 @@ function GitDialog({
   /** Set up, and there is still something to read. */
   const [saved, setSaved] = useState<GitDone | null>(null)
   /** Of what `look` shows. */
-  const choices = useRef<GoalGitChoices>({ save: [], leave: [] })
+  const choices = useRef(NONE)
   const at = `goals/${encodeURIComponent(goalId)}/git`
   useEffect(() => {
     dialog.current?.showModal?.()
@@ -136,7 +157,7 @@ function GitDialog({
   }, [])
   useEffect(() => {
     const gone = new AbortController()
-    lookAt(at, choices.current, gone.signal)
+    lookAt(at, { ...choices.current, starts }, gone.signal)
       .then((body) => {
         if (!gone.signal.aborted) setLook(body)
       })
@@ -144,7 +165,7 @@ function GitDialog({
         if (!gone.signal.aborted) setProblem(wordsOf(error))
       })
     return () => gone.abort()
-  }, [at])
+  }, [at, starts])
   /** Score looks again: what is shown after it is what the press saves. */
   const choose: Choose = async (list, name, isChosen) => {
     const others = choices.current[list].filter((one) => one !== name)
@@ -152,30 +173,35 @@ function GitDialog({
     setBusy(true)
     setProblem(null)
     try {
-      setLook(await lookAt(at, next))
+      setLook(await lookAt(at, { ...next, starts }))
       choices.current = next
     } catch (error) {
       setProblem(wordsOf(error))
     }
     setBusy(false)
   }
-  const setUp = async ({ seen }: GoalGitLook) => {
+  const setUp = async ({ seen, folder }: GoalGitLook) => {
     setBusy(true)
     setSetting(true)
     setProblem(null)
     try {
-      const body = JSON.stringify({ ...choices.current, seen })
+      const body = JSON.stringify({ ...choices.current, starts, seen })
       const answer = GoalGitSetSchema.parse(await apiFetch(at, { method: 'POST', body }))
       if (answer.state === 'set') {
         const { files, out, loose } = answer
-        if (loose.length === 0) return onDone({ files, out })
+        if (loose.length === 0) return await onDone({ files, out })
         setSaved({ files, out })
         setProblem(`Git is set up. But your ignore lists don’t keep out ${named(loose)}, so a later save could take ${loose.length === 1 ? 'it' : 'them'}.`) // prettier-ignore
-      } else {
+      } else if (answer.look.folder === folder) {
         setLook(answer.look)
         setProblem(
           'The folder changed since you looked, so nothing was saved. This is how it is now.',
         )
+      } else {
+        // What was chosen was meant for the other one.
+        setLook(await lookAt(at, { ...NONE, starts }))
+        choices.current = NONE
+        setProblem('The goal has another folder now, so nothing was saved. This is that one.')
       }
     } catch (error) {
       setProblem(wordsOf(error))
@@ -197,7 +223,7 @@ function GitDialog({
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault()
-        if (saved) onDone(saved)
+        if (saved) void onDone(saved)
         else if (!busy) onClose()
       }}
     >
@@ -217,7 +243,7 @@ function GitDialog({
           type="button"
           className="chat-rewind-primary"
           disabled={busy || look === null}
-          onClick={() => (saved ? onDone(saved) : look && void setUp(look))}
+          onClick={() => void (saved ? onDone(saved) : look && setUp(look))}
         >
           {saved ? 'Close' : isSetting ? 'Setting up…' : 'Set up Git'}
         </button>

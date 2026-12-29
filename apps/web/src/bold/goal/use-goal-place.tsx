@@ -7,6 +7,7 @@ import { GoalForm } from './GoalForm.tsx'
 import { GoalLeft } from './GoalLeft.tsx'
 import { GoalPaused } from './GoalPaused.tsx'
 import { GoalStrip } from './GoalStrip.tsx'
+import '../room/bold-request-queue.css'
 import './goal.css'
 import './goal-form.css'
 

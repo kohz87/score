@@ -69,6 +69,8 @@ export const goalCases = [
   ['GoalGitOutSchema', out, { ...out, why: 'secret' }],
   ['GoalGitLookSchema', look, { ...look, seen: 'c' }],
   ['GoalGitChoicesSchema', { leave: ['list.md'] }, { leave: [''] }],
+  ['GoalPlaceQuerySchema', { starts: 'builder' }, { starts: '' }],
+  ['GoalGitLookRequestSchema', { starts: 'builder', leave: ['list.md'] }, { starts: '' }],
   ['GoalGitSetRequestSchema', { seen: look.seen, save: [out.name] }, { save: [out.name] }],
   ['GoalGitSetSchema', { state: 'changed', look }, { state: 'set', files: 1 }],
   ['GoalPlaceResponseSchema', place, { ...place, leftOutMore: 'yes' }],

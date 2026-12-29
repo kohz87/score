@@ -4,6 +4,32 @@
   min-height: 73px;
 }
 
+/* What is known of a folder: a part of the card like its neighbours, and quiet while another folder is looked at. */
+[data-ui='bold'] .goal-still {
+  display: contents;
+}
+
+[data-ui='bold'] .goal-still[inert] > * {
+  opacity: 0.55;
+}
+
+/* On the paused card the new sentence stands in the room of the old one, so that nothing under it moves. */
+[data-ui='bold'] .goal-instead {
+  display: grid;
+}
+
+[data-ui='bold'] .goal-instead > span {
+  grid-area: 1 / 1;
+}
+
+[data-ui='bold'] .goal-instead::after {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  content: attr(data-was);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 [data-ui='bold'] .goal-quiet.goal-met {
   color: var(--ok);
 }

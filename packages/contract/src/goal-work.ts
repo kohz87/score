@@ -213,8 +213,11 @@ const PathsSchema = z.array(z.string().min(1).max(4096)).max(5000).default([])
 /** What the person decided against the usual, by names out of the look. Any other name has no effect. */
 export const GoalGitChoicesSchema = z.strictObject({ save: PathsSchema, leave: PathsSchema })
 export type GoalGitChoices = z.infer<typeof GoalGitChoicesSchema>
-/** `seen`: of the look that was made with these same choices. */
-export const GoalGitSetRequestSchema = GoalGitChoicesSchema.extend({
+/** `starts`: the agent whose folder is shown; without it, whoever starts by the card as it is kept. */
+export const GoalPlaceQuerySchema = z.object({ starts: z.string().min(1).max(200).optional() })
+export const GoalGitLookRequestSchema = GoalGitChoicesSchema.extend(GoalPlaceQuerySchema.shape)
+/** `seen`: of the look that was made with these same choices, in the folder of the same agent. */
+export const GoalGitSetRequestSchema = GoalGitLookRequestSchema.extend({
   seen: GoalGitLookSchema.shape.seen,
 })
 /** `changed`: the folder is another one than was shown, and nothing was done. */

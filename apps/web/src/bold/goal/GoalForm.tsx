@@ -1,6 +1,7 @@
 import { GOAL_TEXT_MAX, type AgentSummary, type GoalEnd, type GoalView } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { PHONE_QUERY, useMediaQuery, useTouchPhone } from '../../data/use-media.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import {
   dayWords,
   lastRound,
@@ -56,9 +57,12 @@ export function GoalForm({
   const starter = goal.agents.find(({ starts }) => starts)?.name ?? 'The agent'
   const { noStart } = goal.offers
   const work = useGoalWork(change ? null : goal.id)
-  const git = useGoalGit(goal.id, !change && noStart === null)
+  const { starts } = form.filled.orders
+  const git = useGoalGit(goal, starts, !change && noStart === null && agentsOn > 0)
   /** The card is filled in anywhere, and started on a computer (decision 257). The server says what may start. */
-  const elsewhere = useTouchPhone()
+  const phoneHere = useTouchPhone()
+  /** Why it can't start is said once: by the card where nobody is on it or Git is missing, else by the line under the buttons. */
+  const elsewhere = phoneHere && noStart === null && agentsOn > 0 && !git.missing
   /** What was pressed took the card away. */
   const over = (act: Promise<boolean>) =>
     void act.then((done) => {
@@ -112,7 +116,7 @@ export function GoalForm({
           )}
           {agentsOn > 0 && (
             <>
-              <GoalFolder goal={goal} starts={form.filled.orders.starts} />
+              <GoalFolder goal={goal} starts={starts} />
               <GoalGit goalId={goal.id} state={git} />
             </>
           )}
@@ -120,10 +124,10 @@ export function GoalForm({
       )}
       <GoalEnds {...{ id, form, goal }}>{wrong('end')}</GoalEnds>
       <GoalMore {...{ form, goal, only }} />
-      <GoalBefore place={git.place} form={form} />
+      <GoalBefore place={git.place ?? git.before?.place ?? null} form={form} still={!git.place} />
       <div>
         {!change && noStart && <p className="goal-no-start">{noStart}</p>}
-        <div className="goal-acts">
+        <div className="goal-acts" ref={requestPlace(`goal-${mode}:${goal.id}`)}>
           {change ? (
             <>
               <button
@@ -150,11 +154,11 @@ export function GoalForm({
             </>
           ) : (
             <>
-              {!noStart && !elsewhere && (
+              {!noStart && !phoneHere && (
                 <button
                   type="button"
                   className="btn primary"
-                  disabled={busy !== null || git.missing}
+                  disabled={busy !== null || agentsOn === 0 || git.missing}
                   onClick={() => over(form.start())}
                 >
                   Start

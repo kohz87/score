@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { appStuck, appWorks, noteAppFailure } from '../../src/domain/goals/work/app-failures.ts'
 import { findingsOf } from '../../src/domain/goals/work/findings.ts'
-import { goalRow } from '../../src/domain/goals/store.ts'
+import { goalRow, newestOrders, writeOrders } from '../../src/domain/goals/store.ts'
 import { insertRow } from '../db-helpers.ts'
 import { ask, said, seen } from '../goals/work-helpers.ts'
 import { keepsDatabase } from '../../src/work-apps/turn-screens.ts'
@@ -96,6 +96,25 @@ test('LW-s10: the app and what runs before it follow the rule of the lists at ea
   expect(s.running.starts).toBe(1)
   await turn.end()
   rmSync(copy, { recursive: true })
+})
+
+// docs/bugs/v2.md: whoever took over brought the app of its own folder.
+test('whoever takes over sees the app of the project that the copy was made of', async () => {
+  s = await screens()
+  const [key, at] = ['0'.repeat(36), '2026-12-28T00:00:00.000Z']
+  insertRow(s.sqlite, 'work_copies', {
+    ...{ id: key, job_id: 'job', agent_id: 'atlas', root: `/copies/${key}`, source: s.folder },
+    ...{ chosen: s.folder, source_ref: 'agent:atlas', main: 'main', state: 'ready' },
+    ...{ branch: 'goal', base: 'a', made_at: at, used_at: at },
+  })
+  s.sqlite.prepare('UPDATE goals SET work_copy = ? WHERE id = ?').run(`/copies/${key}`, s.w.id)
+  const { orders } = newestOrders(s.sqlite, s.w.id)
+  writeOrders(s.sqlite, s.w.id, { ...orders, starts: 'birch', added: ['atlas'] }, at)
+  s.sqlite.prepare("UPDATE coding_agents SET workspace = '/srv/birch' WHERE id = 'birch'").run()
+  const turn = s.begin()!
+  expect((await use(turn, 'open', { path: '/' })).failed).toBeFalsy()
+  expect(s.running.starts).toBe(1)
+  await turn.end()
 })
 
 test('a new database means a new start of the app; it is kept while the goal has its copy and isn’t over', async () => {

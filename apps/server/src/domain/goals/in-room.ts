@@ -1,6 +1,6 @@
 import type { GoalView } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
-import { projectFolder } from '../workspaces.ts'
+import { goalProjectId, projectFolder } from '../workspaces.ts'
 import { codingFolderOf, isCodingId } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
@@ -119,6 +119,13 @@ export function leaveGoals(
   })
 }
 
+/** The room has another folder now, so each card that isn't at work in a copy yet shows it and asks for its Git. */
+export const folderChanged = (sqlite: DatabaseSync, roomId: string): DomainEventDraft[] =>
+  sqlite
+    .prepare("SELECT id FROM goals WHERE room_id = ? AND state != 'ended' AND work_copy IS NULL")
+    .all(roomId)
+    .map(({ id }) => goalEvent(goalRow(sqlite, String(id))))
+
 /** What the card shows of the room. */
 export function roomView(
   sqlite: DatabaseSync,
@@ -158,16 +165,9 @@ function folderFor(
     const [kind, owner] = String(copy['source_ref']).split(/:(.*)/s)
     return { path: String(copy['chosen']), owner: kind === 'agent' ? nameOf(sqlite, owner!) : null }
   }
-  const row = sqlite
-    .prepare(
-      `SELECT a.workspace_id AS id FROM rooms r JOIN workspace_agents a
-       ON a.workspace_id = r.workspace_id AND a.agent_id = ? WHERE r.id = ?`,
-    )
-    .get(agentId, goal.room_id)
-  if (row) {
-    const project = projectFolder(sqlite, String(row['id']))
-    if (project) return { path: project.path, owner: null }
-  }
+  const id = goalProjectId(sqlite, { jobId: goal.job_id, agentId })
+  const project = id === null ? null : projectFolder(sqlite, id)
+  if (project) return { path: project.path, owner: null }
   const own = codingFolderOf(sqlite, agentId)
   return own === null ? null : { path: own, owner: nameOf(sqlite, agentId) }
 }

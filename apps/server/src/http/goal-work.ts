@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   CodeAskSchema,
   GoalMergeSeenSchema,
+  GoalPlaceQuerySchema,
   GoalOldCopySchema,
   GoalPlaceResponseSchema,
   GoalRemoteSchema,
@@ -56,7 +57,8 @@ export function registerGoalWorkRoutes(
   app.get('/api/goals/:id/work', (request) => workNow(ParamsSchema.parse(request.params).id))
   // It asks Git in the project's folder, so not everybody who reads may start it.
   app.get('/api/goals/:id/place', guard, async (request) => {
-    const chat = chatOfGoal(db, ParamsSchema.parse(request.params).id)
+    const { starts } = GoalPlaceQuerySchema.parse(request.query)
+    const chat = chatOfGoal(db, ParamsSchema.parse(request.params).id, starts)
     const nothing = { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }
     if (!place) return GoalPlaceResponseSchema.parse(nothing)
     const look = await place.look(chat).catch((error: unknown) => {

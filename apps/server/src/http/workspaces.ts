@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { clearFolder, outsideFolders } from '../domain/connector-sign-in/outside-places.ts'
+import { folderChanged } from '../domain/goals/in-room.ts'
 import { askingFor, project } from '../domain/score-tasks/rows.ts'
 import { getSharedWorkspace, listSharedWorkspaces } from '../domain/workspaces.ts'
 import { readRoom, roomChanged, roomRow } from '../domain/rooms.ts'
@@ -204,7 +205,7 @@ export function registerWorkspacesRoutes(
         sqlite.prepare('DELETE FROM workspaces WHERE id = ?').run(id)
         const events: DomainEventDraft[] = []
         for (const roomId of rooms)
-          events.push(...roomChanged(sqlite, roomId, now, before.get(roomId)))
+          events.push(...roomChanged(sqlite, roomId, now, before.get(roomId)), ...folderChanged(sqlite, roomId)) // prettier-ignore
         return events
       },
     })
@@ -231,7 +232,7 @@ export function registerWorkspacesRoutes(
         const before = readRoom(sqlite, roomId, row.updated_at)
         sqlite.prepare('UPDATE rooms SET workspace_id = ? WHERE id = ?').run(workspaceId, roomId)
         room = readRoom(sqlite, roomId, now)
-        return roomChanged(sqlite, roomId, now, before)
+        return [...roomChanged(sqlite, roomId, now, before), ...folderChanged(sqlite, roomId)]
       },
     })
     return room

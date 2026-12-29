@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, rmdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { GoalGit, GoalGitLook } from '@score/contract'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { folderOfChat } from '../../src/code/copies/copy-chat.ts'
 import { gitWords } from '../../src/code/copies/copy-words.ts'
-import type { GoalGitPlace } from '../../src/domain/goals/work/place.ts'
+import type { GoalGitPlace, WorkChat } from '../../src/domain/goals/work/place.ts'
 import { HttpError } from '../../src/errors.ts'
 import { fakeGoalPlace } from '../../src/fake/goal-place.ts'
 import { isMadeByScore, noteNewFolder } from '../../src/workspace/made-folders.ts'
@@ -33,18 +34,23 @@ const git = {
     return { state: 'set', files: 3, out: 1, loose: [] }
   }),
 }
+const [looked, made] = [vi.fn<(chat: WorkChat) => void>(), vi.fn<(chat: WorkChat) => void>()]
 let id: string
 let version: number
 beforeEach(async () => {
   now.git = now.made = { state: 'none' }
-  for (const one of Object.values(git)) one.mockClear()
+  for (const one of [...Object.values(git), looked, made]) one.mockClear()
   await rebootWith({
     goalPlace: (db) => {
       const place = fakeGoalPlace(db)
       return {
         ...{ ...place, git },
-        look: async () => ({ ...(await place.look({ jobId: '', agentId: '' })), git: now.git }),
+        look: async (chat) => {
+          looked(chat)
+          return { ...(await place.look(chat)), git: now.git }
+        },
         make: async (...of) => {
+          made(of[0])
           const missing = gitWords(now.made)
           if (missing !== null) throw new HttpError(409, 'conflict', missing)
           return place.make(...of)
@@ -83,6 +89,55 @@ test('without Git the card says so and Start is refused with what to do; after t
   expect((await start()).statusCode).toBe(200)
   // Its folder is in use now.
   expect((await request('POST', `/api/goals/${id}/git`, { seen })).statusCode).toBe(409)
+  await request('POST', `/api/goals/${id}/end`)
+})
+
+test('the agent whose folder is shown goes with each question, also before the card is kept; one that can’t start is refused', async () => {
+  mkdirSync(join(dir, 'birch'))
+  await addAgent({ id: 'birch', name: 'Birch', runtime: 'codex', workspace: join(dir, 'birch') })
+  expect((await request('GET', `/api/goals/${id}/place?starts=birch`)).statusCode).toBe(200)
+  expect(looked).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'birch' }))
+  await request('GET', `/api/goals/${id}/place`)
+  expect(looked).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'atlas' }))
+  await request('POST', `/api/goals/${id}/git/look`, { starts: 'birch' })
+  expect(git.look.mock.lastCall?.[0]).toMatchObject({ agentId: 'birch' })
+  await request('POST', `/api/goals/${id}/git`, { starts: 'birch', seen: 'b'.repeat(64) })
+  expect(git.setUp.mock.lastCall?.[0]).toMatchObject({ agentId: 'birch' })
+  const before = git.setUp.mock.calls.length
+  const refused = await request('POST', `/api/goals/${id}/git`, { starts: 'nobody', seen })
+  expect([refused.statusCode, git.setUp.mock.calls.length]).toEqual([409, before])
+})
+
+// docs/bugs/v2.md: "Go on" worked in the folder that the room had at Start, and Git was set up in the one it has now.
+test('in a room: a goal that paused for missing Git goes on in the folder that the room has by then', async () => {
+  await request('POST', `/api/goals/${id}/end`)
+  const folderOf = async (name: string) => {
+    mkdirSync(join(dir, name))
+    return (await request('POST', '/api/workspaces', { name, path: join(dir, name) })).json<{ id: string }>().id // prettier-ignore
+  }
+  const [first, second] = [await folderOf('first'), await folderOf('second')]
+  const { id: room } = (await request('POST', '/api/rooms', { name: 'site', leadAgentId: 'atlas' })).json<{ id: string }>() // prettier-ignore
+  const use = (workspaceId: string) => request('PUT', `/api/rooms/${room}/workspace`, { workspaceId }) // prettier-ignore
+  expect((await use(first)).statusCode).toBe(200)
+  expect((await request('POST', `/api/rooms/${room}/messages`, { text: '/goal Never ends. [slow]' })).statusCode).toBe(200) // prettier-ignore
+  id = String(db.sqlite.prepare("SELECT id FROM goals WHERE state = 'filling'").get()!['id'])
+  version = (await goal()).version
+  now.git = { state: 'ready' }
+  expect((await start()).statusCode).toBe(200)
+  await vi.waitFor(async () => expect((await goal()).state).toBe('paused'), { timeout: 10_000 })
+  expect((await goal()).paused).toMatchObject({ reason: 'problem', note: SAY })
+  const refNow = () => folderOfChat(db.sqlite, made.mock.lastCall![0]).ref
+  expect(refNow()).toBe(`project:${first}`)
+  const told = db.sqlite.prepare("SELECT count(*) AS n FROM events WHERE type = 'goal.changed'")
+  const before = Number(told.get()!['n'])
+  expect((await use(second)).statusCode).toBe(200)
+  // The card on the screen shows the other folder, and asks for its Git.
+  expect(Number(told.get()!['n'])).toBe(before + 1)
+  now.made = { state: 'ready' }
+  made.mockClear()
+  expect((await request('POST', `/api/goals/${id}/go-on`)).statusCode).toBe(200)
+  await vi.waitFor(() => expect(made).toHaveBeenCalled(), { timeout: 10_000 })
+  expect(refNow()).toBe(`project:${second}`)
   await request('POST', `/api/goals/${id}/end`)
 })
 
