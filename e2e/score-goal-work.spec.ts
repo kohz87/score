@@ -172,12 +172,13 @@ for (const { colorScheme, width } of looks)
   })
 
 test('Stop stops it, it goes on where it stood, and what is ended stays so', async ({ page }) => {
-  test.setTimeout(180_000)
+  // Of more than 30 starts in a minute, from other specs too, a goal waits a minute.
+  test.setTimeout(300_000)
   await withAgents(page, 'stop', async ([atlas]) => {
     const card = await openCard(page, atlas!, 'Keep the list short. [slow]')
     await card.getByRole('button', { name: 'Start', exact: true }).click()
     const strip = page.getByRole('region', { name: 'Goal at work' })
-    await expect(strip).toContainText('Atlas works', { timeout: 30_000 })
+    await expect(strip).toContainText('Atlas works', { timeout: 90_000 })
     await expect(strip).toContainText('Round 1 of 10')
     await strip.getByRole('button', { name: /working/ }).click()
     await shot(page, 'run-work')
@@ -200,7 +201,7 @@ test('Stop stops it, it goes on where it stood, and what is ended stays so', asy
     await expect(paused).toBeVisible()
     await expect(strip).toHaveCount(0)
     await paused.getByRole('button', { name: 'Go on' }).click()
-    await expect(strip).toContainText('Atlas works', { timeout: 30_000 })
+    await expect(strip).toContainText('Atlas works', { timeout: 90_000 })
     await expect(strip).toContainText('Round 1 of 10')
     await strip.getByRole('button', { name: 'Stop' }).click()
     await paused.getByRole('button', { name: 'End the goal' }).click()
