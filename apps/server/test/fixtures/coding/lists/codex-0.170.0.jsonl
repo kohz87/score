@@ -1,0 +1,21 @@
+{"_fixture":"recorded on 30 December 2026 from Codex 0.170.0, a made-up job; it was asked for a to-do list without being told its form"}
+{"type":"thread.started","thread_id":"00000000-0000-7000-8000-000000000002"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"- [ ] Write one line about tea in `a.txt`.\n- [ ] Write one line about cups in `b.txt`.\n- [ ] Combine both lines in `c.txt`.\n- [ ] Delete `a.txt` and `b.txt`.\n\nI’ll check for existing files first, then work through the list in order."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'for file in a.txt b.txt c.txt; do if test -e \"$file\" || test -L \"$file\"; then printf \"%s already exists'\"\\\\n\\\" \\\"\"'$file\"; else printf \"%s available'\"\\\\n\\\" \\\"\"'$file\"; fi; done'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'for file in a.txt b.txt c.txt; do if test -e \"$file\" || test -L \"$file\"; then printf \"%s already exists'\"\\\\n\\\" \\\"\"'$file\"; else printf \"%s available'\"\\\\n\\\" \\\"\"'$file\"; fi; done'","aggregated_output":"a.txt available\nb.txt available\nc.txt available\n","exit_code":0,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_2","type":"file_change","changes":[{"path":"/work/rob/a.txt","kind":"add"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"file_change","changes":[{"path":"/work/rob/a.txt","kind":"add"}],"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"- [x] 1. Wrote the tea line in `a.txt`."}}
+{"type":"item.started","item":{"id":"item_4","type":"file_change","changes":[{"path":"/work/rob/b.txt","kind":"add"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_4","type":"file_change","changes":[{"path":"/work/rob/b.txt","kind":"add"}],"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_5","type":"agent_message","text":"- [x] 2. Wrote the cups line in `b.txt`."}}
+{"type":"item.started","item":{"id":"item_6","type":"command_execution","command":"/bin/bash -lc 'cat a.txt b.txt > c.txt && test \"$(wc -l < c.txt)\" -eq 2 && cat c.txt'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_6","type":"command_execution","command":"/bin/bash -lc 'cat a.txt b.txt > c.txt && test \"$(wc -l < c.txt)\" -eq 2 && cat c.txt'","aggregated_output":"The tea smells of jasmine.\nTwo blue cups sit by the window.\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_7","type":"agent_message","text":"- [x] 3. Combined both lines in `c.txt` and verified their order."}}
+{"type":"item.started","item":{"id":"item_8","type":"file_change","changes":[{"path":"/work/rob/a.txt","kind":"delete"},{"path":"/work/rob/b.txt","kind":"delete"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_8","type":"file_change","changes":[{"path":"/work/rob/a.txt","kind":"delete"},{"path":"/work/rob/b.txt","kind":"delete"}],"status":"completed"}}
+{"type":"item.started","item":{"id":"item_9","type":"command_execution","command":"/bin/bash -lc 'test ! -e a.txt && test ! -e b.txt && cat c.txt'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_9","type":"command_execution","command":"/bin/bash -lc 'test ! -e a.txt && test ! -e b.txt && cat c.txt'","aggregated_output":"The tea smells of jasmine.\nTwo blue cups sit by the window.\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_10","type":"agent_message","text":"- [x] 1. Created `a.txt` with one line about tea.\n- [x] 2. Created `b.txt` with one line about cups.\n- [x] 3. Combined both lines in `c.txt`.\n- [x] 4. Deleted `a.txt` and `b.txt`.\n\nVerified that `c.txt` contains both lines.\n\n```text\nThe tea smells of jasmine.\nTwo blue cups sit by the window.\n```"}}
+{"type":"turn.completed","usage":{"input_tokens":111692,"cached_input_tokens":95397,"cache_write_input_tokens":0,"output_tokens":517,"reasoning_output_tokens":0}}

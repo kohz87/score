@@ -265,7 +265,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       const delivery = deliver({
         ...{ home: this.deps.home, agentId: agent.id, launch: `${entry.runId}-${attempt}` },
         ...{ byFile: driver.instructions === 'file', frame, note: long?.note },
-        steps: keepsSteps ? OWN_STEPS : '',
+        steps: keepsSteps && driver.stepsAs ? OWN_STEPS[driver.stepsAs] : '',
         memory: this.deps.memory?.(agent.id) ?? '',
         sent: resume && job ? cliSessionInstructions(db.sqlite, job, agent.id) : '',
         ...{ resumed: resume !== null, message: input, temporary },

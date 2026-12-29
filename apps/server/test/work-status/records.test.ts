@@ -7,7 +7,7 @@ import { StepRecords } from '../../src/runtimes/coding/step-lists/records.ts'
 import { listened, StepKeeper } from '../../src/runtimes/coding/step-lists/keeper.ts'
 
 // Decision 260: the to-do lists in what the programs print. Claude Code's step tools are read from a recording; its older whole list and
-// Codex' list are made up after what is known of them, until the real programs have been seen.
+// the list of a tool of Codex, which 0.170.0 doesn't have, are made up. What Codex writes instead: checklist.property.test.ts.
 
 const at = '2026-01-01T00:00:00.000Z'
 const claude = (type: string, rest: object, parent: string | null = null) =>
@@ -111,6 +111,9 @@ test('whatever a program sends, reading it never throws, and what the parser say
     odd.map((task) => result({ task, subject: 1 })),
     odd.map((statusChange) => result({ success: true, taskId: '1', statusChange })),
     fc.constant('{"type":"item.started","todo_list"'),
+    odd.map((text) => JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text } })), // prettier-ignore
+    fc.string({ unit: fc.constantFrom('My steps:\n', '- [ ] ', '- [x] a\n', '```', '> ', '\t', 'b\n') }).map((text) => JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text } })), // prettier-ignore
+    odd.map((item) => JSON.stringify({ type: 'item.started', item })),
   )
   const errors: unknown[] = []
   await fc.assert(

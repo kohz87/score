@@ -120,6 +120,17 @@ test('Codex: what it didn’t finish isn’t finished, though the turn ended wel
   expect(await steps()).toEqual(['done', 'left'])
 })
 
+test('Codex without a tool for it: the steps in its messages, not the list it made for the person', async () => {
+  await addAgent({ runtime: 'codex', permission: 'workspace-write' })
+  await makeRoom()
+  await say('@coder [fixture:checklist] write the page')
+  await finished()
+  expect(runs()[0]!.status).toBe('completed')
+  expect(await work()).toMatchObject({ done: 2, total: 3 })
+  expect((await work()).agents[0]!.steps.map(({ text }) => text)).not.toContain('Passport')
+  expect(await steps()).toEqual(['done', 'done', 'left'])
+})
+
 test('a list that can’t be kept is no reason to end a turn', async () => {
   const broken = vi.spyOn(lists, 'saveList').mockImplementation(() => {
     throw new Error('no room left')
@@ -143,7 +154,7 @@ test('an agent that may change something is asked to keep a list, one that only 
     await say(`@${who} [fixture:basic] go`)
     await finished(n + 1)
   }
-  const has = calls().map((call) => JSON.stringify(call).includes(JSON.stringify(OWN_STEPS).slice(1, 60))) // prettier-ignore
+  const has = calls().map((call) => JSON.stringify(call).includes(JSON.stringify(OWN_STEPS[call.args.includes('exec') ? 'items' : 'tools']).slice(1, 90))) // prettier-ignore
   const env = calls().map((call) => JSON.stringify(call).includes('CLAUDE_CODE_ENABLE_TODO_TOOLS'))
   expect({ has, env }).toEqual({ has: [true, false, true], env: [true, false, false] })
 })

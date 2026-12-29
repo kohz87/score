@@ -1,0 +1,11 @@
+{"_fixture":"hand-made after a recording of Codex 0.170.0 (lists/codex-0.170.0.jsonl): it writes its steps into its messages"}
+{"type":"thread.started","thread_id":"0199aaaa-0000-7000-8000-000000000010"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"My steps:\n- [ ] Read the notes\n- [ ] Write the page\n- [ ] Look at it"}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"true","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"true","aggregated_output":"","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"My steps:\n- [x] Read the notes\n- [ ] Write the page\n- [ ] Look at it"}}
+{"type":"item.started","item":{"id":"item_3","type":"command_execution","command":"true","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_3","type":"command_execution","command":"true","aggregated_output":"","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_4","type":"agent_message","text":"The page is written; nobody has looked at it yet.\n\nMy steps:\n- [x] Read the notes\n- [x] Write the page\n- [ ] Look at it\n\nFor your trip:\n- [ ] Passport\n- [ ] Socks"}}
+{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":0,"output_tokens":5}}

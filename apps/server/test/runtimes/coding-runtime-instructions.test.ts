@@ -84,7 +84,7 @@ test('8.8: a resumed Claude Code session renders the system prompt again so an e
   await say('@coder third')
   await finished(3)
   const third = logged()[2]!
-  expect(third.appended!.content).toBe(OWN_STEPS)
+  expect(third.appended!.content).toBe(OWN_STEPS.tools)
   expect(third.args).toEqual(expect.arrayContaining(['--system-prompt-snapshot', 'off']))
   // Empty and unchanged since: nothing to drop.
   await say('@coder fourth')

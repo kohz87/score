@@ -218,7 +218,7 @@ export interface LongDeclaration {
   createParser(options: { cwd: string }, listener: LongListener): LineParser
 }
 
-/** The calls of its tools and their results, or items that hold the whole list. */
+/** The calls of its tools and their results, or items that hold the whole list, with a checklist in its messages while none comes. */
 export type StepsAs = 'tools' | 'items'
 
 export interface CodingDriver {

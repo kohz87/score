@@ -2274,7 +2274,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/running.ts` — its routes: the list, Stop for one, seen.
 - `packages/contract/src/running.ts` — what runs beside the turns of a chat.
 - `packages/contract/src/work-status.ts` — the steps agents keep themselves, of a chat and for Home (decision 260); cases in `packages/contract/test/schemas-cases-work-status.ts`.
-- `apps/server/src/runtimes/coding/step-lists/` — the to-do lists in what the programs print: `records.ts` (reads them), `keeper.ts` (writes them down, and never ends a turn).
+- `apps/server/src/runtimes/coding/step-lists/` — the to-do lists in what the programs print: `records.ts` (reads them), `checklist.ts` (the steps that Codex writes into its messages), `keeper.ts` (writes them down, and never ends a turn).
 - `apps/server/src/domain/work-status/` — Work status: `step-list.ts` (one list, pure), `lists.ts` (where they stand), `turns.ts` (what is at work, what it waits for and each agent’s newest turn), `failures.ts` (what failed and is still news), `pauses.ts` (exchanges and goals that wait for the person), `shown.ts` (states and steps as shown), `standing.ts` (how the agents of many chats stand, read at once), `chat.ts` and `home.ts` (the two reads).
 - `apps/server/src/domain/exchanges/can-go-on.ts` — whether an answer can still move a paused exchange on.
 - `apps/server/src/http/work-status.ts` — its routes; `shared-reading.ts` — one reading for all who ask at about the same time, tested in `apps/server/test/http/shared-reading.property.test.ts`.

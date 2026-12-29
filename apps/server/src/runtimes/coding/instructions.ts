@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { STEPS_HEAD } from './step-lists/checklist.ts'
+import type { StepsAs } from './types.ts'
 
 // PLAN 8.8 (decision 94): a coding agent's role and "Personality and instructions". The block below is the one frame
 // every CLI receives; only the way it gets there differs (Claude Code: a file flag; Codex: the first message of a
@@ -37,9 +39,22 @@ export function frameOf(persona: Persona): string {
  * Asked of both programs where they do work, so that the person sees the steps (decision 260). Not where an agent only looks, as for the
  * card of a goal: that is one question.
  */
-export const OWN_STEPS = `When the work takes several steps, keep your own to-do list and keep it up to date as you go: short names in the
+export const OWN_STEPS: Readonly<Record<StepsAs, string>> = {
+  tools: `When the work takes several steps, keep your own to-do list and keep it up to date as you go: short names in the
 language the person writes in, the step you are at marked as in progress, and one marked done only once it is. Make none for a short
-question.`
+question.`,
+  // Codex has no tool for it, so it writes them down (step-lists/checklist.ts).
+  items: `When the work takes several steps, write them as a checklist in a message before you begin, and the whole list again after each
+step, in this form:
+
+${STEPS_HEAD}
+- [x] a step that is done
+- [ ] a step that is still open
+
+Keep the line "${STEPS_HEAD}" as it is, in every language: Score shows the person the list under it. Use short names in the language the
+person writes in, the same words each time, and tick a step only once it is done. Write none for a short question, and never put that line
+above a list that is meant for the person.`,
+}
 
 export const withMemory = (frame: string, memory: string): string =>
   [frame, memory].filter(Boolean).join('\n\n')

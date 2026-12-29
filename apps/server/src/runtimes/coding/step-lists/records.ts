@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { plainLine } from '../../../plain-line.ts'
 import type { Said, Step, StepList } from '../../../domain/work-status/step-list.ts'
 import type { StepsAs } from '../types.ts'
+import { checklistIn } from './checklist.ts'
 
 // The to-do list in what Claude Code and Codex print (decision 260). It only looks, beside the parser: a record that can't be read changes
 // nothing here, and what it means for the turn is for the parser to say (decision 255).
@@ -65,11 +66,20 @@ const Listed = z.object({
   item: z.object({ id: Id, type: z.literal('todo_list'), items: each(Entry) }),
 })
 const Thread = z.object({ type: z.literal('thread.started'), thread_id: z.string() })
+const Item = z.object({
+  type: z.enum(['item.started', 'item.updated', 'item.completed']),
+  thread_id: z.string().optional(),
+  item: z.object({ type: z.string(), text: z.string().optional() }),
+})
+/** Only these show that the agent works on: thoughts and notices come before a last answer too. */
+const WORK = new Set([
+  ...['command_execution', 'file_change', 'mcp_tool_call', 'web_search', 'collab_tool_call'],
+])
 
 /** So that not every line is read twice. */
 const WORTH: Record<StepsAs, RegExp> = {
   tools: /"TodoWrite"|"TaskUpdate"|"statusChange"|"updatedFields"|"subject"/,
-  items: /"todo_list"|"thread\.started"/,
+  items: /"todo_list"|"thread\.started"|"agent_message"/,
 }
 
 export class StepRecords {
@@ -77,6 +87,10 @@ export class StepRecords {
   private thread: string | null = null
   private listId: string | null = null
   private readonly oldLists = new Set<string>()
+  /** Codex' checklist in a message that may still be its last one. */
+  private written: Said[] | null = null
+  /** This turn's steps are read from its messages. */
+  private isWritten = false
 
   constructor(
     private readonly as: StepsAs,
@@ -86,7 +100,9 @@ export class StepRecords {
 
   /** One line of the program. Whether its list changed; throws for one that is no JSON. */
   read(text: string, at: string): boolean {
-    if (!WORTH[this.as].test(text)) return false
+    // Whether it works on after a checklist is told by any item that begins.
+    const isWorth = WORTH[this.as].test(text) || (this.written !== null && text.includes('"item.started"')) // prettier-ignore
+    if (!isWorth) return false
     const value: unknown = JSON.parse(text)
     return this.as === 'items' ? this.codex(value, at) : this.claude(value, at)
   }
@@ -118,23 +134,43 @@ export class StepRecords {
 
   private codex(value: unknown, at: string): boolean {
     const begun = Thread.safeParse(value).data
-    if (begun) this.thread ??= begun.thread_id
-    const listed = Listed.safeParse(value).data
-    if (!listed) return false
+    if (begun) {
+      this.thread ??= begun.thread_id
+      // What an attempt wrote that did nothing afterwards goes with it.
+      this.written = null
+    }
+    const said = Item.safeParse(value).data
     // Of an agent that it started itself.
-    if (listed.thread_id !== undefined && this.thread !== null && listed.thread_id !== this.thread)
-      return false
+    if (!said || (said.thread_id !== undefined && this.thread !== null && said.thread_id !== this.thread)) return false // prettier-ignore
+    const listed = Listed.safeParse(value).data
+    // Its own tool for a list, should it have one, is surer than its words.
+    if (!listed) return this.listId === null && this.message(said, at)
     const { id, items } = listed.item
     // The last word on a list that another one has replaced.
     if (this.oldLists.has(id)) return false
     if (this.listId !== null && this.listId !== id) this.oldLists.add(this.listId)
     this.listId = id
     const marked = items.some(({ status }) => status !== undefined)
-    const said = items.map(({ text, step, content, completed, status }) => ({
+    const all = items.map(({ text, step, content, completed, status }) => ({
       text: text ?? step ?? content ?? '',
       status: status ?? (completed === true ? 'completed' : 'pending'),
     }))
-    return this.list().whole(steps(said), marked, at)
+    return this.list().whole(steps(all), marked, at)
+  }
+
+  /**
+   * A checklist in the agent's words counts once it works on after it, so a last answer never brings one; from then on each of them does,
+   * also that of the last answer.
+   */
+  private message({ type, item }: z.infer<typeof Item>, at: string): boolean {
+    if (item.type === 'agent_message' && type === 'item.completed')
+      this.written = checklistIn(item.text ?? '') ?? this.written
+    else if (type === 'item.started' && WORK.has(item.type))
+      this.isWritten ||= this.written !== null
+    if (!this.isWritten || this.written === null) return false
+    const own = this.written.map(({ text, state }) => ({ text: line(text), state }))
+    this.written = null
+    return this.list().whole(own, false, at)
   }
 }
 
