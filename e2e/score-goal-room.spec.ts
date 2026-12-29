@@ -193,3 +193,39 @@ for (const width of [1440, 1920, 390])
     await withAgents(page, tag, work, 'claude-code', ['Atlas', 'Birch', 'Cedar'])
     await page.close()
   })
+
+test('coming back after a goal ended shows its end, and one’s own next message comes into view', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await withAgents(page, 'back', async ([atlas, birch]) => {
+    const room = await makeRoom(page, 'website', [atlas!, birch!], atlas)
+    const stream = page.locator('#bold-room-stream')
+    const left = () => stream.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight)) // prettier-ignore
+    const box = page.getByRole('combobox', { name: /^(Message|Write to|Describe)/ })
+    for (const part of [1, 2, 3]) {
+      await page.goto(`/b?room=${room.id}`)
+      await box.fill(`/goal Keep the list short, part ${part}.`)
+      await page.getByRole('button', { name: /^Send/ }).first().click() // prettier-ignore
+      const card = page.getByRole('region', { name: 'Goal', exact: true }).last()
+      await card.getByRole('button', { name: 'Start', exact: true }).click()
+      await expect(page.getByRole('region', { name: 'Goal at work' })).toBeVisible()
+      // Away while it ends.
+      await page.goto('/b/agents')
+      await expect.poll(async () => ((await (await page.request.get(`/api/goals?roomId=${room.id}`)).json()) as { goal: object | null }).goal, { timeout: 60_000 }).toBeNull() // prettier-ignore
+      await page.goto(`/b?room=${room.id}`)
+      const ends = page.getByRole('region', { name: 'Done', exact: true })
+      await expect(ends).toHaveCount(part)
+      await expect(ends.last()).toBeInViewport()
+      await page.waitForTimeout(500)
+      expect(await left()).toBeLessThanOrEqual(1)
+    }
+    await stream.hover()
+    await page.mouse.wheel(0, -900)
+    await expect.poll(left).toBeGreaterThan(400)
+    await box.fill('Thank you, that is all for today.')
+    await page.getByRole('button', { name: /^Send/ }).first().click() // prettier-ignore
+    await expect(stream.getByText('Thank you, that is all for today.')).toBeInViewport()
+  })
+})

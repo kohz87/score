@@ -50,6 +50,18 @@ test('before Start it is known when the disk is too full for the screen of an ag
   expect((await place.look(CHAT)).lowDisk).toBeNull()
 })
 
+test('without a branch main or master with a commit the card says so in the Git row, in the words Start would pause with', async () => {
+  const { place, at } = placed()
+  at.run('branch', '-m', 'main', 'trunk')
+  const { git, notes } = await place.look(CHAT)
+  const why = git?.state === 'cant' ? git.why : ''
+  expect(why).toMatch(/no branch “main” or “master” with a commit.*in your own terminal/)
+  expect(notes).toEqual([])
+  expect(await refusal(place.make(CHAT, []))).toBe(`409 conflict: ${why}`)
+  at.run('branch', 'master')
+  expect((await place.look(CHAT)).git).toEqual({ state: 'ready' })
+})
+
 test('the state of the copy is one id for the same files; a round’s commit is on its branch and nowhere else', async () => {
   const { place, own, at } = placed()
   const before = at.run('rev-parse', 'HEAD')

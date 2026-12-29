@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { FOLLOW_SLACK, useFollowEnd } from '../room/follow-end.ts'
+import { FOLLOW_SLACK, showOwn, useFollowEnd } from '../room/follow-end.ts'
 import { toTop } from './brief-place.ts'
 
 /**
@@ -34,8 +34,6 @@ export function useBriefFirst(resetKey: string, ready: boolean) {
     })
     return () => cancelAnimationFrame(frame)
   }, [ready])
-  const toEnd = useCallback(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight
-  }, [])
+  const toEnd = useCallback(() => showOwn(box.current), [])
   return { streamRef, toEnd }
 }

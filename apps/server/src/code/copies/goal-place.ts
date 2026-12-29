@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { ORCH_CHECK_LIMITS } from '@score/contract'
+import { ORCH_CHECK_LIMITS, type GoalGit } from '@score/contract'
 import type {
   Brought,
   GoalGitPlace,
@@ -22,7 +22,7 @@ import { BRING_MAX, bringable, bringAlong, readFrom, takeAway } from './bring-al
 import { folded, nameInCopy } from './brought.ts'
 import type { CopyGit, Named } from './copy-git.ts'
 import type { CopyStore } from './copy-store.ts'
-import { gitWords } from './copy-words.ts'
+import { gitWords, NO_MAIN } from './copy-words.ts'
 import { mayHoldKeys } from './keys-in.ts'
 import { lockState, packagesBefore, sizeWords } from './packages.ts'
 import type { ProjectLook, WorkCopies } from './work-copies.ts'
@@ -146,9 +146,14 @@ export function createGoalPlace(deps: {
     ...(setup && { git: setup }),
     async look(chat) {
       const state = (await setup?.stateOf(chat)) ?? { state: 'ready' }
-      if (gitWords(state) !== null)
-        return { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], git: state }
-      const look = await copies.look(chat)
+      const cant = (git: GoalGit) => ({ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], git }) // prettier-ignore
+      if (gitWords(state) !== null) return cant(state)
+      const look = await copies.look(chat).catch((error: unknown) => {
+        // Only Git knows its branches, and Start would pause over it.
+        if (error instanceof HttpError && error.message === NO_MAIN) return null
+        throw error
+      })
+      if (look === null) return cant({ state: 'cant', why: NO_MAIN })
       const { up, names, more, keyed } = await offerOf(look)
       const root = look.copy?.root ?? null
       const packages = await packagesBefore(look.source, root)

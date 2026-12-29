@@ -72,6 +72,35 @@ test('the thread stays at its end when a message grows and the layout flips insi
   await expect.poll(() => distance(page)).toBeLessThanOrEqual(1)
 })
 
+test('the thread stays at its end when something above it folds in the step in which more comes below', async ({
+  page,
+}) => {
+  await openSettled(page)
+  await expect.poll(() => distance(page)).toBeLessThanOrEqual(1)
+  const change = (above: number, below: number) =>
+    page.evaluate(
+      ([one, two]) => {
+        const messages = document.querySelector<HTMLElement>('#bold-room-stream .bold-stream')!
+        const part = (name: string, height: number) => {
+          messages.querySelector(`[data-made="${name}"]`)?.remove()
+          const made = document.createElement('div')
+          made.dataset['made'] = name
+          made.style.cssText = `flex: none; height: ${height}px`
+          return made
+        }
+        messages.prepend(part('above', one!))
+        messages.append(part('below', two!))
+      },
+      [above, below],
+    )
+  await change(300, 60)
+  await expect.poll(() => distance(page)).toBeLessThanOrEqual(1)
+  await page.waitForTimeout(100)
+  await change(60, 400)
+  await page.waitForTimeout(100)
+  expect(await distance(page)).toBeLessThanOrEqual(1)
+})
+
 test('a reader who scrolled up is left where they are when a message grows', async ({ page }) => {
   await openSettled(page)
   await expect.poll(() => distance(page)).toBeLessThanOrEqual(1)

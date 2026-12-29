@@ -901,6 +901,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/RoomJobStrip.tsx` — active, stopped and past job bars with Next up.
 - `apps/web/src/bold/room/StartedBy.tsx` — trigger source card and report-back line.
 - `apps/web/src/bold/room/BoldTeamRoom-helpers.tsx` — shared fixtures, setup and DOM probes for the split BoldTeamRoom tests.
+- `apps/web/src/bold/room/follow-end-helpers.tsx` — shared stream and sizes for the tests of who is kept at a chat’s end.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — draws the conversation: messages, topic dividers, system lines, rows where messages are missing, and the jump to a linked message.
 - `apps/web/src/bold/room/ReadsNext.tsx` — under the person's message while it waits: who reads it next.
 - `apps/web/src/bold/room/RoomTyping.tsx` — agent typing rows under the conversation.

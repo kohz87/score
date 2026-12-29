@@ -1,4 +1,3 @@
-import type { Message } from '@score/contract'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PRESSED } from '../../routes/chat/hold-place.ts'
 
@@ -7,6 +6,34 @@ export const FOLLOW_SLACK = 80
 
 const distance = (scroller: Element) =>
   scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+type Shown = { part: Element; at: number }[]
+/** What begins inside the view, and how far below its top; the bottom comes first, where who is followed reads. */
+function shownIn(scroller: Element): Shown {
+  const { top } = scroller.getBoundingClientRect()
+  const shown: Shown = []
+  let within: Element | null = scroller
+  while (within) {
+    const parts: Element[] = [...within.children].reverse()
+    within = null
+    for (const part of parts) {
+      const box = part.getBoundingClientRect()
+      if (box.height === 0) continue
+      if (box.bottom <= top) break
+      if (box.top >= top) shown.push({ part, at: box.top - top })
+      else within = part
+    }
+  }
+  return shown
+}
+/** Whether none of it went down by as much as the stream went up, as all of it does when a reader scrolls. */
+function isHeldIn(scroller: Element, shown: Shown, up: number): boolean {
+  const { top } = scroller.getBoundingClientRect()
+  const left = shown.filter(({ part }) => part.isConnected)
+  return (
+    left.length > 0 &&
+    left.every(({ part, at }) => Math.abs(part.getBoundingClientRect().top - top - at - up) > 1)
+  )
+}
 /** What each stream knows of its reader, and how it takes them to its end. */
 const followed = new WeakMap<Element, { is: () => boolean; toEnd: () => void }>()
 
@@ -19,14 +46,16 @@ export const keepsEnd = (scroller: Element) =>
   (distance(scroller) < FOLLOW_SLACK && (followed.get(scroller)?.is() ?? true))
 
 /**
- * The person wrote a goal: its card is what they fill in next, so they are taken to it from wherever they were reading, and
- * stay with it while it grows. Any other message of theirs moves nothing.
+ * The person wrote something: they are taken to it from wherever they were reading, and stay with it while it grows. Nobody
+ * else’s message does that.
  * `letGo`: of the message that a link went to.
  */
-export function showOwnGoal({ parts }: Pick<Message, 'parts'>, letGo?: () => void): void {
+export function showOwn(
+  stream: Element | null = document.getElementById('bold-room-stream'),
+  letGo?: () => void,
+): void {
   letGo?.()
-  const stream = document.getElementById('bold-room-stream')
-  if (stream && parts.some(({ kind }) => kind === 'goal')) followed.get(stream)?.toEnd()
+  if (stream) followed.get(stream)?.toEnd()
 }
 
 /**
@@ -73,13 +102,20 @@ export function useFollowEnd(
     // Up means the reader moved: a stream that got shorter also lowers scrollTop (the browser clamps it), and that
     // is not the reader leaving the end.
     // Still on the last pixel is not leaving either: a view that got taller (the needs-you chip's row went) is clamped.
+    // And when something above folds while more comes below, the browser holds what they see about in its place.
+    let seen = shownIn(element)
     const movedUp = () =>
-      element.scrollTop < lastTop - 1 && element.scrollHeight >= lastHeight && left() > 1
+      element.scrollTop < lastTop - 1 &&
+      element.scrollHeight >= lastHeight &&
+      left() > 1 &&
+      !isHeldIn(element, seen, lastTop - element.scrollTop)
     /** How far from the end a press left the reader, until they scroll; null when that says nothing. */
     let put: number | null = null
     const remember = () => {
       lastTop = element.scrollTop
       lastHeight = element.scrollHeight
+      // Nobody else can leave the end.
+      seen = following.current ? shownIn(element) : []
       // What changed size around them since then moved nobody.
       if (put !== null) put = left()
     }
@@ -98,7 +134,7 @@ export function useFollowEnd(
         remember()
         return
       }
-      if (movedUp()) following.current = false
+      if (movedUp()) leave()
       if (following.current && !paused) element.scrollTop = element.scrollHeight
       remember()
     }
@@ -107,8 +143,7 @@ export function useFollowEnd(
       // reader didn't go anywhere.
       if (put !== null && left() > 1 && Math.abs(left() - put) <= 1) return remember()
       put = null
-      if (movedUp()) following.current = false
-      else following.current = atEnd()
+      following.current = !movedUp() && atEnd()
       remember()
     }
     const onWheel = (event: WheelEvent) => {
@@ -121,6 +156,9 @@ export function useFollowEnd(
       is: () => following.current,
       toEnd() {
         following.current = true
+        // What the person wrote comes before a link's place, and before a box that they have left.
+        soughtFrom.current = null
+        edited = false
         element.scrollTop = element.scrollHeight
         remember()
       },
@@ -155,7 +193,7 @@ export function useFollowEnd(
       }
       // Only content that grew the stream moves it; a change that adds no height (a focus ring, a swapped label) never does.
       if (!edited && (!records.some(isContent) || element.scrollHeight <= lastHeight)) {
-        if (movedUp()) following.current = false
+        if (movedUp()) leave()
         remember()
         return
       }

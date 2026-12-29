@@ -21,6 +21,9 @@ export function gitWords(git: GoalGit): string | null {
     return 'Nothing is saved in the Git of this folder yet, and a goal needs a first version to work in a copy. Press “Set up Git here” first.'
   return null
 }
+/** What a copy would begin from isn't there. The Git row of a goal's card says it before Start (BUG GT-9). */
+export const NO_MAIN =
+  'This project has no branch “main” or “master” with a commit, and work in a copy begins from one of them. Make or rename a branch in your own terminal first.'
 export const AWAY =
   'Score’s folder for copies isn’t there right now, so nothing was done. Perhaps its disk isn’t connected.'
 

@@ -21,7 +21,7 @@ import { useDirectTopicCommands } from '../../direct/use-direct-topic-commands.t
 import { useEffortChat } from '../../efforts/use-effort-chat.ts'
 import { useRunModel } from '../../models/use-run-model.ts'
 import { roomChatMessagesQuery } from '../../room/chat-page-queries.ts'
-import { useFollowEnd } from '../../room/follow-end.ts'
+import { showOwn, useFollowEnd } from '../../room/follow-end.ts'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from '../../room/needs-slots.tsx'
 import { reopenJob } from '../../room/reopen-job.ts'
 import { RoomMessageStream } from '../../room/RoomMessageStream.tsx'
@@ -175,6 +175,7 @@ function Talk({ one, room, chats, ...props }: Props & { room: Room; chats: Job[]
           onSent={() => {
             screen.sent()
             asked.choose(agent.id)
+            showOwn(document.querySelector('.code-agent-stream'))
           }}
           footer={(state) => (
             <AskBar
