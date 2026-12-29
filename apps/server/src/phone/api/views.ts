@@ -11,6 +11,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { plainReply } from '../../domain/exchanges/plain-reply.ts'
 import { nameOf } from '../../domain/plain-names.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
+import { withoutSteps } from '../../domain/work-status/answer-text.ts'
 import { hasFailure } from '../../domain/work-status/failures.ts'
 import type { ShownElsewhere } from './context.ts'
 
@@ -117,7 +118,7 @@ function lastOf(sqlite: DatabaseSync, chatId: string): AppChat['last'] {
   for (const row of rows) {
     const message = messageFromRow(row)
     const words = messageView(message, NO_FILES).parts.filter((part) => part.kind === 'text')
-    const said = words.map((part) => part.text).join(' ')
+    const said = words.map((part) => withoutSteps(sqlite, message.id, part.text) || part.text).join(' ') // prettier-ignore
     const file = message.parts.find((part) => part.kind === 'document' || part.kind === 'image')
     const line = said.replace(/\s+/g, ' ').trim() || (file?.kind === 'document' ? file.name : file ? 'A picture' : '') // prettier-ignore
     if (!line) continue

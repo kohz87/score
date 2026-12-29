@@ -55,15 +55,36 @@ test('another program’s lists, a list without work and a list for the person s
   }
 })
 
-test('while the next list is written the one before it stays, so nothing moves', () => {
+const numbered = (done: number) =>
+  ['**My steps:**', ...STEPS.map((step, n) => `${n + 9}. [${n < done ? 'x' : ' '}] ${step}`)].join(
+    '\n',
+  )
+const nested = (done: number) =>
+  list(done).replaceAll(/^- .*$/gm, (step) => `${step}\n  - in \`a.txt\`\n\n  and *more*`)
+test.each([
+  ['plain', list],
+  ['numbered', numbered],
+  ['nested', nested],
+])(
+  'while the next list is written the one before it stays, so nothing moves: %s',
+  (_name, make) => {
+    const before = [make(0), make(1)].join('\n\n')
+    const next = `\n\n${make(2)}`
+    const after = newestList(before, true)
+    expect(after).toEqual({ text: make(1), earlier: [make(0)] })
+    for (let n = 1; n < next.length; n++) {
+      const { text: now, earlier: folded } = newestList(before + next.slice(0, n), true)
+      expect(now.trimEnd()).toBe(after.text)
+      expect(folded).toHaveLength(1)
+    }
+    const then = `${before}${next}\n\nDone.`
+    expect(newestList(then, true)).toEqual({ text: `${make(2)}\n\nDone.`, earlier: [make(0), make(1)] }) // prettier-ignore
+  },
+)
+
+test('a whole new list takes the place of the one before it at once', () => {
   const before = [list(0), list(1)].join('\n\n')
   const next = `\n\n${list(2)}`
-  const after = newestList(before, true).text
-  for (let n = 1; n < next.length; n++) {
-    const { text: now, earlier: folded } = newestList(before + next.slice(0, n), true)
-    expect(now.trimEnd()).toBe(after)
-    expect(folded).toHaveLength(1)
-  }
   expect(newestList(before + next, true)).toEqual({ text: list(2), earlier: [list(0), list(1)] })
   // Its place in the page is the same one, and so is an opened thought beside it.
   reply += 1

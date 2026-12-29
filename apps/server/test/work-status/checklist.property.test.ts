@@ -94,6 +94,9 @@ test('forms of Markdown: numbers, steps within steps, other marks, code and quot
       '## **My steps:**\r\n\r\n1. [X] 1. Read `a.txt`\r\n   - [ ] a part\r\n2. [-] **Write**\r\n\r\nSo far.',
     ),
   ).toEqual(['done: Read a.txt', 'to_do: Write'])
+  // A line without its colon is a title like any other.
+  expect(read('My steps\n- [ ] Read\n- [ ] Write')).toBeNull()
+  expect(read('**My steps**:\n- [ ] Read\n- [ ] Write')).toHaveLength(2)
   expect(read(`${STEPS_HEAD}\n- [ ] Alone`)).toBeNull()
   expect(read(`${STEPS_HEAD}\nFirst this:\n- [ ] Read\n- [ ] Write`)).toBeNull()
   expect(read(`> ${STEPS_HEAD}\n> - [ ] Read\n> - [ ] Write`)).toBeNull()

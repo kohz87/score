@@ -1,4 +1,10 @@
-import { stepChecklists, type Message, type MessagePart } from '@score/contract'
+import {
+  readChecklists,
+  stepChecklists,
+  withoutChecklists,
+  type Message,
+  type MessagePart,
+} from '@score/contract'
 
 // Codex writes its whole list of steps anew after each step (decision 260). The chat shows the newest one; the ones before it
 // stand with the steps of the reply. Only the drawing changes: the message, what is copied and what the phone gets stay whole.
@@ -7,48 +13,49 @@ import { stepChecklists, type Message, type MessagePart } from '@score/contract'
 export type ListsPart = Extract<MessagePart, { kind: 'thinking' }> & { lists: number }
 export const isLists = (part: MessagePart): part is ListsPart => 'lists' in part
 
-const MAY_HAVE = /my steps/i
-/** More than the signs with which the next step begins: the list is over. */
-const AFTER = /[^-*+\d.)[\]\sx]/i
-const BEGUN =
-  /(?:^|\n)( *[#*_ ]*my steps[:*_ ]*(?:\n\s*(?:(?:[-*+]|\d+[.)])[^\n]*(?:\n[-*+\d.)[\]\sx]*)?)?)?)$/i
 /** The line that is being written may become the head of the next list. */
 const mayBeHead = (line: string) =>
-  line !== '' && 'my steps:'.startsWith(line.toLowerCase().replace(/^[ #*_]+/, ''))
+  line !== '' && 'mysteps:'.startsWith(line.toLowerCase().replace(/[ #*_]+/g, ''))
+/** It may become the next step of a list, or stands further in and so belongs to the last one. */
+const goesOn = (line: string) =>
+  /^\s/.test(line) || /^(?:[-*+]|\d{1,9}[.)]?)?(?: +(?:\[(?:.(?:\](?: .*)?)?)?)?)?$/u.test(line)
+
+/** At the end of a text: where the list begins that is being written, and a line that may be the head of one. Null: none. */
+function writtenNow(text: string): { begins: number | null; head: number | null } {
+  const at = text.lastIndexOf('\n') + 1
+  const line = text.slice(at)
+  const { open } = readChecklists(text.slice(0, at))
+  return { begins: open && goesOn(line) ? open.start : null, head: mayBeHead(line) ? at : null }
+}
+
+/** How many lines, and how long the last one is: a list as big as the one before it can take its place. */
+const sizeOf = (text: string, { start, end }: { start: number; end: number }) => {
+  const lines = text.slice(start, end).split('\n')
+  return { lines: lines.length, last: lines.at(-1)!.length }
+}
 
 /** A text without all its lists but the newest, and those. While the next one is being written the last whole one stays. */
 export function newestList(text: string, isWriting: boolean): { text: string; earlier: string[] } {
-  const lists = MAY_HAVE.test(text) ? stepChecklists(text) : []
-  let end = text.length
-  if (isWriting && lists.length > 0) {
-    const [before, last] = [lists.at(-2), lists.at(-1)!]
-    const size = ({ items }: typeof last) => [items.length, items.at(-1)!.text.length] as const
-    if (before && !AFTER.test(text.slice(last.end))) {
-      const [[had, hadLast], [has, hasLast]] = [size(before), size(last)]
-      if (has < had || (has === had && hasLast < hadLast)) {
-        end = last.start
-        lists.pop()
-      }
-    }
-    // The next list before it has two steps: its head, or that, the first step and the signs of the second.
-    if (end === text.length) {
-      const rest = text.slice(lists.at(-1)!.end)
-      const begun = BEGUN.exec(rest)
-      const line = rest.slice(rest.lastIndexOf('\n') + 1)
-      if (begun) end = text.length - begun[1]!.length
-      else if (rest.includes('\n') && mayBeHead(line)) end = text.length - line.length
+  const lists = stepChecklists(text)
+  const { begins, head } =
+    isWriting && lists.length > 0 ? writtenNow(text) : { begins: null, head: null }
+  // Only under a list that ended already: its own last line isn't held back.
+  let shown = head === null || head < lists.at(-1)!.end ? text : text.slice(0, head)
+  const before = lists.findLast(({ start }) => begins !== null && start < begins)
+  if (begins !== null && before) {
+    const last = lists.at(-1)!
+    const [had, has] = [sizeOf(text, before), sizeOf(text, last)]
+    const isWhole =
+      last.start === begins &&
+      (has.lines > had.lines || (has.lines === had.lines && has.last >= had.last))
+    if (!isWhole) {
+      shown = text.slice(0, begins)
+      if (last.start === begins) lists.pop()
     }
   }
   const earlier = lists.slice(0, -1)
-  let shown = ''
-  let from = 0
-  for (const list of earlier) {
-    shown += text.slice(from, list.start)
-    // The empty lines after a list go with it.
-    from = list.end + /^\s*/.exec(text.slice(list.end))![0].length
-  }
   return {
-    text: shown + text.slice(from, end),
+    text: withoutChecklists(shown, earlier),
     earlier: earlier.map((list) => text.slice(list.start, list.end)),
   }
 }

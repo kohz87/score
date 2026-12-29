@@ -6,7 +6,8 @@ export const STEPS_HEAD = 'My steps:'
 /** One step alone is no list. */
 const LEAST = 2
 
-const HEAD = /^ {0,3}(?:#{1,6} +)?[*_]{0,3}my steps:?[*_]{0,3}:? *$/i
+const HEAD = /^ {0,3}(?:#{1,6} +)?[*_]{0,3}my steps(?::[*_]{0,3}|[*_]{1,3}:) *$/i
+const MAY_HAVE = /my steps/i
 const FENCE = /^ *(`{3,}|~{3,})(.*)$/
 const ITEM = /^( *)(?:[-*+]|\d{1,9}[.)]) +\[(.)\] +(\S.*)$/u
 
@@ -18,7 +19,14 @@ export interface StepChecklist {
 }
 
 /** The agent's own lists in what it wrote, in their order. Never from code or a quote. */
-export function stepChecklists(message: string): StepChecklist[] {
+export const stepChecklists = (message: string): StepChecklist[] => readChecklists(message).lists
+
+/** `open`: the list under the newest head, when nothing but its steps came after it; it may have none yet. */
+export function readChecklists(message: string): {
+  lists: StepChecklist[]
+  open: StepChecklist | null
+} {
+  if (!MAY_HAVE.test(message)) return { lists: [], open: null }
   const found: StepChecklist[] = []
   /** The list under the head, while it goes on. */
   let list: StepChecklist | null = null
@@ -59,5 +67,16 @@ export function stepChecklists(message: string): StepChecklist[] {
     list.end = start + raw.length
     if (items.length === LEAST) found.push(list)
   }
-  return found
+  return { lists: found, open: list }
+}
+
+/** What else was written; the empty lines after a list go with it. */
+export function withoutChecklists(message: string, lists = stepChecklists(message)): string {
+  let left = ''
+  let from = 0
+  for (const list of lists) {
+    left += message.slice(from, list.start)
+    from = list.end + /^\s*/.exec(message.slice(list.end))![0].length
+  }
+  return left + message.slice(from)
 }

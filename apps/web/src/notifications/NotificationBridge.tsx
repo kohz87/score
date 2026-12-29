@@ -14,14 +14,16 @@ function Bridge() {
   const context = useContext(StreamContext)!
   const navigate = useNavigate()
   useEffect(() => {
+    const agentOf = (id: string) =>
+      context.queries
+        .register(agentsQuery)
+        .getSnapshot()
+        .data?.find((agent) => agent.id === id)
     const router = createNotificationRouter({
       prefs: readNotificationPrefs,
       hidden: () => document.visibilityState === 'hidden' || !document.hasFocus(),
-      nameOf: (id) =>
-        context.queries
-          .register(agentsQuery)
-          .getSnapshot()
-          .data?.find((agent) => agent.id === id)?.name ?? id,
+      nameOf: (id) => agentOf(id)?.name ?? id,
+      writesSteps: (id) => agentOf(id)?.runtime === 'codex',
     })
     const open = (url: string) => {
       // Notification targets are app paths; React Router opens them in the current shell.

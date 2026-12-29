@@ -2,6 +2,7 @@ import type { HomeSent } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { ANSWERS } from '../turn-messages.ts'
+import { withoutSteps } from '../work-status/answer-text.ts'
 
 // What the person wrote from Home to another agent. The message and its answer stand in that agent's own Direct chat; Home
 // only notes which ones it sent, and shows both.
@@ -24,6 +25,7 @@ const RowSchema = z.object({
   parts: Parts,
   /** Of the newest turn that answers it; null: there is none. */
   state: z.enum(['pending', 'active', 'completed', 'failed']).nullable(),
+  answerId: z.string().nullable(),
   answer: Parts.nullable(),
 })
 const textOf = (parts: z.infer<typeof Parts>): string =>
@@ -35,7 +37,7 @@ export function sentFromHome(sqlite: DatabaseSync): HomeSent[] {
     sqlite
       .prepare(
         `SELECT s.message_id AS messageId, s.agent_id AS agentId, m.room_id AS roomId, m.created_at AS at, m.parts,
-                t.state, g.parts AS answer
+                t.state, g.id AS answerId, g.parts AS answer
          FROM home_sent s JOIN messages m ON m.id = s.message_id AND m.deleted_at IS NULL
          LEFT JOIN message_runs t ON t.rowid = (SELECT max(t.rowid) FROM message_runs t WHERE t.agent_id = s.agent_id AND ${ANSWERS('t', 's.message_id')})
          LEFT JOIN messages g ON g.id = t.message_id AND g.deleted_at IS NULL
@@ -44,9 +46,9 @@ export function sentFromHome(sqlite: DatabaseSync): HomeSent[] {
       .all(),
   )
   return rows
-    .map(({ parts, state, answer, ...row }): HomeSent => {
+    .map(({ parts, state, answerId, answer, ...row }): HomeSent => {
       const over = state === 'completed' || state === 'failed'
-      const words = over && answer ? textOf(answer) : ''
+      const words = over && answerId && answer ? withoutSteps(sqlite, answerId, textOf(answer)) : ''
       return {
         ...row,
         text: textOf(parts),

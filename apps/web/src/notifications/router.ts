@@ -1,4 +1,4 @@
-import type { Message, StreamEvent } from '@score/contract'
+import { withoutChecklists, type Message, type StreamEvent } from '@score/contract'
 import { attemptPath } from '../routes/attempts/attempt-format.ts'
 import type { NotificationKind, NotificationPrefs } from './prefs.ts'
 
@@ -17,14 +17,18 @@ interface RouterOptions {
   /** Whether Score is in the background (hidden tab, minimised or covered window). */
   hidden: () => boolean
   nameOf: (agentId: string) => string
+  /** It writes its own steps into its answers (Codex): those stand in "Work status", and are no news. */
+  writesSteps: (agentId: string) => boolean
 }
 
 const PREVIEW_LENGTH = 120
 const TERMINAL = new Set(['completed', 'failed'])
 
-function previewOf(message: Pick<Message, 'parts'>): string {
-  const text = message.parts.find((part) => part.kind === 'text')
-  const line = text?.kind === 'text' ? text.text.replace(/\s+/g, ' ').trim() : ''
+function previewOf({ parts }: Pick<Message, 'parts'>, writesSteps: boolean): string {
+  const text = parts.find((part) => part.kind === 'text')?.text ?? ''
+  // Where nothing was done, a list is the answer.
+  const isWork = writesSteps && parts.some((part) => part.kind === 'tool')
+  const line = (isWork ? withoutChecklists(text) : text).replace(/\s+/g, ' ').trim()
   return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 1)}…` : line
 }
 
@@ -32,7 +36,7 @@ function previewOf(message: Pick<Message, 'parts'>): string {
  * Turns stream events into notifications, according to this device's choices. Without "Show message previews" a
  * notification carries only who and what kind, never message text or an approval's command.
  */
-export function createNotificationRouter({ prefs, hidden, nameOf }: RouterOptions) {
+export function createNotificationRouter({ prefs, hidden, nameOf, writesSteps }: RouterOptions) {
   // A run emits several updates; each finished run notifies once.
   const finished = new Set<string>()
   // Replies stream in: remember who wrote a message until it completes.
@@ -46,7 +50,7 @@ export function createNotificationRouter({ prefs, hidden, nameOf }: RouterOption
     settings: NotificationPrefs,
   ): NotificationPayload | null {
     if (!settings.kinds.replies || !hidden()) return null
-    const preview = settings.previews && message ? previewOf(message) : ''
+    const preview = settings.previews && message ? previewOf(message, writesSteps(agentId)) : ''
     return {
       kind: 'replies',
       title: `${nameOf(agentId)} replied`,

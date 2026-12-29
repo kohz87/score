@@ -1,9 +1,16 @@
 import {
+  FIRST_PHONE_SETTINGS,
   ChatWorkResponseSchema,
   HomeWorkResponseSchema,
   WorkStatusChangedSchema,
+  type StreamEvent,
 } from '@score/contract'
 import { expect, test, vi } from 'vitest'
+import { noteSent, sentFromHome } from '../../src/domain/main-agent/sent.ts'
+import { readRoom } from '../../src/domain/rooms-read.ts'
+import { withoutSteps } from '../../src/domain/work-status/answer-text.ts'
+import { noticeOf } from '../../src/phone/api/notices.ts'
+import { chatView } from '../../src/phone/api/views.ts'
 import * as lists from '../../src/domain/work-status/lists.ts'
 import { OWN_STEPS } from '../../src/runtimes/coding/instructions.ts'
 import {
@@ -129,6 +136,31 @@ test('Codex without a tool for it: the steps in its messages, not the list it ma
   expect(await work()).toMatchObject({ done: 2, total: 3 })
   expect((await work()).agents[0]!.steps.map(({ text }) => text)).not.toContain('Passport')
   expect(await steps()).toEqual(['done', 'done', 'left'])
+  // Home, a notice and the list of chats on the phone have its words without the steps; the message keeps them.
+  const { sqlite } = db
+  const row = sqlite.prepare('SELECT message_id AS id FROM message_runs').get()!
+  const id = String(row['id'])
+  const asked = sqlite.prepare("SELECT id FROM messages WHERE author_kind = 'you'").get()!
+  noteSent(sqlite, String(asked['id']), 'coder', new Date().toISOString())
+  const event = { seq: 1, ts: new Date().toISOString(), type: 'message.completed', data: { roomId, messageId: id } } as StreamEvent // prettier-ignore
+  const settings = { ...FIRST_PHONE_SETTINGS, messages: true, hideDetails: false }
+  const news =
+    /The page is written; nobody has looked at it yet\.\s+For your trip:\s+- \[ \] Passport/
+  const short = [
+    sentFromHome(sqlite)[0]!.answer,
+    noticeOf(sqlite, event, () => settings, Date.now())!.text,
+    chatView(sqlite, readRoom(sqlite, roomId, new Date().toISOString())).last!.text,
+  ]
+  for (const text of short) {
+    expect(text).toMatch(news)
+    expect(text).not.toContain('My steps')
+  }
+  const said = sqlite.prepare('SELECT parts FROM messages WHERE id = ?').get(id)!
+  expect(String(said['parts']).match(/My steps:/g)).toHaveLength(3)
+  // What no list was taken from stays as it is, whoever wrote it.
+  const text = 'My steps:\n- [ ] Read\n- [ ] Write'
+  expect(withoutSteps(sqlite, id, text)).toBe('')
+  expect(withoutSteps(sqlite, String(asked['id']), text)).toBe(text)
 })
 
 test('a list that can’t be kept is no reason to end a turn', async () => {

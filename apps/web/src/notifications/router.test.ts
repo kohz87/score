@@ -10,6 +10,7 @@ function setup(overrides: Partial<NotificationPrefs> = {}, hidden = true) {
     prefs: () => state.prefs,
     hidden: () => state.hidden,
     nameOf: (id) => names[id] ?? id,
+    writesSteps: (id) => id === 'builder',
   })
   return { state, router }
 }
@@ -169,4 +170,17 @@ test('a failed attempt of an earlier copy of the board opens the attempt page', 
 test('attempts that did not fail say nothing', () => {
   const { router } = setup()
   expect(router.handle(ev('attempt.updated', attempt({ status: 'completed' })))).toBeNull()
+})
+
+// docs/bugs/v2.md, NEW LW-u-20.
+test('the steps that Codex writes into its answer are no news, a list that was asked for is', () => {
+  const { router } = setup({ previews: true })
+  const steps = 'My steps:\n- [x] Read\n- [ ] Write'
+  const tool = { kind: 'tool', tool: 'shell', args: 'ls', result: null, status: 'ok' }
+  const body = (text: string, by: string, work: object[]) =>
+    router.handle(ev('message.created', message({ author: { kind: 'agent', agentId: by }, parts: [...work, { kind: 'text', text }] })))?.body // prettier-ignore
+  expect(body(`${steps}\n\nThe page is ready.\n\n${steps}`, 'builder', [tool])).toBe('The page is ready.') // prettier-ignore
+  expect(body(steps, 'builder', [tool])).toBe('Open Score to read the reply.')
+  expect(body(steps, 'builder', [])).toBe('My steps: - [x] Read - [ ] Write')
+  expect(body(steps, 'lead', [tool])).toBe('My steps: - [x] Read - [ ] Write')
 })

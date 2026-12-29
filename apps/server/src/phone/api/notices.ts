@@ -13,6 +13,7 @@ import { readQuestionRow } from '../../domain/questions.ts'
 import { plainReply } from '../../domain/exchanges/plain-reply.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import { readProjectedTask } from '../../domain/tasks.ts'
+import { withoutSteps } from '../../domain/work-status/answer-text.ts'
 import { isOldReview, lineOf, saidOf, waitingRows } from '../../domain/what-waits.ts'
 import type { DeepReadonly } from '../../hub/ingest.ts'
 import { isQuiet } from './quiet.ts'
@@ -22,6 +23,7 @@ import { needIdOf, whatOf } from './task-view.ts'
 // after a day isn't told of a question that was answered meanwhile. The same thing always has the same id, so a phone shows it once.
 
 const TEXT_MAX = 160
+const STEPS_ONLY = 'Its steps are in Score.'
 /** A task that is done changes later too: its result is opened, or another one is made to wait for it. That is no news. */
 const NEWS_MS = 60_000
 const isNews = (event: DeepReadonly<StreamEvent>, completedAt: string | null | undefined) =>
@@ -113,6 +115,7 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       const said = parts
         .flatMap((part) => (part.kind === 'text' ? [plainReply(part.text)] : []))
         .join(' ')
+      const news = withoutSteps(sqlite, messageId, said)
       if (author.kind !== 'agent' || streaming || !said.trim()) return null
       const who = nameOf(sqlite, author.agentId)
       return {
@@ -121,7 +124,9 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
         about: { what: 'chat', id: roomId },
         title: told ? `${who} wrote to you` : `${who} wrote something`,
         // The name of a room goes with the words, never into the title. A direct chat is called as its agent.
-        text: isRoom(sqlite, roomId) ? `${chatName(sqlite, roomId)}: ${said}` : said,
+        text: isRoom(sqlite, roomId)
+          ? `${chatName(sqlite, roomId)}: ${news || STEPS_ONLY}`
+          : news || STEPS_ONLY,
       }
     }
     default:
