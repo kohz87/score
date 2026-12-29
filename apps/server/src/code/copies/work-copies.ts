@@ -13,16 +13,17 @@ import { branchFor, ownNames } from './copy-branch.ts'
 import { assertIdle, folderOfChat, lifeOf, openProject, type ChatFolder } from './copy-chat.ts'
 import type { ProjectNow } from './copy-git.ts'
 import { checkedCommand, createCopyInstall } from './copy-install.ts'
+import { changedSince } from './bring-along.ts'
 import { createCopyLoss } from './copy-loss.ts'
 import { assertRoom } from './copy-room.ts'
 import {
   branchIn,
-  copiesPlace,
   COPIES,
   copyRoot,
   isHalfSwitched,
   isThere,
   makeCopyFolder,
+  ownPlace,
   placeIsThere,
   removeCopy,
 } from './copy-place.ts'
@@ -31,6 +32,8 @@ import { AWAY, keptNote, MOVED, NOT_THERE, notesOf, REPLACED, SOURCE_GONE, uncom
 import type { WorkCopies, WorkCopiesDeps, WorkCopy } from './copy-types.ts'
 import { leftOut, missingFrom, missingIn } from './left-out.ts'
 import { bringPackages } from './packages.ts'
+import { createRemovedCopies } from './removed-copies.ts'
+import { keptAsideWords, NotKept } from './removed-words.ts'
 
 // A full copy of a project for the long work of one chat and agent (decision 239), made from the main branch as it was committed;
 // what else lies in the project is neither taken nor touched. The chat's next job goes on in the same folder, on a new branch.
@@ -49,7 +52,18 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   const ending = new AbortController()
   let closing = false
 
+  const folderOf = ({ agent_id, root }: CopyRow): GitFolder => ({
+    ...{ ref: `agent:${agent_id}`, root, key: folderKey(root) },
+  })
+  const removed = createRemovedCopies({
+    ...{ home, person: policy.home, disk, max: deps.keepMax, clock: deps.clock, onError },
+    ignored: (row, names) => git.ignored(folderOf(row), names),
+  })
+
   const ready = recover().catch(onError)
+  // What was kept for its time goes by itself, also in a Score that runs for months.
+  const daily = setInterval(() => void removed.clear(), 86_400_000)
+  daily.unref()
 
   const release = (chat: Chat) => {
     heldCopies.delete(copyKey(chat.jobId, chat.agentId))
@@ -84,30 +98,33 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     return mine
   }
   const chatOf = ({ job_id: jobId, agent_id: agentId }: CopyRow): Chat => ({ jobId, agentId })
-  const folderOf = ({ agent_id, root }: CopyRow): GitFolder => ({
-    ...{ ref: `agent:${agent_id}`, root, key: folderKey(root) },
-  })
 
   const refOf = (chat: Chat) => db.read((sqlite) => folderOfChat(sqlite, chat))
   const projectOf = ({ ref }: Pick<ChatFolder, 'ref'>) => openProject(folders, ref)
 
-  /** The folder goes first and its row last, so it can always be found again. */
-  async function discard({ id, root }: CopyRow): Promise<void> {
-    await removeCopy(root, id)
-    store.gone(id)
+  /** What is in it is kept first (decision 259). The folder goes before its row, so it can always be found again. */
+  async function discard(row: CopyRow): Promise<void> {
+    // Until its first job stands nobody worked in it.
+    if (row.jobs > 0) await removed.keep(row)
+    await removeCopy(row.root, row.id)
+    store.gone(row.id)
   }
   async function discardOrSay(row: CopyRow): Promise<void> {
     try {
       await discard(row)
     } catch (error) {
-      onError(error)
+      onError(error instanceof NotKept ? (error.cause ?? error) : error)
+      if (error instanceof NotKept) {
+        if (row.state === 'ready') store.notRemoving(row.id)
+        throw error
+      }
       throw conflict('Score couldn’t remove all of this copy. The rest is still listed: try again.')
     }
   }
   /** Whether a job that was being begun did begin: its branch is new, so the copy is on it only then. */
   async function settle(row: CopyRow): Promise<void> {
-    const { id, root, going_branch, going_base } = row
-    if (going_branch === null || going_base === null) return
+    const { id, root, state, going_branch, going_base } = row
+    if (state !== 'ready' || going_branch === null || going_base === null) return
     // Away, nobody can tell, and the row has to go on saying so.
     if (!(await isThere(root))) throw conflict(AWAY)
     const isBegun = (await isHalfSwitched(root))
@@ -137,6 +154,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       } finally {
         if (isOpen(row)) release(chatOf(row))
       }
+    await removed.clear()
   }
 
   /** Whether the copy was made from what the chat works in now. */
@@ -154,7 +172,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       instead,
     }: { levels: number; wanted: string | undefined; instead: CopyRow | null },
   ) {
-    const place = await copiesPlace(deps.base(), policy)
+    const place = await ownPlace(deps.base(), COPIES, policy)
     await assertRoom({ disk, home }, folder.root, place, true)
     const id = randomUUID()
     const job: Job = { main: now.main, head: now.head, branch: branchFor(id, 1, now.main, wanted) }
@@ -255,7 +273,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     return { ref, root, key: folderKey(root) }
   }
 
-  const lossOf = createCopyLoss({ git, store, settle, assertCopy, folderOf, sourceOf })
+  const lossOf = createCopyLoss({ git, store, removed, settle, assertCopy, folderOf, sourceOf })
 
   return {
     ready,
@@ -334,8 +352,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         const row = store.get(id)
         if (!row) throw noCopy()
         if (!(await placeIsThere(row.root))) throw conflict(AWAY)
-        // Of one whose removal had begun the person was told.
-        return row.state === 'ready' ? lossOf(row) : { lost: null, seen: row.state }
+        return lossOf(row)
       })
     },
     async remove(id, { evenWork = false } = {}) {
@@ -351,7 +368,8 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         }
         if (row.state === 'ready') {
           if (evenWork !== true) {
-            const { lost, seen } = await lossOf(row)
+            const { lost, seen, stays } = await lossOf(row)
+            if (stays !== null) throw conflict(stays)
             if (lost !== null && seen !== evenWork) throw new HttpError(409, 'unmerged_work', lost)
           }
           // A message can have come while this looked: its turn waits, and would then work in the project.
@@ -359,7 +377,18 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
           store.removing(id)
         }
         await discardOrSay(row)
+        await removed.clear()
       })
+    },
+    async keepChanged(id, names) {
+      await ready
+      const row = store.get(id)
+      if (!row) throw noCopy()
+      const known = new Set(store.neverIn(row.source).ids)
+      const { inside, above } = await changedSince(row.root, names, known)
+      const n = inside.length + above.length
+      if (n === 0) return null
+      return keptAsideWords(n, await removed.keepFiles(row, { inside, above: above.length > 0 }))
     },
     async setAside(root) {
       const row = store.at(root)
@@ -404,6 +433,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     },
     async close() {
       closing = true
+      clearInterval(daily)
       ending.abort()
       installs.close()
       await ready

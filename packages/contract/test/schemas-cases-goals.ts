@@ -53,11 +53,20 @@ const started = {
   ...{ state: 'paused', paused: { reason: 'you', note: null, at: '2026-12-28T09:00:00.000Z' } },
 }
 
+const oldCopy = {
+  ...{ lost: null, seen: 'a1', kept: [], more: { places: 0, files: 0 }, goes: [] },
+  ...{ where: '~/kept/a', days: 30, stays: null },
+}
+
 export const goalCases = [
   ['GoalFileSchema', file, { ...file, added: 0.5 }],
   ['GoalNamedFileSchema', { path: 'notes.md', canSave: true }, { path: 'notes.md' }],
   ['GoalSaveFileSchema', { path: 'notes.md' }, { path: '' }],
-  ['GoalOldCopySchema', { lost: null, seen: 'a1' }, { lost: null }],
+  [
+    'GoalOldCopySchema',
+    { ...oldCopy, kept: [{ name: 'uploads/', count: 2 }], goes: ['node_modules'] },
+    { ...oldCopy, days: undefined },
+  ],
   ['GoalRemoveCopySchema', { seen: 'a1' }, { seen: '' }],
   ['GoalRemoteSchema', { remote: true }, {}],
   ['GoalRoundSchema', round, { ...round, round: 0 }],
@@ -74,7 +83,11 @@ export const goalCases = [
   ['GoalGitLookRequestSchema', { starts: 'builder', leave: ['list.md'] }, { starts: '' }],
   ['GoalGitSetRequestSchema', { seen: look.seen, save: [out.name] }, { save: [out.name] }],
   ['GoalGitSetSchema', { state: 'changed', look }, { state: 'set', files: 1 }],
-  ['GoalPlaceResponseSchema', place, { ...place, leftOutMore: 'yes' }],
+  [
+    'GoalPlaceResponseSchema',
+    { ...place, stays: { first: [{ name: 'uploads/', count: 12 }], places: 1, files: 12 } },
+    { ...place, stays: { first: [{ name: 'uploads/', count: 0 }], places: 1, files: 0 } },
+  ],
   ['GoalScreenSchema', 'desktop', 'phone'],
   ['GoalEndSchema', { kind: 'me' }, { kind: 'rounds', rounds: 0 }],
   ['GoalLineSchema', orders.doneWhen[0], { ...orders.doneWhen[0], state: 'met' }],

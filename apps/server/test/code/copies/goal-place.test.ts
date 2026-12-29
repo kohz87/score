@@ -93,6 +93,28 @@ test('what an agent committed itself counts, and a copy on another branch gets n
   expect(inCopy(root, 'log', '-1', '--format=%s').trim()).toBe('By the agent')
 })
 
+test('what isn’t in Git is named before Start, but for what can be ticked and what is made again', async () => {
+  const { place, at } = placed()
+  at.put('CLAUDE.local.md', 'Mine')
+  at.put('package.json', '{}')
+  at.put('node_modules/a/index.js', 'x')
+  for (const name of ['uploads/b.txt', 'new/deep/a.txt']) at.put(name, 'x')
+  at.put('a.txt', 'changed, and the copy has it as it was committed')
+  const { leftOut, stays } = await place.look(CHAT)
+  expect(leftOut).toContain('CLAUDE.local.md')
+  expect(stays).toEqual({
+    first: [
+      { name: 'data.sqlite', count: 1 },
+      { name: 'local-only.txt', count: 1 },
+      { name: 'new/deep/a.txt', count: 1 },
+      { name: 'package.json', count: 1 },
+      { name: 'settings.env', count: 1 },
+      { name: 'uploads/', count: 2 },
+    ],
+    ...{ places: 6, files: 7 },
+  })
+})
+
 test('the next goal of the chat goes on in the same folder on a new branch', async () => {
   const { place } = placed()
   const one = await place.make(CHAT, [])
@@ -143,7 +165,7 @@ test('the chat got another folder: the next goal gets a copy of that one, and th
 
   // What would be lost is still told by the project that it was made from.
   const { lost, seen } = await place.oldCopy!.lost(one.root!)
-  expect(lost).toBe('This copy still has 1 file that isn’t committed and 1 branch or stash that isn’t merged. It would be lost for good.') // prettier-ignore
+  expect(lost).toBe('This copy still has 1 file that isn’t committed and 1 branch or stash that isn’t merged.') // prettier-ignore
   expect(await refusal(place.oldCopy!.remove(one.root!, 'another'))).toContain(lost)
   expect(fs.existsSync(one.root!)).toBe(true)
   await place.oldCopy!.remove(one.root!, seen)

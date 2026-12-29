@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { AgentSummary, SandboxStatus, StreamEvent } from '@score/contract'
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { SESSION_COOKIE } from '../../src/auth/cookies.ts'
 import { PairingService } from '../../src/auth/pairing.ts'
 import { createCodeChanged, type CodeChanged } from '../../src/code/changed.ts'
@@ -15,6 +15,7 @@ import { registerWorkspaceRoutes } from '../../src/http/workspace.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { createAgentWorkspaces, type AgentWorkspaces } from '../../src/workspace/agent-workspace.ts'
 import type { RootPolicy } from '../../src/workspace/policy.ts'
+import { rootPolicyFor } from '../../src/workspace/root-policy.ts'
 import { dir, insertRow, migrationDir, open } from '../db-helpers.ts'
 
 // The folders of Code on a real disk: `builder` has a folder of its own, `site` is a project, and `twin` is a project whose
@@ -48,6 +49,8 @@ export interface Place {
   /** Hermes doesn't answer while this is true. */
   off: { hermes: boolean }
   docker: SandboxStatus['docker']
+  /** The rules that the running server has for folders, with `home` as the person's (decision 258). */
+  policy: RootPolicy
   home: string
   own: string
   site: string
@@ -66,6 +69,7 @@ export const q = encodeURIComponent
 const openOnes: { close(): Promise<unknown> }[] = []
 afterEach(async () => {
   for (const one of openOnes.splice(0)) await one.close()
+  vi.unstubAllEnvs()
 })
 
 export function storeProject(db: ScoreDb, id: string, folder: string, agentIds: string[] = []) {
@@ -101,9 +105,10 @@ export function place(): Place {
       },
     },
   } as unknown as EnginePort
-  const forbidden = ['.score', '.ssh'].map((name) => path.join(home, name))
-  const policy: RootPolicy = { home, forbidden }
+  // The same function as in the running server: rules of a test's own hid that no box got into a folder (BUG NEW GG-24).
+  vi.stubEnv('HOME', home)
   const config = { home: path.join(home, '.score'), hermesHome: path.join(home, '.hermes') }
+  const policy = rootPolicyFor(config, db)
   const agents = createAgentWorkspaces(port, config, policy)
   const docker: Place['docker'] = { ready: true, reason: null }
   const folders = createCodeFolders({ db, port, agents, policy, docker: async () => docker })
@@ -170,7 +175,22 @@ export function place(): Place {
   openOnes.push(app, changed, ingest)
   const cookie = `${SESSION_COOKIE}=${pairing.createSession()}`
   return {
-    ...{ app, db, ingest, agents, folders, changed, clock, errors, told, team, off, docker, home },
+    ...{
+      app,
+      db,
+      ingest,
+      agents,
+      folders,
+      changed,
+      clock,
+      errors,
+      told,
+      team,
+      off,
+      docker,
+      policy,
+      home,
+    },
     ...{ own: own!, site: site!, outside: outside! },
     send: (method, url, payload, headers = {}) =>
       app.inject({ method, url, headers: { cookie, ...headers }, ...(payload && { payload }) }),

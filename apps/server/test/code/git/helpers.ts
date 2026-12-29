@@ -8,6 +8,8 @@ import type { GitRows } from '../../../src/code/git/git-rows.ts'
 import type { GitFolder } from '../../../src/code/git/git-run.ts'
 import { createUndoStore } from '../../../src/code/git/undo-store.ts'
 import { IMAGE_NODE } from '../../../src/runtimes/score/tools/file-script.ts'
+import { checkRoot, type RootPolicy } from '../../../src/workspace/policy.ts'
+import { rootPolicyFor } from '../../../src/workspace/root-policy.ts'
 import type { SandboxEnd, SandboxRequest } from '../../../src/runtimes/score/tools/sandbox.ts'
 
 // Real Git on a folder of the test. In the box's place its program is started here, with exactly the arguments, environment and
@@ -26,11 +28,24 @@ export interface Box {
   old: boolean
 }
 
-export function createBox(): Box {
+/** What the running server asks before any box starts (`start-server-score-sandboxes.ts`). */
+export const boxRoot =
+  (policy: RootPolicy) =>
+  async (folder: string): Promise<string> => {
+    const checked = await checkRoot(folder, policy)
+    if (!checked.ok) throw new Error(checked.reason)
+    return checked.real
+  }
+
+/** `policy`: the real one. A folder that it refuses gets no box here either. */
+export function createBox(policy: RootPolicy): Box {
+  const rootOf = boxRoot(policy)
   const box: Box = {
     ...{ requests: [], before: null, instead: [], bin: null, old: false },
     async run(request) {
       box.requests.push(request)
+      const { folder } = request.place
+      if ((await rootOf(folder).catch(() => null)) !== folder) return { kind: 'unavailable' }
       const before = box.before
       box.before = null
       before?.(request)
@@ -108,7 +123,7 @@ export function work(
     gitIn(root, ['add', '.'])
     gitIn(root, ['commit', '-qm', 'First'])
   }
-  const box = createBox()
+  const box = createBox(rootPolicyFor({ home, hermesHome: path.join(base, 'hermes') }))
   const told: string[] = []
   const slept: number[] = []
   const clock = { now: Date.parse('2026-12-23T08:00:00Z') }

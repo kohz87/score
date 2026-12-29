@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@score/contract'
+import type { AgentSummary, GoalOldCopy } from '@score/contract'
 import type { ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 
@@ -31,6 +31,29 @@ export function Tick({
     </label>
   )
 }
+
+const number = new Intl.NumberFormat('en')
+const files = (n: number) => `${number.format(n)} ${n === 1 ? 'file' : 'files'}`
+/** Folders and files with how many there are of each; `more`: beside these. */
+export const PlaceList = ({
+  first,
+  more,
+}: Pick<GoalOldCopy, 'more'> & { first: GoalOldCopy['kept'] }) => (
+  <ul className="goal-kept">
+    {first.map(({ name, count }) => (
+      <li key={name}>
+        <span>{name}</span>
+        <span>{files(count)}</span>
+      </li>
+    ))}
+    {more.places > 0 && (
+      <li>
+        <span>{number.format(more.places)} more</span>
+        <span>{files(more.files)}</span>
+      </li>
+    )}
+  </ul>
+)
 
 /** One of a few: radio buttons, so the arrow keys move between them. */
 export function Choice<T extends string>({

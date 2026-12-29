@@ -23,6 +23,7 @@ import { nameIsFree } from '../domain/goals/work/named-files.ts'
 import { noteHolds, noteMerged, placeOfWork, workOfGoal } from '../domain/goals/work/store.ts'
 import { cleanOf, goalWork } from '../domain/goals/work/work-view.ts'
 import { createApiPriceOf } from '../domain/prices/api-price.ts'
+import { GONE } from '../code/copies/copy-loss.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -174,7 +175,7 @@ export function registerGoalWorkRoutes(
   app.get('/api/goals/:id/old-copy', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)
     const old = oldCopy(id)
-    return GoalOldCopySchema.parse(old ? await old.lost(old.root) : { lost: null, seen: 'gone' })
+    return GoalOldCopySchema.parse(old ? await old.lost(old.root) : GONE)
   })
   app.post('/api/goals/:id/remove-copy', guard, (request) => {
     const { id } = ParamsSchema.parse(request.params)

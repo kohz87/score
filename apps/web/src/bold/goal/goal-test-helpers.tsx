@@ -19,6 +19,10 @@ import { useGoalPlace } from './use-goal-place.tsx'
 
 // jsdom scrolls nothing.
 Element.prototype.scrollIntoView = () => undefined
+const OLD_COPY = {
+  ...{ lost: null, seen: 'one', kept: [], more: { places: 0, files: 0 }, goes: [] },
+  ...{ where: '~/kept/a', days: 30, stays: null },
+}
 const AT = '2026-10-24T09:00:00.000Z'
 
 export function madeUpGoal(over: Partial<GoalView> = {}): GoalView {
@@ -111,7 +115,7 @@ function Chat({ goalId }: { goalId: string }) {
   )
 }
 
-type Late = 'git' | 'lowDisk'
+type Late = 'git' | 'lowDisk' | 'stays'
 type Place = Omit<GoalPlaceResponse, Late> & Partial<Pick<GoalPlaceResponse, Late>>
 
 export interface Sent {
@@ -182,7 +186,7 @@ export function openChat(
       if (url.endsWith('/goals/goal-1/remote')) return jsonResponse({ remote })
       if (url.includes('/api/approvals?'))
         return jsonResponse({ asOfSeq: 1, items: approvals, nextCursor: null })
-      if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse(typeof lost === 'function' ? lost() : { lost, seen: 'one' }) // prettier-ignore
+      if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse({ ...OLD_COPY, ...(typeof lost === 'function' ? lost() : { lost }) }) // prettier-ignore
       if (url.endsWith('/goals/goal-1/git/look'))
         return gitLook(JSON.parse(String(init.body)) as GoalGitChoices & { starts: string })
       const [at, query] = url.split('?')

@@ -127,7 +127,7 @@ test.each(cases)('%s: %s, at any moment', async (kind, act) => {
     const came = Number(fs.readFileSync(count, 'utf8'))
     steps = Math.max(steps, came)
     // Nothing of Score's own is left anywhere, nor a lock of Git's.
-    const left = [root, path.join(root, '.git'), path.join(at.home, 'score-data/code/first')].flatMap((one) => (fs.existsSync(one) ? fs.readdirSync(one) : [])) // prettier-ignore
+    const left = [root, path.join(root, '.git'), path.join(at.home, '.score/code/first'), path.join(at.home, 'workspaces/_first')].flatMap((one) => (fs.existsSync(one) ? fs.readdirSync(one) : [])) // prettier-ignore
     expect(
       left.filter((one) => /score|lock|^[0-9a-f-]{36}$/.test(one)),
       why,

@@ -49,6 +49,13 @@ const KNOWN = {
   notes: ['2 files in the project aren’t committed, so the copy doesn’t have those changes. In the project they stay as they are.'], // prettier-ignore
   leftOut: ['/srv/projects/CLAUDE.md', 'data.csv', 'pictures/large.png'],
   ...{ leftOutMore: false, mayHoldKeys: ['.mcp.json', 'settings.local.json'] },
+  stays: {
+    first: [
+      { name: 'passwords.txt', count: 1 },
+      { name: 'uploads/', count: 1240 },
+    ],
+    ...{ places: 2, files: 1241 },
+  },
 }
 const placeOf = (git: { state: string }) => ({
   ...{ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] },
@@ -246,7 +253,7 @@ for (const width of [1440, 1920, 390])
       const stood = await stands()
       answer()
       await expect(row).toContainText('✓ Ready')
-      const files = row.getByRole('button', { name: 'Not in its copy: 5' })
+      const files = row.getByRole('button', { name: 'Not in its copy: 7' })
       await files.click()
       const choice = card.getByRole('group', { name: 'Not in its copy' })
       await choice.getByRole('checkbox', { name: 'data.csv' }).check()
@@ -256,6 +263,11 @@ for (const width of [1440, 1920, 390])
       expect(await partsOf(card)).toEqual(waiting)
       expect(await stands()).toEqual(stood)
       await shots('files')
+      const uploads = choice.getByRole('listitem').filter({ hasText: 'uploads/' })
+      await uploads.scrollIntoViewIfNeeded()
+      await expect(uploads).toHaveText('uploads/1,240 files')
+      await expect(uploads).toBeInViewport({ ratio: 1 })
+      await shots('files-stay')
       await page.keyboard.press('Escape')
       await expect(choice).toHaveCount(0)
       await row.getByRole('button', { name: '1 note' }).click()

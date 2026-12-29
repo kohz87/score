@@ -273,7 +273,7 @@ test('a copy goes only when its work is merged, or when the person says so', asy
   commitIn(copy.root, 'done.txt', 'done\n')
   fs.writeFileSync(path.join(copy.root, 'open.txt'), 'open')
   expect(await refusal(h.copies.remove(copy.id))).toBe(
-    '409 unmerged_work: This copy still has 1 file that isn’t committed and 1 branch or stash that isn’t merged. It would be lost for good.',
+    '409 unmerged_work: This copy still has 1 file that isn’t committed and 1 branch or stash that isn’t merged.',
   )
   inCopy(copy.root, 'add', '.')
   inCopy(copy.root, 'stash', '-q')

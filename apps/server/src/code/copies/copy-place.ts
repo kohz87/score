@@ -14,7 +14,9 @@ import { together } from './together.ts'
 // link is followed.
 
 export const COPIES = '_copies'
-const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+/** First versions of folders without Git, while they are made (`git-setup/own-work.ts`). */
+export const FIRST = '_first'
+export const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 /** Only a handle, also on a folder without any rights. Node has no name for it. */
 const O_PATH = 0o10000000
 const FOLDER = O_PATH | C.O_DIRECTORY | C.O_NOFOLLOW
@@ -23,13 +25,13 @@ const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code
 const heldOpen = (folder: string): Promise<DirHandle> =>
   new WorkspaceAccess(folder, []).acquireDir(folder)
 
-/** The place itself, made when it isn't there. */
-export async function copiesPlace(base: string, policy: RootPolicy): Promise<string> {
-  const place = await makeAgentWorkspace(base, COPIES, policy, { mode: 0o700 })
-  if (place !== path.join(await realpath(base), COPIES))
+/** A place of Score's own, made when it isn't there. The rules for folders hold for it as for every other, and no agent works in it. */
+export async function ownPlace(base: string, name: string, policy: RootPolicy): Promise<string> {
+  const place = await makeAgentWorkspace(base, name, policy, { mode: 0o700 })
+  if (place !== path.join(await realpath(base), name))
     throw new HttpError(
       ...([409, 'conflict'] as const),
-      `Score’s folder for copies, ${path.join(base, COPIES)}, is a link to another place, so Score doesn’t use it.`,
+      `Score’s folder for copies, ${path.join(base, name)}, is a link to another place, so Score doesn’t use it.`,
     )
   return place
 }
@@ -59,6 +61,14 @@ export async function makeCopyFolder(root: string): Promise<void> {
   }
 }
 
+/** The same for a copy that goes; throws when it isn't one of Score's. */
+export function partsOf(root: string, id: string): { place: string; way: string[] } {
+  const parts = wayTo(root)
+  if (!ID.test(id) || path.basename(root) !== id || path.basename(parts.place) !== COPIES)
+    throw new Error('This isn’t a copy of Score’s.')
+  return parts
+}
+
 /** Removes all that lies in the folders above a copy but the way to it. */
 export async function emptyAbove(root: string): Promise<void> {
   const { place, way } = wayTo(root)
@@ -72,6 +82,29 @@ export async function emptyAbove(root: string): Promise<void> {
       await held.close()
     }
   }
+}
+
+/** Every file in the folders above a copy, links too, and each folder that can't be read. */
+export async function filesAbove(root: string): Promise<string[]> {
+  const { place, way } = wayTo(root)
+  if (way.length === 1) return []
+  const access = new WorkspaceAccess(place, [])
+  const [found, open]: [string[], string[]] = [[], [path.join(place, way[0]!)]]
+  while (open.length > 0) {
+    const folder = open.pop()!
+    const held = await access.acquireDir(folder).catch(() => null)
+    if (held === null) found.push(folder)
+    else
+      try {
+        for (const entry of await readdir(held.base, { withFileTypes: true })) {
+          const file = path.join(folder, entry.name)
+          if (file !== root) (entry.isDirectory() ? open : found).push(file)
+        }
+      } finally {
+        await held.close()
+      }
+  }
+  return found.sort()
 }
 
 /** Whether something lies there; a link counts. */
@@ -116,9 +149,7 @@ export async function isHalfSwitched(root: string): Promise<boolean> {
 
 /** Removes a copy with all that is in it and in its own folders above. Of a link only the link goes, and another disk is left alone. */
 export async function removeCopy(root: string, id: string): Promise<void> {
-  const { place, way } = wayTo(root)
-  if (!ID.test(id) || path.basename(root) !== id || path.basename(place) !== COPIES)
-    throw new Error('This isn’t a copy of Score’s.')
+  const { place, way } = partsOf(root, id)
   // Away, and so perhaps the copy isn't gone.
   if (!(await isThere(place))) throw new Error('Score’s folder for copies isn’t there.')
   const held = await heldOpen(place)

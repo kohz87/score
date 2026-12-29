@@ -36,8 +36,48 @@ function* filesIn(name, known, isTold = false) {
   if (inIt === null) yield [name, isTold]
   else for (const one of inIt) yield* filesIn(name + '/' + one, known, isTold)
 }
+/** What programs often make: told last, and never left out for its name. */
+const LATER = /^(?:\..*cache.*|\.(?:next|nuxt|output|turbo|gradle|venv|tox|vite|svelte-kit|nyc_output)|__pycache__|node_modules|bower_components|build|dist|out|target|coverage|vendor|venv|env)\/$/i
 const isInMadeAgain = (name) =>
   name.split('/').some((_, n, parts) => n > 0 && isMadeAgain(parts.slice(0, n).join('/')))
+
+/** Files by the folder at the top; one that is alone there by its whole name. */
+function placesOf() {
+  const found = new Map()
+  return {
+    tell(name, n = 1) {
+      const cut = name.indexOf('/') + 1
+      const place = cut ? name.slice(0, cut) : name
+      const one = found.get(place) ?? { count: 0, name }
+      one.count += n
+      found.set(place, one)
+    },
+    all() {
+      const later = ([place]) => Number(LATER.test(place))
+      const sorted = [...found].sort((a, b) => later(a) - later(b) || (a[0] < b[0] ? -1 : 1))
+      const named = sorted.map(([place, { count, name }]) => ({ name: count === 1 ? name : place, count }))
+      return { first: named.slice(0, 8), places: named.length, files: named.reduce((sum, one) => sum + one.count, 0) }
+    },
+  }
+}
+const ignoredNow = () =>
+  must('withIgnored').out.split('\0').filter((line) => line.startsWith('! ')).map((line) => line.slice(2).replace(/\/$/, '')).filter((name) => !isInMadeAgain(name))
+/** A repository inside: its own Git isn't told of. */
+const isOfInner = (name) => name.includes('/.git/')
+
+/** What the project has and its commits don't, so a copy won't have it either; "but" is told elsewhere. */
+function stays() {
+  const [known, but, places] = [new Set(allWorktrees()), new Set(ask.but.map(nameOf)), placesOf()]
+  const open = look().rows.filter((row) => row.kind === '?').map((row) => row.path.replace(/\/$/, ''))
+  let looked = 0
+  for (const name of [...open, ...ignoredNow()])
+    for (const [file, isTold] of filesIn(name, known)) {
+      looked += 1
+      if (looked > LOOKED_MAX) return { places: places.all(), more: true }
+      if (!isTold && !isOfInner(file) && !but.has(file)) places.tell(file)
+    }
+  return { places: places.all(), more: false }
+}
 
 /** "mark": another one when anything of it is another, also where there is as much of it as before. */
 function lost() {
@@ -64,33 +104,28 @@ function lost() {
     }
   }
   const open = rows.filter((row) => row.kind !== '?' || !isAsItCame(row.path))
+  const places = placesOf()
   for (const row of open) {
     note(row.line, row.from, statOf(row.path))
-    if (row.path.endsWith('/')) for (const _ of noted(row.path.slice(0, -1)));
+    let n = 0
+    if (row.path.endsWith('/')) for (const file of noted(row.path.slice(0, -1))) n += isOfInner(file) ? 0 : 1
+    places.tell(row.path, Math.max(1, n))
   }
   for (const id of known) note(id, statOf('.git/worktrees/' + id + '/HEAD'), statOf('.git/worktrees/' + id + '/logs/HEAD'))
   const tips = tipsHere(head)
   note(head, tips)
-  // One of each place first: a folder with thousands of files hides no other.
-  const [firsts, others] = [[], []]
   let count = 0
-  const lines = must('withIgnored').out.split('\0').filter((line) => line.startsWith('! '))
-  for (const line of lines) {
-    const name = line.slice(2).replace(/\/$/, '')
-    if (isInMadeAgain(name)) continue
-    let isFirst = true
+  for (const name of ignoredNow())
     for (const file of noted(name)) {
       count += 1
-      if (isFirst) firsts.push(file)
-      else if (others.length < 3) others.push(file)
-      isFirst = false
+      places.tell(file)
     }
-  }
   return {
     ...{ files: open.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() },
-    ignored: { count, names: [...firsts, ...others].slice(0, 3), more: looked > LOOKED_MAX },
+    ignored: { count, more: looked > LOOKED_MAX },
+    places: places.all(),
     mark: state.digest('hex'),
   }
 }
-const LOSSES = { lost }
+const LOSSES = { lost, stays }
 `

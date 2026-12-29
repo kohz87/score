@@ -113,6 +113,9 @@ test('wherever the server dies, nothing is half made, half begun or half removed
         expect(fs.existsSync(h.place) ? fs.readdirSync(h.place) : []).toEqual(
           rows.map(({ id }) => id).sort(),
         )
+        // What was removed is kept, wherever it was cut off.
+        if (what === 'remove' && rows.length === 0)
+          expect(inCopy(path.join(at.home, 'removed-copies', old!.id, 'copy'), 'show', 'one:agent.txt')).toBe('x') // prettier-ignore
         for (const { state, root, branch, base } of rows) {
           expect(state).toBe('ready')
           expect(inCopy(root, 'branch', '--show-current').trim()).toBe(branch)

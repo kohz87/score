@@ -94,10 +94,14 @@ test('names that aren’t UTF-8 and folders without any rights are removed too',
   fs.chmodSync(odd(shut), 0)
   fs.chmodSync(shut, 0)
   // Nothing beside it says how to make these packages again, so the person is told of them first.
-  const { lost, seen } = await h.copies.lost(copy.id)
-  expect(lost).toMatch(/1 file that Git ignores: “node_modules”/)
+  const { kept, seen } = await h.copies.lost(copy.id)
+  expect(kept).toEqual([{ name: 'node_modules', count: 1 }])
   await h.copies.remove(copy.id, { evenWork: seen })
   expect([fs.readdirSync(h.place), h.errors]).toEqual([[], []])
+  const aside = path.join(h.at.home, 'removed-copies', copy.id, 'copy/node_modules')
+  fs.chmodSync(aside, 0o700)
+  fs.chmodSync(odd(aside), 0o700)
+  expect(fs.existsSync(Buffer.concat([odd(aside), Buffer.from('/x')]))).toBe(true)
 })
 
 test('another disk inside a copy stays as it is', async () => {

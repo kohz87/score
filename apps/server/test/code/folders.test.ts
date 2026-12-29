@@ -332,14 +332,20 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
     // The person's ticked files, into a goal's copy: no link, no place above, nothing written over but what Score brought
     // there before (goal-place.test.ts, goal-trouble.test.ts).
     'code/copies/bring-along.ts: { constants as C }',
-    'code/copies/bring-along.ts: { open, unlink, type FileHandle }',
+    'code/copies/bring-along.ts: { lstat, open, unlink, type FileHandle }',
     'code/copies/copy-git.ts: { mkdir, rm }',
+    'code/copies/copy-loss.ts: { lstat }',
     'code/copies/copy-place.ts: { chmod, lstat, mkdir, open, readdir, realpath, rmdir, unlink }',
     'code/copies/copy-place.ts: { constants as C }',
+    // Into Score's own data folder, on another disk (decision 259; removed.test.ts).
+    'code/copies/copy-tree.ts: { chmod, copyFile, lstat, mkdir, open, readdir, readlink, symlink }',
+    'code/copies/copy-tree.ts: { constants as C }',
     'code/copies/left-out.ts: { lstat, readdir }',
     // The installed packages, read without following a link and written into the copy (decision 253; packages.test.ts).
     'code/copies/packages.ts: { chmod, copyFile, lstat, mkdir, open, readdir, readlink, rename, symlink, writeFile }',
     'code/copies/packages.ts: { constants as C }',
+    // Score's own data folder, and what it moves there from Score's place for copies.
+    'code/copies/removed-copies.ts: { chmod, lstat, mkdir, readdir, readFile, realpath, rename, rmdir, unlink, writeFile }',
     'code/folders.ts: { access, lstat, readdir }',
     'code/folders.ts: { constants }',
     // A folder without a first version (decision 258): looked at by `WorkspaceAccess`, and no link followed (git-setup/).

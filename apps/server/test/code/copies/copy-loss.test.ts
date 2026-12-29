@@ -17,16 +17,16 @@ async function started() {
     fs.mkdirSync(path.dirname(path.join(copy.root, name)), { recursive: true })
     fs.writeFileSync(path.join(copy.root, name), text)
   }
-  return { h, copy, put, lost: async () => (await h.copies.lost(copy.id)).lost }
+  const kept = async () => (await h.copies.lost(copy.id)).kept
+  return { h, copy, put, kept, lost: async () => (await h.copies.lost(copy.id)).lost }
 }
 
-test('a file that Git ignores is named before Remove, and goes only when the person was told of it', async () => {
+test('a file that Git ignores is told of before Remove, and leaves the copy only when the person was told of it', async () => {
   const { h, copy, put, lost } = await started()
   expect(await lost()).toBeNull()
   const before = await h.copies.lost(copy.id)
   put('uploads/report.txt')
-  const words =
-    'This copy still has 1 file that Git ignores: “uploads/report.txt”. It would be lost for good.'
+  const words = 'This copy still has 1 file that Git ignores.'
   expect(await lost()).toBe(words)
   for (const evenWork of [false, before.seen])
     expect(await refusal(h.copies.remove(copy.id, { evenWork }))).toBe(
@@ -69,7 +69,7 @@ test('anything new since the look asks again, also where the words are the same'
 })
 
 test('only what can surely be made again is left out, and a repeat of what was brought along', async () => {
-  const { h, copy, put, lost } = await started()
+  const { h, copy, put, lost, kept } = await started()
   put('.git/info/exclude', '')
   fs.appendFileSync(path.join(copy.root, '.git/info/exclude'), `\n${['.next/', '.venv/', '__pycache__/', '*.pyc', 'target/', 'dist/', '.cache', 'sub/node_modules', 'CLAUDE.local.md', '.claude/worktrees/'].join('\n')}\n`) // prettier-ignore
   put('package.json', '{}')
@@ -90,29 +90,31 @@ test('only what can surely be made again is left out, and a repeat of what was b
   fs.mkdirSync(path.join(copy.root, 'uploads'))
   fs.symlinkSync('/etc/hostname', path.join(copy.root, 'uploads/link'))
   put('src/.cache')
-  const said = (await lost())!
-  expect(said).toContain('6 files that Git ignores: ')
-  expect(said).toMatch(/ and 3 more\. It would be lost for good\.$/)
+  expect(await lost()).toBe('This copy still has 6 files that Git ignores.')
   for (const name of all) {
     const only = all.filter((one) => one !== name)
     const [here, aside] = [(one: string) => path.join(copy.root, one), (one: string) => path.join(h.base, one.replaceAll('/', '-'))] // prettier-ignore
     for (const one of only) fs.renameSync(here(one), aside(one))
-    expect(await lost(), name).toBe(`This copy still has 1 file that Git ignores: “${name}”. It would be lost for good.`) // prettier-ignore
+    expect(await kept(), name).toEqual([{ name, count: 1 }])
     for (const one of only) fs.renameSync(aside(one), here(one))
   }
 })
 
-test('each ignored place is named first, however many files the first of them has, and any name can be told', async () => {
-  const { copy, put, lost } = await started()
+test('each ignored place is told, however many files the first of them has, and any name can be', async () => {
+  const { copy, put, lost, kept } = await started()
   for (let n = 100; n < 160; n += 1) put(`uploads/a/${n}.txt`)
-  put(`zz/${'long'.repeat(50)}.env`)
+  put(`${'long'.repeat(50)}.env`)
   fs.writeFileSync(Buffer.concat([Buffer.from(`${copy.root}/uploads/`), Buffer.from([0xff, 0x0a])]), 'x') // prettier-ignore
   put('b\n.sqlite')
-  const said = (await lost())!
-  expect(said).toMatch(/^This copy still has 63 files that Git ignores: “b .sqlite”, “uploads\/a\/100\.txt”, “….{79}” and 60 more\. /) // prettier-ignore
+  expect(await lost()).toBe('This copy still has 63 files that Git ignores.')
+  expect(await kept()).toEqual([
+    { name: 'b .sqlite', count: 1 },
+    { name: `…${'long'.repeat(50).slice(-75)}.env`, count: 1 },
+    { name: 'uploads/', count: 61 },
+  ])
   // A folder that can't be read is named too.
   fs.chmodSync(path.join(copy.root, 'uploads/a'), 0)
-  expect(await lost()).toMatch(/still has 4 files that Git ignores: .*“uploads\/a”/)
+  expect(await lost()).toBe('This copy still has 4 files that Git ignores.')
   fs.chmodSync(path.join(copy.root, 'uploads/a'), 0o700)
 })
 
@@ -120,9 +122,9 @@ test('when Score can’t look, it says so, and with the project gone it still na
   const { h, copy, put, lost } = await started()
   put('uploads/report.txt')
   h.at.box.bin = failing(h, 'status', 'exit 3')
-  expect(await lost()).toMatch(/^Git couldn’t do this\. Score couldn’t look for work in it, so all that is only there would be lost for good\.$/) // prettier-ignore
+  expect(await lost()).toMatch(/^Git couldn’t do this\. Score couldn’t look for work in it\.$/) // prettier-ignore
   fs.renameSync(h.at.at.own, `${h.at.at.own}-away`)
-  expect(await lost()).toMatch(/can’t tell what is merged\. This copy still has 1 file that Git ignores: “uploads\/report\.txt”\./) // prettier-ignore
+  expect(await lost()).toMatch(/can’t tell what is merged\. This copy still has 1 file that Git ignores\./) // prettier-ignore
   expect(fs.existsSync(copy.root)).toBe(true)
 })
 

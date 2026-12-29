@@ -18,7 +18,7 @@ import { AUTHOR, createBox, gitIn, seen, staged } from './helpers.ts'
 
 function routes() {
   const at = place()
-  const box = createBox()
+  const box = createBox(at.policy)
   const now = () => at.clock.now
   const git = createCodeGit({
     ...{ sandbox: box, rows: createGitRows(at.db, now), changed: at.changed },
