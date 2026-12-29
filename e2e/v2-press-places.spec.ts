@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { at, sizes, type Json } from './bold-needs-you-helpers.ts'
 import { allow, bell, cards, question, request } from './press-bell.ts'
+import { pressReady } from './press-ready.ts'
+import { mockThemes } from './themes-fixtures.ts'
+import { layoutThemes } from './themes-layout-fixtures.ts'
 
 // NEW LW-s-32: an answered request goes and what waits below comes up under the pointer, from another chat or of another
 // kind. The second press of a double click must not answer it.
@@ -121,3 +124,38 @@ for (const viewport of sizes)
       for (const time of Object.values(grey)) expect(time).toBeLessThan(900)
     })
   })
+
+test('a custom look shows it too, and a press on what is grey does nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { sent } = await bell(page, [request('tests', 'crew', 30), request('notes', 'docs', 20)])
+  const theme = layoutThemes.glassCover!
+  await mockThemes(page, [theme], { active: theme.id, mode: 'light' })
+  await page.goto('/b/needs-you')
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'custom')
+  await expect(cards(page)).toHaveCount(2)
+  await page.waitForTimeout(1600)
+  await pressReady(allow(page))
+  // What a person sees of the button that comes there, with the first picture of it.
+  const looks = page.evaluate(
+    () =>
+      new Promise<{ seen: number; through: boolean }>((done) => {
+        const frame = () => {
+          const button = document.querySelector('.bold-needs-panel [data-settling] button')
+          if (!button) return requestAnimationFrame(frame)
+          let seen = 1
+          for (let at: Element | null = button; at; at = at.parentElement)
+            seen *= Number(getComputedStyle(at).opacity)
+          done({ seen, through: getComputedStyle(button).pointerEvents === 'none' })
+        }
+        frame()
+      }),
+  )
+  await allow(page).dblclick()
+  expect(await looks).toEqual({ seen: 0.55, through: true })
+  await expect(cards(page)).toHaveCount(1)
+  expect(sent).toEqual(['tests'])
+  await pressReady(allow(page))
+  await allow(page).click()
+  await expect(cards(page)).toHaveCount(0)
+  expect(sent).toEqual(['tests', 'notes'])
+})

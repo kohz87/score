@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { openBoldRoom, showAllJobsOnPhone } from './bold-room-fixtures.ts'
 import { forEachRoomViewport, roomTestOptions } from './bold-room-spec-helpers.ts'
+import { pressReady } from './press-ready.ts'
 
 test.use(roomTestOptions)
 
@@ -60,7 +61,7 @@ forEachRoomViewport((at) => {
     ).toEqual({ choice: 'once' })
 
     // Where the first one was, no other takes a press for a moment, also when it is scrolled there.
-    await page.waitForTimeout(650)
+    await pressReady(review.getByRole('button', { name: 'Send back', exact: true }))
     await review.getByRole('button', { name: 'Send back', exact: true }).click()
     await review.getByLabel('Note for the author').fill('Add the 2.3 migration steps.')
     await review.getByRole('button', { name: 'Send back', exact: true }).click()

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { sampleCode } from '../apps/web/src/bold/code/code-test-server.ts'
 import { serveCode, showPart } from './code-app.ts'
 import { pair } from './pair.ts'
+import { pressReady } from './press-ready.ts'
 
 // RT.U4-9: the whole path of the prototype in the server as it runs, with the sample: from a file to a push that a person said
 // yes to, and what an agent changed undone from its chat. SCORE_CODE_OUT=<folder> keeps the pictures.
@@ -46,8 +47,6 @@ async function window(browser: Browser, address: string, scheme: 'dark' | 'light
   return page
 }
 const fresh = (page: Page) => expect(page.locator('[aria-busy=true]')).toHaveCount(0)
-/** A new card takes no answer for a moment. */
-const settled = (page: Page) => page.waitForTimeout(700)
 
 test('open, edit, a conflict with builder, comment and answer, commit, review, push', async ({
   browser,
@@ -108,7 +107,7 @@ test('open, edit, a conflict with builder, comment and answer, commit, review, p
   await button(page, 'Push').click()
   await expect(card(page)).toContainText('Say why the feed has this order')
   await expect(card(page)).toContainText('A push to this address is new for this folder.')
-  await settled(page)
+  await pressReady(page)
   await picture(page, 'path-6-push')
   await card(page).getByRole('button', { name: 'Push 2 commits' }).click()
   await expect(page.getByText('Nothing to push that Git knows of')).toBeVisible({ timeout: 15_000 })
@@ -172,7 +171,7 @@ test('two windows: an ask is answered under the bell once, and is gone in both; 
   await expect.poll(() => waiting(two)).toBe(before + 1)
   await bell(two).click()
   await expect(card(two)).toHaveCount(1)
-  await settled(two)
+  await pressReady(two)
   await picture(two, 'bell-1-ask')
   await card(two).getByRole('button', { name: 'Pull', exact: false }).click()
   await expect.poll(() => waiting(two)).toBe(before)
@@ -185,7 +184,7 @@ test('two windows: an ask is answered under the bell once, and is gone in both; 
   await field.press('Enter')
   await expect(card(one)).toBeVisible()
   await expect.poll(() => waiting(two)).toBe(before + 1)
-  await settled(two)
+  await pressReady(two)
   await two.locator('.code-ask').getByRole('button', { name: 'Refuse' }).click()
   await expect(one.getByText('You said no, so it didn’t run.').first()).toBeVisible()
   await expect.poll(() => waiting(one)).toBe(before)

@@ -26,9 +26,14 @@ let scrolled = false
 let timer: ReturnType<typeof setTimeout> | undefined
 let byKeyboard = false
 /** Where a press began, and whether it could count then: the pointer or the key went down there. */
-type Began = { id: string | null; ready: boolean }
+type Began = { id: string | null; ready: boolean; owner: Element | null }
 let pointerBegan: Began | null = null
 let keyBegan: Began | null = null
+/** The press that goes on now. What it began on doesn't turn grey under it, or the browser would click what is around it. */
+let pressing: Began | null = null
+/** The request the last press was on, and the page it was made on. */
+let lastOn: string | null = null
+let page = ''
 /** What was already said to ignore a press, once for each wait. */
 const told = new Set<string>()
 let voice: HTMLElement | null = null
@@ -94,7 +99,8 @@ function sign() {
   const now = performance.now()
   for (const id of told) if (!places.waits(id, now)) told.delete(id)
   for (const [element, { id }] of drawn) {
-    const waiting = places.waits(id, now)
+    const held = pressing?.ready && pressing.owner === element && pressing.id === id
+    const waiting = !held && places.waits(id, now)
     if (element.hasAttribute('data-settling') !== waiting)
       element.toggleAttribute('data-settling', waiting)
     // It is there before it has something to say, or a screen reader may miss it.
@@ -112,11 +118,16 @@ function look(why: Why) {
   const now = new Map([...drawn].map(([element, { id }]) => [element, id]))
   const same = now.size === known.size && [...now].every(([one, id]) => known.get(one) === id)
   known = now
+  if (!same && page !== window.location.pathname) {
+    page = window.location.pathname
+    if (lastOn === null) places.forget()
+  }
   places.look(
     asked && !same ? askedAt : performance.now(),
     standing(),
     byKeyboard ? requestOf(document.activeElement) : null,
     same ? why : 'requests',
+    lastOn,
   )
   sign()
 }
@@ -142,8 +153,22 @@ function begin(owner: Element | null): Began {
     tell(id)
     sign()
   }
-  return { id, ready }
+  return { id, ready, owner }
 }
+/** A press of the pointer or a key goes down. */
+function goesDown(owner: Element | null): Began {
+  pressing = null
+  lastOn = idOf(owner)
+  page = window.location.pathname
+  return (pressing = begin(owner))
+}
+function letGo() {
+  if (!pressing) return
+  pressing = null
+  sign()
+}
+/** The click comes right after the pointer or the key comes up. */
+const comesUp = () => setTimeout(letGo)
 /** What is pressed: what waits lets the pointer through to what is around it, so there it is found by its place. */
 function pressedAt({ target, clientX: x, clientY: y }: PointerEvent): Element | null {
   let owner = ownerOf(target)
@@ -160,9 +185,10 @@ function pressedAt({ target, clientX: x, clientY: y }: PointerEvent): Element | 
 function onPointerDown(event: PointerEvent) {
   byKeyboard = false
   catchUp()
-  pointerBegan = begin(pressedAt(event))
+  pointerBegan = goesDown(pressedAt(event))
 }
 function onClick(event: MouseEvent) {
+  letGo()
   catchUp()
   const owner = ownerOf(event.target)
   const id = idOf(owner)
@@ -186,10 +212,15 @@ function onKeyDown(event: KeyboardEvent) {
     return
   }
   catchUp()
-  keyBegan = owner && begin(owner)
+  const began = goesDown(owner)
+  keyBegan = owner && began
 }
 /** Space presses when it comes up, right after this. */
-const onKeyUp = () => setTimeout(() => (keyBegan = null))
+const onKeyUp = () =>
+  setTimeout(() => {
+    keyBegan = null
+    letGo()
+  })
 
 function listen() {
   if (!listening) {
@@ -199,7 +230,12 @@ function listen() {
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('keyup', onKeyUp, true)
     window.addEventListener('pointerdown', onPointerDown, true)
-    window.addEventListener('blur', () => (keyBegan = null))
+    window.addEventListener('pointerup', comesUp, true)
+    window.addEventListener('pointercancel', comesUp, true)
+    window.addEventListener('blur', () => {
+      keyBegan = null
+      letGo()
+    })
     window.addEventListener('focusin', () => {
       // A key only presses what had the focus when it went down.
       keyBegan = null

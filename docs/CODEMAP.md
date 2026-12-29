@@ -927,7 +927,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/approval-lines.ts` — the words of refused and ended requests, and which messages share one place (pure).
 - `apps/web/src/bold/room/use-request-queue.ts` — the queue’s state and the one way an answer is given.
 - `apps/web/src/bold/room/press-places.ts` — which requests of the whole page take no press yet: what comes where another one just stood (pure); tested in `press-places.property.test.ts`.
-- `apps/web/src/bold/room/press-guard.ts` — reads those places from the page, stops the presses that don’t count and sets the sign (`data-settling`); `requestPlace(id)` is the ref of everything that can be answered; tested in `press-guard.test.ts` and, in any rhythm of presses, `press-guard.property.test.ts`; where one request surrounds another, `press-guard-nested.property.test.ts`.
+- `apps/web/src/bold/room/press-guard.ts` — reads those places from the page, stops the presses that don’t count and sets the sign (`data-settling`); `requestPlace(id)` is the ref of everything that can be answered; tested in `press-guard.test.ts` and, in any rhythm of presses, `press-guard.property.test.ts`; where one request surrounds another, `press-guard-nested.property.test.ts`. Browser tests wait for the sign to go with `e2e/press-ready.ts`, never for a time.
 - `apps/web/src/bold/room/ApprovalRequest.tsx` — the inside of the whole card: command, place, answers, error.
 - `apps/web/src/bold/room/RequestTask.tsx` — which task, or else which job, a permission request is for, also in the bell.
 - `apps/web/src/bold/room/ApprovalRows.tsx` — the other requests as rows, with Allow and Don’t allow.

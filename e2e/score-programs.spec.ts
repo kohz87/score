@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { pair } from './pair.ts'
+import { pressReady } from './press-ready.ts'
 import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
 
 // Connectors that are programs on this computer (RT.R3-11), in fake mode: the server and its storage are the real ones, and
@@ -36,7 +37,7 @@ async function throughTheBell() {
   await expect(card.getByRole('button')).toHaveCount(0)
   await pictures('8-bell')
   // Where another request just was, a press doesn't count for half a second.
-  await page.waitForTimeout(650)
+  await pressReady(card.getByRole('link', { name: 'Open the connector' }))
   await card.getByRole('link', { name: 'Open the connector' }).click()
   await expect(page).toHaveURL(/connectors\?connector=notes/)
 }

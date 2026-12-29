@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { openSteps, streamOf } from './bold-chat-helpers.ts'
 import { withLock } from './locks.ts'
+import { pressReady } from './press-ready.ts'
 import { makeWorker, openWorker, SCORE_PASSWORD, send, setScorePassword } from './score-worker.ts'
 
 // Web search of Score's own agents in fake mode (RT.R3-13): what is found is made up, with pages of example.com. The model
@@ -105,7 +106,7 @@ for (const width of [1440, 390])
       const again = page.getByRole('button', { name: 'Approve', exact: true }).first()
       await expect(again).toBeVisible({ timeout: 15_000 })
       // Where another request just was, a press doesn't count for half a second.
-      await page.waitForTimeout(650)
+      await pressReady(again)
       await again.click()
       await expect(stream).toContainText('limiting searches', { timeout: 20_000 })
       await openRun(page, 1)

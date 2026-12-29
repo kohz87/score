@@ -20,6 +20,10 @@ const step = fc.record({
   scroll: fc.boolean(),
   wait: fc.oneof(fc.integer({ min: 0, max: 40 }), fc.integer({ min: 0, max: 700 })),
   focus: fc.option(fc.constantFrom(...IDS), { nil: null }),
+  /** What the last press before it was on. */
+  on: fc.option(fc.constantFrom(...IDS), { nil: null }),
+  /** It is another page, opened from beside the requests. */
+  turned: fc.boolean(),
 })
 type Id = (typeof IDS)[number]
 type Page = readonly (Id | null)[]
@@ -40,9 +44,14 @@ test('a press never answers what came less than the wait ago to a place that ano
       let focus: Id | null = null
       let focusGone = -Infinity
       /** Per cell: who left it and when. Per request: when it last came where another had just been. */
-      const leftBy = Array.from({ length: CELLS }, () => [] as { id: string; at: number; gone: boolean }[]) // prettier-ignore
+      const leftBy = Array.from({ length: CELLS }, () => [] as { id: string; at: number; again: boolean }[]) // prettier-ignore
       const came = new Map<Id, number>()
       for (const next of steps) {
+        if (next.turned) {
+          places.forget()
+          before = before.map(() => null)
+          leftBy.forEach((cell) => cell.splice(0))
+        }
         const same = new Set(before.filter(Boolean))
         // Scrolling brings no request and takes none away.
         const scrolls = next.scroll && [...same].every((id) => next.page.includes(id)) && next.page.every((id) => id === null || same.has(id)) // prettier-ignore
@@ -51,12 +60,12 @@ test('a press never answers what came less than the wait ago to a place that ano
         if (!scrolls)
           before.forEach((id, cell) => {
             if (id !== null && id !== next.page[cell])
-              leftBy[cell]!.push({ id, at: now, gone: !there.has(id) })
+              leftBy[cell]!.push({ id, at: now, again: !there.has(id) && id === next.on })
           })
         for (const id of [...came.keys()]) if (!there.has(id)) came.delete(id)
         next.page.forEach((id, cell) => {
           if (id === null || id === before[cell]) return
-          if (leftBy[cell]!.some((one) => (one.id !== id || one.gone) && now - one.at < SETTLE_MS))
+          if (leftBy[cell]!.some((one) => (one.id !== id || one.again) && now - one.at < SETTLE_MS))
             came.set(id, now)
         })
         if (focus !== null && !there.has(focus)) focusGone = now
@@ -65,7 +74,7 @@ test('a press never answers what came less than the wait ago to a place that ano
         focus = nextFocus
         before = next.page
 
-        places.look(now, standing(next.page), nextFocus, scrolls ? 'scroll' : 'requests')
+        places.look(now, standing(next.page), nextFocus, scrolls ? 'scroll' : 'requests', next.on) // prettier-ignore
         for (const later of [0, next.wait]) {
           for (const id of there) {
             const waits = now + later - (came.get(id) ?? -Infinity) < SETTLE_MS

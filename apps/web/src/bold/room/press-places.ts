@@ -54,7 +54,7 @@ function byId(standing: readonly Standing[]) {
  */
 export function pressPlaces() {
   let stood: ReadonlyMap<string, readonly Box[]> = new Map()
-  let left: { id: string; gone: boolean; box: Box; at: number }[] = []
+  let left: { id: string; again: boolean; box: Box; at: number }[] = []
   let changedAt = -Infinity
   let focused: string | null = null
   let focusLeft = -Infinity
@@ -66,8 +66,17 @@ export function pressPlaces() {
   }
 
   return {
-    /** `focus`: the request the keyboard is in, or null while it isn't the keyboard that is used. */
-    look(now: number, standing: readonly Standing[], focus: string | null, why: Why) {
+    /**
+     * `focus`: the request the keyboard is in, or null while it isn't the keyboard that is used. `on`: the one the last press
+     * was on. If that one goes and comes back it waits, as any other; one that nobody pressed counts at once.
+     */
+    look(
+      now: number,
+      standing: readonly Standing[],
+      focus: string | null,
+      why: Why,
+      on: string | null = null,
+    ) {
       const here = byId(standing)
       if (why === 'requests') changedAt = now
       left = left.filter(({ at }) => lately(at, now))
@@ -76,13 +85,13 @@ export function pressPlaces() {
         for (const [id, boxes] of stood)
           for (const box of boxes)
             if (!box.covered && !here.get(id)?.some((one) => covers(one, box)))
-              left.push({ id, gone: !here.has(id), box, at: now })
+              left.push({ id, again: id === on && !here.has(id), box, at: now })
 
       for (const [id, boxes] of here) {
         const before = (stood.get(id) ?? []).filter((box) => !box.covered)
         const follows = boxes.some((box) =>
           left.some((place) => {
-            const over = !box.covered && (place.id !== id || place.gone) && shared(box, place.box)
+            const over = !box.covered && (place.id !== id || place.again) && shared(box, place.box)
             return over && !before.some((one) => covers(one, over))
           }),
         )
@@ -96,6 +105,11 @@ export function pressPlaces() {
       stood = here
       for (const [id, { at, until }] of waiting)
         if (!here.has(id) || now < at || now >= until) waiting.delete(id)
+    },
+    /** Another page was opened from beside the requests: what stood on the one before says nothing here. */
+    forget() {
+      left = []
+      stood = new Map([...stood.keys()].map((id) => [id, []]))
     },
     /** Whether a press on it doesn't count yet. */
     waits,
