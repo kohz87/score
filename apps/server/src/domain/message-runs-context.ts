@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { redact, redactBounded } from '../redact.ts'
 import { crossContext } from './exchanges/sharing.ts'
 import { defaultJobId } from './job-sessions.ts'
+import { HAS_GOAL } from './message-reads.ts'
 import { agentText } from './message-text.ts'
 import { messageFromRow } from './rooms.ts'
 import { summaryContext } from './room-summaries.ts'
@@ -25,7 +26,7 @@ export function roomRunInput(
   if (summarised) return `${input}\n\nRoom context:\n${summarised}`
   const messages = sqlite
     .prepare(
-      `SELECT * FROM messages WHERE room_id = ? AND job_id = ? AND id != ? AND deleted_at IS NULL
+      `SELECT * FROM messages WHERE room_id = ? AND job_id = ? AND id != ? AND deleted_at IS NULL AND NOT ${HAS_GOAL}
          AND NOT EXISTS (SELECT 1 FROM json_each(messages.parts) WHERE json_extract(value, '$.kind') = 'summary')
          AND (? IS NULL OR (id != ? AND COALESCE(alternative_of, '') != ?))
        ORDER BY created_at DESC, id DESC LIMIT 10`,

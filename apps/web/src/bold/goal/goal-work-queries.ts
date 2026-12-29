@@ -35,7 +35,10 @@ const workQuery = (id: string | null) =>
 
 const COPY_LOOK_MS = 2000
 /** Read again whenever the goal changes. Null: nothing is asked. */
-export function useGoalWork(id: string | null): GoalWork | null {
+export const useGoalWork = (id: string | null): GoalWork | null => useGoalWorkRead(id).work
+
+/** `failed`: it couldn't be read. */
+export function useGoalWorkRead(id: string | null): { work: GoalWork | null; failed: boolean } {
   const definition = useMemo(() => workQuery(id), [id])
   const again = useStreamQueryRefetch(definition)
   const stream = useStream()
@@ -46,7 +49,8 @@ export function useGoalWork(id: string | null): GoalWork | null {
       }),
     [again, id, stream],
   )
-  const work = useStreamQuery(definition).data ?? null
+  const { data, status } = useStreamQuery(definition)
+  const work = data ?? null
   const runId = work?.now?.kind === 'agent' ? work.now.runId : null
   // Whether it stands still changes its run, not the goal.
   useEffect(
@@ -63,7 +67,7 @@ export function useGoalWork(id: string | null): GoalWork | null {
     const timer = setInterval(() => void again(), COPY_LOOK_MS)
     return () => clearInterval(timer)
   }, [again, isCopying])
-  return work
+  return { work, failed: status === 'error' }
 }
 
 /** One round that is over. It never changes, so many of them in a chat read the goal once. */

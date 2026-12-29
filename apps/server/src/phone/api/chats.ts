@@ -19,6 +19,7 @@ import {
   readAllRooms,
   readRoom,
 } from '../../domain/rooms.ts'
+import { answerOf } from '../../domain/goals/work/answer.ts'
 import { directChat } from '../../domain/work/direct-chat.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
@@ -90,11 +91,12 @@ export const chatRoutes: Part = (app, deps) => {
         topic,
         topic === undefined,
       )
+      const shown = { ...deps, answerOf: (id: string) => answerOf(sqlite, id)?.text ?? null }
       return {
         nextCursor,
         items: items.map((one) => {
           const screen = one.streaming ? screenOfMessage(sqlite, one.id) : undefined
-          return { ...messageView(one, deps), ...(screen ? { screen } : {}) }
+          return { ...messageView(one, shown), ...(screen ? { screen } : {}) }
         }),
       }
     })

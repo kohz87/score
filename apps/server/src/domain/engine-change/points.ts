@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redact } from '../../redact.ts'
 import { defaultJobId, usesRoomSession } from '../job-sessions.ts'
-import { HAS_SUMMARY } from '../message-reads.ts'
+import { HAS_GOAL_NOTE, HAS_SUMMARY } from '../message-reads.ts'
 import type { MessageRun } from '../message-runs-turns.ts'
 import { agentText } from '../message-text.ts'
 import { messageFromRow } from '../rooms-messages.ts'
@@ -102,7 +102,7 @@ export function changeRecap(
   if (given) return null
 
   const visible = `FROM messages WHERE job_id = ? AND rowid <= ? AND deleted_at IS NULL AND streaming = 0 AND id != ?
-    AND NOT (${HAS_SUMMARY})`
+    AND NOT (${HAS_SUMMARY}) AND NOT (${HAS_GOAL_NOTE})`
   const args = [jobId, at, turn.parent_message_id]
   const { n } = z
     .object({ n: z.int() })

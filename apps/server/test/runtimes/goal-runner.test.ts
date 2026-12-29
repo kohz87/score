@@ -74,6 +74,83 @@ test('three rounds with two agents, each in its own session, end as met; nobody 
   expect((await work(next)).chat).toEqual(at)
 })
 
+const HAIKU = [
+  'Agents hum at night',
+  'one hand drew the staff they share',
+  'morning reads the score',
+]
+const prompts = () => calls().map(({ prompt }) => prompt)
+/** What the next turn of the chat is given. */
+async function asked(text: string): Promise<string> {
+  const before = launches
+  expect((await say(text)).statusCode).toBe(200)
+  await vi.waitFor(() => expect(launches).toBe(before + 1), { timeout: 15_000 })
+  await vi.waitFor(() => expect(prompts().at(-1)).toContain(text), { timeout: 15_000 })
+  const open = () => db.sqlite.prepare("SELECT count(*) AS n FROM message_runs WHERE state IN ('pending', 'active')").get()!['n'] // prettier-ignore
+  await vi.waitFor(() => expect(open()).toBe(0), { timeout: 15_000 })
+  return prompts().at(-1)!
+}
+
+test('a haiku: the end has the haiku itself, and the chat’s agent knows it when it is asked (LW-t-18, LW-t-19)', async () => {
+  const words =
+    'write a haiku about me, the developer who made score agent, then @birch review it and give me the verdict'
+  const id = await goal('', { text: words })
+  await becomes(id, 'ended')
+  expect((await get(id)).ended).toMatchObject({ outcome: 'met' })
+  const { answer, rounds } = await work(id)
+  expect(rounds.map((round) => round.words)).toEqual(['Wrote the haiku, had birch review it, and passed on the verdict.']) // prettier-ignore
+  for (const line of [...HAIKU, '**Verdict of birch:** approved']) expect(answer?.text).toContain(line) // prettier-ignore
+  expect(answer).toMatchObject({ round: 1, text: expect.not.stringContaining('score-goal') })
+
+  const told = await asked('what was the haiku?')
+  for (const line of HAIKU) expect(told).toContain(`> ${line}`)
+  expect(told).toContain(`> ${words}`)
+  expect(told).toContain('It ended as met, after 1 round.')
+  // Neither the bare command nor Score's lines about the goal as replies without words.
+  expect(told).not.toMatch(/^you: \/goal/m)
+  expect(told).not.toMatch(/^atlas:\s*$/m)
+  // Once.
+  expect(await asked('And another question')).not.toContain('A goal of this chat is over')
+})
+
+test('a turn whose program failed, and a new start of Score, lose nothing of what the goal said; going back behind its card does (LW-t-21, LW-t-22)', async () => {
+  const id = await goal('', { text: 'write a haiku, then @birch review it' })
+  await becomes(id, 'ended')
+  await rebootWith({ goalPlace: fakeGoalPlace })
+  expect(await asked('Fails. [fixture:error]')).toContain(`> ${HAIKU[0]}`)
+  expect(db.sqlite.prepare("SELECT status FROM runs ORDER BY rowid DESC").get()!['status']).toBe('failed') // prettier-ignore
+  expect(await asked('Once more')).toContain(`> ${HAIKU[0]}`)
+  await rebootWith({ goalPlace: fakeGoalPlace })
+  expect(await asked('And now?')).not.toContain('A goal of this chat is over')
+
+  const card = String(db.sqlite.prepare('SELECT message_id FROM goals WHERE id = ?').get(id)!['message_id']) // prettier-ignore
+  const back = await post(`/api/rooms/${chat}/messages/${card}/rewind`, { mode: 'delete', scoreOnly: true }) // prettier-ignore
+  expect(back.statusCode, back.body).toBe(200)
+  const after = await asked('What was it?')
+  expect(after).not.toContain('A goal of this chat is over')
+  expect(after).not.toContain(HAIKU[0])
+})
+
+test('after a goal that wasn’t met, and one that was ended by the person, the chat’s agent knows it too', async () => {
+  const first = await goal('Write the files.', { end: { kind: 'rounds', rounds: 1 } })
+  await becomes(first, 'ended')
+  const second = await goal('Never ends. [slow]')
+  await vi.waitFor(async () => expect((await work(second)).now).toMatchObject({ runId: expect.any(String) }), { timeout: 15_000 }) // prettier-ignore
+  expect(await work(second)).not.toHaveProperty('answer')
+  await post(`/api/goals/${second}/end`)
+  await becomes(second, 'ended')
+  expect((await work(second)).answer).toBeNull()
+  // Its program may still be ending.
+  await vi.waitFor(() => expect(pidAlive(spawned.at(-1)!)).toBe(false), { timeout: 10_000 })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const told = await asked('What is done?')
+  const [one, two] = [told.indexOf('> Write the files.'), told.indexOf('> Never ends.')]
+  expect(one).toBeGreaterThan(0)
+  expect(two).toBeGreaterThan(one)
+  expect(told.slice(one, two)).toMatch(/without being met, after 1 round.*\n> The one round is used up\.\n[^>]*\n> Put together\./) // prettier-ignore
+  expect(told.slice(two)).toMatch(/without being met, after 1 round.*\n> You ended it\.\nThere was no answer\./) // prettier-ignore
+})
+
 test('Stop ends the program and nothing starts after it; what the person writes waits for “Go on”', async () => {
   const id = await goal('Never ends. [slow]')
   await vi.waitFor(() => expect(launches).toBe(1), { timeout: 10_000 })
