@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { STEPS_HEAD } from './step-lists/checklist.ts'
+import { STEPS_HEAD } from '@score/contract'
 import type { StepsAs } from './types.ts'
 
 // PLAN 8.8 (decision 94): a coding agent's role and "Personality and instructions". The block below is the one frame

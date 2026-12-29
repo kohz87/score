@@ -19,15 +19,19 @@ import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
 import type { ToolPart } from './message-item-types.ts'
-import { Thought } from './Thought.tsx'
+import { isLists } from './own-lists.ts'
+import { EarlierLists, Thought } from './Thought.tsx'
 import { isNotProcessedNotice, MODEL_DIDNT_ANSWER, runEnding } from './stall.ts'
 
 // A part keeps its component state (an open card, a code block's "Copied") when the final parts arrive with another kind
 // inserted before it, which a plain index key would remount: key by kind and its position among parts of that kind.
 export function partKey(parts: MessagePart[], index: number) {
-  const kind = parts[index]!.kind
+  const part = parts[index]!
+  // The line of the earlier lists comes in between, and takes no thought's place.
+  if (isLists(part)) return 'lists'
+  const { kind } = part
   let ordinal = 0
-  for (let i = 0; i < index; i++) if (parts[i]!.kind === kind) ordinal++
+  for (let i = 0; i < index; i++) if (parts[i]!.kind === kind && !isLists(parts[i]!)) ordinal++
   return `${kind}-${ordinal}`
 }
 
@@ -146,6 +150,7 @@ export function Part({
         />
       )
     case 'thinking':
+      if (isLists(part)) return <EarlierLists at={codeAt!} part={part} />
       return (
         <Thought
           at={codeAt!}

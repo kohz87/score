@@ -13,6 +13,7 @@ import type { ToolPart } from './message-item-types.ts'
 import { ReplyStatus } from './ReplyStatus.tsx'
 import { speedLine } from './speed-format.ts'
 import { nameIn } from './hand-off-words.ts'
+import { withNewestList } from './own-lists.ts'
 import { StepRunView } from './StepRun.tsx'
 import { stepRuns } from './step-model.ts'
 
@@ -92,7 +93,12 @@ export function MessageItem({
   // Its words stand on the card, where they are written on.
   const goal = message.parts.some((part) => part.kind === 'goal')
   const nameOf = nameIn(agents)
-  const work = useMemo(() => workOf(message), [message])
+  const keepsLists = agent?.runtime === 'codex'
+  const shown = useMemo(
+    () => (keepsLists ? withNewestList(message) : message),
+    [keepsLists, message],
+  )
+  const work = useMemo(() => workOf(shown), [shown])
   const stepColor = shownGlyph?.style.color
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
   // Quiet figures under a finished agent reply; nothing while it is still being written.
@@ -101,15 +107,15 @@ export function MessageItem({
     (part) => (part.kind === 'text' && part.toTelegram) || [],
   )[0]
   const drawPart = (index: number) => {
-    const part = message.parts[index]!
+    const part = shown.parts[index]!
     return (
       <Part
-        key={partKey(message.parts, index)}
+        key={partKey(shown.parts, index)}
         approvalPointerIds={approvalPointerIds}
         nested={part.kind === 'tool' ? work.nested(part) : []}
         part={part}
         agents={agents}
-        message={message}
+        message={shown}
         authorName={name}
         readOnly={readOnly || locked}
         previous={readOnly}
@@ -176,13 +182,13 @@ export function MessageItem({
             style={{ '--step-color': stepColor ?? 'var(--agent-unknown)' } as CSSProperties}
           >
             <MessagePlaceContext value={here}>
-              {message.parts.map((part, index) => {
+              {shown.parts.map((part, index) => {
                 const run = work.runAt.get(index)
                 if (run)
                   return (
                     <StepRunView
-                      key={partKey(message.parts, index)}
-                      message={message}
+                      key={partKey(shown.parts, index)}
+                      message={shown}
                       run={run.run}
                       keys={run.keys}
                       nested={work.nested}

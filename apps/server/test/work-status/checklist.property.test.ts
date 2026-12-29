@@ -1,10 +1,11 @@
+import { STEPS_HEAD } from '@score/contract'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { StepList } from '../../src/domain/work-status/step-list.ts'
 import { OWN_STEPS } from '../../src/runtimes/coding/instructions.ts'
-import { checklistIn, STEPS_HEAD } from '../../src/runtimes/coding/step-lists/checklist.ts'
+import { checklistIn } from '../../src/runtimes/coding/step-lists/checklist.ts'
 import { StepRecords } from '../../src/runtimes/coding/step-lists/records.ts'
 
 // Decision 260, NEW LW-u12: Codex writes its steps into its messages. What it writes for the person is never taken for them.

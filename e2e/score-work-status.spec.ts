@@ -321,3 +321,37 @@ async function madeUpGoal(
   })
   await page.reload()
 }
+
+test('of the lists that Codex writes anew the chat shows the newest, and the others with the steps', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  for (const width of WIDTHS) {
+    const page = await browser.newPage({
+      ...{ reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL! },
+      viewport: { width, height: HEIGHT[width]! },
+    })
+    const work = async ([, birch]: string[]) => {
+      await page.goto(`/b?with=${birch}`)
+      const box = page.getByRole('combobox', { name: /^(Message|Write to)/ })
+      await box.fill('Write the page [fixture:checklist]')
+      await box.press('Enter')
+      const reply = page.getByRole('article', { name: 'Message from Birch' })
+      const steps = reply.getByRole('button', { name: /done · 2 steps/ })
+      await expect(steps).toBeVisible({ timeout: 30_000 })
+      // Three steps, and the list for the person's trip.
+      await expect(reply.getByRole('checkbox')).toHaveCount(5)
+      await expect(reply.getByRole('checkbox', { checked: true })).toHaveCount(2)
+      if ((await steps.getAttribute('aria-expanded')) === 'false') await steps.click()
+      await reply.getByText('2 earlier lists').click()
+      await expect(reply.getByText('- [x] Read the notes')).toBeVisible()
+      await noSideScroll(page)
+      // The card has the same list, of this very first turn too.
+      if (width > 900) await expect(page.getByRole('region', { name: 'Work status' })).toContainText('2 of 3 done') // prettier-ignore
+      const folder = process.env['SCORE_WORK_SHOTS']
+      if (folder) await page.screenshot({ path: join(folder, `lists-${width}.png`) })
+    }
+    await withAgents(page, `lists${width}`, work, 'codex')
+    await page.close()
+  }
+})

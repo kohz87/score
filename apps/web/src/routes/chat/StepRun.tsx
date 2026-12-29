@@ -12,6 +12,7 @@ import { codeFolds, lineOfHit } from './code-fold.ts'
 import { holdPlace } from './hold-place.ts'
 import type { NameOf } from './hand-off-words.ts'
 import type { ToolPart } from './message-item-types.ts'
+import { isLists } from './own-lists.ts'
 import { stepFolds } from './step-folds.ts'
 import { currentStep, runTrouble, startsOpen, stepEnd, type StepRun } from './step-model.ts'
 
@@ -99,7 +100,8 @@ export function StepRunView({
   const own = agent !== undefined && agentCan(agent, 'ownProviders')
   const steps = members.filter((part) => part.kind === 'tool')
   const trouble = runTrouble(steps.map((part) => stepEnd(part, message.streaming, own)))
-  const [count, noun] = run.steps > 0 ? [run.steps, 'step'] : [members.length, 'thought']
+  const thoughts = members.filter((part) => part.kind === 'thinking' && !isLists(part))
+  const [count, noun] = run.steps > 0 ? [run.steps, 'step'] : [thoughts.length, 'thought']
   const now = !open && run.working ? currentStep(message.parts, run, nameOf) : null
 
   const inner = members.flatMap((part, at) =>

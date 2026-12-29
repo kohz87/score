@@ -1,5 +1,6 @@
 import type { MessagePart } from '@score/contract'
 import { handOffWords, type NameOf } from './hand-off-words.ts'
+import { isLists } from './own-lists.ts'
 
 // RT.U1-2, RT.U1-37: pure model for the work in a reply. Its consecutive thoughts and steps read as one run under one line.
 
@@ -166,6 +167,6 @@ export function currentStep(
   const running = members.findLast((part) => part.kind === 'tool' && part.status === 'running')
   if (running?.kind === 'tool') return stepWords(running, nameOf)
   if (run.cut) return null
-  const last = members.at(-1)
+  const last = members.findLast((part) => !isLists(part))
   return last?.kind === 'tool' ? stepWords(last, nameOf) : 'Thinking…'
 }

@@ -1060,7 +1060,9 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/hand-off-words.ts` — the steps by which agents ask, hand over and review, in words with the agents' names (pure).
 - `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the runs, the verbs and the words of the line.
 - `apps/web/src/routes/chat/StepRun.tsx` — a run of thoughts and steps under one line that opens and closes it (agent, working or done, count, what failed, the current step), with "Hide steps" under the last.
-- `apps/web/src/routes/chat/Thought.tsx` — one thought of a run: its first words, the whole of it when opened.
+- `apps/web/src/routes/chat/Thought.tsx` — one thought of a run: its first words, the whole of it when opened; the line of the earlier lists of steps.
+- `apps/web/src/routes/chat/own-lists.ts` — of the lists of steps that Codex writes into a reply only the newest is drawn, the earlier ones with its steps (pure).
+- `apps/web/src/routes/chat/own-lists.test.tsx` — property and example tests for it.
 - `apps/web/src/routes/chat/step-folds.ts` — which runs, steps and thoughts the person opened or closed, for as long as the window is open (with `step-folds.property.test.tsx`).
 - `apps/web/src/routes/chat/use-step-open.ts` — one step or thought open or not, for its `details`.
 - `apps/web/src/routes/chat/hold-place.ts` — keeps the pressed line where it is while something folds or opens.
@@ -2571,6 +2573,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/stream.ts` — stream event types and envelopes.
 - `packages/contract/src/bridge.ts` — Python bridge payloads.
 - `packages/contract/src/types.ts` — shared domain types.
+- `packages/contract/src/step-checklist.ts` — finds the lists of steps that Codex writes into its messages, for the server and the page.
 - `packages/contract/src/steps.ts` — the whole result of a step.
 - `packages/contract/src/file-names.ts` — which files a person opens to look at, by their names.
 - `packages/contract/src/typed-blocks.ts` — the one count of a message's code blocks, their kinds and titles, and the answer of one block.
