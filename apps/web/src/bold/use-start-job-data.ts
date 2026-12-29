@@ -129,14 +129,24 @@ export function useStartJobData(
     askedProblem ??
     (chatPick !== null ? 'Choose a chat to start this in.' : 'The team room is not ready yet.')
   const teamLead = startRoom?.leadAgentId ?? null
+  // Who leads isn't known before the chat is read. Guessing the first agent made the list below it change under a finger, and
+  // left the guessed one out for good once the person had ticked something (NEW LW-s-23).
+  const leadLoading =
+    startRoom === null &&
+    chatPick === null &&
+    (askedLoading ||
+      (options?.roomId === undefined &&
+        (teamRoom.isPending || (openRoomId !== null && teamRoomsState.status === 'pending'))))
   // "Lead decides" needs an agent whose engine can lead. A room led by a coding agent (3.7.5) lets the person choose one.
   const leadIsCoding = Boolean(teamLead) && !planners.some((agent) => agent.id === teamLead)
   const leadId =
-    (teamLead && !leadIsCoding
-      ? teamLead
-      : planner && planners.some((agent) => agent.id === planner)
-        ? planner
-        : planners[0]?.id) ?? ''
+    (leadLoading
+      ? ''
+      : teamLead && !leadIsCoding
+        ? teamLead
+        : planner && planners.some((agent) => agent.id === planner)
+          ? planner
+          : planners[0]?.id) ?? ''
   // A pick that became the lead is dropped for good, so it doesn't come back when the lead changes again.
   const [seenLead, setSeenLead] = useState(leadId)
   if (seenLead !== leadId) {
@@ -216,6 +226,7 @@ export function useStartJobData(
     teamLead,
     leadIsCoding,
     leadId,
+    leadLoading,
     roomLeadName,
     allowedFor,
     leadAgent,

@@ -109,18 +109,31 @@ test('a request of the agent leads to the bell over the board, and is answered t
 }) => {
   test.setTimeout(90_000)
   const { name, window } = await open(page, browser, baseURL!)
-  await field(window).fill('Tidy up [fake:dangerous]')
-  await button(window, `Ask ${name}`).click()
-  const line = window.locator('.board-talk-asks')
-  await expect(line).toContainText(`${name} needs you.`, { timeout: 20_000 })
+  // The bell holds what every agent asks: another one asks later, so its card is above this one's (NEW LW-s-24).
+  const other = await open(page, browser, baseURL!)
+  const asks = async (at: Awaited<ReturnType<typeof open>>) => {
+    await field(at.window).fill('Tidy up [fake:dangerous]')
+    await button(at.window, `Ask ${at.name}`).click()
+    const said = at.window.locator('.board-talk-asks')
+    await expect(said).toContainText(`${at.name} needs you.`, { timeout: 20_000 })
+    return said
+  }
+  const line = await asks({ ...other, name, window })
+  const otherLine = await asks(other)
   await shot(window, 'talk-asks')
   const address = window.url()
   await line.getByRole('link', { name: 'Answer' }).click()
-  const card = window
-    .locator('.bold-needs-panel')
-    .getByRole('button', { name: /Deny|Refuse|Don’t/ })
-  await expect(card.first()).toBeVisible()
+  const refuse = (who: string) =>
+    window
+      .locator('.bold-needs-panel .bold-needs-section')
+      .filter({ hasText: who })
+      .getByRole('button', { name: /Deny|Refuse|Don’t/ })
+  await expect(refuse(other.name)).toBeVisible()
+  await expect(refuse(name)).toBeVisible()
   expect(window.url()).toBe(address)
-  await card.first().click()
+  await refuse(name).click()
   await expect(line).toHaveCount(0, { timeout: 20_000 })
+  await expect(otherLine).toBeVisible()
+  await refuse(other.name).click()
+  await expect(otherLine).toHaveCount(0, { timeout: 20_000 })
 })

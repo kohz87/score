@@ -232,9 +232,15 @@ export function deriveStartJobModel(
     checks = [roomCheck, { key: 'job', status: 'ok', text: 'The job opens in the team room' }]
   } else if (when === 'schedule') {
     checks.push(
-      leadId
-        ? { key: 'schedule-agent', status: 'ok', text: `The schedule runs as ${leadId}` }
-        : { key: 'schedule-agent', status: 'fail', text: 'No agent is available for the schedule' },
+      data.leadLoading
+        ? { key: 'schedule-agent', status: 'pending', text: 'Checking who leads the chat' }
+        : leadId
+          ? { key: 'schedule-agent', status: 'ok', text: `The schedule runs as ${leadId}` }
+          : {
+              key: 'schedule-agent',
+              status: 'fail',
+              text: 'No agent is available for the schedule',
+            },
       schedule
         ? { key: 'schedule', status: 'ok', text: `It repeats ${schedule.toLowerCase()}` }
         : { key: 'schedule', status: 'fail', text: 'Choose when it repeats' },

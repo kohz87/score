@@ -64,6 +64,12 @@ export function AgentPick({
 }
 
 export function StartJobLead({ view }: { view: StartJobView }) {
+  if (view.leadLoading)
+    return (
+      <p className="small muted" role="status">
+        Reading who leads this chat…
+      </p>
+    )
   return (
     <>
       <div className="row wrap start-lead">
