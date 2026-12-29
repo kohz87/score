@@ -19,7 +19,7 @@ import { dropFile, keepTransferFolder, putIn, takeOut } from '../git/transfer-fi
 import { isBundle } from '../remote/bundle-file.ts'
 import { MADE_AGAIN } from '../git-setup/leave-out.ts'
 import type { Never } from './brought.ts'
-import { shownName, troubleWords } from './copy-words.ts'
+import { NO_MAIN, shownName, troubleWords } from './copy-words.ts'
 import { LOADED_FROM } from './left-out.ts'
 
 // Git for the copies of a project (decision 239), all of it in the box. Commits go from the project to its copy as one file, a
@@ -199,10 +199,7 @@ export function createCopyGit(deps: {
         if (!state) throw refusalOf('failed', '', 'state')
         const names = state.branches.split('\n').map((ref) => nameOf(ref.slice(11)))
         const main = MAINS.find((name) => names.includes(name))
-        if (main === undefined)
-          throw conflict(
-            'This project has no branch “main” or “master” with a commit, so Score can’t tell what a copy should begin from.',
-          )
+        if (main === undefined) throw conflict(NO_MAIN)
         const { id } = await ask(folder, { act: 'branchTip', branch: main })
         if (id === undefined) throw refusalOf('changed', '', 'state')
         const remotes = remotesOf(settingsOf(state.settings))

@@ -30,8 +30,7 @@ export const noteOfKept = (of: {
   from: string
   source: string
   branch: string | null
-  until: string
-}): string => `Score keeps this for 30 days, and removes it by itself after ${of.until}.
+}): string => `Score keeps this for 30 days, and then removes it by itself. A day on which Score doesn’t run may not count.
 
 It comes from: ${of.from}
 A copy of the project: ${of.source}

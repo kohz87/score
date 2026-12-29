@@ -13,7 +13,7 @@ import { useBoldTeamRoom } from '../bold-search-queries.ts'
 import { dropFile } from '../chats/files-model.ts'
 import { ContextBar } from '../room/ContextBar.tsx'
 import { useEditedMessages } from '../message-edit/edit-store.ts'
-import { showOwnGoal, useFollowEnd } from '../room/follow-end.ts'
+import { showOwn, useFollowEnd } from '../room/follow-end.ts'
 import { beginJobUndo } from '../room/job-undo.ts'
 import { ChatMenu, ClearChatDialog, DeleteChatDialog } from '../room/RoomMenus.tsx'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from '../room/needs-slots.tsx'
@@ -308,13 +308,13 @@ export function LoadedDirect({
             />
           )}
           onClosedJob={(jobId) => reopenJob(queryClient, jobId)}
-          onSent={(message) => {
+          onSent={() => {
             if (aside && made.current) {
               navigate(boldChatLink(agent.id, made.current), { replace: true })
               return
             }
             clearReference()
-            showOwnGoal(message, clearSeek)
+            showOwn(undefined, clearSeek)
           }}
         />
       </div>

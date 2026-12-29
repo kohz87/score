@@ -1,26 +1,11 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { askPlace } from '../../routes/chat/hold-place.ts'
-import { showOwnGoal, useFollowEnd } from './follow-end.ts'
+import { useFollowEnd } from './follow-end.ts'
+import { geometry, Stream, tick } from './follow-end-helpers.tsx'
 import { ScrollHold } from './ScrollHold.tsx'
 
 afterEach(cleanup)
-
-function Stream({ seeking = false }: { seeking?: boolean }) {
-  const ref = useFollowEnd('room', seeking)
-  return (
-    <div ref={ref} data-testid="stream">
-      <p>one</p>
-    </div>
-  )
-}
-
-function geometry(el: HTMLElement, height: () => number) {
-  Object.defineProperty(el, 'scrollHeight', { configurable: true, get: height })
-  Object.defineProperty(el, 'clientHeight', { configurable: true, value: 100 })
-}
-
-const tick = () => new Promise((done) => setTimeout(done, 0))
 
 test('a reader who scrolls up is not snapped back by the next mutation, even before the scroll event', async () => {
   const view = render(<Stream />)
@@ -317,28 +302,6 @@ test('folding what was opened at the end brings the reader back to the end, and 
   el.append(document.createElement('p'))
   await act(tick)
   expect(el.scrollTop).toBe(1100)
-})
-
-test('whoever writes a goal further up is taken to its card, also while that is still growing; no other message does it', async () => {
-  const view = render(<Stream />)
-  const el = view.getByTestId('stream')
-  el.id = 'bold-room-stream'
-  let height = 1000
-  geometry(el, () => height)
-  await act(tick)
-  el.scrollTop = 300
-  el.dispatchEvent(new Event('scroll'))
-  const message = { parts: [{ kind: 'text' as const, text: 'Hello' }] }
-  showOwnGoal(message)
-  expect(el.scrollTop).toBe(300)
-  height = 1200
-  showOwnGoal({ parts: [{ kind: 'goal', goalId: 'goal-1' }] })
-  expect(el.scrollTop).toBe(1200)
-  // “Opening the goal…” becomes the card.
-  height = 1900
-  el.append(document.createElement('section'))
-  await act(tick)
-  expect(el.scrollTop).toBe(1900)
 })
 
 /** A fold from further up: 47 px before the end, and no longer followed. */
