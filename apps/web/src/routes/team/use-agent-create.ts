@@ -4,6 +4,7 @@ import {
   type AgentCreateInput,
   type AgentOperation,
   type AgentPreview,
+  type AgentStyle,
 } from '@score/contract'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -13,10 +14,11 @@ import { useProfileOperation } from './ProfileOperation.tsx'
 
 /**
  * A new Hermes agent (contract § Team): the preview with its hash, the ticks it asks for and the durable operation. The
- * preview and the ticks belong to exactly the input they were made for: with any other they are gone.
+ * preview and the ticks belong to exactly what the person put in: with anything else they are gone. A look that Score chose
+ * itself (`picked` is null) is no such thing. It changes when the list of agents does, so the one that was asked with stays.
  */
-export function useAgentCreateDraft(input: AgentCreateInput) {
-  const mark = JSON.stringify(input)
+export function useAgentCreateDraft(input: AgentCreateInput, picked: AgentStyle | null) {
+  const mark = JSON.stringify({ ...input, style: picked })
   const [seen, setSeen] = useState<{ mark: string; preview: AgentPreview } | null>(null)
   const [ticks, setTicks] = useState({ inherits: false, reuse: false })
   const [accepted, setAccepted] = useState<AgentOperation | null>(null)
@@ -53,12 +55,16 @@ export function useAgentCreateDraft(input: AgentCreateInput) {
     onSuccess: setAccepted,
     onError: () => setSeen(null),
   })
+  const asked = review.variables?.mark === mark ? review.variables.input.style : undefined
+  const style = (review.isPending || preview ? asked : undefined) ?? input.style
   const failed = [create, review].find(
     ({ error, variables }) => error !== null && variables?.mark === mark,
   )
 
   return {
     preview,
+    /** The look it gets: the one the preview was asked with, while there is one. */
+    style,
     ticks,
     setTicks,
     operation: status.data ?? accepted,
@@ -73,7 +79,7 @@ export function useAgentCreateDraft(input: AgentCreateInput) {
       review.mutate({ mark, input })
     },
     create: () => {
-      if (preview) create.mutate({ mark, input, preview })
+      if (preview) create.mutate({ mark, input: { ...input, style }, preview })
     },
   }
 }

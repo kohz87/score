@@ -73,7 +73,7 @@ export function PinCard({
   region = false,
   anchor,
   count = 1,
-  follows = false,
+  settling = false,
   children,
 }: {
   pinKey: string
@@ -88,8 +88,8 @@ export function PinCard({
   anchor?: PinAnchor
   /** How many wait in this card's place, this one with them. */
   count?: number
-  /** It took an answered one's place, so its buttons wait a moment. */
-  follows?: boolean
+  /** It took another one's place a moment ago: a press on it doesn't count yet. */
+  settling?: boolean
   children: ReactNode
 }) {
   const context = useContext(PinsContext)
@@ -110,7 +110,7 @@ export function PinCard({
       data-pin-key={pinKey}
       data-pin-rank={rank}
       data-pin-count={stands > 1 ? stands : undefined}
-      data-follows={follows || turn.follows ? '' : undefined}
+      data-settling={settling || turn.settling ? '' : undefined}
       tabIndex={-1}
       style={rank === undefined ? undefined : { order: rank }}
       role={region ? 'region' : undefined}

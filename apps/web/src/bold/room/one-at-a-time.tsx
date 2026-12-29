@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { queueOf } from './approval-queue.ts'
 import { StepRow } from './StepRow.tsx'
-import { useFollows, useSettled } from './use-settled.ts'
+import { useSettled } from './use-settled.ts'
 
 // RT.U1-20: questions and the decisions of a run take the space of one card, like permission requests. Every card stays
 // mounted, so a half-typed answer is kept while another one is looked at; only the one in turn draws.
@@ -23,7 +23,7 @@ type Turn = {
   register: (entry: Entry) => () => void
   /** Whether a press on the card in turn may count: it has stood there for a moment. */
   settled: (event: { detail: number }) => boolean
-  follows: boolean
+  settling: boolean
 }
 
 const TurnContext = createContext<Turn | null>(null)
@@ -41,11 +41,10 @@ export function OneAtATime({ what, children }: { what: string; children: ReactNo
     return () => setEntries((all) => all.filter((item) => item !== entry))
   }, [])
   const current = queueOf(entries, stepped)?.current.id
-  const settled = useSettled(current === undefined ? [] : [current])
-  const follows = useFollows(current)
+  const { settled, settling } = useSettled(current === undefined ? [] : [current])
   const value = useMemo(
-    () => ({ entries, what, stepped, step, register, settled, follows }),
-    [entries, what, stepped, register, settled, follows],
+    () => ({ entries, what, stepped, step, register, settled, settling }),
+    [entries, what, stepped, register, settled, settling],
   )
   return <TurnContext value={value}>{children}</TurnContext>
 }
@@ -61,20 +60,20 @@ export function useTurn(
   count: number
   row: ReactNode
   settled: Turn['settled']
-  follows: boolean
+  settling: boolean
 } {
   const turn = useContext(TurnContext)
   const register = turn?.register
   useLayoutEffect(() => register?.({ id, since }), [id, register, since])
-  if (!turn) return { drawn: true, count: 1, row: null, settled: always, follows: false }
-  const { settled, follows } = turn
+  if (!turn) return { drawn: true, count: 1, row: null, settled: always, settling: false }
+  const { settled, settling } = turn
   const queue = queueOf(turn.entries, turn.stepped)
-  if (queue?.current.id !== id) return { drawn: false, count: 0, row: null, settled, follows }
+  if (queue?.current.id !== id) return { drawn: false, count: 0, row: null, settled, settling }
   return {
     drawn: true,
     count: queue.total,
     settled,
-    follows,
+    settling,
     row: queue.total > 1 && (
       <StepRow
         place={queue.place}

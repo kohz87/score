@@ -65,14 +65,15 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   const score = useScoreDraft(who, onAdded)
   const codex = useProgramDraft(who, 'codex', 'Codex', useCodexState(chose('codex')), onAdded)
   const claude = usePersonalDraft(who, 'claude-code', chose('claude-code'), onAdded)
-  const hermes = useHermesDraft(who)
+  const hermes = useHermesDraft(who, picked)
   const programs = { codex, 'claude-code': claude } satisfies Record<NewProgram, EngineDraft>
   const drafts: Record<NewEngine, EngineDraft> = { score, hermes, ...programs }
   const draft = drafts[engine]
   const program = Object.hasOwn(programs, engine) ? programs[engine as NewProgram] : null
   return {
     ...{ agents, engines },
-    ...{ name, setName, role, setRole, style, setStyle, engine, setEngine },
+    ...{ name, setName, role, setRole, setStyle, engine, setEngine },
+    style: draft === hermes ? hermes.create.style : style,
     ...{ score, hermes, draft },
     /** The coding program that is chosen, if one is. */
     program,
@@ -251,12 +252,12 @@ const usePersonalDraft = (
   )
 
 /** A Hermes profile. Its changes are shown first, with the ticks some of them ask for. */
-function useHermesDraft(who: Who) {
+function useHermesDraft(who: Who, picked: AgentStyle | null) {
   const [chosen, setChosen] = useState<{ model: string; provider?: string; cloneFrom?: string }>({
     model: '',
   })
   const [runs, setRuns] = useState<Runs>(LOCAL_RUNS)
-  const create = useAgentCreateDraft({ ...who, ...chosen })
+  const create = useAgentCreateDraft({ ...who, ...chosen }, picked)
   const { preview, ticks } = create
   const placed = runs.backend !== 'ssh' || Boolean(runs.sshHost.trim() && runs.sshUser.trim())
   const answered =

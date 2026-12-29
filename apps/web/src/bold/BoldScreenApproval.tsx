@@ -160,7 +160,7 @@ export function BoldScreenAsk({
           tabIndex={-1}
           aria-label="Approval needed"
           data-protected="flex"
-          data-follows={requests.follows ? '' : undefined}
+          data-settling={requests.settling ? '' : undefined}
         >
           {requests.confirming ? (
             <AllowAll

@@ -39,7 +39,12 @@ export function QueueFoot({
           {total - 1} more
         </button>
         {allowAll(waiting) && (
-          <button type="button" className="btn sm ghost" onClick={requests.ask}>
+          <button
+            type="button"
+            className="btn sm ghost bold-queue-all"
+            data-protected="any"
+            onClick={requests.ask}
+          >
             Allow all {total}…
           </button>
         )}

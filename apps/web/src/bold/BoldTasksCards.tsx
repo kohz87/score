@@ -315,7 +315,8 @@ export function Column({
       ))}
       {hidden > 0 && (
         <button type="button" className="btn sm ghost" onClick={() => setAll(true)}>
-          Show more ({hidden})
+          {/* One text: in pieces it doesn't read as centred. */}
+          {`Show more (${hidden})`}
         </button>
       )}
     </section>

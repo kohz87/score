@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { sendAnswer, useAnswers } from '../../routes/chat/approval-answers.ts'
 import { shownCalls, type ListPress } from '../../routes/chat/approval-list-model.ts'
 import { afterAnswer, moved, queueOf } from './approval-queue.ts'
-import { useFollows, useSettled } from './use-settled.ts'
+import { useSettled } from './use-settled.ts'
 
 const left = (count: number) =>
   count === 0
@@ -45,13 +45,11 @@ export function useRequestQueue(waiting: readonly Approval[]) {
   // Asked for all: only those that were on the page then. One that came since waits for a look of its own.
   const batch = asked ? waiting.filter((approval) => asked.includes(approval.id)) : []
   const confirming = batch.length > 0
-  const settled = useSettled(
+  const { settled, settling } = useSettled(
     queue
       ? [confirming ? 'all' : queue.current.id, ...(listed ? queue.others.map(({ id }) => id) : [])]
       : [],
   )
-
-  const follows = useFollows(confirming ? 'all' : queue?.current.id)
 
   const send = (approval: Approval, choice: ApprovalChoice, list?: ListPress) => {
     const wasCard = queue?.current.id === approval.id
@@ -66,7 +64,7 @@ export function useRequestQueue(waiting: readonly Approval[]) {
     queue,
     spoken,
     many,
-    follows,
+    settling,
     listed,
     setListed,
     batch,
