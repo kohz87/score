@@ -9,7 +9,7 @@
 /* A card that took another one's place can't be pressed for a moment. use-settled.ts sets and takes away the sign, so no
    button looks ready before a press on it counts. It is a state and no movement: it shows with reduced motion too. */
 [data-ui='bold'] [data-settling] > :is(.bold-approval-body, .bold-queue-list),
-[data-ui='bold'] [data-settling] .bold-queue-all,
+[data-ui='bold'] [data-settling] .bold-queue-ask,
 [data-ui='bold'] :is(.bold-question, .bold-run-request)[data-settling] > :not(.bold-queue-row) {
   opacity: 0.55 !important;
   pointer-events: none !important;

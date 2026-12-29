@@ -102,3 +102,28 @@ test('what the person changes takes the preview away: a name, and a look of thei
   act(() => result.current.setName('editor'))
   expect(result.current.preview).toBeNull()
 })
+
+test('a preview that comes back with its name has the look it was shown with, whatever was asked for since', async () => {
+  let refuse = false
+  const { result, rerender, styleSent } = form(() =>
+    Promise.resolve(
+      refuse
+        ? Response.json({ error: { code: 'conflict', message: 'Busy.' } }, { status: 409 })
+        : Response.json(preview),
+    ),
+  )
+  const look = result.current.style
+  act(() => result.current.draft.send())
+  await waitFor(() => expect(result.current.preview).not.toBeNull())
+  refuse = true
+  act(() => result.current.setName('editor'))
+  rerender({ agents: [with_(look)] })
+  act(() => result.current.draft.send())
+  await waitFor(() => expect(result.current.draft.problem?.text).toBe('Busy.'))
+  expect(styleSent('agents/preview')).not.toEqual(look)
+  act(() => result.current.setName('writer'))
+  expect(result.current.preview).not.toBeNull()
+  expect(result.current.style).toEqual(look)
+  act(() => result.current.draft.send())
+  await waitFor(() => expect(styleSent('agents')).toEqual(look))
+})

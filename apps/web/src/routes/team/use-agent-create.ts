@@ -19,11 +19,16 @@ import { useProfileOperation } from './ProfileOperation.tsx'
  */
 export function useAgentCreateDraft(input: AgentCreateInput, picked: AgentStyle | null) {
   const mark = JSON.stringify({ ...input, style: picked })
-  const [seen, setSeen] = useState<{ mark: string; preview: AgentPreview } | null>(null)
+  const [seen, setSeen] = useState<{
+    mark: string
+    style: AgentStyle
+    preview: AgentPreview
+  } | null>(null)
   const [ticks, setTicks] = useState({ inherits: false, reuse: false })
   const [accepted, setAccepted] = useState<AgentOperation | null>(null)
   const status = useProfileOperation(accepted?.id ?? null)
-  const preview = seen?.mark === mark ? seen.preview : null
+  const current = seen?.mark === mark ? seen : null
+  const preview = current?.preview ?? null
 
   const review = useMutation({
     mutationFn: async (asked: { mark: string; input: AgentCreateInput }) =>
@@ -35,7 +40,7 @@ export function useAgentCreateDraft(input: AgentCreateInput, picked: AgentStyle 
       ),
     onSuccess: (answer, asked) => {
       setTicks({ inherits: false, reuse: false })
-      setSeen({ mark: asked.mark, preview: answer })
+      setSeen({ mark: asked.mark, style: asked.input.style, preview: answer })
     },
   })
   const create = useMutation({
@@ -55,8 +60,10 @@ export function useAgentCreateDraft(input: AgentCreateInput, picked: AgentStyle 
     onSuccess: setAccepted,
     onError: () => setSeen(null),
   })
-  const asked = review.variables?.mark === mark ? review.variables.input.style : undefined
-  const style = (review.isPending || preview ? asked : undefined) ?? input.style
+  // The preview keeps the look it was asked with: another one may have been asked for since, for another name.
+  const asked =
+    review.isPending && review.variables.mark === mark ? review.variables.input.style : null
+  const style = current?.style ?? asked ?? input.style
   const failed = [create, review].find(
     ({ error, variables }) => error !== null && variables?.mark === mark,
   )

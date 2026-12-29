@@ -1,16 +1,19 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { SETTLE_MS } from './approval-queue.ts'
+import { moved, SETTLE_MS } from './approval-queue.ts'
 
-/** Whether another one now stands where one stood. New ones at the end and ones that only went leave every button alone. */
-const replaced = (before: readonly string[], now: readonly string[]) =>
-  before.length === 0
-    ? now.length > 0
-    : before.some((id, index) => now[index] !== undefined && now[index] !== id)
+interface Seen {
+  drawn: readonly string[] | null
+  /** Counts the waits. */
+  turn: number
+  /** In how many places something stood since the wait began: what comes into one of them waits as well. */
+  places: number
+}
 
 /**
  * Whether a press may count. Answering one request brings the next into its place, so the second press of a double click
  * would answer one nobody has seen: a press is ignored until what it lands on has stood there for a moment. `drawn`: what
  * can be pressed, in order. The very first card has nothing before it and counts at once.
+ * One that only goes starts the wait too: the next may come into its place before the second press does.
  *
  * `settling` is the sign of it: buttons that would ignore a press are drawn as such. The sign goes a little after presses
  * count, by the same clock. An animation has one of its own, which can be ahead when a page is slow to draw: then a button
@@ -20,14 +23,17 @@ export function useSettled(drawn: readonly string[]): {
   settled: (event?: { detail: number }) => boolean
   settling: boolean
 } {
-  const [seen, setSeen] = useState<{ drawn: readonly string[] | null; turn: number }>({
-    drawn: null,
-    turn: 0,
-  })
+  const [seen, setSeen] = useState<Seen>({ drawn: null, turn: 0, places: 0 })
   const [shown, setShown] = useState(0)
   const before = seen.drawn
-  if (before === null ? drawn.length > 0 : before.join('\n') !== drawn.join('\n'))
-    setSeen({ drawn, turn: before !== null && replaced(before, drawn) ? seen.turn + 1 : seen.turn })
+  if (before === null) {
+    if (drawn.length > 0) setSeen({ ...seen, drawn })
+  } else if (before.length !== drawn.length || moved(before, drawn)) {
+    const places = Math.max(before.length, shown === seen.turn ? 0 : seen.places)
+    const filled = drawn.length > before.length && before.length < places
+    const waits = moved(before, drawn) || before.length === 0 || filled
+    setSeen({ drawn, turn: waits ? seen.turn + 1 : seen.turn, places })
+  }
   const { turn } = seen
   const since = useRef<number | null>(null)
   useLayoutEffect(() => {
