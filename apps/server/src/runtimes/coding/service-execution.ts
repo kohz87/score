@@ -4,9 +4,9 @@ import { onlyLooks } from '../../domain/goals/work/gate.ts'
 import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
-import { infoOf } from './outcome-info.ts'
+import { infoOf, stoppedInfo } from './outcome-info.ts'
 import { driverFor } from './drivers.ts'
-import { blockHash, frameOf } from './instructions.ts'
+import { blockHash, frameOf, OWN_STEPS } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
@@ -17,7 +17,6 @@ import {
   folderNote,
   refusesResume,
   oneLine,
-  TERMINAL_NOTE,
   LEFT_FOLDER,
   UNRESOLVED_NOTE,
   type ActiveRun,
@@ -39,6 +38,7 @@ import {
   type TerminalInfo,
 } from './translate.ts'
 import { heard } from './heard.ts'
+import { listened } from './step-lists/keeper.ts'
 import type { CodingEvent } from './types.ts'
 import type { StopReason } from './process.ts'
 
@@ -65,6 +65,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
     const translation = newTranslation(entry.runId, agent.id, job, Boolean(entry.owner))
     translation.subagentJobId = job ?? entry.jobId ?? null
     const costKind = agent.runtime === 'claude-code' ? 'estimated' : 'unknown'
+    // One wall-clock budget for the whole turn, whichever launch it takes.
+    const turnMs = this.deps.maxTurnMs ?? 30 * 60_000
     const owner = entry.owner
     // An owned worker runs what its policy says (7.7b §3), never what the agent row says now: permission, model and
     // workspace come from the policy the person approved; a row changed to `full` and back changes nothing here.
@@ -91,18 +93,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
     }
     const stopCause = (reason: StopReason): string =>
       reason === 'shutdown' ? 'restart' : reason === 'timeout' ? 'deadline' : 'stop'
-    const stopped = (reason: StopReason): TerminalInfo => ({
-      status: reason === 'shutdown' ? 'interrupted' : reason === 'user' ? 'cancelled' : 'failed',
-      error:
-        reason === 'shutdown'
-          ? TERMINAL_NOTE.interrupted
-          : reason === 'timeout'
-            ? `Stopped after ${Math.round((this.deps.maxTurnMs ?? 30 * 60_000) / 60_000)} minutes`
-            : reason === 'output_limit'
-              ? 'Stopped: the output was too large'
-              : null,
-      costKind,
-    })
+    const stopped = (reason: StopReason) => stoppedInfo(reason, turnMs, costKind)
     if (entry.stopBeforeStart)
       return void (await endUnlaunched(
         stopCause(entry.stopBeforeStart),
@@ -178,13 +169,13 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
     // The policy-built invocation of an owned worker is prepared right after Score wrote its settings file: every identity
     // is read again and the id computed from what will really run; a difference ends the run before anything is armed.
     let preparedPolicyId: string | undefined
+    const steps = this.stepsOf(entry.runId, agent)
+    const keepsSteps = !owner && agent.permission !== 'read-only'
     let resume = job && !owner ? cliSessionFor(db.sqlite, job, agent.id) : null
     // Event numbers keep counting across attempts: they name the observations, and a fallback's must not collide.
     let index = 0
     // The records that show nothing in the chat, counted for the same reason.
     let unshown = 0
-    // One wall-clock budget for the whole turn, whichever launch it takes.
-    const turnMs = this.deps.maxTurnMs ?? 30 * 60_000
     // An owned run's expiry never exceeds the orchestration's absolute deadline (7.7b §9); the executor's authorise
     // refuses the release if that deadline has moved earlier or passed by then.
     // A turn that may ask has a clock of its own, which stands still while a question waits (RT.CC-11).
@@ -206,7 +197,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
           stopCause(entry.stopBeforeStart),
           stopped(entry.stopBeforeStart),
         ))
-      const parser = heard((long ?? driver).createParser({ cwd: checked.real }), () => {
+      const made = (long ?? driver).createParser({ cwd: checked.real })
+      const parser = heard(listened(made, steps), () => {
         ingest
           .submit(heardObservation(translation, unshown++))
           .catch((error: unknown) => this.deps.onError?.(error))
@@ -273,6 +265,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       const delivery = deliver({
         ...{ home: this.deps.home, agentId: agent.id, launch: `${entry.runId}-${attempt}` },
         ...{ byFile: driver.instructions === 'file', frame, note: long?.note },
+        steps: keepsSteps ? OWN_STEPS : '',
         memory: this.deps.memory?.(agent.id) ?? '',
         sent: resume && job ? cliSessionInstructions(db.sqlite, job, agent.id) : '',
         ...{ resumed: resume !== null, message: input, temporary },
@@ -329,7 +322,11 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         command: {
           file: command.file,
           args: [...command.args, ...args],
-          env: { ...locator.childEnv(), ...(long?.env ?? driver.runEnv) },
+          env: {
+            ...locator.childEnv(),
+            ...(long?.env ?? driver.runEnv),
+            ...(keepsSteps ? driver.stepsEnv : {}),
+          },
           cwd: checked.real,
           stdin: long ? long.first(delivery.prompt) : delivery.prompt,
         },
@@ -412,6 +409,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       if (notice !== '') info.notice = notice
       // What stood open went with the program.
       long?.end()
+      steps.end()
       await entry.endScreen?.()
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
       // still ends (the reply is shown) but is marked unconfirmed, the record stays, and Score keeps stopping it.

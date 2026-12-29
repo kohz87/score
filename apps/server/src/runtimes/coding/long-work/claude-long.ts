@@ -48,7 +48,7 @@ export const claudeLong: LongDeclaration = {
   note: (
     background,
   ) => `This is long work: there is no time limit. The person can write to you while you work; read it and take it into account.
-Keep a step list of what you do. ${background ? BESIDE : IN_FRONT} When you have asked for
+${background ? BESIDE : IN_FRONT} When you have asked for
 something and nobody answers, go on with other work; you are told of the answer.
 Agents that you start yourself don’t get this text or the owner’s instructions above: write into each one’s task what it needs
 of them. One with a copy of its own begins at your last commit, so commit first, and tell it to commit; then merge its branch.`,

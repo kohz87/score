@@ -12,6 +12,7 @@ import * as f from './fixtures.ts'
 import { appDataChanged, appUpserted } from './schemas-cases-apps.ts'
 import { codeThingChanged } from './schemas-cases-code.ts'
 import { boardChanged, boardUpserted } from './schemas-cases-boards.ts'
+import { workStatusChanged } from './schemas-cases-work-status.ts'
 
 const eventData = {
   'system.status': f.system,
@@ -22,6 +23,7 @@ const eventData = {
     ...{ runId: 'run_1', state: 'working', now: 'Bash: pnpm test' },
     updatedAt: '2026-12-28T10:00:00.000Z',
   },
+  'work-status.changed': workStatusChanged,
   'effort.changed': { roomId: 'room_1', agentId: 'builder', effort: 'high', reason: 'person' },
   'model.changed': {
     roomId: 'room_1',

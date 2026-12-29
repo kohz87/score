@@ -44,6 +44,9 @@ export const claudeDriver: CodingDriver = {
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
     CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1',
   },
+  // Without it some models have no list to keep (docs/runbooks/LW-1-real-check.md, point 10).
+  stepsAs: 'tools',
+  stepsEnv: { CLAUDE_CODE_ENABLE_TODO_TOOLS: '1' },
   runtime: 'claude-code',
   resumeRefusal: /^No conversation found with session ID\b/i,
   label: 'Claude Code',

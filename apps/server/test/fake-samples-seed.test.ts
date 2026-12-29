@@ -10,8 +10,10 @@ import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
 import { filesOf } from '../src/domain/exchanges/chat-files.ts'
 import { chatMade } from '../src/domain/exchanges/chat-results.ts'
 import { ensureTeamRoom } from '../src/domain/team-room.ts'
+import { homeWork } from '../src/domain/work-status/home.ts'
 import { REQUESTS_ROOM } from '../src/fake/samples/sample-requests.ts'
 import { SAMPLES_ROOM, seedSamples } from '../src/fake/samples/seed-samples.ts'
+import { seedWorkStatus } from '../src/fake/samples/seed-work-status.ts'
 import { seedFakeTeam } from '../src/fake/team-seed.ts'
 import { MediaStore } from '../src/media/store.ts'
 
@@ -193,4 +195,17 @@ test('live mode has no samples, whatever the environment says', () => {
   expect(loadConfig({ SCORE_MODE: 'fake' }).demoSamples).toBe(false)
   expect(loadConfig({ SCORE_MODE: 'fake', SCORE_DEMO_SAMPLES: '1' }).demoSamples).toBe(true)
   expect(loadConfig({ SCORE_MODE: 'live', SCORE_DEMO_SAMPLES: '1' }).demoSamples).toBe(false)
+})
+
+test('work to look at on Home: a chat that waits, one that failed and one at work, once', () => {
+  expect(seedWorkStatus(db, NOW)).toBe(true)
+  const { lines } = homeWork(db.sqlite, new Date(NOW).toISOString())
+  expect(lines.map(({ name, kind, step, done, total }) => [name, kind, step, done, total])).toEqual(
+    [
+      ['Old events', 'asks', 'Delete what is too old', 1, 3],
+      ['Weekly report', 'failed', 'Compare with the week before', 1, 3],
+      ['Prices page', 'works', 'Add the questions', 2, 5],
+    ],
+  )
+  expect(seedWorkStatus(db, NOW + 60_000)).toBe(false)
 })

@@ -34,6 +34,7 @@ function screenArgs(screen: ScreenLaunch | null | undefined): string[] {
 
 export const codexDriver: CodingDriver = {
   runtime: 'codex',
+  stepsAs: 'items',
   resumeRefusal: /^(?:thread\/resume failed: )?no rollout found for thread id\b/i,
   label: 'Codex',
   executable: 'codex',

@@ -17,6 +17,7 @@ import { CodeFolderChangedSchema, CodeThingChangedSchema } from './code.ts'
 import { GoalChangedSchema } from './goals.ts'
 import { HomeChangedSchema } from './home.ts'
 import { LongWorkChangedSchema } from './long-work.ts'
+import { WorkStatusChangedSchema } from './work-status.ts'
 import { BoardChangedSchema, BoardUpsertedSchema } from './boards.ts'
 import { ExchangeSchema, JobDeletedSchema, JobSchema, RoomPinsChangedSchema } from './exchanges.ts'
 import {
@@ -144,6 +145,10 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   StreamEnvelopeSchema.extend({
     type: z.literal('long-work.changed'),
     data: LongWorkChangedSchema,
+  }),
+  StreamEnvelopeSchema.extend({
+    type: z.literal('work-status.changed'),
+    data: WorkStatusChangedSchema,
   }),
   StreamEnvelopeSchema.extend({ type: z.literal('model.changed'), data: ModelChangedSchema }),
   StreamEnvelopeSchema.extend({

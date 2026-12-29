@@ -20,6 +20,7 @@ import {
   readRoom,
 } from '../../domain/rooms.ts'
 import { answerOf } from '../../domain/goals/work/answer.ts'
+import { messageSeen } from '../../domain/work-status/lists.ts'
 import { directChat } from '../../domain/work/direct-chat.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
@@ -117,7 +118,11 @@ export const chatRoutes: Part = (app, deps) => {
       ...{ source: 'rooms', identity: randomUUID() },
       apply({ sqlite, now }) {
         still(sqlite)
-        return markRoomRead(sqlite, chatId, now, readMessage(sqlite, { chatId, messageId }))
+        const message = readMessage(sqlite, { chatId, messageId })
+        return [
+          ...markRoomRead(sqlite, chatId, now, message),
+          ...messageSeen(sqlite, chatId, message.jobId ?? null, now),
+        ]
       },
     })
     return reply.code(204).send()

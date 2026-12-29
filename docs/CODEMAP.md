@@ -2105,6 +2105,7 @@ likely to be the entry point for a change.
 - `apps/server/src/fake/samples/seed-samples.ts` — seeds the rooms “Rendering samples” and “Many requests” and one direct chat, once per data folder.
 - `apps/server/src/fake/samples/sample-pages.ts` — the two pages of the job “A page”: costs with a chart drawn by a script, release notes without one.
 - `apps/server/src/fake/samples/sample-folders.ts` — the job “A small site”: folders and files of `builder`, one handed over, one gone.
+- `apps/server/src/fake/samples/seed-work-status.ts` — once per data folder: three chats whose agents keep a list, for Home.
 - `apps/server/src/fake/samples/seed-work-samples.ts` — once per data folder: workflows with a run each, tasks, repeating jobs, the agent `tester`; the notes at every start when the vault is thrown away. Test: `apps/server/test/fake-work-samples.test.ts`.
 - `apps/server/src/fake/samples/seed-apps.ts` — once per data folder: the stand-up timer of `designer`, and the cost dashboard of `tester` with data, a schedule and a version that waits. Test: `apps/server/test/fake-app-samples.test.ts`.
 - `apps/server/src/fake/samples/code/` — the sample of Code: `seed.ts` (the folder of `builder` and the project “score”, and the box of plain fake mode, which is none), `files.ts` (its texts), `repo.ts`, `git.ts` and `remote.ts` (a repository in memory, its Git, push and pull), `box.ts` (the terminal's answers). Test: `apps/server/test/code/server.test.ts`.
@@ -2258,6 +2259,14 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys; `output-file.ts` — reads it, only from the program's own folder.
 - `apps/server/src/http/running.ts` — its routes: the list, Stop for one, seen.
 - `packages/contract/src/running.ts` — what runs beside the turns of a chat.
+- `packages/contract/src/work-status.ts` — the steps agents keep themselves, of a chat and for Home (decision 260); cases in `packages/contract/test/schemas-cases-work-status.ts`.
+- `apps/server/src/runtimes/coding/step-lists/` — the to-do lists in what the programs print: `records.ts` (reads them), `keeper.ts` (writes them down, and never ends a turn).
+- `apps/server/src/domain/work-status/` — Work status: `step-list.ts` (one list, pure), `lists.ts` (where they stand), `turns.ts` (what is at work, what it waits for and each agent’s newest turn), `failures.ts` (what failed and is still news), `pauses.ts` (exchanges and goals that wait for the person), `shown.ts` (states and steps as shown), `chat.ts` and `home.ts` (the two reads).
+- `apps/server/src/domain/exchanges/can-go-on.ts` — whether an answer can still move a paused exchange on.
+- `apps/server/src/http/work-status.ts` — its routes.
+- `apps/server/src/plain-line.ts` — words of a program as one plain line without keys.
+- `apps/server/src/domain/shown-chats.ts` — which rooms stand in the lists of chats.
+- `apps/server/test/work-status/` — the list, the records and both reads with their properties (`agree.property.test.ts`: a chat and Home never contradict each other; `world.ts`: their made-up chats); `apps/server/test/runtimes/coding-steps.test.ts` — with the made-up programs (`claude-steps.jsonl`, `claude-steps-slow.jsonl`, `codex-steps.jsonl`).
 - `packages/contract/src/long-work.ts` — steps, commands and own agents of a long turn.
 - `apps/server/migrations/0166_long_work.sql` — the switch, the work of a turn, cards answered later, "always" for one turn.
 - `apps/server/migrations/0168_long_work_settings.sql` — the switch for background commands, tries of a folder's rules, the commands without asking and where they were used (decision 245).

@@ -8,7 +8,7 @@ import {
   type LongWorkStep,
 } from '@score/contract'
 import { z } from 'zod'
-import { redactBounded } from '../../../redact.ts'
+import { plainLine } from '../../../plain-line.ts'
 import { plainOutput } from '../../score/sandbox/clean-pieces.ts'
 import { preview } from '../claude-helpers.ts'
 import { lastOf, plainWords } from './last-of.ts'
@@ -18,9 +18,7 @@ import { HostRecord } from './records.ts'
 // here, and whether one is loss is for the parser to say.
 
 const TEXT_BYTES = 480
-/** Cleaned like output, and before the cut: a colour could hide a key, and a sign that turns the direction what a command does. */
-const line = (text: string) =>
-  redactBounded(plainOutput(text).replace(/\s+/g, ' ').trim(), TEXT_BYTES)
+const line = (text: string) => plainLine(text, TEXT_BYTES)
 /** The same for what goes through JSON, where a colour code would be written out. */
 const plainInput = (input: unknown): unknown =>
   JSON.parse(

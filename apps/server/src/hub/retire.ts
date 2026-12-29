@@ -61,6 +61,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'shared-browser',
   'team-rules',
   'triggers',
+  'work-status',
   'workflows',
   'workspaces',
   'fake',

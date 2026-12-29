@@ -28,6 +28,7 @@ import { registerGoalCommandRoutes } from './http/goal-commands.ts'
 import { registerLongWorkSettingsRoutes } from './http/long-work-settings.ts'
 import { registerHermesUpdateRoutes } from './http/hermes-update.ts'
 import { registerRunningRoutes } from './http/running.ts'
+import { registerWorkStatusRoutes } from './http/work-status.ts'
 import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
@@ -104,6 +105,7 @@ export function registerSystemAndSessionRoutes({
     const settings = { db, coding, security: securityPassword, clock }
     registerWorkAppRoutes(app, settings)
     registerRunningRoutes(app, { db, coding })
+    if (ingest) registerWorkStatusRoutes(app, { db, ingest, coding })
     registerLongWorkSettingsRoutes(app, settings)
     registerGoalCommandRoutes(app, { db, security: securityPassword, clock })
   }

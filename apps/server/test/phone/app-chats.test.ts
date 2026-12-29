@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
 import { chooseMain } from '../../src/domain/main-agent/main.ts'
+import { homeWork } from '../../src/domain/work-status/home.ts'
 import { addAgent, REPLY, rowsOf, stop, start, until, type Joined } from '../score/join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
 import { MadeUpPhone } from './made-up-phone.ts'
@@ -53,6 +54,31 @@ test('Home, the chats and a talk with an agent, in pages', async () => {
   // Reading a page marks nothing; saying what was on the screen does.
   expect((await chatOf(phone, 'helper')).unread).toBeGreaterThan(0)
   await phone.good('POST', `/chats/${chat.id}/read`, { messageId: all.items[0]!.id })
+  expect((await chatOf(phone, 'helper')).unread).toBe(0)
+})
+
+test('a failure nobody saw leaves Home when the phone opens the chat, not when it only reads it', async () => {
+  const { score, phone } = await linked()
+  await addAgent(score)
+  const { id } = await chatOf(phone, 'helper')
+  const path = `/chats/${id}/messages`
+  await phone.good('POST', path, { key: newKey(), text: 'One' })
+  await until(() => rowsOf(score, "SELECT 1 FROM message_runs WHERE state = 'completed' AND agent_id = 'helper'").length === 1) // prettier-ignore
+  const last = AppMessagesSchema.parse(await phone.good('GET', path)).items[0]!
+  await phone.good('POST', `/chats/${id}/read`, { messageId: last.id })
+  expect((await chatOf(phone, 'helper')).unread).toBe(0)
+  const failed = () => homeWork(score.server.db.sqlite, new Date().toISOString()).counts.failed
+  score.server.db.tx((sqlite) => {
+    sqlite.exec("UPDATE runs SET status = 'running' WHERE profile = 'helper'")
+    sqlite.exec("UPDATE runs SET status = 'failed', ended_at = started_at WHERE profile = 'helper'")
+  })
+  expect(failed()).toBe(1)
+  // The app says that a chat was opened only when something in it is unread.
+  expect((await chatOf(phone, 'helper')).unread).toBe(1)
+  await phone.good('GET', path)
+  expect(failed()).toBe(1)
+  await phone.good('POST', `/chats/${id}/read`, { messageId: last.id })
+  expect(failed()).toBe(0)
   expect((await chatOf(phone, 'helper')).unread).toBe(0)
 })
 

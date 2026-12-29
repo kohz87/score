@@ -33,6 +33,14 @@ export function frameOf(persona: Persona): string {
   return lines.join('\n')
 }
 
+/**
+ * Asked of both programs where they do work, so that the person sees the steps (decision 260). Not where an agent only looks, as for the
+ * card of a goal: that is one question.
+ */
+export const OWN_STEPS = `When the work takes several steps, keep your own to-do list and keep it up to date as you go: short names in the
+language the person writes in, the step you are at marked as in progress, and one marked done only once it is. Make none for a short
+question.`
+
 export const withMemory = (frame: string, memory: string): string =>
   [frame, memory].filter(Boolean).join('\n\n')
 

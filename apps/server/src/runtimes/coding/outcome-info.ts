@@ -1,5 +1,6 @@
 import type { TerminalInfo } from './translate.ts'
-import type { Attempt } from './service-types.ts'
+import type { StopReason } from './process.ts'
+import { TERMINAL_NOTE, type Attempt } from './service-types.ts'
 import type { CodingEvent, ResultVerdict } from './types.ts'
 
 /** Why Score stopped a run that wrote more than it takes in, and what helps. */
@@ -19,6 +20,23 @@ export const LOST_ANSWER = new RegExp(
   `^[^:()]{1,60} ended without a result Score can use \\(exit 0, ${ONLY_ANSWER}\\): (.*)$`,
   's',
 )
+/** How a turn ends that Score stopped. */
+export const stoppedInfo = (
+  reason: StopReason,
+  turnMs: number,
+  costKind: TerminalInfo['costKind'],
+): TerminalInfo => ({
+  status: reason === 'shutdown' ? 'interrupted' : reason === 'user' ? 'cancelled' : 'failed',
+  error:
+    reason === 'shutdown'
+      ? TERMINAL_NOTE.interrupted
+      : reason === 'timeout'
+        ? `Stopped after ${Math.round(turnMs / 60_000)} minutes`
+        : reason === 'output_limit'
+          ? 'Stopped: the output was too large'
+          : null,
+  costKind,
+})
 /** How a turn ends, from what its last launch left behind. */
 export function infoOf(from: {
   outcome: Attempt

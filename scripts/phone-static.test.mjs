@@ -111,7 +111,6 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/agent-lifecycle.ts',
     'domain/agents.ts',
     'domain/approval-store.ts',
-    'domain/boards/board-room-id.ts',
     // Marks what a person passed on from another app.
     'domain/connector-sign-in/strangers.ts',
     // Takes a block that is only for Score out of an agent's reply: one text into another.
@@ -120,7 +119,6 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/goals/store.ts',
     // The answer on the end card of a goal, for the chat it was given in (decision 256). The file only reads.
     'domain/goals/work/answer.ts',
-    'domain/goals/work/room-id.ts',
     'domain/looking/failures.ts',
     'domain/main-agent/main.ts',
     'domain/needs-elsewhere.ts',
@@ -137,12 +135,17 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/score-tasks/check-default.ts',
     'domain/score-tasks/read-first.ts',
     'domain/score-tasks/rows.ts',
+    // Which rooms stand in a list of chats, for the phone as for Home (decision 260).
+    'domain/shown-chats.ts',
     'domain/tasks.ts',
     'domain/team-pause.ts',
     // The agents' screens (decision 237): whether one is in use, and whose work is on it. Both files only read.
     'domain/watch-read.ts',
     'domain/what-waits.ts',
     'domain/work-of-run.ts',
+    // Whether something failed that nobody saw, and that a chat was opened (decision 260).
+    'domain/work-status/failures.ts',
+    'domain/work-status/lists.ts',
     'domain/work/direct-chat.ts',
     'engines/engine-of.ts',
     'engines/labels.ts',
@@ -201,7 +204,7 @@ test('of the screens the app API takes only what reads, and these files write no
 
 /** Agents are paused, resumed and given a model through `context.ts` alone; here is only how they are, and what they cost. */
 test('of the agents and their figures the app API takes only what reads, by its name', () => {
-  const homes = ['agent-lifecycle.ts', 'agents.ts', 'team-pause.ts', 'score-agents/store.ts', 'run-spend.ts', 'run-tokens.ts', 'reports-time.ts', 'looking/failures.ts', 'goals/store.ts', 'goals/work/answer.ts', 'goals/work/room-id.ts'].map((name) => `${ROOT}/domain/${name}`) // prettier-ignore
+  const homes = ['agent-lifecycle.ts', 'agents.ts', 'team-pause.ts', 'score-agents/store.ts', 'run-spend.ts', 'run-tokens.ts', 'reports-time.ts', 'looking/failures.ts', 'goals/store.ts', 'goals/work/answer.ts', 'shown-chats.ts'].map((name) => `${ROOT}/domain/${name}`) // prettier-ignore
   const taken = inside.flatMap(
     (path) =>
     read
@@ -214,13 +217,13 @@ test('of the agents and their figures the app API takes only what reads, by its 
     'agents.ts readAgent',
     'goals/store.ts findGoal',
     'goals/work/answer.ts answerOf',
-    'goals/work/room-id.ts isGoalRoomId',
     'looking/failures.ts failures',
     'reports-time.ts startOfDay',
     'reports-time.ts todayKey',
     'run-spend.ts runSpendInWindow',
     'run-tokens.ts runTokensInWindow',
     'score-agents/store.ts getScoreAgent',
+    'shown-chats.ts isChatShown',
     'team-pause.ts teamPausedAt',
   ])
 })

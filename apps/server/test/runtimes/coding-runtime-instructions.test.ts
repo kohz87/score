@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { OWN_STEPS } from '../../src/runtimes/coding/instructions.ts'
 import {
   addAgent,
   app,
@@ -74,7 +75,7 @@ test('8.8: a resumed Claude Code session renders the system prompt again so an e
       'off',
     ]),
   )
-  // Cleared: the file goes, but the recorded prompt must still be dropped.
+  // Cleared: only Score's own sentence is left, but the recorded prompt must still be dropped.
   const state = (await request('GET', '/api/coding-agents')).json().items[0]
   expect(
     (await patchAgent('coder', { instructions: '', instructionsEtag: state.instructionsEtag }))
@@ -83,18 +84,18 @@ test('8.8: a resumed Claude Code session renders the system prompt again so an e
   await say('@coder third')
   await finished(3)
   const third = logged()[2]!
-  expect(third.args).not.toContain('--append-system-prompt-file')
+  expect(third.appended!.content).toBe(OWN_STEPS)
   expect(third.args).toEqual(expect.arrayContaining(['--system-prompt-snapshot', 'off']))
-  // Empty and unchanged since: exactly today's argv.
+  // Empty and unchanged since: nothing to drop.
   await say('@coder fourth')
   await finished(4)
   expect(logged()[3]!.args).not.toContain('--system-prompt-snapshot')
-  expect(logged()[3]!.args).not.toContain('--append-system-prompt-file')
 })
 
-test('8.8: empty role and instructions change nothing: no flag, the message as written', async () => {
-  await addAgent()
-  await addAgent({ id: 'cx', name: 'Cx', runtime: 'codex', acknowledgeReads: true })
+test('8.8: empty role and instructions change nothing for one that only looks: no flag, the message as written', async () => {
+  const looks = { permission: 'read-only' }
+  await addAgent(looks)
+  await addAgent({ id: 'cx', name: 'Cx', runtime: 'codex', acknowledgeReads: true, ...looks })
   await makeRoom()
   await say('@coder one')
   await say('@cx two')

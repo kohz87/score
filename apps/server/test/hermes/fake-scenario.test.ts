@@ -62,6 +62,8 @@ test('the whole fake scenario passes real ingest validation and covers every scr
         type !== 'goal.changed' &&
         // The scenario's coding agents do no long work (LW-2).
         type !== 'long-work.changed' &&
+        // Nor do they keep a list (decision 260).
+        type !== 'work-status.changed' &&
         // The shared look is changed by a person (themes, 9.1).
         type !== 'look.changed' &&
         // Boards (RT.U2) are drawn by people and by agents' tools.

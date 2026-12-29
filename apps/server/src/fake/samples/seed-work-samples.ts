@@ -18,6 +18,7 @@ import type { EnginePort } from '../../engines/registry.ts'
 import { iso } from '../team-seed-helpers.ts'
 import { seedApps, type AppSampleDeps } from './seed-apps.ts'
 import { seedSamples, type SampleDeps } from './seed-samples.ts'
+import { seedWorkStatus } from './seed-work-status.ts'
 import { NOTE_FOLDERS, SAMPLE_FILE, SAMPLE_NOTES } from './sample-notes.ts'
 import { SAMPLE_WORKFLOWS } from './sample-workflows.ts'
 
@@ -179,6 +180,7 @@ export async function seedWorkSamples(deps: WorkSampleDeps, nowMs = Date.now()):
 export type DemoDeps = WorkSampleDeps & AppSampleDeps & SampleDeps
 export async function seedDemo(deps: DemoDeps): Promise<void> {
   seedSamples(deps)
+  seedWorkStatus(deps.db)
   await seedWorkSamples(deps)
   await seedApps(deps)
 }

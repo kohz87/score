@@ -44,19 +44,23 @@ export function deliver(options: {
   memory: string
   /** What Score itself adds for long work. */
   note?: string | undefined
+  /** `OWN_STEPS`, or '' where an agent only looks. */
+  steps?: string
   sent: string
   resumed: boolean
   message: string
   temporary: string[]
 }): Delivery {
-  const { frame, memory, note = '', sent, resumed, message } = options
+  const { frame, memory, note = '', steps = '', sent, resumed, message } = options
   if (!options.byFile)
     return {
-      prompt: promptWithInstructions({ frame, memory, sent, resumed, message }),
+      prompt: promptWithInstructions({
+        ...{ frame, memory: withMemory(memory, steps), sent, resumed, message },
+      }),
       ...{ file: null, refresh: false },
     }
   let file: string | null = null
-  const text = [withMemory(frame, memory), note].filter(Boolean).join('\n\n')
+  const text = [withMemory(frame, memory), steps, note].filter(Boolean).join('\n\n')
   if (text !== '') {
     file = join(folderOf(options.home, options.agentId), `instructions-${options.launch}.md`)
     options.temporary.push(file)

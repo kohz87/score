@@ -11,6 +11,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { plainReply } from '../../domain/exchanges/plain-reply.ts'
 import { nameOf } from '../../domain/plain-names.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
+import { hasFailure } from '../../domain/work-status/failures.ts'
 import type { ShownElsewhere } from './context.ts'
 
 // What Score knows, as the app shows it (decision 232): shapes of their own, so that a change of Score's pages breaks no phone. Pure.
@@ -131,7 +132,9 @@ export const chatView = (sqlite: DatabaseSync, room: Room): AppChat => ({
   kind: room.kind === 'direct' ? 'agent' : room.role === 'team' ? 'team' : 'room',
   name: room.kind === 'direct' ? nameOf(sqlite, room.leadAgentId) : room.name,
   agentId: room.kind === 'direct' ? room.leadAgentId : null,
-  ...{ members: room.members, unread: room.unread, working: room.activeAgents },
+  // The app says that a chat was opened only while something in it is unread, and a failure nobody saw is (decision 260).
+  unread: room.unread || (hasFailure(sqlite, room.id) ? 1 : 0),
+  ...{ members: room.members, working: room.activeAgents },
   archived: room.archived === true,
   last: lastOf(sqlite, room.id),
 })

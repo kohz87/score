@@ -1,0 +1,8 @@
+{"_fixture":"hand-made, not recorded: shaped after the CLI's documented stream format"}
+{"type":"thread.started","thread_id":"0199aaaa-0000-7000-8000-000000000009"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_1","type":"todo_list","items":[{"text":"Read the notes","completed":false},{"text":"Write the page","completed":false}]}}
+{"type":"item.updated","item":{"id":"item_1","type":"todo_list","items":[{"text":"Read the notes","completed":true},{"text":"Write the page","completed":false}]}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"The notes are read; the page is still to be written."}}
+{"type":"item.completed","item":{"id":"item_1","type":"todo_list","items":[{"text":"Read the notes","completed":true},{"text":"Write the page","completed":false}]}}
+{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":0,"output_tokens":5}}

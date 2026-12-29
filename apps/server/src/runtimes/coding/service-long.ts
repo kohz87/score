@@ -26,6 +26,8 @@ import { LongSettings } from './long-work/settings.ts'
 import { chatRunning, noteSeen } from './long-work/running.ts'
 import { BackgroundPlaces, MOST_AT_ONCE } from './long-work/slots.ts'
 import { readOutput, readWork, WorkKeeper, type WorkSink } from './long-work/work-store.ts'
+import { driverFor } from './drivers.ts'
+import { StepKeeper } from './step-lists/keeper.ts'
 import { writeSettings } from './run-files.ts'
 import { CodingRuntimeAsks, type Driver } from './service-asks.ts'
 import type { StopReason } from './process.ts'
@@ -104,6 +106,20 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       this.keepers.get(runId)?.outputNow(commandId) ??
       this.deps.db.read((sqlite) => readOutput(sqlite, runId, commandId))
     )
+  }
+
+  /** Keeps the to-do list of a turn, long or not (decision 260). */
+  protected stepsOf(runId: string, agent: StoredCodingAgent): StepKeeper {
+    const { db, ingest, onError } = this.deps
+    return new StepKeeper(driverFor(agent.runtime).stepsAs, runId, {
+      read: (fn) => db.read(fn),
+      submit: (apply) =>
+        ingest.submit({
+          ...{ source: 'work-status', identity: `steps:${runId}:${randomUUID()}` },
+          apply: ({ sqlite, now }) => apply(sqlite, now),
+        }),
+      onError,
+    })
   }
 
   /** What runs beside the turns of a chat. Give it a database that is being read. */

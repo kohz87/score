@@ -218,6 +218,9 @@ export interface LongDeclaration {
   createParser(options: { cwd: string }, listener: LongListener): LineParser
 }
 
+/** The calls of its tools and their results, or items that hold the whole list. */
+export type StepsAs = 'tools' | 'items'
+
 export interface CodingDriver {
   readonly runtime: CodingRuntime
   readonly label: string
@@ -246,6 +249,10 @@ export interface CodingDriver {
   }
   /** Environment every run of this CLI gets, on top of Score's clean child environment. */
   readonly runEnv?: Readonly<Record<string, string>>
+  /** How its records tell of the to-do list that its agent keeps (decision 260). Absent: not at all. */
+  readonly stepsAs?: StepsAs
+  /** Added where the agent may keep one. */
+  readonly stepsEnv?: Readonly<Record<string, string>>
   /** `--version` output to a bare version string, or null when it doesn't look like this CLI. */
   parseVersion(output: string): string | null
   /**
