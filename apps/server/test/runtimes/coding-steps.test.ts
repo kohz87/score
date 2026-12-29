@@ -161,6 +161,9 @@ test('Codex without a tool for it: the steps in its messages, not the list it ma
   const text = 'My steps:\n- [ ] Read\n- [ ] Write'
   expect(withoutSteps(sqlite, id, text)).toBe('')
   expect(withoutSteps(sqlite, String(asked['id']), text)).toBe(text)
+  // Neither where the list came from the agent's tool.
+  sqlite.prepare("UPDATE work_lists SET list = json_remove(list, '$.inAnswer')").run()
+  expect(withoutSteps(sqlite, id, text)).toBe(text)
 })
 
 test('a list that can’t be kept is no reason to end a turn', async () => {

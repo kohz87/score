@@ -1,5 +1,6 @@
 import { TO_TELEGRAM, type AgentSummary, type Message } from '@score/contract'
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { nestSubagentCalls } from '../../components/subagent.ts'
@@ -93,10 +94,9 @@ export function MessageItem({
   // Its words stand on the card, where they are written on.
   const goal = message.parts.some((part) => part.kind === 'goal')
   const nameOf = nameIn(agents)
-  const keepsLists = agent?.runtime === 'codex'
   const shown = useMemo(
-    () => (keepsLists ? withNewestList(message) : message),
-    [keepsLists, message],
+    () => (agent && agentCan(agent, 'stepsInAnswer') ? withNewestList(message) : message),
+    [agent, message],
   )
   const work = useMemo(() => workOf(shown), [shown])
   const stepColor = shownGlyph?.style.color

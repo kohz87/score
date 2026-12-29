@@ -69,6 +69,7 @@ const CONTROL: Record<keyof EngineCapabilities, RegExp> = {
   quota: /quota|limits?\b/i,
   apiCost: /cost|spend/i,
   ownProviders: /endpoint|change the model/i,
+  stepsInAnswer: /earlier lists?/i,
   rewind: /rewind/i,
 }
 /** Every control of the page by its name; the list of sections only leads to their one line. */

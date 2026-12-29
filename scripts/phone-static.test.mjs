@@ -143,6 +143,8 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/watch-read.ts',
     'domain/what-waits.ts',
     'domain/work-of-run.ts',
+    // Takes the steps that an agent wrote into its answer out of a line of it (decision 260): it reads whether one list was taken, no more.
+    'domain/work-status/answer-text.ts',
     // Whether something failed that nobody saw, and that a chat was opened (decision 260).
     'domain/work-status/failures.ts',
     'domain/work-status/lists.ts',

@@ -1,5 +1,6 @@
 import { useContext, useEffect } from 'react'
 import { useNavigate } from 'react-router'
+import { agentCan } from '../bold/agent-page/engine-sections.ts'
 import { StreamContext } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/team/team-queries.ts'
 import { readNotificationPrefs } from './prefs.ts'
@@ -23,7 +24,10 @@ function Bridge() {
       prefs: readNotificationPrefs,
       hidden: () => document.visibilityState === 'hidden' || !document.hasFocus(),
       nameOf: (id) => agentOf(id)?.name ?? id,
-      writesSteps: (id) => agentOf(id)?.runtime === 'codex',
+      writesSteps: (id) => {
+        const agent = agentOf(id)
+        return agent !== undefined && agentCan(agent, 'stepsInAnswer')
+      },
     })
     const open = (url: string) => {
       // Notification targets are app paths; React Router opens them in the current shell.

@@ -14,6 +14,8 @@ export const KeptListSchema = z.object({
   /** Beyond what is kept. */
   ...{ leftDone: z.int(), leftOpen: z.int() },
   changedAt: z.string().nullable(),
+  /** The agent wrote it into its answer, for want of a tool. */
+  inAnswer: z.boolean().default(false),
 })
 export type KeptList = z.infer<typeof KeptListSchema>
 export type Said = Pick<Step, 'text' | 'state'>
@@ -44,6 +46,7 @@ export class StepList {
   private leftDone = 0
   private leftOpen = 0
   private changedAt: string | null = null
+  inAnswer = false
   private before: readonly Step[]
   private readonly otherRound: boolean
   /** Steps that were done in an earlier round: a list that is written whole goes on naming them. */
@@ -60,8 +63,8 @@ export class StepList {
   }
 
   value(): KeptList {
-    const { steps, leftDone, leftOpen, changedAt } = this
-    return { steps: [...steps], leftDone, leftOpen, changedAt }
+    const { steps, leftDone, leftOpen, changedAt, inAnswer } = this
+    return { steps: [...steps], leftDone, leftOpen, changedAt, inAnswer }
   }
 
   /**

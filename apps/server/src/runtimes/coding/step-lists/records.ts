@@ -170,7 +170,9 @@ export class StepRecords {
     if (!this.isWritten || this.written === null) return false
     const own = this.written.map(({ text, state }) => ({ text: line(text), state }))
     this.written = null
-    return this.list().whole(own, false, at)
+    const list = this.list()
+    list.inAnswer = true
+    return list.whole(own, false, at)
   }
 }
 

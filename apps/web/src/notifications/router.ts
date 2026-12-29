@@ -17,7 +17,7 @@ interface RouterOptions {
   /** Whether Score is in the background (hidden tab, minimised or covered window). */
   hidden: () => boolean
   nameOf: (agentId: string) => string
-  /** It writes its own steps into its answers (Codex): those stand in "Work status", and are no news. */
+  /** It writes its own steps into its answers: those stand in "Work status", and are no news. */
   writesSteps: (agentId: string) => boolean
 }
 

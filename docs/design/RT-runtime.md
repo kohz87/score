@@ -113,6 +113,7 @@ Capabilities depend only on the engine: one constant table in `packages/contract
 | `quota` | no | no | yes |
 | `apiCost` | yes | yes | no (tokens only) |
 | `ownProviders` | no | yes | no |
+| `stepsInAnswer` | no | no | yes (no tool for a to-do list, decision 260) |
 
 **One rule for screens:** a whole section the engine lacks stays in place with one plain line; a single control it lacks is not drawn. Nothing is drawn enabled and then refused. The server still refuses with 409 `unsupported`, naming the engine.
 

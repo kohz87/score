@@ -24,6 +24,8 @@ export interface EngineCapabilities {
   apiCost: boolean
   /** Its models come from Score's own providers (`/api/model-providers`). */
   ownProviders: boolean
+  /** Has no tool for a to-do list, so it writes its steps into its answers (decision 260). */
+  stepsInAnswer: boolean
   /** `fresh`: a rewind drops the agent's session, so it starts again without memory of the chat. */
   rewind: 'yes' | 'fresh' | 'no'
 }
@@ -45,6 +47,7 @@ const CODING_WORKER: Readonly<EngineCapabilities> = {
   quota: true,
   apiCost: false,
   ownProviders: false,
+  stepsInAnswer: false,
   rewind: 'fresh',
 }
 
@@ -65,6 +68,7 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     quota: false,
     apiCost: true,
     ownProviders: false,
+    stepsInAnswer: false,
     rewind: 'yes',
   },
   score: {
@@ -83,8 +87,9 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     quota: false,
     apiCost: true,
     ownProviders: true,
+    stepsInAnswer: false,
     rewind: 'yes',
   },
-  codex: { ...CODING_WORKER, outside: true },
+  codex: { ...CODING_WORKER, outside: true, stepsInAnswer: true },
   'claude-code': CODING_WORKER,
 }
