@@ -42,7 +42,8 @@ test('recorded: notices of Codex before the turn and beside the answer cost noth
 })
 
 test('a notice that gets one more field which only says something stays one', () => {
-  for (const more of [{ details: null }, { title: 'A setting' }, { level: 'warning' }]) {
+  const levels = [{ level: 'warning' }, { severity: 'warning' }]
+  for (const more of [{ details: null }, { title: 'A setting' }, ...levels]) {
     const { lost, notes } = codex([
       ...[item('completed', 'n', 'error', { message: 'x', ...more }), said('m', 'Done.'), done],
     ])
@@ -66,6 +67,7 @@ test('a notice in another shape, one that begins, and one after the end still co
   for (const odd of [
     item('completed', 'n', 'error', { message: 7 }),
     item('completed', 'n', 'error', { message: 'x', code: 'output_lost' }),
+    item('completed', 'n', 'error', { message: 'x', severity: 'fatal' }),
     item('completed', 'n', 'error', { message: 'x', details: { command: 'rm x' } }),
     item('started', 'n', 'error', { message: 'x' }),
   ])
@@ -124,7 +126,7 @@ const plain = fc.oneof(fc.string(), fc.integer(), fc.constant(null))
 const SAYS = ['message', 'text', 'title', 'summary', 'details', 'timestamp', 'created_at', 'uuid']
 /** Only fields that say something. */
 const harmless = fc.dictionary(fc.constantFrom(...SAYS), plain)
-const RECOGNISED = new Set([...SAYS, 'id', 'session_id', 'time', 'started_at', 'updated_at', 'completed_at', 'ended_at', 'level', 'status', 'type']) // prettier-ignore
+const RECOGNISED = new Set([...SAYS, 'id', 'session_id', 'time', 'started_at', 'updated_at', 'completed_at', 'ended_at', 'level', 'severity', 'status', 'type']) // prettier-ignore
 /** Any other field, whatever stands in it; and one of those with more in it than words. */
 const telling: fc.Arbitrary<Line> = fc.oneof(
   fc
@@ -237,6 +239,20 @@ test('a field that isn’t on the list costs it, and nothing makes the check thr
       expect(isHarmless({ ...more, ...odd, type }, over)).toBe(isUnderWay)
     }),
   )
+})
+
+test('a level or a severity passes up to a warning, and costs it when it names an error or worse', () => {
+  for (const key of ['level', 'severity']) {
+    for (const mild of ['info', 'notice', 'warning', 'Warning', null])
+      expect(isHarmless({ type: 'hologram', [key]: mild }), `${key} ${mild}`).toBe(true)
+    for (const bad of ['error', 'ERROR', 'fatal', 'critical', 'severe', 'new', '', 3, true]) {
+      expect(isHarmless({ type: 'hologram', [key]: bad }), `${key} ${bad}`).toBe(false)
+      const strange = item('completed', 'u', 'hologram', { text: 'x', [key]: bad })
+      expect(codex([strange, said('m', 'Done.'), done]).lost).not.toBeNull()
+    }
+  }
+  // The milder of the two doesn't hide the other.
+  expect(isHarmless({ type: 'hologram', ...{ level: 'info', severity: 'critical' } })).toBe(false)
 })
 
 test('Claude Code: its own line about its calls is known, and tells the person nothing', () => {

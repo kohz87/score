@@ -200,6 +200,8 @@ for (const colorScheme of ['dark', 'light'] as const)
         const yes = strip.getByRole('link', { name: 'Atlas waits for your yes' })
         await expect(yes).toHaveAttribute('href', '/b?room=work-room', { timeout: 20_000 })
         await expect(page.locator('.goal-card').first()).toContainText('Atlas waits for your yes')
+        await expect(strip.locator('.goal-sum')).toContainText('2 wait')
+        await expect(strip.locator('.goal-sum')).not.toContainText('working')
         // On a phone the panel is closed.
         await expect(page.locator('.goal-find-state:visible')).toHaveCount(width === 390 ? 0 : 2)
         await noSideScroll(page)

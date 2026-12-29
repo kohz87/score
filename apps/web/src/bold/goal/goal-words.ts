@@ -26,10 +26,25 @@ export const endWords = (end: GoalEnd): string =>
       ? `At ${clock(end.at)}`
       : 'When you stop it'
 
-/** "4 working · 1 waits"; empty before anybody has a part. */
+/** The parts while the agent at work stands still until the person says something: it waits, and so do its own sub-agents. */
+export const partsWaiting = (
+  parts: readonly GoalPart[],
+  agentId: string,
+  waitsFor: 'your yes' | 'your answer',
+): GoalPart[] =>
+  parts.map((part) =>
+    part.state === 'working' && part.agentId === agentId
+      ? { ...part, state: 'waits', waitsFor: part.own ? null : waitsFor }
+      : part,
+  )
+
+/** "4 working · 1 waits"; empty before anybody has a part. An agent that waits counts once, without its own sub-agents. */
 export function countWords(parts: readonly GoalPart[]): string {
-  const count = (state: GoalPart['state']) => parts.filter((part) => part.state === state).length
-  const [working, waits] = [count('working'), count('waits')]
+  const count = (state: GoalPart['state']) => parts.filter((part) => part.state === state)
+  const [working, waits] = [
+    count('working').length,
+    count('waits').filter(({ own }) => !own).length,
+  ]
   return [working ? `${working} working` : '', waits ? `${waits} ${waits === 1 ? 'waits' : 'wait'}` : ''] // prettier-ignore
     .filter(Boolean)
     .join(' · ')

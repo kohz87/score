@@ -34,7 +34,7 @@ const oneOf = (names: ReadonlySet<string>, value: unknown) =>
 export const onlySays = (record: object, over = true): boolean =>
   Object.entries(record).every(([key, value]) => {
     if (key === 'type') return true
-    if (key === 'level') return oneOf(LEVELS, value)
+    if (key === 'level' || key === 'severity') return oneOf(LEVELS, value)
     if (key === 'status') return oneOf(GOOD_END, value) || (!over && oneOf(UNDER_WAY, value))
     return (TEXTS.has(key) || IDS.has(key) || TIMES.test(key)) && isPlain(value)
   })

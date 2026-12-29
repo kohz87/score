@@ -7,10 +7,10 @@ import '../running/running.css'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
 import { GoalUse } from './GoalUse.tsx'
-import { GoalWaits } from './GoalWaits.tsx'
+import { GoalWaits, useAsk } from './GoalWaits.tsx'
 import { Chevron } from './goal-parts.tsx'
 import { useGoalWork, useRunWork } from './goal-work-queries.ts'
-import { countWords, lineNow, roundWords } from './goal-words.ts'
+import { countWords, lineNow, partsWaiting, roundWords } from './goal-words.ts'
 
 /**
  * The goal at work, above the message box. It keeps its size: who does what and the lines of "Done when" open over the
@@ -35,9 +35,13 @@ export function GoalStrip({
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const root = useRef<HTMLElement>(null)
-  const { parts, lines } = goal
+  const { lines } = goal
   const work = useGoalWork(goal.id)
-  const run = useRunWork(work?.now?.kind === 'agent' ? work.now.runId : null)
+  const now = work?.now?.kind === 'agent' ? work.now : null
+  const run = useRunWork(now?.runId ?? null)
+  const asks = useAsk(work)
+  const waitsFor = asks ? 'your yes' : run?.state === 'asking' ? 'your answer' : null
+  const parts = now && waitsFor ? partsWaiting(goal.parts, now.agentId, waitsFor) : goal.parts
   const running = useChatRunning(goal.roomId, goal.jobId)
   const rows = useRows(running)
   useListAsked(useCallback(() => setOpen('running'), []))
