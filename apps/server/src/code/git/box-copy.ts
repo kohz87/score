@@ -116,8 +116,14 @@ function work() {
 function unmerged() {
   const id = idOf('refs/heads/' + ask.main)
   if (id === null) end('no_branch')
-  const here = new Set(present(ask.ids))
-  return { tips: ask.ids.filter((one) => !here.has(one) || !isWithin(one, id)) }
+  const here = present(ask.ids)
+  // One question for all of them: a Git for each made a person who removes a copy with many names wait for seconds.
+  const done = git('beyond', { input: [...here, '^' + id].join('\n') + '\n' })
+  // What can't be told counts as work.
+  if (done.code !== 0 || done.cut) return { tips: ask.ids }
+  const merged = new Set(here)
+  for (const one of done.out.split('\n')) merged.delete(one)
+  return { tips: ask.ids.filter((one) => !merged.has(one)) }
 }
 
 const TRACKED_MAX = 20000

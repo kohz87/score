@@ -42,8 +42,9 @@ const pages = {
   '/download': () => html('A file', '<a href="/file">Get it</a><p>${DONE}</p>'),
   '/served': () => html('Count', '<p>Files asked for: ' + served + '. ${DONE}</p>'),
   '/size': () => html('Size', '', 'const tell = () => { said.textContent = "Inside " + innerWidth + " by " + innerHeight + "." }; tell(); onresize = tell'),
-  '/live': () => html('Live', '<p>Now: ' + readFileSync('${LIVE}', 'utf8') + '.</p>',
-    'const line = new WebSocket("ws://" + location.host + "/changes"); line.onopen = () => say("Listening."); line.onmessage = () => location.reload()'),
+  '/live': () => { const now = readFileSync('${LIVE}', 'utf8'); return html('Live', '<p>Now: ' + now + '.</p>',
+    // What it shows goes along: a change on the way between the page and its line is told too.
+    'const line = new WebSocket("ws://" + location.host + "/changes?' + encodeURIComponent(now) + '"); line.onopen = () => say("Listening."); line.onmessage = () => location.reload()') },
 }
 const server = createServer((request, response) => {
   const { pathname } = new URL(request.url, 'http://x')
@@ -61,8 +62,8 @@ server.on('upgrade', (request, line) => {
   const accept = createHash('sha1').update(request.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
   line.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n')
   line.on('error', () => line.destroy())
-  if (request.url === '/changes') {
-    const first = readFileSync('${LIVE}', 'utf8')
+  if (request.url.startsWith('/changes?')) {
+    const first = decodeURIComponent(request.url.slice(9))
     const look = setInterval(() => { if (readFileSync('${LIVE}', 'utf8') !== first) { clearInterval(look); line.write(frame('new')) } }, 100)
     line.on('close', () => clearInterval(look))
     return

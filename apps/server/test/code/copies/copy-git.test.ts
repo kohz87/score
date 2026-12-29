@@ -131,7 +131,27 @@ test('with more names than are compared, it isn’t said that all is merged', as
   refs(ids.slice(0, 1001))
   expect(await refusal(h.copies.remove(copy.id))).toMatch(/isn’t merged/)
   inCopy(copy.root, 'tag', '-d', 't1000')
+  // One that the project has as well, but not on its main branch, is still work.
+  at.run('switch', '-q', '-c', 'side')
+  at.commit('side.txt', 'x')
+  at.run('switch', '-q', 'main')
+  inCopy(copy.root, 'fetch', '-q', at.at.own, 'side:refs/tags/side')
+  inCopy(copy.root, 'tag', '-d', 't999')
+  expect(await refusal(h.copies.remove(copy.id))).toMatch(/isn’t merged/)
+  inCopy(copy.root, 'tag', '-d', 'side')
+  // However many names there are, Git is asked a few times and not once for each (NEW LW-s-26).
+  const bin = path.join(at.at.home, 'bin-counted')
+  fs.mkdirSync(bin)
+  fs.writeFileSync(
+    path.join(bin, 'git'),
+    `#!/bin/sh\necho >> ${bin}/asked\nexec /usr/bin/git "$@"\n`,
+    { mode: 0o755 },
+  )
+  at.box.bin = bin
   await h.copies.remove(copy.id)
+  const asked = fs.readFileSync(path.join(bin, 'asked'), 'utf8').length
+  expect(asked).toBeGreaterThan(0)
+  expect(asked).toBeLessThan(30)
 })
 /** What Git leaves when it is stopped in the middle: one file changed, one half made in a new folder, one gone. */
 const HALF = 'echo half > a.txt; mkdir -p new/in; echo ha > new/in/b.txt; rm gone.txt; exit 143'

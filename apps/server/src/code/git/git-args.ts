@@ -212,6 +212,8 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     (arg) => arg !== '--literal-pathspecs',
   ),
   files: read('ls-tree', '-r', '-z', '{id}', '--'),
+  /** What the commits on standard input have and those with a ^ before them don't, whatever their number. */
+  beyond: read('rev-list', '--stdin'),
   /** Of a tag with a text of its own: the commit it names. */
   named: read(
     'for-each-ref',

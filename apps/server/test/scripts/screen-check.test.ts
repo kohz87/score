@@ -331,9 +331,16 @@ test('the made-up app does what the points look for', async () => {
     own.addEventListener('open', () => own.send('hello'))
     expect(await heard(own)).toBe('heard hello')
     own.close()
-    const changes = line('/changes')
-    await new Promise((resolve) => changes.addEventListener('open', resolve))
+    const live = async () => /"(\/changes\?[^"]*)"/.exec(await (await get('/live')).text())![1]!
+    const shown = await live()
+    // Changed after the page was read and before its line is there: that must not be lost (NEW LW-s-25).
     writeFileSync(join(dir, LIVE), 'two')
+    const late = line(shown)
+    expect(await heard(late)).toBe('new')
+    late.close()
+    const changes = line(await live())
+    await new Promise((resolve) => changes.addEventListener('open', resolve))
+    writeFileSync(join(dir, LIVE), 'three')
     expect(await heard(changes)).toBe('new')
     changes.close()
   } finally {
