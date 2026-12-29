@@ -105,8 +105,8 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   /** What is in it is kept first (decision 259). The folder goes before its row, so it can always be found again. */
   async function discard(row: CopyRow): Promise<void> {
     // Until its first job stands nobody worked in it.
-    if (row.jobs > 0) await removed.keep(row)
-    await removeCopy(row.root, row.id)
+    const mayGo = row.jobs > 0 ? await removed.keep(row) : undefined
+    await removeCopy(row.root, row.id, mayGo)
     store.gone(row.id)
   }
   async function discardOrSay(row: CopyRow): Promise<void> {

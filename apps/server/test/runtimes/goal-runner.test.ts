@@ -206,7 +206,7 @@ test('a draft may only read, and starts nothing', async () => {
   expect(existsSync(join(dir, 'atlas', 'round-1.txt'))).toBe(false)
   // Without Git there is nothing to say of the place.
   const place = await request('GET', `/api/goals/${id}/place`)
-  expect(GoalPlaceResponseSchema.parse(place.json())).toEqual({ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], stays: { first: [], places: 0, files: 0 }, git: { state: 'ready' } }) // prettier-ignore
+  expect(GoalPlaceResponseSchema.parse(place.json())).toEqual({ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], stays: { first: [], places: 0, files: 0 }, git: { state: 'ready' }, lowDisk: null }) // prettier-ignore
 })
 
 test('“Try again” on an old reply starts no second program beside the goal, and says why', async () => {

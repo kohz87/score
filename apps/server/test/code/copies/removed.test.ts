@@ -1,55 +1,21 @@
 import fs from 'node:fs'
-import fsp from 'node:fs/promises'
-import { syncBuiltinESMExports } from 'node:module'
 import path from 'node:path'
 import fc from 'fast-check'
-import { expect, onTestFinished, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
 import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
 import { makeCheckSpawner } from '../../../src/runtimes/check/spawn-check.ts'
 import { dir } from '../../db-helpers.ts'
-import { NO_ROWS, refusal } from '../git/helpers.ts'
+import { gitIn, NO_ROWS, refusal } from '../git/helpers.ts'
 import { place as newPlace } from '../helpers.ts'
 import { world } from '../remote/helpers.ts'
-import { CHAT, commitIn, copies, everything, inCopy, type Copies } from './helpers.ts'
+import { CHAT, commitIn, copies, everything, inCopy } from './helpers.ts'
+import { DAY, failing, far, isFar, started, yes } from './removed-helpers.ts'
 
 // Decision 259: nothing of a copy is deleted at once. What isn't a known folder of packages or a cache lies in Score's own data folder
 // for 30 days, whatever Score could tell of it (BUGS NEW GG-20 to GG-23).
 
 vi.setConfig({ testTimeout: 120_000 })
-const DAY = 86_400_000
-
-async function started(levels = 0, h = copies()) {
-  const { copy } = await h.copies.startJob(CHAT, { seen: await h.copies.look(CHAT), levels })
-  const put = (name: string, text = 'x') => {
-    fs.mkdirSync(path.dirname(path.join(copy.root, name)), { recursive: true })
-    fs.writeFileSync(path.join(copy.root, name), text)
-  }
-  const kept = path.join(h.at.home, 'removed-copies')
-  return { h, copy, put, kept, mine: path.join(kept, copy.id, 'copy') }
-}
-const yes = async (h: Copies, id: string) =>
-  h.copies.remove(id, { evenWork: (await h.copies.lost(id)).seen })
-function failing(
-  name: 'rename' | 'open' | 'mkdir' | 'rmdir',
-  code: string,
-  isIt: (at: string) => boolean,
-) {
-  const real = fsp[name] as (...args: unknown[]) => Promise<unknown>
-  const put = (to: unknown) => {
-    Object.assign(fsp, { [name]: to })
-    syncBuiltinESMExports()
-  }
-  const undo = () => put(real)
-  onTestFinished(undo)
-  put((...args: unknown[]) =>
-    args.some((one) => isIt(String(one)))
-      ? Promise.reject(Object.assign(new Error(code), { code }))
-      : real(...args),
-  )
-  return undo
-}
-
 test('files in the folders above a copy are named and kept (BUG NEW GG-20)', async () => {
   const { h, copy, mine } = await started(2)
   const above = path.dirname(path.dirname(copy.root))
@@ -167,21 +133,31 @@ test('after 30 days it goes, and only what the record names', async () => {
   fs.writeFileSync(path.join(broken, 'record.json'), '{"from":')
   fs.mkdirSync(path.join(kept, 'my own folder'))
   const later = (days: number) => () => h.at.clock.now() + days * DAY
-  await h.server({ clock: later(29) }).ready
+  for (let day = 1; day <= 29; day += 1) await h.server({ clock: later(day) }).ready
   expect(fs.existsSync(mine)).toBe(true)
-  await h.server({ clock: later(31) }).ready
+  await h.server({ clock: later(30) }).ready
   expect(fs.existsSync(path.dirname(mine))).toBe(false)
   expect(fs.existsSync(path.join(other, 'copy/uploads/a.txt'))).toBe(true)
   expect(fs.readdirSync(kept).sort()).toEqual([path.basename(broken), path.basename(other), 'my own folder']) // prettier-ignore
 })
 
-const FAR = '/dev/shm'
-const isFar = fs.existsSync(FAR) && fs.statSync(FAR).dev !== fs.statSync(process.env['TMPDIR'] ?? '/tmp').dev // prettier-ignore
-function far(): string {
-  const home = fs.mkdtempSync(path.join(FAR, 'score-test-'))
-  onTestFinished(() => fs.rmSync(home, { recursive: true, force: true }))
-  return home
-}
+test('a clock that was wrong, or that jumps, lets nothing go early (BUG NEW GG-29)', async () => {
+  const now = { ms: 0 }
+  const { h, copy, put, mine } = await started(0, copies({ clock: () => now.ms }))
+  put('uploads/a.txt')
+  await yes(h, copy.id)
+  const at = async (day: number) => {
+    now.ms = day * DAY
+    await h.server({ clock: () => now.ms }).ready
+    return fs.existsSync(mine)
+  }
+  // Removed in 1970; then the clock is set, set wrong, and set back.
+  for (const day of [20_000, 20_001, 90_000, 20_002, 20_003]) expect(await at(day)).toBe(true)
+  for (let day = 20_004; day < 20_028; day += 1) expect(await at(day)).toBe(true)
+  await at(20_040)
+  expect(await at(20_041)).toBe(false)
+})
+
 test.runIf(isFar)('on another disk it is copied whole before anything goes', async () => {
   const home = far()
   const { h, copy, put } = await started(1, copies({ home }))
@@ -270,6 +246,32 @@ test('the next goal keeps what was changed in files that came along, and says wh
   expect(fs.readFileSync(path.join(at, 'above the copy/notes.md'), 'utf8')).toBe('Beside the copy')
   expect(fs.readFileSync(path.join(next.root!, 'CLAUDE.local.md'), 'utf8')).toBe('As it came along')
 })
+test.each([
+  ['--assume-unchanged', 'main'],
+  ['--skip-worktree', 'main'],
+  ['--assume-unchanged', 'the agent’s branch'],
+  ['--skip-worktree', 'the agent’s branch'],
+])(
+  'the next goal keeps an edit that Git was told to overlook (%s, changed on %s too) (BUG NEW GG-26)',
+  async (flag, where) => {
+    const { place, own } = placed()
+    const one = await place.make(CHAT, [])
+    const [root, file] = [one.root!, path.join(one.root!, 'a.txt')]
+    if (where === 'main') {
+      fs.writeFileSync(path.join(own, 'a.txt'), 'New in the project')
+      gitIn(own, ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qam', 'More']) // prettier-ignore
+    } else commitIn(root, 'a.txt', 'New on the branch')
+    const wanted = where === 'main' ? 'New in the project' : gitIn(own, ['show', 'HEAD:a.txt'])
+    fs.writeFileSync(file, 'Only here')
+    inCopy(root, 'update-index', flag, 'a.txt')
+    const next = await place.make(CHAT, [])
+    expect(next.root).toBe(root)
+    expect(fs.readFileSync(file, 'utf8')).toBe(wanted)
+    const [kept] = inCopy(root, 'log', '--all', '--format=%H', '--grep=What was open before').trim().split('\n') // prettier-ignore
+    expect(inCopy(root, 'show', `${kept}:a.txt`)).toBe('Only here')
+    expect(next.note).toMatch(/branch/)
+  },
+)
 test('when those can’t be kept, the goal doesn’t begin and they stay', async () => {
   const { place, own } = placed()
   fs.appendFileSync(path.join(own, '.git/info/exclude'), 'CLAUDE.local.md\n')

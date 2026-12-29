@@ -13,6 +13,13 @@ function begin() {
   for (const [name, value] of ask.settings) must('follow', { fill: { '{name}': name, '{value}': value } })
   return {}
 }
+/** Git can be told to overlook what changes in a file; it would then write over it without a word. One that isn't there may stay so. */
+function overlookNothing() {
+  const signs = must('overlooked').out.split('\0').filter(Boolean).map((line) => [line[0], line.slice(2)])
+  const again = (act, names) => names.length > 0 && must(act, { input: list(names) })
+  again('lookAgain', signs.filter(([sign]) => sign !== sign.toUpperCase()).map(([, name]) => name))
+  again('lookAgainToo', signs.filter(([sign, name]) => sign.toUpperCase() === 'S' && statOf(name) !== null).map(([, name]) => name))
+}
 const isWithin = (old, id) => git('within', { fill: { '{old}': old, '{id}': id } }).code === 0
 
 const HEADS = 'refs/heads/'
@@ -27,6 +34,7 @@ function moveMain(main, from, to) {
 function job() {
   try {
     const main = HEADS + ask.main
+    overlookNothing()
     const seen = ask.aside === undefined ? look() : setAside(ask.aside)
     nothingUnfinished()
     if (seen.rows.length > 0) end('unsaved')
