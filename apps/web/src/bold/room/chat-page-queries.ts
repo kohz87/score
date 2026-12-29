@@ -103,6 +103,12 @@ async function readKept(
 }
 
 /**
+ * Each room's default job, once known. The registry keeps the first definition of a key, and that one can be made while the job
+ * isn't known yet (the messages are asked for before the room is read), so every definition looks here.
+ */
+const defaultJobs = new Map<string, string>()
+
+/**
  * 3.22.0: a chat is one conversation. This page reads the messages of every non-deleted job of the room, newest first
  * (`?all=1`), and `before` pages backwards through that one list. A created message without a job belongs to the
  * room's default job; every other event is handled as for one job's page.
@@ -112,6 +118,7 @@ export function roomChatMessagesQuery(
   before: string | null = null,
   defaultJobId: string | null = null,
 ) {
+  if (defaultJobId !== null) defaultJobs.set(roomId, defaultJobId)
   return defineStreamQuery<MessagePageData>({
     key: ['bold', 'room-messages-all', roomId, before],
     async fetch(signal) {
@@ -125,7 +132,8 @@ export function roomChatMessagesQuery(
       return page ?? readChat(roomId, at, signal)
     },
     types: TYPES,
-    reduce: (data, event) => reduceChat(data, event, roomId, before === null, defaultJobId),
+    reduce: (data, event) =>
+      reduceChat(data, event, roomId, before === null, defaultJobs.get(roomId) ?? null),
   })
 }
 

@@ -1,49 +1,74 @@
 import { JobSchema, type Job, type Room } from '@score/contract'
-import { useMemo, useState } from 'react'
-import { useStreamQuery } from '../../data/query-client.ts'
+import { useMemo } from 'react'
+import { useStreamQuery, useStreamQueryList } from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
 import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
 import { useApprovals } from '../../routes/chat/approval-answers.ts'
-import { fetchCompleteJobs } from '../bold-job-reads.ts'
-import { teamRoomQuery, teamRoomsQuery, withJob, withoutJob } from '../room/room-queries.ts'
+import { fetchAllJobs } from '../bold-job-reads.ts'
+import {
+  roomJobsQuery,
+  teamRoomQuery,
+  teamRoomsQuery,
+  withJob,
+  withoutJob,
+} from '../room/room-queries.ts'
 import { withChangedSubagents } from '../subagents/job-subagent-cache.ts'
 import { canTalkTo } from '../bold-agents.ts'
 import { buildChatLists, isChatGroup, type ChatLists } from './chat-model.ts'
 
-/** The jobs of several rooms in one registration, so the list can order and describe every chat it shows. */
-export function chatJobsQuery(roomIds: string[]) {
-  const ids = [...new Set(roomIds)].sort()
-  return defineStreamQuery<Record<string, Job[]>>({
-    key: ['bold', 'chat-list-jobs', ...ids],
-    async fetch(signal) {
-      const reads = await Promise.all(ids.map((id) => fetchCompleteJobs(id, signal)))
-      return {
-        asOfSeq: reads.reduce((highest, read) => Math.max(highest, read.asOfSeq), 0),
-        data: Object.fromEntries(ids.map((id, index) => [id, reads[index]!.items])),
-      }
-    },
-    types: ['job.upserted', 'job.deleted', 'subagents.changed'],
-    reduce(data, event) {
-      if (event.type === 'job.deleted') {
-        const jobs = data[event.data.roomId]
-        return jobs ? { ...data, [event.data.roomId]: withoutJob(jobs, event.data.id) } : data
-      }
-      if (event.type === 'subagents.changed') {
-        const jobs = data[event.data.roomId]
-        return jobs
-          ? { ...data, [event.data.roomId]: withChangedSubagents(jobs, event.data) }
-          : data
-      }
-      if (event.type !== 'job.upserted' || !ids.includes(event.data.roomId)) return data
-      // A listed room not read yet (just made, or listed since the key was made) still gets its job: dropping it would leave
-      // the row without its newest topic until the next read.
-      return {
-        ...data,
-        [event.data.roomId]: withJob(data[event.data.roomId] ?? [], JobSchema.parse(event.data)),
-      }
-    },
-  })
+/** The jobs of every room where people talk, read at once: a request for each made a page wait longer with every chat. */
+export const allJobsQuery = defineStreamQuery<Record<string, Job[]>>({
+  key: ['bold', 'all-jobs'],
+  fetch: fetchAllJobs,
+  types: ['job.upserted', 'job.deleted', 'subagents.changed'],
+  reduce(data, event) {
+    if (
+      event.type !== 'job.upserted' &&
+      event.type !== 'job.deleted' &&
+      event.type !== 'subagents.changed'
+    )
+      return data
+    const { roomId } = event.data
+    // The room of a run, or one made since: that one is read on its own once it is listed (`useJobsOf`).
+    const jobs = data[roomId]
+    if (!jobs) return data
+    if (event.type === 'job.deleted') return { ...data, [roomId]: withoutJob(jobs, event.data.id) }
+    if (event.type === 'subagents.changed')
+      return { ...data, [roomId]: withChangedSubagents(jobs, event.data) }
+    return { ...data, [roomId]: withJob(jobs, JobSchema.parse(event.data)) }
+  },
+})
+
+const idsOf = (key: string) => (key === '' ? [] : key.split(' '))
+
+/**
+ * The jobs of these rooms, from the one read that all share. A room that was made since that read isn't in it: its jobs are read
+ * on their own, tried again when that fails and kept live as any read, until the shared read has the room. `settled`: every
+ * read has answered or failed.
+ */
+export function useJobsOf(roomIds: readonly string[]) {
+  const key = [...new Set(roomIds)].sort().join(' ')
+  const { data, status } = useStreamQuery(allJobsQuery)
+  const missing = data
+    ? idsOf(key)
+        .filter((id) => !data[id])
+        .join(' ')
+    : ''
+  const added = useStreamQueryList(useMemo(() => idsOf(missing).map(roomJobsQuery), [missing]))
+  const jobs = useMemo(() => {
+    const own = new Map(idsOf(missing).map((id, index) => [id, added[index]?.data]))
+    return Object.fromEntries(
+      idsOf(key).flatMap((id) => {
+        const found = data?.[id] ?? own.get(id)
+        return found ? [[id, found] as const] : []
+      }),
+    )
+  }, [added, data, key, missing])
+  const settled =
+    status !== 'pending' &&
+    added.every((read) => read.data !== undefined || read.status === 'error')
+  return { jobs, status, settled }
 }
 
 /** The chat list's two groups, from reads the shell already makes (rooms, team rooms, agents, approvals, questions). */
@@ -67,14 +92,7 @@ export function useChatLists(): ChatLists & {
     ...[...(teamRooms ?? []), ...(rooms?.rooms ?? [])].filter(isChatGroup),
     ...listedDirects,
   ].map((room) => room.id)
-  const key = roomIds.join('\u0000')
-  const definition = useMemo(() => chatJobsQuery(key ? key.split('\u0000') : []), [key])
-  const jobsRead = useStreamQuery(definition)
-  const read = jobsRead.data
-  // While a new set of rooms loads, the last read keeps the order steady instead of flashing the list unordered.
-  const [kept, setKept] = useState<Record<string, Job[]> | undefined>(read)
-  if (read !== undefined && read !== kept) setKept(read)
-  const jobs = read ?? kept
+  const { jobs, settled } = useJobsOf(roomIds)
   return useMemo(
     () => ({
       ...buildChatLists({
@@ -82,15 +100,15 @@ export function useChatLists(): ChatLists & {
         teamRooms: teamRooms ?? [],
         directRooms: rooms?.directs ?? [],
         agents: agents ?? [],
-        jobsByRoom: jobs ?? {},
+        jobsByRoom: jobs,
         approvals: approvals ?? [],
         questions: questions ?? [],
       }),
       ready: rooms !== undefined && teamRooms !== undefined && agents !== undefined,
-      jobsByRoom: jobs ?? {},
-      jobsSettled: jobsRead.status !== 'pending',
+      jobsByRoom: jobs,
+      jobsSettled: settled,
     }),
-    [rooms, teamRooms, agents, jobs, jobsRead.status, approvals, questions],
+    [rooms, teamRooms, agents, jobs, settled, approvals, questions],
   )
 }
 

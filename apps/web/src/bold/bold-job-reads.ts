@@ -1,4 +1,10 @@
-import { JobsResponseSchema, TeamRoomResponseSchema, type Job, type Room } from '@score/contract'
+import {
+  AllJobsResponseSchema,
+  JobsResponseSchema,
+  TeamRoomResponseSchema,
+  type Job,
+  type Room,
+} from '@score/contract'
 import { apiFetch } from '../data/api.ts'
 
 /** The complete room job list: open jobs and the closed ones the job menu can reopen. */
@@ -10,6 +16,16 @@ export async function fetchCompleteJobs(
     await apiFetch(`rooms/${encodeURIComponent(roomId)}/jobs?closed=include`, { signal }),
   )
   return { asOfSeq: response.asOfSeq, items: response.items }
+}
+
+/** The same for every room where people talk, in one request: each room that was read has an entry, if only an empty one. */
+export async function fetchAllJobs(
+  signal?: AbortSignal,
+): Promise<{ asOfSeq: number; data: Record<string, Job[]> }> {
+  const { asOfSeq, rooms, items } = AllJobsResponseSchema.parse(await apiFetch('jobs', { signal }))
+  const data: Record<string, Job[]> = Object.fromEntries(rooms.map((id) => [id, []]))
+  for (const job of items) data[job.roomId]?.push(job)
+  return { asOfSeq, data }
 }
 
 /** The team room plus its complete job list. `GET /api/team-room` itself leaves closed jobs out. */

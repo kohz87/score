@@ -339,6 +339,9 @@ export const JobsResponseSchema = z.object({
   asOfSeq: z.int().nonnegative(),
   items: z.array(JobSchema),
 })
+/** `GET /api/jobs`: the jobs of every room where people talk. `rooms` names each room that was read, also one without a job. */
+export const AllJobsResponseSchema = JobsResponseSchema.extend({ rooms: z.array(z.string()) })
+export type AllJobsResponse = z.infer<typeof AllJobsResponseSchema>
 export const JobCreateRequestSchema = z
   .object({
     title: z.string().trim().min(1).max(200),

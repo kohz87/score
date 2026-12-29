@@ -58,6 +58,7 @@ import { teamRoomId } from '../domain/team-room.ts'
 import { UNNAMED_CHAT } from '../domain/work-of-run.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
+import { registerAllJobsRoute } from './all-jobs.ts'
 import { snapshot } from '../hub/snapshot.ts'
 
 /** What the person asked for, or a refusal that names what is missing or not known. */
@@ -204,6 +205,8 @@ export function registerJobRoutes(
     const { jobId } = JobParams.parse(request.params)
     return JobSchema.parse(await jobChange(jobId, (sqlite, now) => restoreJob(sqlite, jobId, now)))
   })
+
+  registerAllJobsRoute(app, db)
 
   app.get('/api/rooms/:roomId/jobs', async (request) => {
     const { roomId } = RoomParams.parse(request.params)

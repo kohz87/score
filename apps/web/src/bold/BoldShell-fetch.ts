@@ -145,6 +145,10 @@ export function shellFetch(input: RequestInfo | URL): Promise<Response> {
     return Promise.resolve(
       Response.json({ asOfSeq: 1, items: shellState.runJobs, nextCursor: null }),
     )
+  if (url.pathname === '/api/jobs')
+    return Promise.resolve(
+      Response.json({ asOfSeq: 1, rooms: ['team-room'], items: shellState.runJobs }),
+    )
   if (url.pathname === '/api/orchestrations')
     return Promise.resolve(Response.json({ asOfSeq: 1, items: shellState.runSummaries }))
   if (url.pathname === '/api/workflow-runs')

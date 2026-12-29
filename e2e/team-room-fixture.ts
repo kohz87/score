@@ -1,3 +1,5 @@
+import { visualFixturesCore } from './visual-fixtures-core.ts'
+
 // The team room as the bold shell reads it, with one empty default job: fixture-based specs that show a page next to the
 // room use it so a baseline never captures the room's error state.
 const at = '2026-10-24T10:00:00.000Z'
@@ -37,6 +39,11 @@ const job = {
 
 export const teamRoomFixtures: Record<string, unknown> = {
   '/api/team-room': { asOfSeq: 1, room, jobs: [job] },
+  '/api/jobs': {
+    asOfSeq: 1,
+    rooms: ['team-room', ...(visualFixturesCore['/api/jobs'] as { rooms: string[] }).rooms],
+    items: [job],
+  },
   '/api/rooms/team-room/jobs': { asOfSeq: 1, items: [job] },
   '/api/rooms/team-room/jobs?closed=include': { asOfSeq: 1, items: [job] },
   '/api/rooms/team-room/messages?limit=50': { asOfSeq: 1, items: [], nextCursor: null },

@@ -61,6 +61,24 @@ export function roomEffortsQuery(roomId: string | null) {
   })
 }
 
+/** Every chat's efforts in one read, for the tags in the list of chats: a read for each made a page wait longer with every chat. */
+export const allEffortsQuery = defineStreamQuery<ChatEffortsResponse['items']>({
+  key: ['bold', 'efforts', 'all'],
+  async fetch(signal) {
+    const { asOfSeq, items } = ChatEffortsResponseSchema.parse(
+      await apiFetch('chat-efforts', { signal }),
+    )
+    return { asOfSeq, data: items }
+  },
+  types: ['effort.changed'],
+  reduce(items, event) {
+    if (event.type !== 'effort.changed') return items
+    const { roomId, agentId, effort } = EffortChangedSchema.parse(event.data)
+    const others = items.filter((item) => item.roomId !== roomId || item.agentId !== agentId)
+    return effort === null ? others : [...others, { roomId, agentId, effort }]
+  },
+})
+
 export function useRoomEfforts(roomId: string | null) {
   return useStreamQuery(roomEffortsQuery(roomId)).data ?? { items: [], notice: null }
 }

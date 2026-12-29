@@ -1,5 +1,5 @@
 import type { CodeAsk, Job, Room, StartedGoal } from '@score/contract'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
 import { useUnreadApprovals } from '../../data/unread-approvals.ts'
@@ -11,7 +11,7 @@ import { useAsks } from '../code/asks-queries.ts'
 import type { WaitingProgram } from '../connectors/program-model.ts'
 import { useWaitingConnectors } from '../connectors/sign-in-queries.ts'
 import type { EndedSignIn } from '../connectors/sign-in-model.ts'
-import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
+import { useChatLists, useJobsOf } from '../chats/chat-queries.ts'
 import { useStartedGoals } from '../goal/goal-queries.ts'
 import { isEveryoneRoom } from '../room/room-model.ts'
 import { roomExchangesQuery, teamRoomsQuery } from '../room/room-queries.ts'
@@ -53,12 +53,6 @@ function useKept<T>(value: T | undefined): T | undefined {
   return value ?? kept
 }
 
-function useJobsOf(roomIds: readonly string[]) {
-  const key = [...roomIds].sort().join('\u0000')
-  const definition = useMemo(() => chatJobsQuery(key ? key.split('\u0000') : []), [key])
-  return useStreamQuery(definition)
-}
-
 /** Everything waiting on the person, from every chat and run: the bell and its panel read this one hook. */
 export function useNeedsEverywhere(): NeedsEverywhere {
   const lists = useChatLists()
@@ -83,8 +77,6 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const roomIds = [...lists.groups, ...lists.directs].flatMap((entry) =>
     entry.room ? [entry.room.id] : [],
   )
-  // The list's own jobs read (same key, so one registration), for its status: a failed reread keeps the old jobs.
-  const listed = useJobsOf(roomIds)
   // Chats the list leaves out (archived, imported, a direct with an agent that isn't ready) can still hold a waiting
   // job. A room on @mentions never does: only its one default job, with no exchange, report-back or recipe.
   const holdsJobs = (room: Room) => room.kind === 'direct' || room.routing !== 'mentions'
@@ -99,10 +91,10 @@ export function useNeedsEverywhere(): NeedsEverywhere {
         ),
       ].filter((id) => !roomIds.includes(id))
     : []
-  const unlisted = useJobsOf(others)
-  const unlistedData = useKept(unlisted.data)
-  const jobsByRoom: Record<string, Job[]> = { ...unlistedData, ...lists.jobsByRoom }
-  const jobsSettled = lists.ready && lists.jobsSettled && unlisted.status !== 'pending'
+  // The one read that the list uses too; when it fails it keeps the jobs it had.
+  const jobs = useJobsOf([...roomIds, ...others])
+  const jobsByRoom: Record<string, Job[]> = jobs.jobs
+  const jobsSettled = lists.ready && lists.jobsSettled && jobs.settled
   const jobsKnown = jobsSettled && [...roomIds, ...others].every((id) => id in jobsByRoom)
   // Until the jobs are first read a run's chat isn't known. Later rereads keep the runs where they are.
   const [hasSettled, setHasSettled] = useState(false)
@@ -149,8 +141,7 @@ export function useNeedsEverywhere(): NeedsEverywhere {
     approvals,
     questions,
     tasks,
-    listed,
-    unlisted,
+    jobs,
     exchanges,
     orchestrations,
     workflows,

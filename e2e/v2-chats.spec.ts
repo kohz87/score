@@ -193,10 +193,13 @@ for (const scheme of ['dark', 'light'] as const) {
       let letIn = () => undefined as void
       const held = new Promise<void>((resolve) => (letIn = resolve))
       const jobs = (url: URL) => url.pathname === `/api/rooms/${room.id}/jobs`
-      await page.route(jobs, async (route) => {
-        await held
-        await route.continue()
-      })
+      await page.route(
+        (url) => jobs(url) || url.pathname === '/api/jobs',
+        async (route) => {
+          await held
+          await route.continue()
+        },
+      )
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto(`/b?room=${room.id}`)
       const results = page.getByRole('button', { name: 'Results', exact: true })

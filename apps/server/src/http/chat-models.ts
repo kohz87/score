@@ -35,6 +35,12 @@ export function registerChatModelRoutes(
 ): void {
   const { db, ingest, port, mutation } = deps
 
+  // Every chat's at once, for the tags in the list of chats.
+  app.get('/api/chat-models', async () => {
+    const result = snapshot(db, (sqlite) => chatModelsOfRoom(sqlite, null))
+    return ChatModelsResponseSchema.parse({ asOfSeq: result.asOfSeq, items: result.data })
+  })
+
   app.get('/api/rooms/:roomId/models', async (request) => {
     const { roomId } = RoomParams.parse(request.params)
     const result = snapshot(db, (sqlite) => chatModelsOfRoom(sqlite, roomId))

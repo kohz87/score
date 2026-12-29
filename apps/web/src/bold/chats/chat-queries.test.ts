@@ -1,6 +1,6 @@
 import type { StreamEvent } from '@score/contract'
 import { expect, test } from 'vitest'
-import { chatJobsQuery } from './chat-queries.ts'
+import { allJobsQuery } from './chat-queries.ts'
 
 const job = (id: string, roomId: string) => ({
   id,
@@ -31,14 +31,18 @@ const upsert = (roomId: string, id: string) =>
     data: job(id, roomId),
   }) as StreamEvent
 
-test('a job for a listed room that has not been read yet is kept, one for an unlisted room is not', () => {
-  const query = chatJobsQuery(['a', 'b'])
-  const first = query.reduce({ a: [] }, upsert('b', 'j1'))
-  expect(first.b?.map((item) => item.id)).toEqual(['j1'])
-  const unlisted = { a: [] }
-  expect(query.reduce(unlisted, upsert('run-room', 'j2'))).toBe(unlisted)
-})
+const tell = (type: string, data: object) =>
+  ({ seq: 1, ts: '2026-11-03T09:00:00.000Z', type, data }) as StreamEvent
 
-test('the key is the set of rooms, whatever order they are listed in', () => {
-  expect(chatJobsQuery(['b', 'a']).key).toEqual(chatJobsQuery(['a', 'b', 'a']).key)
+test('a job goes to its own room; one of a room that was not read is not taken for all its jobs', () => {
+  const held = { a: [], b: [] }
+  const made = allJobsQuery.reduce(held, upsert('b', 'j1'))
+  expect(made['b']?.map(({ id }) => id)).toEqual(['j1'])
+  expect(made['a']).toBe(held.a)
+  expect(allJobsQuery.reduce(held, upsert('run-room', 'j2'))).toBe(held)
+  const changed = { jobId: 'j1', roomId: 'b', subagents: { used: 3 } }
+  expect(allJobsQuery.reduce(made, tell('subagents.changed', changed))['b']).toMatchObject([
+    { id: 'j1', subagents: { used: 3 } },
+  ])
+  expect(allJobsQuery.reduce(made, tell('job.deleted', { id: 'j1', roomId: 'b' }))).toEqual(held)
 })

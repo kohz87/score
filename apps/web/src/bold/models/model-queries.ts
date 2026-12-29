@@ -40,22 +40,35 @@ export function roomModelsQuery(roomId: string | null) {
     types: ['model.changed'],
     reduce(data, event) {
       if (event.type !== 'model.changed') return data
-      const change = ModelChangedSchema.parse(event.data)
-      if (roomId === null || change.roomId !== roomId) return data
-      const others = data.items.filter((item) => item.agentId !== change.agentId)
-      if (change.model === null) return { items: others }
-      const known = data.items.find((item) => item.agentId === change.agentId)
-      const next: ChatModel = {
-        roomId,
-        agentId: change.agentId,
-        model: change.model,
-        provider: known && known.model === change.model ? known.provider : null,
-        label: change.label ?? change.model,
-      }
-      return { items: [...others, next] }
+      if (roomId === null || event.data.roomId !== roomId) return data
+      return { items: withModelChange(data.items, event.data) }
     },
   })
 }
+
+function withModelChange(items: ChatModel[], event: unknown): ChatModel[] {
+  const { roomId, agentId, model, label } = ModelChangedSchema.parse(event)
+  const isIt = (item: ChatModel) => item.roomId === roomId && item.agentId === agentId
+  const others = items.filter((item) => !isIt(item))
+  if (model === null) return others
+  const known = items.find(isIt)
+  const provider = known && known.model === model ? known.provider : null
+  return [...others, { roomId, agentId, model, provider, label: label ?? model }]
+}
+
+/** Every chat's models in one read, for the tags in the list of chats (as `allEffortsQuery`). */
+export const allModelsQuery = defineStreamQuery<ChatModel[]>({
+  key: ['bold', 'models', 'all'],
+  async fetch(signal) {
+    const { asOfSeq, items } = ChatModelsResponseSchema.parse(
+      await apiFetch('chat-models', { signal }),
+    )
+    return { asOfSeq, data: items }
+  },
+  types: ['model.changed'],
+  reduce: (items, event) =>
+    event.type === 'model.changed' ? withModelChange(items, event.data) : items,
+})
 
 export function useRoomModels(roomId: string | null) {
   return useStreamQuery(roomModelsQuery(roomId)).data ?? { items: [] }

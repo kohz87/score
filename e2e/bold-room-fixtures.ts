@@ -12,6 +12,7 @@ import {
   versionItems,
   versions,
 } from './bold-room-fixture-data.ts'
+import { fulfillAllJobs } from './all-jobs-fixture.ts'
 import { openInfoSection, showInfo } from './bold-chat-helpers.ts'
 import { pair } from './pair.ts'
 
@@ -49,6 +50,8 @@ export interface BoldRoomOptions {
   exchanges?: Json[]
   /** Replace the room's job list (a run-safety card needs a recipe-linked job). */
   jobs?: Json[]
+  /** The jobs of other rooms that the spec made up, by room, as `GET /api/jobs` answers them. */
+  jobsOfRooms?: Record<string, Json[]>
   /** Answer reads the fixtures do not cover, before the defaults; `undefined` falls through. */
   handle?: (request: RoomRequest) => BoldRoomReply | undefined | Promise<BoldRoomReply | undefined>
 }
@@ -151,6 +154,8 @@ export async function mockBoldRoom(page: Page, options: BoldRoomOptions = {}) {
     if (handled) return response(route, handled.body, handled.status)
 
     if (path === '/api/stream') return route.fulfill({ status: 204 })
+    if (method === 'GET' && path === '/api/jobs')
+      return fulfillAllJobs(route, { 'team-room': jobsNow(), ...options.jobsOfRooms })
     if (method === 'GET' && path === '/api/team-room')
       return response(route, {
         asOfSeq: 12,

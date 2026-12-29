@@ -801,6 +801,9 @@ closed`, it leaves the room's job lists); **H** `POST /api/jobs/:jobId/reopen` �
     `409`, into a deleted one `404`. Idempotent: closing a closed job or deleting a deleted one changes nothing.
   - **S** `GET /api/rooms/:roomId/jobs` → `{ asOfSeq; items: Job[] }` (open jobs, the default first; `?closed=include`
     adds the closed ones, for the job menu's "Closed jobs", decision 121).
+  - **S** `GET /api/jobs` → `AllJobsResponse` `{ asOfSeq; rooms: string[]; items: Job[] }`: the same with the closed ones for
+    every room where people talk (not the hidden room of a run), in one request for the list of chats and the bell. `rooms`
+    names each room that was read. It is read in parts; `asOfSeq` is that of the start, so a change meanwhile comes as an event.
   - **H** `POST /api/rooms/:roomId/jobs` `{ title (1–200); exchangeBudget? (1–100); jobTurnLimit? (1–1000), both
 default to no limit (decision 197); spendCapUsd? (> 0, ≤ 10000; default none); recipe?: { kind: 'orchestration'|'workflow'; ref } }` →
     `201 Job` (the limits and `recipe` from Start a job, PLAN 11.10c: `recipe` names the orchestration or workflow run
@@ -3624,6 +3627,7 @@ An agent's reasoning effort for one chat. It wins over the agent's own setting i
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
+| `GET /api/chat-efforts` | | | `ChatEffortsResponse`: the same for every chat, for the tags in the list of chats |
 | `GET /api/rooms/:roomId/efforts` | | | `ChatEffortsResponse` (`asOfSeq`, `items`): the agents set differently here; an agent not listed uses its own |
 | `PUT /api/rooms/:roomId/efforts/:agentId` | paired browser, Idempotency-Key | `{ effort: string \| null }` (null: back to its own) | `ChatEffortChange` (`effort` null: its own). `400` for setting a level for an agent not in the chat (going back to its own is always allowed) or a level it doesn't take (the message lists the levels). `404` for no such chat |
 | `GET /api/agents/:agentId/efforts?roomId=` | | | `AgentEfforts`: `own` (what is sent where the chat sets nothing; null: the model's default, also when the level that was set is one the model doesn't take), `levels` a chat can choose, and `chats` where it's set differently (`roomKind` says whether it opens as a direct chat or a group) |
@@ -3649,6 +3653,7 @@ says what it ran on.
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
+| `GET /api/chat-models` | | | `ChatModelsResponse`: the same for every chat, for the tags in the list of chats |
 | `GET /api/rooms/:roomId/models` | | | `ChatModelsResponse` (`asOfSeq`, `items: ChatModel[]`): the agents set to another model here; an agent not listed uses its own |
 | `PUT /api/rooms/:roomId/models/:agentId` | paired browser, Idempotency-Key | `{ model: string \| null, provider?: string \| null, label?: string }` (null: back to its own; `label` is Undo's, sent with the exact model and provider it replaced) | `ChatModelChange` `{ roomId, agentId, current, replaced }`: `current` null when back to its own; `replaced` is what it had in this chat before this change, read in the same write (Undo puts that back). `400` for an agent not in the chat (checked again in the write; going back to its own is always allowed), a name that isn't a model name, a model Hermes lists as unknown or unavailable, or a name several providers offer without the provider ("Several providers offer {model}: pick it from the list."). `409` for an alias with its own endpoint. `404` for no such chat or agent |
 | `GET /api/agents/:agentId/chat-models` | | | `AgentChatModels`: the `chats` where it runs another model (`roomKind` says whether it opens as a direct chat or a group) |

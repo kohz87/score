@@ -1,8 +1,11 @@
 import type { AgentSummary, OutsideSession } from '@score/contract'
+import { useMemo } from 'react'
+import { useReadAhead } from '../data/query-client.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { RoomHead } from './chats/RoomHead.tsx'
 import type { HeadSlots } from './chats/room-head-slots.ts'
 import { DirectChat } from './direct/DirectChat.tsx'
+import { directChatsQuery } from './direct/direct-queries.ts'
 import { RemovedDirect } from './direct/RemovedDirect.tsx'
 import { BoldTeamRoom } from './room/BoldTeamRoom.tsx'
 
@@ -38,6 +41,9 @@ export function BoldRoomChatColumn({
   onOpenThread: (jobId: string | null) => void
   onShowGraph: (jobId: string) => void
 }) {
+  // Asked for while the agents are still being read; an agent that turns out to be gone isn't asked for again.
+  const early = directId !== null && (directAgent !== undefined || agentsPending) ? directId : null
+  useReadAhead(useMemo(() => (early === null ? null : directChatsQuery(early)), [early]))
   return (
     <section
       className="roomcol"

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { fulfillAllJobs } from './all-jobs-fixture.ts'
 import { pair } from './pair.ts'
 import { visualHello } from './visual-fixtures.ts'
 
@@ -135,6 +136,7 @@ for (const size of sizes) {
       await page.route('**/api/team-room', (route) =>
         route.fulfill({ json: { asOfSeq: 1, room: team.room, jobs: [] } }),
       )
+      await page.route('**/api/jobs', (route) => fulfillAllJobs(route, { [team.room.id]: [] }))
       await page.route('**/api/rooms/*/jobs**', (route) =>
         route.fulfill({ json: { asOfSeq: 1, items: [] } }),
       )
