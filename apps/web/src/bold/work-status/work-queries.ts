@@ -10,6 +10,7 @@ import { ApiError, apiFetch } from '../../data/api.ts'
 import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import type { StreamClient } from '../../data/stream.ts'
+import { onPerson, wasHereJustNow } from './person-here.ts'
 
 /** What was read, and when by this device's clock, which may differ from the server's. */
 type Read<T> = T & { readAt: number }
@@ -148,7 +149,10 @@ export function useHomeWork(): Read<HomeWork> | null {
   return useStreamQuery(homeWork).data ?? null
 }
 
-/** The person has this chat before them, so what failed in it leaves Home. Only a page that can be seen says so. */
+/**
+ * The person has this chat before them, so what failed in it leaves Home. An open window isn't enough: only a sign of
+ * somebody at it, while it can be seen, says so.
+ */
 export function useChatOpened(roomId: string | null, jobId: string | null): void {
   const stream = useStream()
   useEffect(() => {
@@ -156,25 +160,28 @@ export function useChatOpened(roomId: string | null, jobId: string | null): void
     let isDue = true
     let timer: ReturnType<typeof setTimeout> | undefined
     const tell = () => {
-      timer = undefined
       if (!isDue || document.visibilityState !== 'visible') return
       isDue = false
       const body = JSON.stringify({ roomId, ...(jobId ? { jobId } : {}) })
-      // Missed: the next look at the chat says it again.
+      // Missed: the next time the chat is opened says it again.
       void apiFetch('work-status/opened', { method: 'POST', body }).catch(() => undefined)
     }
-    tell()
+    // Whoever opened the chat just now did it by hand.
+    if (wasHereJustNow()) tell()
     const stop = stream.subscribe((event) => {
       if (event.type !== 'run.updated') return
       if (event.data.status !== 'failed' && event.data.status !== 'interrupted') return
-      isDue = true
-      timer ??= setTimeout(tell, SOON_MS)
+      // The server has to know of the failure first.
+      timer ??= setTimeout(() => {
+        timer = undefined
+        isDue = true
+      }, SOON_MS)
     })
-    document.addEventListener('visibilitychange', tell)
+    const leave = onPerson(tell)
     return () => {
       stop()
       clearTimeout(timer)
-      document.removeEventListener('visibilitychange', tell)
+      leave()
     }
   }, [jobId, roomId, stream])
 }

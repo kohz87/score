@@ -80,7 +80,11 @@ for (const colorScheme of ['dark', 'light'] as const)
           if (!over) await expect(page.getByRole('heading', { name: 'Agents in this chat' })).toBeVisible() // prettier-ignore
           await expect(card).toHaveCount(0)
           await shot('none')
-          await expect.poll(() => sent.length).toBeGreaterThan(0)
+          // An open window alone opens no chat for its person; the first move in it does.
+          expect(sent).toEqual([])
+          await page.mouse.move(40, 40)
+          await page.mouse.move(60, 60)
+          await expect.poll(() => sent.length).toBe(1)
 
           await open('side')
           const count = strip.getByRole('button', { name: /3 of 7 done$/ })
@@ -175,7 +179,8 @@ for (const colorScheme of ['dark', 'light'] as const)
           await shot('room-yes')
           // "Answer" leads to the request, and what lies over it closes.
           await card.getByRole('button', { name: /^Answer/ }).click()
-          await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeFocused()
+          // The request has the focus, not a button of it: the next key answers nothing.
+          await expect(page.locator('[data-pin-key="approval:ask-steps"]')).toBeFocused()
           await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeInViewport()
           if (over) await expect(card).toHaveCount(0)
           await shot('room-answer')
@@ -203,6 +208,8 @@ for (const colorScheme of ['dark', 'light'] as const)
           await shot('goal-round')
           await card.getByRole('button', { name: 'All 4 steps' }).click()
           await expect(dialog.getByRole('heading', { name: 'Round 1' })).toBeVisible()
+          await expect(dialog.getByRole('heading', { name: 'Who does what' })).toBeVisible()
+          await expect(dialog).toContainText('1.2M tokens')
           await shot('goal-all')
           await page.keyboard.press('Escape')
           await page.unroute(/\/api\/goals/)
@@ -288,6 +295,7 @@ async function madeUpGoal(
         copy: { branch: 'goal-1', note: null, mergedInto: null },
         files: [{ path: 'src/start.tsx', added: 48, removed: 6 }, { path: 'src/start.css', added: 22, removed: 0 }], // prettier-ignore
         ...{ waitsUntil: null, chat: null, unread: 0 },
+        use: { tokens: 1_240_000, price: { usd: 4.1 }, spentUsd: null, limits: [] },
       } // prettier-ignore
       return route.fulfill({ json: { asOfSeq: 0, work } })
     }

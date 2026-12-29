@@ -154,24 +154,43 @@ test('a burst of news is one reading; a page out of sight reads once when it is 
   expect(asked.length).toBe(before + 3)
 })
 
-test('a chat counts as opened only when the page can be seen', async () => {
+test('a chat counts as opened only after a sign of the person at a page that can be seen', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   const { sent } = serve({})
   const Open = () => {
     useChatOpened('room-1', 'job')
     return null
   }
-  look('hidden')
-  renderInRoom(<Open />)
-  await act(async () => Promise.resolve())
+  await vi.advanceTimersByTimeAsync(5_000)
+  const view = renderInRoom(<Open />)
+  // An open window, a page that scrolls or sets a focus by itself, and a pointer that only rests there.
+  fireEvent.scroll(document)
+  document.body.tabIndex = -1
+  document.body.focus()
+  for (let n = 0; n < 3; n++) fireEvent.pointerMove(document.body)
+  act(() => look('hidden'))
+  fireEvent.keyDown(document.body, { key: 'a' })
+  act(() => look('visible'))
   expect(sent).toEqual([])
-  act(() => look('visible'))
+  fireEvent.keyDown(document.body, { key: 'a' })
   expect(sent).toEqual([{ roomId: 'room-1', jobId: 'job' }])
-  // Once, not at each look.
-  act(() => look('visible'))
+  // Once, not at each sign.
+  fireEvent.wheel(document.body)
   expect(sent).toHaveLength(1)
+  // It fails while nobody is there: that stays news until somebody is.
+  act(() => view.emit({ seq: 2, type: 'run.updated', at: min(0), data: { status: 'failed' } } as never)) // prettier-ignore
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  expect(sent).toHaveLength(1)
+  act(() => void window.dispatchEvent(new Event('focus')))
+  expect(sent).toHaveLength(2)
+  // Whoever pressed a line of Home has the chat before them.
+  cleanup()
+  fireEvent.pointerDown(document.body)
+  renderInRoom(<Open />)
+  expect(sent).toHaveLength(3)
 })
 
-test('whatever happens and in whatever order: a page out of sight reads nothing and opens nothing, and in sight it has the newest', async () => {
+test('whatever happens and in whatever order: a page out of sight reads nothing, only a person opens a chat, and in sight it has the newest', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const Open = () => {
     useChatOpened('room-1', 'job')
@@ -179,10 +198,11 @@ test('whatever happens and in whatever order: a page out of sight reads nothing 
   }
   const failed = (n: number) =>
     ({ seq: n, type: 'run.updated', at: min(0), data: { status: 'failed' } }) as never
-  const act1 = fc.constantFrom('hide', 'show', 'change', 'fail', 'wait' as const)
+  const act1 = fc.constantFrom('hide', 'show', 'change', 'fail', 'wait', 'sign' as const)
   await fc.assert(
     fc.asyncProperty(fc.array(act1, { maxLength: 25 }), async (acts) => {
       look('visible')
+      await vi.advanceTimersByTimeAsync(5_000)
       const { asked, sent } = serve({ work: workOf([agentOf('builder', LIST)]) })
       const view = renderInRoom(
         <>
@@ -200,16 +220,19 @@ test('whatever happens and in whatever order: a page out of sight reads nothing 
         const wasHidden = document.visibilityState === 'hidden'
         if (one === 'hide' || one === 'show') act(() => look(one === 'hide' ? 'hidden' : 'visible'))
         else if (one === 'wait') await pass(SOON_MS + EVERY_MS)
+        else if (one === 'sign') fireEvent.pointerDown(document.body)
         else {
           act(() => view.emit(one === 'fail' ? failed(++seq) : changed(++seq)))
           due = { asked: before.asked, sent: one === 'fail' ? before.sent : (due?.sent ?? -1) }
         }
         if (wasHidden && one !== 'show')
           expect({ asked: asked.length, sent: sent.length }).toEqual(before)
+        if (one !== 'sign') expect(sent.length).toBe(before.sent)
       }
       act(() => look('visible'))
       await pass(SOON_MS + EVERY_MS)
       if (due) expect(asked.length).toBeGreaterThan(due.asked)
+      fireEvent.pointerDown(document.body)
       if (due) expect(sent.length).toBeGreaterThan(due.sent)
       disposeRoomTest()
     }),
@@ -219,7 +242,15 @@ test('whatever happens and in whatever order: a page out of sight reads nothing 
 
 const line = (n: number, over: Partial<HomeWorkLine> = {}): HomeWorkLine => ({
   ...{ roomId: 'r', jobId: `j${n}`, name: `Chat ${n}`, title: null, kind: 'works', agentId: null },
-  ...{ restarted: false, ask: null, reason: null, step: 'Write', at: min(70), next: ['Test'] },
+  ...{
+    restarted: false,
+    ask: null,
+    askKind: null,
+    reason: null,
+    step: 'Write',
+    at: min(70),
+    next: ['Test'],
+  },
   ...{ done: 0, total: 3 },
   ...over,
 })

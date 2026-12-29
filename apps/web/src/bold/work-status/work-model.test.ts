@@ -143,7 +143,16 @@ test('the line under the list says how it ended, and nothing while it goes on', 
 
 const line = (n: number, next: string[], over: Partial<HomeWorkLine> = {}): HomeWorkLine => ({
   ...{ roomId: 'r', jobId: String(n), name: `Chat ${n}`, title: null, kind: 'works' },
-  ...{ restarted: false, agentId: null, ask: null, reason: null, step: 'Write', at: min(0), next },
+  ...{
+    restarted: false,
+    agentId: null,
+    ask: null,
+    askKind: null,
+    reason: null,
+    step: 'Write',
+    at: min(0),
+    next,
+  },
   ...{ done: 0, total: 3 },
   ...over,
 })
@@ -173,6 +182,9 @@ test('Home in words', () => {
   expect(homeWords({ asks: 2, failed: 0, works: 0 })).toBe('2 wait for you')
   expect([homeMark({ asks: 1, failed: 1, works: 1 }), homeMark({ asks: 0, failed: 1, works: 1 }), homeMark({ asks: 0, failed: 0, works: 1 })]).toEqual(['asks', 'failed', 'now']) // prettier-ignore
   expect(lineWords(line(1, []))).toBe('Write')
+  // Without words of its own: a question isn't a yes.
+  const asks = (askKind: HomeWorkLine['askKind'], ask = '') => lineWords(line(1, [], { kind: 'asks', ask, askKind })) // prettier-ignore
+  expect([asks('question'), asks('approval'), asks(null), asks('question', 'Which size?')]).toEqual(['Has a question', 'Waits for your yes', 'Waits for your yes', 'Which size?']) // prettier-ignore
   expect(lineWords(line(1, [], { step: null, total: 0 }))).toBe('Works, keeps no list')
   expect(lineWords(line(1, [], { kind: 'failed' }))).toBe('Ended with an error at “Write”')
   expect(lineWords(line(1, [], { kind: 'failed', restarted: true }))).toBe('Score was restarted at “Write”') // prettier-ignore

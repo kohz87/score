@@ -1,4 +1,6 @@
 import type { AgentSummary, ChatWork, WorkRound } from '@score/contract'
+import type { ReactNode } from 'react'
+import { GoalNow } from '../goal/GoalNow.tsx'
 import { useFocusKept } from '../running/running-focus.ts'
 import { useRows, useServerNow } from '../running/running-queries.ts'
 import { useChatWork } from './work-queries.ts'
@@ -34,14 +36,16 @@ function Column({
   sections,
   left,
   shown,
+  children,
 }: {
   title?: string
   sections: readonly Section[]
   /** Of a very long list the oldest steps are only counted. */
   left: number
   shown: Shown
+  children?: ReactNode
 }) {
-  if (sections.length === 0 && left === 0) return null
+  if (sections.length === 0 && left === 0 && !children) return null
   return (
     <div>
       {title && <h3>{title}</h3>}
@@ -49,6 +53,7 @@ function Column({
         <WorkSection key={section.name} section={section} {...shown} />
       ))}
       {left > 0 && <p className="goal-quiet">{`${left} more, too many to show`}</p>}
+      {children}
     </div>
   )
 }
@@ -111,7 +116,9 @@ function Steps({
               sections={[...open, ...done]}
               left={left}
               shown={shown}
-            />
+            >
+              <GoalNow goalId={goal.goalId} agents={agents} />
+            </Column>
             {earlier.length > 0 && <div>{earlier.map(roundOf)}</div>}
           </>
         ) : (

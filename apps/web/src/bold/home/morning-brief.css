@@ -146,6 +146,12 @@
   gap: var(--s2);
 }
 
+/* What came under the pointer a moment ago can't be pressed yet (press-guard.ts). */
+[data-ui='bold'] .bold-brief-do[data-settling] {
+  opacity: 0.55 !important;
+  pointer-events: none !important;
+}
+
 [data-ui='bold'] .bold-brief-do [aria-disabled='true'] {
   opacity: 0.55;
 }

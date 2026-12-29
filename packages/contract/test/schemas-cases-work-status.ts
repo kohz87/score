@@ -37,6 +37,7 @@ const line = {
   ...{
     agentId: 'builder',
     ask: null,
+    askKind: null,
     reason: null,
     step: 'Write the test',
     at,

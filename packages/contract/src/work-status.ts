@@ -136,6 +136,8 @@ export const HomeWorkLineSchema = z.object({
   agentId: Id.nullable(),
   /** What it asks; null: only that it waits is known. */
   ask: z.string().max(500).nullable(),
+  /** Whether it asks for a yes or has a question; null: only that it waits is known, or its work paused. */
+  askKind: WorkAskSchema.shape.kind.nullable(),
   /** Why its work paused; null: it didn't. */
   reason: WorkPauseSchema.shape.reason.nullable(),
   /** What it is at, or was when it failed; null: it keeps no list, or is between two steps. */

@@ -15,7 +15,10 @@ import { liveTurns, openAsks, type LiveTurn } from './turns.ts'
 const NEXT = 4
 
 /** One thing that a chat's line can be about; the most pressing one is what it says. */
-type Part = Pick<HomeWorkLine, 'kind' | 'agentId' | 'ask' | 'reason' | 'at' | 'restarted'> & {
+type Part = Pick<
+  HomeWorkLine,
+  'kind' | 'agentId' | 'ask' | 'askKind' | 'reason' | 'at' | 'restarted'
+> & {
   list: KeptList | null
 }
 
@@ -48,6 +51,7 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
         kind,
         agentId: turn.agentId,
         ask: ask?.text ?? null,
+        askKind: ask?.kind ?? null,
         reason: null,
         restarted: false,
         list,
@@ -57,14 +61,32 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
   }
   for (const { jobId, pause } of pausesOf(sqlite)) {
     const { agentId, text: ask, reason, at: since } = pause
-    put(jobId, { kind: 'asks', agentId, ask, reason, restarted: false, at: since, list: null })
+    put(jobId, {
+      kind: 'asks',
+      agentId,
+      ask,
+      askKind: null,
+      reason,
+      restarted: false,
+      at: since,
+      list: null,
+    })
   }
   const own = sqlite.prepare('SELECT list FROM work_lists WHERE run_id = ?')
   for (const { jobId, agentId, runId, at: since, status } of known.failures) {
     const row = own.get(runId)
     const list = row ? readList(row['list']) : null
     const restarted = status === 'interrupted'
-    put(jobId, { kind: 'failed', agentId, ask: null, reason: null, restarted, at: since, list })
+    put(jobId, {
+      kind: 'failed',
+      agentId,
+      ask: null,
+      askKind: null,
+      reason: null,
+      restarted,
+      at: since,
+      list,
+    })
   }
   // Between two turns of a goal Score itself looks, or it waits for a limit.
   const left = sqlite.prepare(
@@ -78,7 +100,7 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
     const last = left.get(jobId, `goal:${String(row['id'])}:${String(row['round'])}`)
     const list = last ? readList(last['list']) : null
     const waits = list && { ...list, steps: list.steps.map((step) => step.state === 'doing' ? { ...step, state: 'to_do' as const } : step) } // prettier-ignore
-    put(jobId, { kind: 'works', agentId: null, ask: null, reason: null, restarted: false, at: String(row['updated_at']), list: waits }) // prettier-ignore
+    put(jobId, { kind: 'works', agentId: null, ask: null, askKind: null, reason: null, restarted: false, at: String(row['updated_at']), list: waits }) // prettier-ignore
   }
 
   const place = sqlite.prepare(
@@ -134,9 +156,9 @@ function lineOf(parts: Part[]) {
   const todo = lists.map(({ steps }) => steps.filter(({ state }) => state === 'to_do'))
   // One of each agent in turn.
   const next = Array.from({ length: NEXT }, (_, n) => todo.flatMap((steps) => steps[n] ?? []))
-  const { kind, agentId, ask, reason, restarted, at, list } = first
+  const { kind, agentId, ask, askKind, reason, restarted, at, list } = first
   return {
-    ...{ kind, agentId, ask, reason, restarted, at, step: doingOf(list)?.text ?? null },
+    ...{ kind, agentId, ask, askKind, reason, restarted, at, step: doingOf(list)?.text ?? null },
     next: next.flat().slice(0, NEXT).map(({ text }) => text), // prettier-ignore
   }
 }

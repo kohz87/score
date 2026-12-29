@@ -15,7 +15,15 @@ export function limitWords(limits: Use['limits'], now = new Date()): string[] {
 }
 
 /** What the goal has used so far: a goal has no cap, so the person can always look. */
-export function GoalUse({ use, over = false }: { use: Use | null; over?: boolean }) {
+export function GoalUse({
+  use,
+  over = false,
+  heading: Heading = 'h3',
+}: {
+  use: Use | null
+  over?: boolean
+  heading?: 'h3' | 'h4'
+}) {
   const { data: currency } = useDisplayCurrency()
   if (!use) return null
   const money = (usd: number | null) => formatMoney(usd, currency)
@@ -27,7 +35,7 @@ export function GoalUse({ use, over = false }: { use: Use | null; over?: boolean
   ].filter(Boolean)
   return (
     <div className="goal-use">
-      <h3>{over ? 'Used' : 'Used so far'}</h3>
+      <Heading>{over ? 'Used' : 'Used so far'}</Heading>
       {[...(said.length ? [said.join(' · ')] : []), ...limitWords(use.limits)].map((line) => (
         <p key={line} className="goal-quiet">
           {line}

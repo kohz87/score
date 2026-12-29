@@ -155,8 +155,12 @@ test('one that asks says what, in the chat and on Home', () => {
   expect(read(jobId).agents[0]).toMatchObject({ state: 'asks', ask: { id: 'ap', kind: 'approval', text: 'May I install a package?' } }) // prettier-ignore
   expect(home()).toMatchObject({
     counts: { asks: 1, failed: 0, works: 0 },
-    lines: [{ kind: 'asks', ask: 'May I install a package?', step: 'Install', next: ['Test'], at: time(5) }], // prettier-ignore
+    lines: [{ kind: 'asks', ask: 'May I install a package?', askKind: 'approval', step: 'Install', next: ['Test'], at: time(5) }], // prettier-ignore
   })
+  // A question without words is still known to be one.
+  sqlite.exec('DELETE FROM approvals')
+  put('agent_questions', { id: 'q', run_id: 'ask', status: 'pending', question: ' ', created_at: time(6) }) // prettier-ignore
+  expect(home().lines).toMatchObject([{ kind: 'asks', ask: '', askKind: 'question' }])
 })
 
 test('the list of a goal belongs to its round and to the chat that the person sees', () => {

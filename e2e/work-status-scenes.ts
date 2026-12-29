@@ -140,7 +140,17 @@ export function home(roomId: string, jobId: string): Record<string, HomeWork> {
   ): HomeWorkLine => ({
     // prettier-ignore
     ...{ roomId, jobId: n++ ? `${jobId}-${n}` : jobId, name, title: null, kind, restarted: false },
-    ...{ agentId: null, ask: null, reason: null, step, at: since, next, done: 1, total: 5 },
+    ...{
+      agentId: null,
+      ask: null,
+      askKind: null,
+      reason: null,
+      step,
+      at: since,
+      next,
+      done: 1,
+      total: 5,
+    },
     ...more,
   })
   const atlas = () => line('Atlas', 'works', 'Build the start page', ago(31), ['Make it work on a phone', 'Write the tests', 'Run all tests and repair what breaks', 'Write down what changed']) // prettier-ignore

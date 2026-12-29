@@ -277,10 +277,10 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `apps/web/src/bold/work-status/work-model.ts` — which lines the card “Work status” has room for, and its words; `work-queries.ts` — reads a chat and Home, once for a burst of events and only while the page is seen, and says that a chat was opened; `work-place.ts` — whether Results is in sight, and whether the window is open.
+- `apps/web/src/bold/work-status/work-model.ts` — which lines the card “Work status” has room for, and its words; `work-queries.ts` — reads a chat and Home, once for a burst of events and only while the page is seen, and says that a chat was opened; `work-place.ts` — whether Results is in sight, and whether the window is open; `person-here.ts` — signs that somebody is at the page.
 - `apps/web/src/bold/work-status/StatusCard.tsx` — the first card of Results; `WorkRows.tsx` — its lines with Answer, Output and Stop; `StepsWindow.tsx` in `WorkDialog.tsx` — all steps and rounds over the page; `go-to-request.ts` — from “Answer” to the request in the chat; `WorkingAgents.tsx` — what the agent of a one-to-one does; `work-status.css`.
 - `apps/web/src/bold/work-status/StripSum.tsx`, `RoomStrip.tsx` — the count in a strip, and the strip of a room without a goal, where Results is hidden.
-- `apps/web/src/bold/work-status/HomeStatus.tsx`, `home-model.ts`, `home-status.css` — the card on Home, its line on a phone and its window; `work-samples.ts` — made-up work for the tests.
+- `apps/web/src/bold/work-status/HomeStatus.tsx`, `home-model.ts`, `use-home-card.ts` (when the card stands there), `home-status.css` — the card on Home, its line on a phone and its window; `work-samples.ts` — made-up work for the tests.
 - `apps/web/src/bold/running/RunningOver.tsx` — what is over, in Activity; `RunningCount.tsx` — the button of a strip; `use-stop.ts`, `use-window.ts` — Stop, and what the windows share; `running.css`.
 - `apps/web/src/bold/running/RunningWindow.tsx` — the end of the output, live; `running-window.ts` — which one is shown.
 - `apps/web/src/bold/running/WorkStrip.tsx` — the strip of a long turn that has no goal.
@@ -289,7 +289,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/goal/GoalForm.tsx` — the card to fill in or to change; `GoalAgents.tsx` its list, `GoalMore.tsx` what is folded away, `goal-form.css`.
 - `apps/web/src/bold/goal/use-goal-form.ts` — keeps what is written, starts, saves and drafts; `goal-form-model.ts` — the number, the time and the list as typed.
 - `apps/web/src/bold/goal/use-goal-place.tsx` — where a chat shows its open goal: the strip, and the card or the pause at the end of the chat.
-- `apps/web/src/bold/goal/GoalStrip.tsx` — round, count, Change and Stop; `GoalTree.tsx` and `GoalLines.tsx` open from it over the chat. `GoalPaused.tsx` — why it stands still.
+- `apps/web/src/bold/goal/GoalStrip.tsx` — round, count, Change and Stop; `GoalTree.tsx` and `GoalLines.tsx` open from it over the chat. `GoalNow.tsx` — who does what and the use, in the window with all steps. `GoalPaused.tsx` — why it stands still.
 - `apps/web/src/bold/goal/GoalWaits.tsx` — “waits for your yes” in the strip and on the card, with the way to the question.
 - `apps/web/src/bold/goal/GoalEndsToo.tsx` — said before an agent is removed: its goals end with it.
 - `apps/web/src/bold/goal/goal-words.ts` — what strip, tree and cards say; `goal-queries.ts` — reads and presses; `goal-parts.tsx` — small pieces; `goal.css`.

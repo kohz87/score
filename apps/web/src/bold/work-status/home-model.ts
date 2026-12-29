@@ -8,6 +8,7 @@ export const HOME_SLOTS = 6
 
 export const homeTotal = ({ lines, linesLeft }: HomeWork) => lines.length + linesLeft
 
+export const NOTHING = 'Nothing is at work now.'
 /** "2 at work · 1 waits for you · 1 failed" */
 export function homeWords({ asks, failed, works }: HomeWork['counts']): string {
   return [
@@ -26,8 +27,20 @@ export const LINE_MARK: Record<HomeWorkLine['kind'], Mark> = {
   ...{ asks: 'asks', failed: 'failed', works: 'now' },
 }
 
-export function lineWords({ kind, ask, reason, step, restarted, total }: HomeWorkLine): string {
-  if (kind === 'asks') return ask || (reason ? reasonWords(reason) : 'Waits for your yes')
+export function lineWords({
+  kind,
+  ask,
+  askKind,
+  reason,
+  step,
+  restarted,
+  total,
+}: HomeWorkLine): string {
+  if (kind === 'asks') {
+    if (ask) return ask
+    if (reason) return reasonWords(reason)
+    return askKind === 'question' ? 'Has a question' : 'Waits for your yes'
+  }
   if (kind === 'works') return step ?? (total > 0 ? 'Between two steps' : 'Works, keeps no list')
   const ended = restarted ? 'Score was restarted' : 'Ended with an error'
   return step ? `${ended} at “${step}”` : ended

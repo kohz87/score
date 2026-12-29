@@ -7,8 +7,10 @@ import { boldChatLink } from '../bold-links.ts'
 import { Chevron } from '../goal/goal-parts.tsx'
 import { clock } from '../goal/goal-words.ts'
 import { forWords } from '../running/running-model.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { useServerNow } from '../running/running-queries.ts'
-import { homeMark, homeRows, homeTotal, homeWords, LINE_MARK, lineWords, nameOf } from './home-model.ts' // prettier-ignore
+import { homeMark, homeRows, homeTotal, homeWords, LINE_MARK, lineWords, nameOf, NOTHING } from './home-model.ts' // prettier-ignore
+import { useHomeCard } from './use-home-card.ts'
 import { useHomeWork } from './work-queries.ts'
 import { WorkDialog } from './WorkDialog.tsx'
 import { WorkMark } from './WorkRows.tsx'
@@ -78,12 +80,13 @@ const GROUPS = [
   ['works', 'At work', 1],
 ] as const
 
-/** Above the chat on Home: what is at work in all chats. On a phone it is one line that opens the same. Nothing at work: nothing. */
+/** Above the chat on Home: what is at work in all chats. On a phone it is one line that opens the same. Nothing at work when Home is opened: nothing. */
 export function HomeStatus() {
   const work = useHomeWork()
   const [isOpen, setOpen] = useState(false)
   const now = useServerNow(work, work !== null)
-  if (!work || homeTotal(work) === 0) return null
+  const isIn = useHomeCard(work)
+  if (!work || !isIn) return null
   return <Shown {...{ work, now, isOpen, setOpen }} />
 }
 
@@ -100,15 +103,19 @@ function Shown({
 }) {
   const href = useChatHref()
   const { rows, more } = homeRows(work)
-  const words = homeWords(work.counts)
+  const isIdle = homeTotal(work) === 0
+  const words = isIdle ? NOTHING : homeWords(work.counts)
   return (
     <>
-      <section className="wst-home" aria-label="Work status">
+      {/* Known to the guard of the page: when it comes, what it pushes down can't be pressed at once, nor it itself there. */}
+      <section className="wst-home" aria-label="Work status" ref={requestPlace('home-status')}>
         <div className="wst-head">
           <h2>Work status</h2>
-          <span className="goal-quiet">{words}</span>
+          {/* An empty line, so that the head keeps its height. */}
+          <span className="goal-quiet">{isIdle ? <>&nbsp;</> : words}</span>
         </div>
         <div className="wst-lines">
+          {isIdle && <p className="goal-quiet">{NOTHING}</p>}
           {rows.map(({ line, next }) => (
             <Line key={line.jobId} {...{ line, next, now, href: href(line) }} isListed={false} />
           ))}
@@ -122,17 +129,19 @@ function Shown({
       <button
         type="button"
         className="wst-home-bar"
+        ref={requestPlace('home-status-bar')}
         aria-label={`Work status: ${words}`}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <WorkMark mark={homeMark(work.counts)} />
+        <WorkMark mark={isIdle ? 'next' : homeMark(work.counts)} />
         <span>{words}</span>
         <Chevron />
       </button>
       {isOpen && (
         <WorkDialog onClose={() => setOpen(false)}>
           <div className="wst-groups">
+            {isIdle && <p className="goal-quiet">{NOTHING}</p>}
             {GROUPS.map(([kind, title, next]) => {
               const lines = work.lines.filter((line) => line.kind === kind)
               return (

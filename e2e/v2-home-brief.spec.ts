@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { box, open, search } from './home-samples.ts'
+import { makeRoom, say } from './rooms.ts'
+import { home as homeScenes } from './work-status-scenes.ts'
 
 // RT.U5-1, step C: looking around and the morning brief on the server as it runs. It is switched on with the mouse, words from
 // outside are read before they are used with the keyboard, and a finger finds everything on a phone.
@@ -38,11 +40,17 @@ async function tasksAre(page: Page, titles: string[]) {
 const brief = (page: Page) => page.locator('.bold-brief')
 const row = (page: Page, title: string) =>
   brief(page).getByRole('listitem', { name: `Have a look at ${title}` })
+/** A suggestion that has just come where another one stood takes no press for half a second (NEW LW-s12); a test scrolls and presses within one picture. */
+async function still(page: Page) {
+  await page.waitForTimeout(1_100)
+  await expect(page.locator('[data-settling]')).toHaveCount(0)
+}
 /** Three stand there; the others are behind "N more". */
 async function all(page: Page) {
   await expect(brief(page).locator('.bold-suggestion').first()).toBeVisible()
   const more = brief(page).getByRole('button', { name: /more: Suggestions$/ })
   if (await more.isVisible()) await more.click()
+  await still(page)
 }
 const card = (page: Page, name: string) => page.getByRole('region', { name })
 const inside = (page: Page) =>
@@ -89,6 +97,7 @@ test('with the mouse: switched on after what it will do is said; the brief stand
   await row(page, 'Release list').getByRole('button', { name: 'Give to' }).click()
   const given = brief(page).getByText(/^Given to /)
   await expect(given).toBeVisible()
+  await still(page)
   await row(page, 'Slow search').getByRole('button', { name: 'Not now' }).click()
   await expect(brief(page).getByText('stays away until its source changes')).toBeVisible()
   // A task of the samples that can't be put away may have one too.
@@ -201,7 +210,7 @@ test('with fifteen waiting: the first suggestion is in view, and the card stands
     const answer = (await (await route.fetch()).json()) as { main: { look: object } }
     await route.fulfill({ json: { ...answer, main: { ...answer.main, ...full() } } })
   })
-  // The samples have chats at work: their card above the chat takes room too (decision 260).
+  // The samples have chats at work: their card above the chat takes room too (decision 260), as the next test has it.
   const none = { at: new Date().toISOString(), counts: { asks: 0, failed: 0, works: 0 }, lines: [], linesLeft: 0 } // prettier-ignore
   await page.route('**/api/work-status/home', (route) =>
     route.fulfill({ json: { asOfSeq: 0, home: none } }),
@@ -245,6 +254,71 @@ test('with fifteen waiting: the first suggestion is in view, and the card stands
     await stream.evaluate((element) => (element.scrollTop = element.scrollHeight))
     await brief(page).evaluate((element) => element.scrollIntoView({ block: 'start' }))
     await expect.poll(gap, `jumped to at ${width}`).toBe(room)
+    expect(await inside(page)).toBe(true)
+  }
+  await page.unroute('**/api/home/looking')
+  await ask(page, 'put', '/api/home/main', { agentId: null })
+  await page.context().close()
+})
+
+test('with work going on: the brief can be used beneath the card, and work that begins or ends meanwhile moves nothing', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  const page = await open(browser, '/b/settings/rules')
+  await leads(page)
+  await ask(page, 'post', '/api/home/new-chat', {})
+  await page.route('**/api/home/looking', async (route) => {
+    const answer = (await (await route.fetch()).json()) as { main: { look: object } }
+    await route.fulfill({ json: { ...answer, main: { ...answer.main, ...full() } } })
+  })
+  const scenes = homeScenes('r', 'j')
+  let scene = 'home-none'
+  let read = 0
+  await page.route('**/api/work-status/home', async (route) => {
+    read += 1
+    await route.fulfill({ json: { asOfSeq: 0, home: scenes[scene] } })
+  })
+  const elsewhere = await makeRoom(page, 'elsewhere', ['builder'], 'builder')
+  /** Something happens in another chat, and Home has read what is at work now. */
+  const becomes = async (next: string) => {
+    scene = next
+    const before = read
+    await say(page, elsewhere.id, 'Have a look at it.', 'builder')
+    await expect.poll(() => read, { timeout: 15_000 }).toBeGreaterThan(before)
+    await page.waitForTimeout(300)
+  }
+  const stream = page.locator('.roomcol .stream')
+  const give = row(page, 'thing 0').getByRole('button', { name: 'Give to' })
+  const places = async () => [await stream.boundingBox(), await brief(page).boundingBox(), await give.boundingBox()] // prettier-ignore
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    const status = width === 390 ? page.getByRole('button', { name: /^Work status/ }) : card(page, 'Work status') // prettier-ignore
+    const opened = async (first: string) => {
+      scene = first
+      await page.goto('/b/home')
+      await expect(
+        brief(page).getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+      ).toBeInViewport()
+      await expect(give).toBeVisible()
+      // Home is open once its first answer is there.
+      await page.waitForTimeout(2_500)
+      await give.scrollIntoViewIfNeeded()
+    }
+    await opened('home-none')
+    await expect(status).toHaveCount(0)
+    const before = await places()
+    await becomes('home-some')
+    expect(await places(), `began at ${width}`).toEqual(before)
+    await expect(status).toHaveCount(0)
+
+    await opened('home-some')
+    await expect(status).toBeVisible()
+    await expect(give).toBeInViewport({ ratio: 1 })
+    const with3 = await places()
+    await becomes('home-none')
+    expect(await places(), `ended at ${width}`).toEqual(with3)
+    await expect(status).toContainText('Nothing is at work now.')
     expect(await inside(page)).toBe(true)
   }
   await page.unroute('**/api/home/looking')

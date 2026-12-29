@@ -149,7 +149,7 @@
 }
 
 /* What came under the pointer a moment ago can't be pressed yet (press-guard.ts). */
-[data-ui='bold'] .wst-press[data-settling] {
+[data-ui='bold'] :is(.wst-press, .wst-home, .wst-home-bar)[data-settling] {
   opacity: 0.55 !important;
   pointer-events: none !important;
 }
@@ -264,6 +264,11 @@
 
 [data-ui='bold'] .wst-dialog h3 + section > .wst-title {
   padding-top: var(--s2);
+}
+
+/* Of a goal, under its steps. */
+[data-ui='bold'] .wst-columns :is(.wst-goal, .goal-use) {
+  margin-top: var(--s5);
 }
 
 [data-ui='bold'] .wst-dialog .wst-row {

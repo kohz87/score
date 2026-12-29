@@ -8,13 +8,13 @@ import { useChatWork } from '../work-status/work-queries.ts'
 import { StripSum } from '../work-status/StripSum.tsx'
 import '../running/running.css'
 import { GoalLines } from './GoalLines.tsx'
+import { useGoalParts } from './GoalNow.tsx'
 import { GoalTree } from './GoalTree.tsx'
 import { SecondGoal } from './SecondGoal.tsx'
 import { GoalUse } from './GoalUse.tsx'
-import { GoalWaits, useAsk } from './GoalWaits.tsx'
+import { GoalWaits } from './GoalWaits.tsx'
 import { Chevron } from './goal-parts.tsx'
-import { useGoalWork, useRunWork } from './goal-work-queries.ts'
-import { countWords, lineNow, partsWaiting, roundWords } from './goal-words.ts'
+import { countWords, lineNow, roundWords } from './goal-words.ts'
 
 /**
  * The goal at work, above the message box. It keeps its size: who does what and the lines of "Done when" open over the
@@ -43,12 +43,7 @@ export function GoalStrip({
   const [error, setError] = useState<string | null>(null)
   const root = useRef<HTMLElement>(null)
   const { lines } = goal
-  const work = useGoalWork(goal.id)
-  const now = work?.now?.kind === 'agent' ? work.now : null
-  const run = useRunWork(now?.runId ?? null)
-  const asks = useAsk(work)
-  const waitsFor = asks ? 'your yes' : run?.state === 'asking' ? 'your answer' : null
-  const parts = now && waitsFor ? partsWaiting(goal.parts, now.agentId, waitsFor) : goal.parts
+  const { work, run, parts } = useGoalParts(goal)
   // The steps and what runs beside them stand in Results; here only where Results can't be seen, so nothing is said twice.
   const isCounted = useContext(ResultsPlaceContext) !== 'seen'
   const running = useChatRunning(isCounted ? goal.roomId : null, goal.jobId)
@@ -100,10 +95,10 @@ export function GoalStrip({
       <div className="goal-strip-top">
         {hasSteps ? (
           <StripSum words={roundWords(goal)} work={steps} />
-        ) : parts.length > 0 ? (
+        ) : parts.length > 0 || work?.use ? (
           <button type="button" className="goal-sum" {...toggle('tree')}>
             <b>{roundWords(goal)}</b>
-            <span>{countWords(parts)}</span>
+            {parts.length > 0 && <span>{countWords(parts)}</span>}
             <Chevron />
           </button>
         ) : (

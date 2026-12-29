@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
 import { unseen } from '../code/code-words.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { settingProblem } from '../setting-problem.ts'
 import { doneWords, pressWords, wholeOf } from './brief-words.ts'
 import { pressSuggestion } from './looking-queries.ts'
@@ -82,7 +83,7 @@ export function SuggestionRow({
           </span>
         </span>
       </div>
-      <div className="bold-brief-do">
+      <div className="bold-brief-do" ref={requestPlace(`suggestion:${id}`)}>
         {action && (
           <button
             type="button"

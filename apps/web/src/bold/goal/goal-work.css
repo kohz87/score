@@ -184,7 +184,7 @@
   margin-top: var(--s4);
 }
 
-[data-ui='bold'] :is(.goal-round-one, .goal-use) h3 {
+[data-ui='bold'] :is(.goal-round-one h3, .goal-use h3, .goal-use h4, .wst-goal h4) {
   margin: 0 0 var(--s1);
   font-size: 14px;
   font-weight: 600;
