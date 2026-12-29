@@ -1,0 +1,194 @@
+/* Git of the folder a goal works from (decision 258): one row on the card, of one height in each state, and the window. */
+[data-ui='bold'] .goal-git .goal-home {
+  box-sizing: border-box;
+  min-height: 73px;
+}
+
+[data-ui='bold'] .goal-quiet.goal-met {
+  color: var(--ok);
+}
+
+[data-ui='bold'] .goal-git-ask {
+  width: min(640px, calc(100vw - 40px));
+}
+
+[data-ui='bold'] .goal-git-ask h3 {
+  margin: var(--s4) 0 var(--s1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .goal-git-ask p {
+  margin: var(--s3) 0 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-git-ask .chat-rewind-actions {
+  margin-top: var(--s5);
+}
+
+[data-ui='bold'] .goal-git-ask .chat-rewind-warning {
+  padding: var(--s3) var(--s4);
+}
+
+[data-ui='bold'] .goal-git-ask .goal-git-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One height for every state, a full page included, so that the question and its buttons never move. */
+[data-ui='bold'] .goal-git-look {
+  display: flex;
+  flex-direction: column;
+  height: 420px;
+  margin-top: var(--s4);
+}
+
+[data-ui='bold'] .goal-git-look:focus {
+  outline: 0;
+}
+
+/* Room for what it says after a choice, or for what went wrong. */
+[data-ui='bold'] .goal-git-words {
+  min-height: 76px;
+}
+
+[data-ui='bold'] .goal-git-top {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  height: 40px;
+}
+
+[data-ui='bold'] .goal-git-top + .goal-files {
+  margin-top: var(--s4);
+}
+
+[data-ui='bold'] .goal-git-top input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+/* A row is one line of one height, with or without a button. */
+[data-ui='bold'] .goal-git-look .goal-files li {
+  align-items: center;
+}
+
+[data-ui='bold'] .goal-git-look h3 + .goal-files li {
+  box-sizing: border-box;
+  height: 41px;
+}
+
+[data-ui='bold'] .goal-git-look .goal-files li > .btn {
+  flex: none;
+  min-width: 84px;
+  height: 30px;
+  min-height: 30px;
+}
+
+[data-ui='bold'] .goal-git-look .btn[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
+[data-ui='bold'] .goal-git-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .goal-git-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-ui='bold'] .goal-git-name > span:first-child {
+  flex: 0 1 auto;
+}
+
+[data-ui='bold'] .goal-git-name > span:last-child {
+  flex: none;
+  max-width: 100%;
+}
+
+[data-ui='bold'] .goal-git-look .goal-files li > .goal-quiet {
+  flex: none;
+}
+
+/* A row that opens: of the same height and alignment as the others. */
+[data-ui='bold'] .goal-git-open {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-width: 0;
+  margin: calc(-1 * var(--s2)) 0;
+  padding: var(--s2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .goal-git-open small {
+  display: block;
+  margin-top: var(--s1);
+}
+
+[data-ui='bold'] .goal-git-open:disabled {
+  cursor: default;
+}
+
+[data-ui='bold'] .goal-git-open:enabled:hover b {
+  text-decoration: underline;
+}
+
+[data-ui='bold'] .goal-git-open:focus-visible {
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .goal-git-open > .goal-quiet {
+  flex: none;
+}
+
+[data-ui='bold'] .goal-git-pages {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: auto;
+}
+
+[data-ui='bold'] .goal-git-pages .goal-quiet {
+  flex: 1;
+}
+
+[data-ui='bold'] .goal-git-ask .goal-files li + li {
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .goal-warn {
+  flex: none;
+  color: var(--warn);
+  font-size: 13px;
+}
+
+@container (max-width: 400px) {
+  [data-ui='bold'] .goal-git .goal-home-acts {
+    flex: 0 0 100%;
+    align-items: center;
+    min-height: 44px;
+  }
+}

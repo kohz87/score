@@ -1,5 +1,6 @@
 import { IMAGE_NODE } from '../../runtimes/score/tools/file-script.ts'
 import { COPY_SCRIPT } from './box-copy.ts'
+import { FIRST_SCRIPT } from './box-first.ts'
 import { GOAL_SCRIPT } from './box-goal.ts'
 import { HOME_SCRIPT } from './box-home.ts'
 import { REVIEW_SCRIPT } from './box-review.ts'
@@ -397,8 +398,9 @@ ${REVIEW_SCRIPT}
 ${COPY_SCRIPT}
 ${GOAL_SCRIPT}
 ${HOME_SCRIPT}
+${FIRST_SCRIPT}
 /** Answered without the state. */
-const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, executable, ...TRANSFERS, programs: () => ({ programs: programSettings() }), ...REVIEWS, ...COPIES, ...GOALS, ...HOMES }
+const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, executable, ...TRANSFERS, programs: () => ({ programs: programSettings() }), ...REVIEWS, ...COPIES, ...GOALS, ...HOMES, ...FIRSTS }
 const ACTS = { stage, unstage, commit, switch: change, discard, undo }
 function answer() {
   try {

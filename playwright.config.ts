@@ -25,7 +25,7 @@ const hermesSpec =
 const scoreAgentPort = String(Number(webPort) + 2)
 const scoreAgentURL = `http://127.0.0.1:${scoreAgentPort}`
 const scoreAgentSpec =
-  /(?:score-(?:agent|goal|goal-work|coding-screen|running|connectors|programs|talk|calls|pages|code|undo|made-files|screen|tools|team|card|settings|memory-skills|memory-folder|helpers|tasks|repeating|claude-code|claude-code-asks|claude-code-long|web-search|telegram|devices|tasks-drag|tasks-start)|v2-boards|v2-boards-images|v2-boards-bar|v2-apps-use)\.spec\.ts$/
+  /(?:score-(?:agent|goal|goal-git|goal-work|coding-screen|running|connectors|programs|talk|calls|pages|code|undo|made-files|screen|tools|team|card|settings|memory-skills|memory-folder|helpers|tasks|repeating|claude-code|claude-code-asks|claude-code-long|web-search|telegram|devices|tasks-drag|tasks-start)|v2-boards|v2-boards-images|v2-boards-bar|v2-apps-use)\.spec\.ts$/
 // The screens that make endpoints, keys and a Score agent: the same, and it sets a security password.
 const providersPort = String(Number(webPort) + 3)
 const providersURL = `http://127.0.0.1:${providersPort}`

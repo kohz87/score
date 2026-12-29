@@ -31,6 +31,15 @@ const work = {
   chat: { roomId: 'r', jobId: 'j' },
 }
 const place = { notes: ['2 files aren’t saved in Git.'], leftOut: ['data.csv'], leftOutMore: false }
+const out = {
+  ...{ name: 'notes/token.txt', count: 1, why: 'key' },
+  ...{ canSave: true, isSaved: false, isLoose: false },
+}
+const look = {
+  ...{ folder: '~/list', names: ['list.md'], out: [out], outMore: 0, list: 'new', isSure: true },
+  maybe: [{ name: 'list.md', why: 'password', isOut: false, isLoose: false }],
+  seen: 'c'.repeat(64),
+}
 const use = { tokens: 1200, price: { usd: 0.4, atMost: true }, spentUsd: null, limits: [] }
 const seen = { into: 'main', head: 'a'.repeat(40), tip: 'b'.repeat(40) }
 
@@ -51,6 +60,12 @@ export const goalCases = [
   ['GoalWorkResponseSchema', { asOfSeq: 1, work }, { asOfSeq: 1, work: null }],
   ['GoalUseSchema', use, { ...use, tokens: -1 }],
   ['GoalMergeSeenSchema', seen, { ...seen, force: true }],
+  ['GoalGitSchema', { state: 'cant', why: 'It is in another one.' }, { state: 'cant' }],
+  ['GoalGitOutSchema', out, { ...out, why: 'secret' }],
+  ['GoalGitLookSchema', look, { ...look, seen: 'c' }],
+  ['GoalGitChoicesSchema', { leave: ['list.md'] }, { leave: [''] }],
+  ['GoalGitSetRequestSchema', { seen: look.seen, save: [out.name] }, { save: [out.name] }],
+  ['GoalGitSetSchema', { state: 'changed', look }, { state: 'set', files: 1 }],
   ['GoalPlaceResponseSchema', place, { ...place, leftOutMore: 'yes' }],
   ['GoalScreenSchema', 'desktop', 'phone'],
   ['GoalEndSchema', { kind: 'me' }, { kind: 'rounds', rounds: 0 }],

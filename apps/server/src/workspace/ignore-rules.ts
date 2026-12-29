@@ -125,8 +125,10 @@ function ruleOf(line: string): IgnoreRule | null {
   return { back, folderOnly, parts, name: [] }
 }
 
-export function ignoreRules(text: string): IgnoreRule[] {
-  return bytesOf(text.replace(/^\uFEFF/, ''))
+/** A list that isn't UTF-8 has to be given as its bytes. */
+export function ignoreRules(text: string | Buffer): IgnoreRule[] {
+  return (typeof text === 'string' ? bytesOf(text) : text.toString('latin1'))
+    .replace(/^\xEF\xBB\xBF/, '')
     .slice(0, IGNORE_MAX_BYTES)
     .split('\n')
     .flatMap((raw) => {

@@ -209,7 +209,9 @@ export function registerScoreAgentRoutes(
     // The agent is made whatever becomes of its folder.
     try {
       const workspace = chosen ?? (await ownFolder(body.id, false))
-      return reply.code(201).send(created(await change(body.id, { workspace }, false)))
+      const changed = await change(body.id, { workspace }, false)
+      app.code?.git.begin(`agent:${body.id}`)
+      return reply.code(201).send(created(changed))
     } catch (error) {
       if (!(error instanceof HttpError)) request.log.error({ err: error }, 'agent folder')
       const why = error instanceof HttpError ? error.message : 'Score can’t make a folder for it.'
@@ -353,7 +355,10 @@ export function registerScoreAgentRoutes(
     const { password } = MakeAgentFolderRequestSchema.parse(request.body ?? {})
     db.read((sqlite) => scoreAgent(sqlite, agentId))
     const withPassword = await confirmed(request, password)
-    return change(agentId, { workspace: await ownFolder(agentId, withPassword) }, withPassword)
+    const workspace = await ownFolder(agentId, withPassword)
+    const profile = await change(agentId, { workspace }, withPassword)
+    app.code?.git.begin(`agent:${agentId}`)
+    return profile
   })
 
   app.put(

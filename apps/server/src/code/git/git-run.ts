@@ -55,6 +55,7 @@ export type GitAsk =
   | ReviewAsk
   | CopyAsk
   | HomeAsk
+  | FirstAsk
 /** `transfer.ts`. `name`: of the file; `known`: commits that needn't be in it; `tracking`: the ref that says what the remote has. */
 export type TransferAsk =
   | { act: 'pack'; head: string; branch: string; name: string; known: readonly string[] }
@@ -109,6 +110,18 @@ export type HomeAsk = {
   author: CodeAuthor | undefined
   body: Buffer
 }
+/**
+ * `git-setup/`: the first version. `first` makes it, in a folder of Score's own, or, in a repository that is there, in `at`; `body`: the
+ * files as [path, mode, number of its text in `at`/texts] and the message. `firstSet` puts it in its place in the person's folder and
+ * looks whether it stands there; `body`: what `first` answered, and the names that stay out.
+ */
+export interface FirstAsk {
+  act: 'first' | 'firstSet'
+  isNew: boolean
+  at: string
+  author: CodeAuthor | undefined
+  body: Buffer
+}
 interface Tracked {
   id: string
   tracking: string
@@ -125,6 +138,7 @@ const NoSchema = z.enum([
     'unfinished',
     'unseen',
     'too_many',
+    'staged',
   ] as const),
   ...(['author', 'no_branch', 'branch_exists', 'in_the_way', 'elsewhere', 'none'] as const),
   ...(['shallow', 'both_changed', 'pull_in_the_way'] as const),
@@ -166,6 +180,7 @@ const DoneSchema = z.object({
   copy: z.string().optional(),
   names: z.array(bytes).optional(),
   id: z.string().optional(),
+  before: z.array(z.string()).nullable().optional(),
   packed: z.boolean().optional(),
   there: z.boolean().optional(),
   settings: bytes.optional(),
@@ -219,6 +234,9 @@ export type GitAnswer = GitDone | { outcome: GitNo; said: string }
 /** What the act may be large in: bytes, or else rows. */
 const MOST = { diff: CODE_DIFF_MAX_BYTES, pack: TRANSFER_MAX_BYTES }
 
+/** They may take longer. */
+const LONG: readonly string[] = ['pack', 'pull', 'job', 'putBack', 'about', 'save', 'inBranch', 'home', 'first', 'firstSet'] // prettier-ignore
+
 export type RunGit = (folder: GitFolder, ask: GitAsk) => Promise<GitAnswer>
 
 const no = (outcome: GitNo, said = ''): GitAnswer => ({ outcome, said })
@@ -244,12 +262,11 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
       author,
       ...ask
     } = { body: undefined, author: undefined, ...asked }
-    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save', 'inBranch', 'home'].includes(
-      ask.act,
-    )
+    const long = LONG.includes(ask.act)
     const mark = randomBytes(16).toString('hex')
     const head = {
-      ...{ ...ask, mark, git: gitCommands(author), length: body.length },
+      ...{ ...ask, mark, git: gitCommands(author) },
+      length: body.length,
       ms: long ? TRANSFER_OWN_MS : GIT_OWN_MS,
       most: MOST[ask.act as keyof typeof MOST] ?? CODE_PATHS_MAX,
     }

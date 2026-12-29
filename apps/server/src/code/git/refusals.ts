@@ -19,6 +19,8 @@ const SENTENCES: Readonly<Record<Exclude<GitNo, 'late' | 'failed' | 'none'>, str
     'There are staged files that can’t be shown here, so you would commit something you haven’t seen. Use your own terminal for this commit.',
   too_many:
     'More than 5,000 files are staged, and Code commits at most that many at once. Untick All until Commit works, then tick All and commit again until none is left.',
+  staged:
+    'Files are staged in this repository that aren’t in this list. Commit them or take them back first, in your own terminal.',
   author: 'Git doesn’t take this name or e-mail address for a commit. Change them in Settings.',
   no_branch: 'There is no branch with this name.',
   branch_exists: 'There is a branch with this name already.',

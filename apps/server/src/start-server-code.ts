@@ -12,10 +12,13 @@ import { createGoalPlace } from './code/copies/goal-place.ts'
 import { createWorkCopies, type WorkCopies } from './code/copies/work-copies.ts'
 import { createCodeFolders, gitOf } from './code/folders.ts'
 import { createCodeGit, type CodeGit } from './code/git/code-git.ts'
+import { createGitRun } from './code/git/git-run.ts'
 import { createGitRows, stoppableRows } from './code/git/git-rows.ts'
 import { createReviewGit } from './code/git/review-git.ts'
 import { createGitTransfer } from './code/git/transfer.ts'
 import { createUndoStore } from './code/git/undo-store.ts'
+import { createGoalGit } from './code/git-setup/goal-git.ts'
+import { createGitSetup, type GitSetup } from './code/git-setup/git-setup.ts'
 import { createCodePresence } from './code/presence.ts'
 import { tidyCopies } from './code/remote/old-copies.ts'
 import { createCodeRemote, type CodeRemote } from './code/remote/push-pull.ts'
@@ -47,6 +50,7 @@ import type { ScoreParts } from './start-server-score.ts'
 import type { PersonBox } from './start-server-score-tools.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 import { workspaceBase } from './workspace/base.ts'
+import { isMadeByScore } from './workspace/made-folders.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
 
 // Code in the running server (RT.U4-9): its parts are made once, with the routes, and end in one place. Folders, comments and
@@ -87,6 +91,8 @@ export interface ServerCode {
   ready: Promise<void>
   /** Where goals are worked on (decision 241). */
   goals: GoalPlace
+  /** Told after Score made a folder (decision 258). */
+  git: Pick<GitSetup, 'begin'>
   /** At the start and every hour. */
   tidy(): Promise<void>
   /** While the sandboxes and the ingest are still open. Afterwards Code stores nothing. */
@@ -174,6 +180,15 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   const author = () => codeAuthor(db)
   const goalHome = createGoalHome({ db, folders, git: copyGit, remote, author, clock: now })
 
+  const setup = createGitSetup({
+    ...{ folders, author, onError, home, run: createGitRun(inBox) },
+    isMade: (root) => isMadeByScore(db, root),
+    places: {
+      ...{ home: homedir(), system: '/etc/gitconfig' },
+      configHome: process.env['XDG_CONFIG_HOME'],
+    },
+  })
+
   registerCodeFileRoutes(app, { db, folders, changed, clock: now })
   registerCodeCommandRoutes(app, { db, commands, asks, clock: now })
   registerCodeGitRoutes(app, { db, folders, git, clock: now })
@@ -203,7 +218,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   let closing: Promise<void> | undefined
   const end = async () => {
     // All of them say no from here on. One that fails keeps none of the others from ending.
-    const parts = [commands, remote, rows, workCopies, comments, reviews].map((part) =>
+    const parts = [commands, remote, rows, workCopies, setup, comments, reviews].map((part) =>
       part.close(),
     )
     for (const one of await Promise.allSettled(parts))
@@ -220,7 +235,10 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
       ...{ copies: workCopies, store: createCopyStore(db, now), git: copyGit, spawn },
       refused: scriptRefusal,
       home: goalHome,
+      // In fake mode nothing starts Git.
+      ...(config.mode !== 'fake' && { setup: createGoalGit(db, setup) }),
     }),
+    git: setup,
     ready: Promise.allSettled([asks.ready, commands.ready, remote.ready, workCopies.ready]).then(
       () => undefined,
     ),
