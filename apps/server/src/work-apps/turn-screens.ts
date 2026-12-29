@@ -208,7 +208,7 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
     appRuns: (goalId) => running.has(goalId),
     unready: () => apps.unready(),
     needsPostgres: () => apps.needsPostgres(),
-    hasRoom: () => apps.hasRoom(),
+    hasRoom: (copy) => apps.hasRoom(copy),
     seals: deps.seals,
   }
 }

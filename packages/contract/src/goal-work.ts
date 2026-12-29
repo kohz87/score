@@ -134,7 +134,7 @@ export const GoalWorkSchema = z.object({
   waitsUntil: z.iso.datetime().nullable(),
   /** Its next step waits a minute, as Score started many programs. */
   waitsShort: z.boolean().default(false),
-  /** Its next step waits until the computer has enough free memory for the app; the sentence says how much. Null: it doesn't. */
+  /** Its next step waits until the computer has enough free memory, or disk space, for the app; the sentence says how much. Null: it doesn't. */
   waitsMemory: z.string().nullable().default(null),
   /** The chat in which the agents work. Null: nothing has started. */
   chat: z.object({ roomId: z.string(), jobId: z.string() }).nullable(),
@@ -235,6 +235,13 @@ export const GoalGitSetSchema = z.discriminatedUnion('state', [
 ])
 export type GoalGitSet = z.infer<typeof GoalGitSetSchema>
 
+/** Files by the folder at the top: the first of these, one that is alone there by its whole name, and how many there are of both. */
+const PlacesSchema = z.strictObject({
+  first: z.array(z.strictObject({ name: z.string().min(1).max(200), count: z.int().positive() })).max(8), // prettier-ignore
+  ...{ places: z.int().nonnegative(), files: z.int().nonnegative() },
+})
+export type GoalPlaces = z.infer<typeof PlacesSchema>
+
 /** Where it would work, before Start. */
 export const GoalPlaceResponseSchema = z.object({
   /** Sentences for the person: such as unsaved files, which the copy doesn't have. */
@@ -244,19 +251,35 @@ export const GoalPlaceResponseSchema = z.object({
   leftOutMore: z.boolean(),
   /** Such files too, but Score can't rule out that a key is in them: each needs a tick of its own (`bringWithKeys`). */
   mayHoldKeys: z.array(z.string()).default([]),
+  /** All else that isn't in Git, so not in the copy either, such as files with passwords and uploads. It can't come along. */
+  stays: PlacesSchema.default({ first: [], places: 0, files: 0 }),
   /** Unless it is `ready` or `made`, the goal can't start, and nothing else is known of the folder. */
   git: GoalGitSchema.default({ state: 'ready' }),
+  /** The disk of its copy is too full now to start the app that an agent with a screen looks at. Null: it isn't. */
+  lowDisk: z
+    .object({ freeGb: z.int().nonnegative(), needsGb: z.int().positive() })
+    .nullable()
+    .default(null),
 })
 export type GoalPlaceResponse = z.infer<typeof GoalPlaceResponseSchema>
 
 const CopySeen = z.string().min(1).max(100)
-/**
- * What would be lost with the copy that “Start clean” put aside, as the person is told it; null: nothing. `seen`: of the very state
- * that this is said of. Only that may go.
- */
+/** What is in the copy that “Start clean” put aside, and what becomes of it on Remove (decision 259). */
 export const GoalOldCopySchema = z.strictObject({
+  /** What is only there, in sentences, or why nobody can tell; null: Score found nothing. */
   lost: z.string().max(4000).nullable(),
+  /** Of the very state that this is said of. Only that may go. */
   seen: CopySeen,
+  /** Its files that aren't committed, by the folder at the top; what programs often make comes last. `more`: beside these. */
+  kept: z.array(z.strictObject({ name: z.string().min(1).max(200), count: z.int().positive() })).max(9), // prettier-ignore
+  more: z.strictObject({ places: z.int().nonnegative(), files: z.int().nonnegative() }),
+  /** Folders of packages and caches: the only ones that go at once. */
+  goes: z.array(z.string().max(100)).max(40),
+  /** The folder where all the rest lies for `days` days; null: the copy is gone already. */
+  where: z.string().max(5000).nullable(),
+  days: z.int().positive(),
+  /** Why it can't be removed; null: it can. */
+  stays: z.string().max(6000).nullable(),
 })
 export type GoalOldCopy = z.infer<typeof GoalOldCopySchema>
 export const GoalRemoveCopySchema = GoalOldCopySchema.pick({ seen: true })

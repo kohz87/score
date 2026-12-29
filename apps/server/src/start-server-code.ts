@@ -7,6 +7,7 @@ import { createCodeCommands } from './code/command.ts'
 import { createCodeComments } from './code/comments.ts'
 import { createCopyGit } from './code/copies/copy-git.ts'
 import { createGoalHome } from './code/copies/bring-home.ts'
+import { FIRST, ownPlace } from './code/copies/copy-place.ts'
 import { createCopyStore } from './code/copies/copy-store.ts'
 import { createGoalPlace } from './code/copies/goal-place.ts'
 import { createWorkCopies, type WorkCopies } from './code/copies/work-copies.ts'
@@ -183,6 +184,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   const setup = createGitSetup({
     ...{ folders, author, onError, home, run: createGitRun(inBox) },
     isMade: (root) => isMadeByScore(db, root),
+    workPlace: () => ownPlace(workspaceBase(config, db).base, FIRST, policy),
     places: {
       ...{ home: homedir(), system: '/etc/gitconfig' },
       configHome: process.env['XDG_CONFIG_HOME'],
@@ -235,6 +237,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
       ...{ copies: workCopies, store: createCopyStore(db, now), git: copyGit, spawn },
       refused: scriptRefusal,
       home: goalHome,
+      free: (copy) => realDisk.free(copy ?? workspaceBase(config, db).base),
       // In fake mode nothing starts Git.
       ...(config.mode !== 'fake' && { setup: createGoalGit(db, setup) }),
     }),

@@ -14,6 +14,7 @@ import { splitCommand } from '../../domain/orchestration/check-command.ts'
 import { HttpError } from '../../errors.ts'
 import type { CheckSpawner } from '../../runtimes/check/spawn-check.ts'
 import { folderKey } from '../../workspace/agent-workspace.ts'
+import { diskShortOf } from '../../work-apps/disk-watch.ts'
 import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import type { GitFolder } from '../git/git-run.ts'
 import { above, bringAbove } from './above.ts'
@@ -85,20 +86,26 @@ async function offerOf(look: ProjectLook) {
   return { up, names, more, keyed }
 }
 
+const NOT_LISTED = 'Score couldn’t look which other files of the project the copy won’t have.'
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 
 export function createGoalPlace(deps: {
-  copies: Pick<WorkCopies, 'look' | 'startJob' | 'bringPackages' | 'setAside' | 'lost' | 'remove'>
+  copies: Pick<
+    WorkCopies,
+    'look' | 'startJob' | 'keepChanged' | 'bringPackages' | 'setAside' | 'lost' | 'remove'
+  >
   store: Pick<CopyStore, 'at' | 'remember' | 'neverIn' | 'free'>
-  git: Pick<CopyGit, 'save'>
+  git: Pick<CopyGit, 'save' | 'stays'>
   spawn: CheckSpawner
   /** Why a command that the person allowed can't run in this folder as it is now; null: it can. */
   refused(command: string, folder: string): string | null
   home?: GoalHome
+  /** Free bytes where this copy is, or without one where copies are made. */
+  free?: (copy: string | null) => Promise<number>
   /** Whether the folder has Git, and how it gets it (decision 258). */
   setup?: GoalGitPlace
 }): GoalPlace {
-  const { copies, store, git, spawn, home, setup } = deps
+  const { copies, store, git, spawn, home, setup, free } = deps
   const folderOf = ({ agentId }: WorkChat, { root }: MadePlace): GitFolder => {
     if (root === null) throw new Error('This goal has no copy.')
     return { ref: `agent:${agentId}`, root, key: folderKey(root) }
@@ -143,9 +150,22 @@ export function createGoalPlace(deps: {
         return { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], git: state }
       const look = await copies.look(chat)
       const { up, names, more, keyed } = await offerOf(look)
-      const packages = await packagesBefore(look.source, look.copy?.root ?? null)
-      const notes = [...look.notes, ...[up.note, packages].filter((note) => note !== null)]
-      return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed, git: state }
+      const root = look.copy?.root ?? null
+      const packages = await packagesBefore(look.source, root)
+      // By name only, so that nobody wonders where the uploads are.
+      const project = {
+        ref: `agent:${chat.agentId}`,
+        root: look.source,
+        key: folderKey(look.source),
+      } as const
+      const others = await git.stays(project, [...names, ...keyed].filter((name) => !path.isAbsolute(name))).catch(() => null) // prettier-ignore
+      // Without an answer nothing is said of it.
+      const lowDisk = diskShortOf((await free?.(root).catch(() => null)) ?? Infinity)
+      const notes = [...look.notes, up.note, packages, others ? null : NOT_LISTED].filter((note) => note !== null) // prettier-ignore
+      return {
+        ...{ notes, leftOut: names, leftOutMore: more || others?.more === true },
+        ...{ mayHoldKeys: keyed, git: state, lowDisk, ...(others && { stays: others.places }) },
+      }
     },
     async make(chat, bring, { withKeys = [], before = [] } = {}) {
       const missing = setup ? gitWords(await setup.stateOf(chat)) : null
@@ -154,6 +174,10 @@ export function createGoalPlace(deps: {
       // Before the new branch, which may have a file of the same name.
       const old = before.find(({ root }) => root === look.copy?.root)
       const theirs = (old?.brought ?? []).flatMap(({ place }) => nameInCopy(place) ?? [])
+      const wantedIn = [...bring, ...withKeys].filter((name) => !path.isAbsolute(name))
+      // Nothing that is taken away or put in place anew is lost (decision 259).
+      const aside =
+        look.copy && (await copies.keepChanged(look.copy.id, { theirs, wanted: wantedIn }))
       const stayed = old ? await takeAway(old.root, theirs) : []
       const { up, names, keyed } = await offerOf(look)
       const { copy, note } = await copies.startJob(chat, {
@@ -177,7 +201,12 @@ export function createGoalPlace(deps: {
       const said = missed.length ? `These files couldn’t come along: ${missed.join(', ')}.` : null
       const still = stayed.length ? `These files are still there from an earlier goal: ${stayed.join(', ')}.` : null // prettier-ignore
       return {
-        ...{ root, branch, base, note: [note, said, still].filter(Boolean).join(' ') || null },
+        ...{
+          root,
+          branch,
+          base,
+          note: [note, aside, said, still].filter(Boolean).join(' ') || null,
+        },
         // One that couldn't go is tried again before the next goal.
         brought: [
           ...beside.brought,

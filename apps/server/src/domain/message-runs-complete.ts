@@ -7,6 +7,7 @@ import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redact, redactBounded } from '../redact.ts'
 import { jobState, settleExchangeTurn } from './exchanges/apply.ts'
 import { jobEvent, updateJob } from './exchanges/store.ts'
+import { withPlainAnswer } from './exchanges/unasked-answer.ts'
 import { handOn } from './mention-handoffs.ts'
 import { activityParts, toolsSummary } from './message-runs-cards.ts'
 import { clampReply, flushHeld, readPending } from './message-runs-stream.ts'
@@ -168,7 +169,9 @@ export function completeRunMessage(
       { status, reply: text, coding: codingRun(sqlite, runId) },
       now,
     )
-    message.parts.push(...settled.notices)
+    const plain = settled.unasked ? withPlainAnswer(message.parts) : null
+    message.parts = plain ?? message.parts
+    message.parts.push(...settled.notices.filter((one) => !plain || one !== settled.unasked))
     drafts.push(...settled.drafts)
   } else if (handoffs) {
     const text =
@@ -178,6 +181,8 @@ export function completeRunMessage(
             .filter((part) => part.kind === 'text')
             .map((part) => redact(part.text))
             .join('\n')
+    if (status === 'completed' && codingRun(sqlite, runId))
+      message.parts = withPlainAnswer(message.parts) ?? message.parts
     message.parts.push(...handOn(sqlite, mapping, message.id, text, now))
   }
   sqlite

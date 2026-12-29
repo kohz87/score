@@ -159,6 +159,37 @@ test('a restart pauses it and says so; “Go on” goes on in the same round', a
   expect(seen(w).view.round).toBe(1)
 })
 
+test('Score is stopped in the middle of a step: the goal says that, and one “Go on” goes on', async () => {
+  w = await world({ end: rounds(3) })
+  await w.shutDown()
+  expect(seen(w).view.paused).toMatchObject({ reason: 'restart', note: null })
+  await w.goOn()
+  expect([state(), w.now()?.agent]).toEqual(['running', 'atlas'])
+  expect(w.now()?.input).toContain('You were stopped in the middle')
+})
+
+test('a goal that stood paused over a step that was cut off with Score goes on with one “Go on” too', async () => {
+  w = await world({ end: rounds(3) })
+  w.ready.refuses = true
+  await w.end({ status: 'interrupted', reply: '' })
+  expect(state()).toBe('paused')
+  w.ready.refuses = false
+  await w.restart()
+  await w.goOn()
+  expect([state(), w.now()?.agent]).toEqual(['running', 'atlas'])
+})
+
+test('an answer that was whole before Score was stopped is read, not asked for again', async () => {
+  w = await world({ end: rounds(3) })
+  w.ready.refuses = true
+  await w.end({ reply: ask('birch') })
+  expect(state()).toBe('paused')
+  w.ready.refuses = false
+  await w.restart()
+  await w.goOn()
+  expect([state(), w.now()?.agent]).toEqual(['running', 'birch'])
+})
+
 test('a turn that was cut after 30 minutes goes on by itself; one that failed asks', async () => {
   w = await world()
   await w.end({ status: 'failed', error: 'Stopped after 30 minutes', reply: '' })

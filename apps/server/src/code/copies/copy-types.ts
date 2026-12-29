@@ -62,10 +62,12 @@ export interface WorkCopies {
     job: { seen: Seen; branch?: string; levels?: number; aside?: boolean },
   ): Promise<{ copy: WorkCopy; note: string | null }>
   list(): Promise<WorkCopy[]>
-  /** What would be lost with it, or why nobody can tell. */
+  /** What is only there, or why nobody can tell; and what becomes of it (decision 259). */
   lost(id: string): Promise<Loss>
-  /** `evenWork`: the person was told what would be lost and said yes. A text is `seen` of what they were told: only that may go. */
+  /** What is in it is kept for 30 days in Score's data folder. `evenWork`: the person was told what is only there and said yes. A text is `seen` of what they were told: only that may go. */
   remove(id: string, options?: { evenWork?: boolean | string }): Promise<void>
+  /** Files that came along for a goal, or lie above the copy, and are others by now: they are kept too. What the person is told; null: none. */
+  keepChanged(id: string, names: { theirs: string[]; wanted: string[] }): Promise<string | null>
   /** The chat's next job gets a new copy, and this one stays as it is. */
   setAside(root: string): Promise<void>
   /** The project's installed packages go into the copy at `root`, where it has none. Rejects when `signal` ends it (decision 253). */
@@ -90,6 +92,8 @@ export interface WorkCopiesDeps {
   git: CopyGit
   spawn: CheckSpawner
   disk: Disk
+  /** So many bytes of a copy that is removed are kept at most. */
+  keepMax?: number
   clock(): number
   onError(this: void, error: unknown): void
   /** Starts the turns that waited for a copy. */

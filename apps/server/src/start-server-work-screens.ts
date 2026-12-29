@@ -91,7 +91,7 @@ const nothing = () => Promise.resolve()
 const noApps = (reason: string): WorkApps => ({
   unready: () => reason,
   needsPostgres: () => null,
-  hasRoom: () => true,
+  hasRoom: () => Promise.resolve(true),
   start: () => Promise.reject(new AppError(reason)),
   ...{ tidy: nothing, cleanUp: nothing, close: nothing },
 })

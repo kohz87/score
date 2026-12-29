@@ -2,9 +2,8 @@ import { NOTHING_WRITTEN, type AgentSummary, type TaskSummary } from '@score/con
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Markdown } from '../routes/chat/Markdown.tsx'
-import { agentDisplayName } from './bold-agents.ts'
 import { useJobResults } from './bold-results-queries.ts'
-import { fileRows, viewerLink } from './chats/files-model.ts'
+import { fileRows, screenNameOf, viewerLink } from './chats/files-model.ts'
 import { taskAction, useTaskRefresh } from './room/task-queries.ts'
 import { useTaskPost } from './use-task-post.ts'
 
@@ -37,11 +36,7 @@ export function TaskResult({
   const [text, setText] = useState('')
   const change = useTaskPost(task.id, 'request_changes')
   const { results } = useJobResults(task.jobId ?? null)
-  const nameOf = (agentId: string) => {
-    const agent = agents.find((one) => one.id === agentId)
-    return agent ? agentDisplayName(agent) : agentId
-  }
-  const files = fileRows(results, (agentId) => `${nameOf(agentId)}’s screen`)
+  const files = fileRows(results, screenNameOf(agents))
   const search = chat?.split('?')[1] ?? ''
   const still = change.busy || change.sent
   return (

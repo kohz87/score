@@ -145,15 +145,14 @@ export async function postMessage(
   const text = original ? ownWords(body.text, others) : body.text
   const typed = db.read((sqlite) => typedIn(sqlite, body, original, from))
   const here = db.read((sqlite) => roomMembers(sqlite, roomId))
-  const route = routeMessage(text, to, room, known, atWork?.agentId, here)
+  const route = routeMessage(text, to, room, known, atWork?.agentId, here, goalId !== null)
   // On Home the person speaks to one agent. A name further on in the sentence is somebody they speak of.
   const main = db.read(mainAgent)
   const own = room.leadAgentId
   if (own && route.routedTo.length && (body.home || (main !== null && main.jobId === workIn)))
     Object.assign(route, { routedTo: [own], outside: [] })
   // What the person writes meanwhile is read when the step that the goal is on ends (decision 241).
-  const toGoal = goalId !== null && route.parsed.command === null && !route.model
-  if (toGoal) Object.assign(route, { routedTo: [], outside: [] })
+  const toGoal = goalId !== null && route.parsed.command === null
   const assign = route.parsed.command?.kind === 'assign' ? route.parsed.command : null
   // A task for somebody who isn't in the room would only wait there for ever. In a one-to-one it is for their own chat.
   const elsewhere = assign !== null && !here.includes(assign.agentId)

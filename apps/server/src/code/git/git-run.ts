@@ -87,6 +87,7 @@ export type CopyAsk =
   | { act: 'work'; names?: readonly string[]; freed?: readonly string[] }
   /** `brought`: what came along, by its name in the copy; `again`: names that are surely made again (`git-setup/leave-out.ts`). */
   | { act: 'lost'; brought: readonly { name: string; ids: string[] }[]; again: typeof MADE_AGAIN }
+  | { act: 'stays'; but: readonly string[]; again: typeof MADE_AGAIN }
   /** `names`, `ids`: files that are in no commit, and Git's ids of their texts; `freed`: names that may be all the same (`copies/brought.ts`). */
   | ({ act: 'inBranch'; base: string; id: string } & Never)
   /** `body` empty: only looked at. `show`: so many names come back. */
@@ -212,7 +213,13 @@ const DoneSchema = z.object({
     )
     .optional(),
   files: z.int().nonnegative().optional(),
-  ignored: z.object({ count: z.int().nonnegative(), names: z.array(bytes).max(3), more: z.boolean() }).optional(), // prettier-ignore
+  ignored: z.object({ count: z.int().nonnegative(), more: z.boolean() }).optional(),
+  places: z
+    .object({
+      first: z.array(z.object({ name: bytes, count: z.int().positive() })).max(8),
+      ...{ places: z.int().nonnegative(), files: z.int().nonnegative() },
+    })
+    .optional(),
   mark: z.hash('sha256').optional(),
   more: z.boolean().optional(),
   worktrees: z.int().nonnegative().optional(),
@@ -240,7 +247,7 @@ export type GitAnswer = GitDone | { outcome: GitNo; said: string }
 const MOST = { diff: CODE_DIFF_MAX_BYTES, pack: TRANSFER_MAX_BYTES }
 
 /** They may take longer. */
-const LONG: readonly string[] = ['pack', 'pull', 'job', 'putBack', 'about', 'lost', 'save', 'inBranch', 'home', 'first', 'firstSet'] // prettier-ignore
+const LONG: readonly string[] = ['pack', 'pull', 'job', 'putBack', 'about', 'lost', 'stays', 'save', 'inBranch', 'home', 'first', 'firstSet'] // prettier-ignore
 
 export type RunGit = (folder: GitFolder, ask: GitAsk) => Promise<GitAnswer>
 

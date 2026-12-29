@@ -16,6 +16,7 @@ import {
   MORE_PAGES,
   restLabel,
   resultFiles,
+  screenNameOf,
   typedLink,
   typedRow,
   viewerLink,
@@ -52,7 +53,7 @@ export function FilesAndResults({
   const names = new Map(agents.map((agent) => [agent.id, agentDisplayName(agent)]))
   const nameOf = (id: string) => names.get(id) ?? id
   const here = chat.jobs.find((job) => job.jobId === jobId)
-  const made = fileRows(results, (id) => `${nameOf(id)}’s screen`)
+  const made = fileRows(results, screenNameOf(agents))
   // What commands made (RT.U1-22) is known to the chat's results only; a file that a tool changed too is a row already.
   const byCommands = resultFiles(
     (here?.files ?? []).filter(

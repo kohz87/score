@@ -1,11 +1,12 @@
 import { constants as C } from 'node:fs'
-import { open, unlink, type FileHandle } from 'node:fs/promises'
+import { lstat, open, unlink, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { assertAllowedSegments } from '../../workspace/policy.ts'
 import { WorkspaceAccess, type DirHandle } from '../../workspace/workspace-access.ts'
 import type { Brought } from '../../domain/goals/work/place.ts'
 import { idsOf } from './brought.ts'
 import { mayHoldKeys } from './keys-in.ts'
+import { filesAbove } from './copy-place.ts'
 import type { ProjectLook } from './work-copies.ts'
 
 // Files that Git doesn't know and that the person ticked: Score puts them into the goal's copy (decision 241). Only single files
@@ -99,6 +100,33 @@ async function drop(from: WorkspaceAccess, name: string): Promise<void> {
 /** A name as Git's list of ignored files takes it: this one file and no other. */
 const pattern = (name: string): string => `/${name.replace(/[*?[\]!# ]/g, (sign) => `\\${sign}`)}`
 
+const linesIn = (copy: string): Promise<Set<string>> =>
+  readFrom(new WorkspaceAccess(copy, []), EXCLUDE).then(
+    (text) => new Set(text.toString().split('\n')),
+    () => new Set(),
+  )
+/** Whether it lies there and isn't surely as it came: `known` has the ids of all that was ever brought. */
+async function isChanged(folder: string, name: string, known: ReadonlySet<string>) {
+  const st = await lstat(path.join(folder, name)).catch(() => null)
+  if (st === null || st.isDirectory()) return false
+  const text = await readFrom(new WorkspaceAccess(folder, []), name).catch(() => null)
+  return text === null || !idsOf(text).some((id) => known.has(id))
+}
+/** What the next goal would take away or put in place anew, and nobody could make again: names in the copy, and files above it. */
+export async function changedSince(
+  copy: string,
+  { theirs, wanted }: { theirs: readonly string[]; wanted: readonly string[] },
+  known: ReadonlySet<string>,
+): Promise<{ inside: string[]; above: string[] }> {
+  const lines = await linesIn(copy)
+  const names = new Set([...theirs, ...wanted.filter((name) => lines.has(pattern(name)))])
+  const [inside, above]: [string[], string[]] = [[], []]
+  for (const name of names) if (await isChanged(copy, name, known)) inside.push(name)
+  for (const file of await filesAbove(copy))
+    if (await isChanged(path.dirname(file), path.basename(file), known)) above.push(file)
+  return { inside, above }
+}
+
 /**
  * What the goal before brought into this copy goes, with its lines in Git's list: the next branch then has such a file only when the
  * project has it. Returns those that couldn't go.
@@ -151,10 +179,7 @@ export async function bringAlong(
 ): Promise<Came> {
   const wanted = names.filter(allowed)
   // What Score brought before stands in Git's list already.
-  const before = await readFrom(new WorkspaceAccess(copy, []), EXCLUDE).then(
-    (text) => new Set(text.toString().split('\n')),
-    () => new Set<string>(),
-  )
+  const before = await linesIn(copy)
   const missed = names.filter((name) => !allowed(name))
   const brought: Brought[] = []
   if (wanted.length === 0) return { brought, missed }

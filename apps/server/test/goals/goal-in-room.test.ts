@@ -63,6 +63,20 @@ test('one goal in a chat; what is written there goes to it, and the other chats 
   expect((await read(id)).messageId).toBe(message.id)
 })
 
+test('words without a name reach the goal too in a room that has no lead', async () => {
+  const room = await setup()
+  db.sqlite.prepare('UPDATE rooms SET lead_agent_id = NULL WHERE id = ?').run(room)
+  const { id } = await newGoal(room)
+  await press(id, 'start', { version: 1 })
+  const wrote = await say(room, 'Use green')
+  expect(wrote.json()).toMatchObject({ routedTo: [] })
+  const words = db.sqlite.prepare('SELECT text FROM goal_words WHERE goal_id = ?').all(id)
+  expect(words).toEqual([{ text: 'Use green' }])
+  // Over again, they need somebody.
+  await press(id, 'end')
+  expect(errorOf(await say(room, 'Use green'))).toBe('This room has no agent to receive messages.')
+})
+
 test('it doesn’t start while an agent is at work in the chat', async () => {
   const room = await setup()
   await say(room, '@mason Hello')

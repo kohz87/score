@@ -12,6 +12,8 @@ export function routeMessage(
   atWork: string | null = null,
   /** Who is in the room. Only they get a turn (decision 233). */
   here: readonly string[] = agents,
+  /** A goal is at work in the chat: it reads what the person writes, whoever they name, so nobody has to be there for it. */
+  toGoal = false,
 ) {
   const parsed = parseMessage(text, agents)
   const command = parsed.command
@@ -33,6 +35,8 @@ export function routeMessage(
   const outside = called.filter((id) => !here.includes(id))
   const routedTo = called.filter((id) => here.includes(id))
   const named = routedTo.length > 0
+  if (toGoal && command === null)
+    return { parsed, routedTo: [], outside: [], named, input, model: undefined }
   // The lead's, also while others work (RT.U3-17).
   const taker = [room.leadAgentId, atWork].find(
     (id) => id != null && agents.includes(id) && here.includes(id),

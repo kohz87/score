@@ -154,11 +154,9 @@ export function createCopyStore(db: ScoreDb, clock: () => number) {
       ),
     notGoing: (id: string) =>
       run('UPDATE work_copies SET going_branch = NULL, going_base = NULL WHERE id = ?', id),
-    removing: (id: string) =>
-      run(
-        "UPDATE work_copies SET state = 'removing', going_branch = NULL, going_base = NULL WHERE id = ?",
-        id,
-      ),
+    removing: (id: string) => run("UPDATE work_copies SET state = 'removing' WHERE id = ?", id),
+    /** Nothing of it was removed after all. */
+    notRemoving: (id: string) => run("UPDATE work_copies SET state = 'ready' WHERE id = ?", id),
     gone: (id: string) => run('DELETE FROM work_copies WHERE id = ?', id),
 
     installing: (id: string) =>

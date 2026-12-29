@@ -13,7 +13,7 @@ import type { Clock } from '../runtimes/score/types.ts'
 import { siteOfApp } from './address.ts'
 import { appConfinement, DATA_BROKEN, DATABASE_ENDED, databasePort, NOT_PREPARED, planOf, PREPARE_MS, type BoxDatabase } from './box.ts' // prettier-ignore
 import { answers, listenForApp } from './lines.ts'
-import { FREE_TO_START_BYTES, TOO_FULL, watchDisk, type AppDisk } from './disk-watch.ts'
+import { diskShortOf, watchDisk, type AppDisk } from './disk-watch.ts'
 import { shortOf, watchMemory, type AppMemory, type MemoryEnd } from './memory.ts'
 import { packageLayers } from './packages.ts'
 import { databasePlace, databasesKept, databaseUsers, forgetAppPlace, forgetAppPlaces, forgetDatabase, makeAppPlace, type AppPlace } from './place.ts' // prettier-ignore
@@ -103,7 +103,12 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     })
     const postgres = setting.database === null ? null : deps.postgres()
     if (setting.database !== null && postgres === null) throw new AppError(NO_POSTGRES)
-    if ((await deps.disk.free(copy)) < FREE_TO_START_BYTES) throw new AppError(TOO_FULL)
+    const full = diskShortOf(await deps.disk.free(copy))
+    if (full)
+      throw new AppWaits(
+        `This computer has ${full.freeGb} GB of free disk space. The app may start when ${full.needsGb} GB are free. A person has to make room.`,
+        `Waits for disk space: ${full.freeGb} GB are free, the app needs ${full.needsGb} GB. Make room, then it goes on by itself`,
+      )
     // The limits hold now, not only when Score started; if not, `startProgram` refuses.
     await deps.units.test()
     // Counted with those that begin at this moment, this one too.
@@ -262,7 +267,9 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
         running.delete(start)
       }
     },
-    hasRoom: () => shortOf(deps.memory, deps.shareGb) === null,
+    hasRoom: async (copy) =>
+      shortOf(deps.memory, deps.shareGb) === null &&
+      (copy === null || diskShortOf(await deps.disk.free(copy)) === null),
     needsPostgres: () => (deps.postgres() === null ? POSTGRES_INSTALL : null),
     async tidy(keeps) {
       // Until the clean-up is done, something of an earlier server could still use one.

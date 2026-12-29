@@ -2,9 +2,30 @@ import { GoalOldCopySchema, type GoalOldCopy as OldCopy } from '@score/contract'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { requestPlace } from '../room/press-guard.ts'
+import { PlaceList } from './goal-parts.tsx'
 
 const words = (error: unknown) =>
   error instanceof ApiError ? error.message : 'That didn’t work. Try again.'
+
+/** What is only in it, by folder, and what becomes of it (decision 259). */
+function WhatIsInIt({ copy }: { copy: OldCopy }) {
+  const { lost, kept, more, goes, where, days, stays } = copy
+  if (where === null && lost === null) return <p>This copy is gone already.</p>
+  return (
+    <>
+      <p>{lost ?? 'Score found no work in it that isn’t merged.'} Your project stays as it is.</p>
+      {kept.length > 0 && <PlaceList first={kept} more={more} />}
+      {stays !== null && <p className="chat-rewind-warning">{stays}</p>}
+      {stays === null && where !== null && (
+        <p className="goal-kept-where">
+          Score keeps it for {days} days in {where}, then it goes by itself.
+          {goes.length > 0 &&
+            ` Only packages and caches go at once: ${goes.join(', ')}. Take out first what you keep there.`}
+        </p>
+      )}
+    </>
+  )
+}
 
 /** The copy that “Start clean” put aside: it stays until the person removes it (decision 247). */
 export function GoalOldCopy({ goalId }: { goalId: string }) {
@@ -82,9 +103,7 @@ function RemoveDialog({ goalId, onClose }: { goalId: string; onClose: () => void
     >
       <h2 id={id}>Remove the old copy?</h2>
       {copy === null && problem === null && <p role="status">Looking for work in it…</p>}
-      {copy !== null && (
-        <p>{copy.lost ?? 'All work in it is merged.'} Your project stays as it is.</p>
-      )}
+      {copy !== null && <WhatIsInIt copy={copy} />}
       {problem !== null && (
         <p className="chat-rewind-warning" role="alert">
           {problem}
@@ -92,12 +111,12 @@ function RemoveDialog({ goalId, onClose }: { goalId: string; onClose: () => void
       )}
       <div className="chat-rewind-actions" ref={requestPlace(`goal-remove-copy:${goalId}`)}>
         <button type="button" disabled={busy} onClick={onClose}>
-          {copy?.lost ? 'Keep the copy' : 'Cancel'}
+          {copy?.lost || copy?.stays ? 'Keep the copy' : 'Cancel'}
         </button>
         <button
           type="button"
           className="chat-rewind-primary"
-          disabled={busy || copy === null}
+          disabled={busy || copy === null || copy.stays !== null}
           onClick={() => copy && void remove(copy)}
         >
           {busy ? 'Removing…' : 'Remove'}

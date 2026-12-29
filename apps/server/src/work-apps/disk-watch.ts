@@ -19,7 +19,11 @@ const NAME_BYTES = 4096
 export const FREE_EVERY_MS = 250
 const SIZE_EVERY_MS = 5_000
 
-export const TOO_FULL = `This computer has less than ${FREE_TO_START_BYTES / GB} GB of free space, so Score starts no app. A person has to make room.`
+/** Null: an app may start with this much free space. */
+export const diskShortOf = (free: number): { freeGb: number; needsGb: number } | null =>
+  free >= FREE_TO_START_BYTES
+    ? null
+    : { freeGb: Math.floor(free / GB), needsGb: FREE_TO_START_BYTES / GB }
 export const DISK_LOW = `This computer has less than ${FREE_LEFT_BYTES / GB} GB of free space left, so Score stopped it.`
 export const GREW = `It wrote more than ${GROWS_MAX_BYTES / GB} GB, so Score stopped it.`
 

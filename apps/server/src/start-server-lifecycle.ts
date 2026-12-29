@@ -78,6 +78,8 @@ export class ServerLifecycle {
     const fake = this.fakeMode?.stop()
     if (fake) this.track(fake)
     if (this.work) this.track(this.work.close())
+    // Before Git refuses and the agents are cut off: a goal at work would take either for its own trouble and pause over it.
+    if (this.app?.goals) this.track(this.app.goals.close())
     // Joined too, whatever else fails: what an app asked is stored with what it used.
     if (this.apps) this.track(this.apps.close())
     // While the sandboxes are open, for its commands and Git end there. Joined too, whatever else fails.

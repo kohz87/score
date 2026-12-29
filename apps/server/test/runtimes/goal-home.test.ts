@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { GoalResponseSchema, GoalWorkResponseSchema } from '@score/contract'
+import { GoalResponseSchema, GoalWorkResponseSchema, type GoalOldCopy } from '@score/contract'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { HoldsBrought, type GoalHome, type GoalPlace } from '../../src/domain/goals/work/place.ts'
 import { HttpError } from '../../src/errors.ts'
@@ -36,9 +36,12 @@ const home = {
 const startClean = vi.fn<(root: string) => Promise<void>>(async (root) => {
   db.sqlite.prepare('UPDATE work_copies SET set_aside_at = ? WHERE root = ?').run(AT, root)
 })
-const LOST = { lost: 'It has 2 files.', seen: 'one' }
+const LOST: GoalOldCopy = {
+  ...{ lost: 'It has 2 files.', seen: 'one', kept: [{ name: 'uploads/', count: 2 }] },
+  ...{ more: { places: 0, files: 0 }, goes: [], where: '~/kept', days: 30, stays: null },
+}
 const oldCopy = {
-  lost: vi.fn<(root: string) => Promise<typeof LOST>>(() => Promise.resolve(LOST)),
+  lost: vi.fn<(root: string) => Promise<GoalOldCopy>>(() => Promise.resolve(LOST)),
   remove: vi.fn<(root: string, seen: string) => Promise<void>>(async (root) => {
     db.sqlite.prepare('DELETE FROM work_copies WHERE root = ?').run(root)
   }),

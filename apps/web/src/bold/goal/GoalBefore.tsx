@@ -1,6 +1,6 @@
 import type { GoalPlaceResponse, GoalWork } from '@score/contract'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Tick } from './goal-parts.tsx'
+import { PlaceList, Tick } from './goal-parts.tsx'
 import type { GoalForm } from './use-goal-form.ts'
 import './goal-room.css'
 import './goal-work.css'
@@ -20,6 +20,13 @@ const KEYS =
   'These may hold a key or password. Score can’t tell, so look first: whoever gets one can use it. They are never committed.'
 
 const FILES = 'Not in its copy'
+const STAYS =
+  'Git doesn’t have these either, such as files with passwords and uploads. They stay in the project, and Score can’t bring them along.'
+
+const moreOf = ({ first, places, files }: GoalPlaceResponse['stays']) => ({
+  places: places - first.length,
+  files: files - first.reduce((sum, { count }) => sum + count, 0),
+})
 
 /**
  * What the person should know before Start: about the folder, and which files its copy won't have. Links in the row of Git; what they
@@ -42,7 +49,7 @@ export function GoalBefore({ place, form }: { place: GoalPlaceResponse; form: Go
   const come =
     leftOut.filter((path) => bring.includes(path)).length +
     mayHoldKeys.filter((path) => bringWithKeys.includes(path)).length
-  const all = leftOut.length + mayHoldKeys.length
+  const all = leftOut.length + mayHoldKeys.length + place.stays.places
   const link = (what: 'notes' | 'files', words: ReactNode) => (
     <button
       type="button"
@@ -92,7 +99,7 @@ export function GoalBefore({ place, form }: { place: GoalPlaceResponse; form: Go
 }
 
 function Files({ place, form }: { place: GoalPlaceResponse; form: GoalForm }) {
-  const { leftOut, leftOutMore, mayHoldKeys } = place
+  const { leftOut, leftOutMore, mayHoldKeys, stays } = place
   const { bring = [], bringWithKeys = [] } = form.filled.orders
   const ticked = { bring, bringWithKeys }
   const set = (list: keyof typeof ticked, path: string, on: boolean) =>
@@ -106,7 +113,9 @@ function Files({ place, form }: { place: GoalPlaceResponse; form: GoalForm }) {
   ]
   return (
     <>
-      <p className="goal-quiet">Tick what it needs. Score copies it once, at the start.</p>
+      {leftOut.length + mayHoldKeys.length > 0 && (
+        <p className="goal-quiet">Tick what it needs. Score copies it once, at the start.</p>
+      )}
       {groups.map(({ says, list, paths }) => {
         if (paths.length === 0) return null
         return (
@@ -127,12 +136,33 @@ function Files({ place, form }: { place: GoalPlaceResponse; form: GoalForm }) {
         )
       })}
       {leftOutMore && <p className="goal-quiet">There are more than are shown here.</p>}
+      {stays.places > 0 && (
+        <div role="group" aria-label={STAYS}>
+          <p className="goal-quiet">{STAYS}</p>
+          <PlaceList first={stays.first} more={moreOf(stays)} />
+        </div>
+      )}
     </>
   )
 }
 
-export const GoalFoot = ({ work, elsewhere }: { work: GoalWork | null; elsewhere: boolean }) => (
+export const GoalFoot = ({
+  work,
+  elsewhere,
+  lowDisk = null,
+}: {
+  work: GoalWork | null
+  elsewhere: boolean
+  /** Only when an agent of the card has a screen. */
+  lowDisk?: GoalPlaceResponse['lowDisk'] | undefined
+}) => (
   <p className="goal-quiet goal-note">
+    {lowDisk && (
+      <>
+        This computer has {lowDisk.freeGb} GB of free disk space, and the screen needs{' '}
+        {lowDisk.needsGb} GB. The goal waits until there is room.{' '}
+      </>
+    )}
     {work && !work.long && (
       <>Long work is off, so each step stops after {work.turnMinutes} minutes. </>
     )}

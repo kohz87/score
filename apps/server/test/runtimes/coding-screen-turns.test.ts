@@ -21,7 +21,7 @@ function lend() {
       appRuns: () => false,
       unready: () => null,
       needsPostgres: () => null,
-      hasRoom: () => true,
+      hasRoom: () => Promise.resolve(true),
     },
     ...{ seals: { seal: () => '', open: () => ({}) }, stop: () => Promise.resolve() },
   }

@@ -4,10 +4,11 @@ import path from 'node:path'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 
-// Where the first version of a folder is made (decision 258): in Score's own data folder. Only two things ever lie in the person's
-// folder: beside the index of a repository that is there already, and, when the disk is another one, the finished repository on its
-// last step. For these there is a record, written before the folder is made, and nothing is taken away but what a record names, with
-// the same number on the same disk. A name alone never says that something is Score's.
+// Where the first version of a folder is made (decision 258): beside the goals' copies, in the folder of the agents' workspaces. Not
+// in Score's data folder, for no box ever gets into that (BUG NEW GG-24). Only two things ever lie in the person's folder: beside
+// the index of a repository that is there already, and, when the disk is another one, the finished repository on its last step. For
+// each such folder there is a record in Score's data, written before it is made, and nothing is taken away but what a record names,
+// with the same number on the same disk. A name alone never says that something is Score's.
 
 const MarkSchema = z.strictObject({
   path: z.string(),
@@ -15,11 +16,10 @@ const MarkSchema = z.strictObject({
   is: z.strictObject({ dev: z.string(), ino: z.string() }).optional(),
 })
 type Mark = z.infer<typeof MarkSchema>
+const MarksSchema = z.array(MarkSchema)
 
 export interface OwnWork {
-  /** A new empty folder in Score's own data. */
-  folder: string
-  /** A new empty folder somewhere else, with its record. At most one for each work. */
+  /** A new empty folder, with its record. */
   makeAt(place: string): Promise<void>
   /** Takes away all of it, wherever it lies. */
   end(): Promise<void>
@@ -93,34 +93,34 @@ async function takeAway({ path: at, is }: Mark): Promise<void> {
 export function createOwnWorks(home: string, onError: (error: unknown) => void): OwnWorks {
   const base = path.join(home, 'code', 'first')
   const recordOf = (id: string) => path.join(base, id, 'place.json')
-  async function write(id: string, mark: Mark): Promise<void> {
+  async function write(id: string, marks: readonly Mark[]): Promise<void> {
     const next = `${recordOf(id)}.new`
-    await writeFile(next, JSON.stringify(mark), { flush: true })
+    await writeFile(next, JSON.stringify(marks), { flush: true })
     await rename(next, recordOf(id))
   }
   async function remove(id: string): Promise<void> {
     const text = await readFile(recordOf(id), 'utf8').catch(unlessGone)
-    if (text !== null) await takeAway(MarkSchema.parse(JSON.parse(text)))
+    if (text !== null) for (const mark of MarksSchema.parse(JSON.parse(text))) await takeAway(mark)
     await rm(path.join(base, id), { recursive: true, force: true })
   }
   return {
     async begin() {
       const id = randomUUID()
-      const folder = path.join(base, id, 'work')
+      const marks: Mark[] = []
       underWay.add(id)
       try {
-        await mkdir(folder, { recursive: true, mode: 0o700 })
+        await mkdir(path.join(base, id), { recursive: true, mode: 0o700 })
       } catch (error) {
         underWay.delete(id)
         throw error
       }
       return {
-        folder,
         async makeAt(place) {
-          await write(id, { path: place })
+          await write(id, [...marks, { path: place }])
           await mkdir(place, { mode: 0o700 })
           const { dev, ino } = await lstat(place, { bigint: true })
-          await write(id, { path: place, is: { dev: String(dev), ino: String(ino) } })
+          marks.push({ path: place, is: { dev: String(dev), ino: String(ino) } })
+          await write(id, marks)
         },
         async end() {
           await remove(id).catch(onError)

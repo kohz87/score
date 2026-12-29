@@ -1,4 +1,4 @@
-import type { CodeAsk, GoalGit, GoalGitLook, GoalGitSet, GoalMergeSeen, GoalNamedFile } from '@score/contract' // prettier-ignore
+import type { CodeAsk, GoalGit, GoalGitLook, GoalGitSet, GoalMergeSeen, GoalNamedFile, GoalOldCopy, GoalPlaces } from '@score/contract' // prettier-ignore
 import { HttpError } from '../../../errors.ts'
 
 // Where a goal's work happens (decision 241): Score's copy of the project, or, in fake mode, the agents' own folders.
@@ -63,6 +63,8 @@ export interface SavedPlace {
   held?: readonly GoalNamedFile[]
 }
 export interface PlaceLook {
+  /** The disk of its copy is too full now for an app that agents look at. */
+  lowDisk?: { freeGb: number; needsGb: number } | null
   /** For the person, before Start. */
   notes: string[]
   /** Files the copy won't have and that can be brought along: their names in the project. */
@@ -71,6 +73,8 @@ export interface PlaceLook {
   leftOutMore: boolean
   /** Of the same kind, but there may be a key in them. */
   mayHoldKeys: string[]
+  /** All else that the copy won't have, and that can't come along. */
+  stays?: GoalPlaces
   /** Absent: the place needs no Git. */
   git?: GoalGit
 }
@@ -144,9 +148,8 @@ export interface GoalPlace {
   startClean?(root: string): Promise<void>
   /** One that was set aside. Absent: there are no copies. */
   oldCopy?: {
-    /** What would be lost with it, in sentences; null: nothing. `seen`: of the very state that this was said of. */
-    lost(root: string): Promise<{ lost: string | null; seen: string }>
-    /** For good. `seen`: what the person was told of; refuses when something could be lost and it is another by now. */
+    lost(root: string): Promise<GoalOldCopy>
+    /** What is in it is kept for a while. `seen`: what the person was told of; refuses when something is only there and it is another by now. */
     remove(root: string, seen: string): Promise<void>
   }
   /** Score itself runs a command there, to its end or until `signal` or the time ends it: `minutes`, or an hour. `late`: the time did. */

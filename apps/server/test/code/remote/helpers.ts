@@ -44,7 +44,7 @@ export interface World {
 
 /** One commit on `main`, and `origin` that is an empty repository. */
 export function world(at = place()): World {
-  const box = createBox()
+  const box = createBox(at.policy)
   const person = path.join(at.home, 'home')
   const bare = path.join(at.home, 'remote.git')
   fs.mkdirSync(person, { recursive: true })

@@ -109,6 +109,23 @@ test('it is read again when the run stands still', async () => {
   await waitFor(() => expect(reads()).toBeGreaterThan(before))
 })
 
+test('a question that the goal waits for has the way to the work beside it, for it may speak of what only stands there', async () => {
+  const paused = { reason: 'asks', note: 'builder asks: Which row of the table?', at: AT } as const
+  const chat = { roomId: 'work-room', jobId: 'work' }
+  openChat(atWork({ state: 'paused', paused }), undefined, { work: workOf({ chat }) })
+  const shown = within(await screen.findByRole('region', { name: 'It waits for your answer' }))
+  const link = await shown.findByRole('link', { name: 'Read the whole work' })
+  expect(link.getAttribute('href')).toBe('/b?room=work-room&message=goal%3Agoal-1')
+})
+
+test('after a new start of Score the card says that, and what “Go on” does', async () => {
+  openChat(atWork({ state: 'paused', paused: { reason: 'restart', note: null, at: AT } }))
+  const shown = await screen.findByRole('region', {
+    name: 'Score was started again, so the goal paused',
+  })
+  expect(shown.textContent).toContain('“Go on” goes on where it stood.')
+})
+
 test('a failed step is called one, and “Go on” is explained; only a question waits for an answer (LW-t-6)', async () => {
   const paused = { reason: 'step', note: 'builder’s step failed.', at: AT } as const
   openChat(atWork({ state: 'paused', paused }))

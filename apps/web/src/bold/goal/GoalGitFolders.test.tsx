@@ -18,7 +18,8 @@ const inRoom = (over: Partial<NonNullable<GoalView['room']>> = {}): GoalView['ro
   ...over,
 })
 const place = (git: GoalGit, notes: string[] = []): GoalPlaceResponse => ({
-  ...{ notes, leftOut: [], leftOutMore: false, mayHoldKeys: [], git },
+  ...{ notes, leftOut: [], leftOutMore: false, mayHoldKeys: [], git, lowDisk: null },
+  stays: { first: [], places: 0, files: 0 },
 })
 const lookOf = (starts: string): GoalGitLook => ({
   ...{ folder: `/srv/${starts}`, names: ['a.ts'], maybe: [], out: [], outMore: 0 },

@@ -1,3 +1,4 @@
+import type { Message } from '@score/contract'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PRESSED } from '../../routes/chat/hold-place.ts'
 
@@ -6,8 +7,8 @@ export const FOLLOW_SLACK = 80
 
 const distance = (scroller: Element) =>
   scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
-/** What each stream knows of its reader. */
-const followed = new WeakMap<Element, () => boolean>()
+/** What each stream knows of its reader, and how it takes them to its end. */
+const followed = new WeakMap<Element, { is: () => boolean; toEnd: () => void }>()
 
 /**
  * Whether the stream's reader is to be kept at its end. Near the end isn't enough: a fold can leave somebody there who was
@@ -15,7 +16,18 @@ const followed = new WeakMap<Element, () => boolean>()
  */
 export const keepsEnd = (scroller: Element) =>
   distance(scroller) <= 1 ||
-  (distance(scroller) < FOLLOW_SLACK && (followed.get(scroller)?.() ?? true))
+  (distance(scroller) < FOLLOW_SLACK && (followed.get(scroller)?.is() ?? true))
+
+/**
+ * The person wrote a goal: its card is what they fill in next, so they are taken to it from wherever they were reading, and
+ * stay with it while it grows. Any other message of theirs moves nothing.
+ * `letGo`: of the message that a link went to.
+ */
+export function showOwnGoal({ parts }: Pick<Message, 'parts'>, letGo?: () => void): void {
+  letGo?.()
+  const stream = document.getElementById('bold-room-stream')
+  if (stream && parts.some(({ kind }) => kind === 'goal')) followed.get(stream)?.toEnd()
+}
 
 /**
  * Keeps a scrolling message stream at its end: a room or job opened from another starts there, and new, growing or
@@ -44,7 +56,6 @@ export function useFollowEnd(
       shown.current = resetKey
       following.current = true
     }
-    followed.set(element, () => following.current)
     const left = () => distance(element)
     const atEnd = () => left() < FOLLOW_SLACK
     // The link let go in the same step in which it scrolled: no scroll event has said yet that the reader left the end.
@@ -106,6 +117,14 @@ export function useFollowEnd(
     const onKey = (event: KeyboardEvent) => {
       if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) leave()
     }
+    followed.set(element, {
+      is: () => following.current,
+      toEnd() {
+        following.current = true
+        element.scrollTop = element.scrollHeight
+        remember()
+      },
+    })
     toEnd()
     // Text streaming in, a code block highlighting, a card appearing: all are DOM changes under the stream.
     // Interaction UI (the hover action row, menus, popovers) is not content: it must never move the reader.

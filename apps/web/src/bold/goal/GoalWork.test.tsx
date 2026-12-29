@@ -170,6 +170,20 @@ test('the strip says when Score checks, and what a program tells of its turn', a
   expect(lineNow([], workOf({ unread: 2 }), null)).toContain('2 messages for the next step')
 })
 
+test('before Start the card says when the disk is too full for the screen of an agent, and only when one has a screen', async () => {
+  const place = { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], lowDisk: { freeGb: 9, needsGb: 10 } } // prettier-ignore
+  const goal = madeUpGoal()
+  const without = openChat({ ...goal, orders: { ...goal.orders, screens: {} } }, undefined, {
+    place,
+  })
+  await screen.findByRole('button', { name: 'Start' })
+  await waitFor(() => expect(button('Start').hasAttribute('disabled')).toBe(false))
+  expect(screen.queryByText(/free disk space/)).toBeNull()
+  without.unmount()
+  openChat({ ...goal, orders: { ...goal.orders, screens: { builder: 'browser' } } }, undefined, { place }) // prettier-ignore
+  expect((await screen.findByText(/9 GB of free disk space/)).textContent).toContain('needs 10 GB. The goal waits until there is room.') // prettier-ignore
+})
+
 test('before Start the card says what the copy won’t have; ticked files come along', async () => {
   const note = '2 files aren’t saved in Git, so its copy won’t have them.'
   const { sent } = openChat(madeUpGoal(), undefined, {
@@ -205,6 +219,18 @@ test('before Start the card says what the copy won’t have; ticked files come a
   await waitFor(() => expect(sent).toHaveLength(2))
   const { bring, bringWithKeys = [] } = sent[0]!.body.orders!
   expect([bring, bringWithKeys]).toEqual([['/work/atlas/CLAUDE.md', 'data.csv'], []])
+})
+
+test('files with passwords and uploads are named too, and can’t be ticked', async () => {
+  const stays = { first: [{ name: 'passwords.txt', count: 1 }, { name: 'uploads/', count: 1200 }], places: 5, files: 1210 } // prettier-ignore
+  openChat(madeUpGoal(), undefined, {
+    place: { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], stays },
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Not in its copy: 5' }))
+  const group = within(screen.getByRole('group', { name: /They stay in the project/ }))
+  expect(group.getAllByRole('listitem').map((one) => one.textContent)).toEqual(['passwords.txt1 file', 'uploads/1,200 files', '3 more9 files']) // prettier-ignore
+  expect(screen.queryByText(/Tick what it needs/)).toBeNull()
+  expect(screen.queryByRole('checkbox', { name: /uploads/ })).toBeNull()
 })
 
 test('a goal at work can’t take more files along', async () => {

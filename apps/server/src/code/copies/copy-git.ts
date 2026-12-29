@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
-import type { GitRemote } from '@score/contract'
+import type { GoalPlaces, GitRemote } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import type { Sandbox } from '../../runtimes/score/tools/sandbox.ts'
 import { nameOf, remotesOf, settingsOf, stateOf } from '../git/git-parse.ts'
@@ -19,7 +19,7 @@ import { dropFile, keepTransferFolder, putIn, takeOut } from '../git/transfer-fi
 import { isBundle } from '../remote/bundle-file.ts'
 import { MADE_AGAIN } from '../git-setup/leave-out.ts'
 import type { Never } from './brought.ts'
-import { troubleWords } from './copy-words.ts'
+import { shownName, troubleWords } from './copy-words.ts'
 import { LOADED_FROM } from './left-out.ts'
 
 // Git for the copies of a project (decision 239), all of it in the box. Commits go from the project to its copy as one file, a
@@ -33,6 +33,13 @@ export interface ProjectNow {
   uncommitted: number
   remotes: readonly GitRemote[]
 }
+/** Names come from the box as bytes. */
+const placesFor = (places: GoalPlaces): GoalPlaces => ({
+  ...places,
+  first: places.first.map(({ name, count }) => ({
+    ...{ name: shownName(Buffer.from(name, 'latin1').toString()), count },
+  })),
+})
 /** What is in a copy and perhaps nowhere else. */
 export interface InCopy {
   /** Not committed. */
@@ -42,8 +49,10 @@ export interface InCopy {
   more: boolean
   /** Folders that belong to the copy's Git beside it. Score can't look into them. */
   worktrees: number
-  /** What Git ignores and nobody can surely make again: how many files, or more than that, and the first names. */
-  ignored: { count: number; names: string[]; more: boolean }
+  /** What Git ignores and nobody can surely make again: how many files, or more than that. */
+  ignored: { count: number; more: boolean }
+  /** All its files that aren't committed. */
+  places: GoalPlaces
   /** Another one whenever anything of all this is another. */
   state: string
 }
@@ -89,6 +98,8 @@ export const SAVED_SHOWN = 200
 export interface CopyGit {
   project(folder: GitFolder): Promise<ProjectNow>
   about(folder: GitFolder, now: ProjectNow): Promise<About>
+  /** Files of the project that aren't in Git, but for `but`; `more`: there may be others. */
+  stays(folder: GitFolder, but: readonly string[]): Promise<{ places: GoalPlaces; more: boolean }>
   /** Which of these folders of the project Git ignores. */
   ignored(folder: GitFolder, names: readonly string[]): Promise<ReadonlySet<string>>
   begin(copy: GitFolder, from: ProjectNow): Promise<void>
@@ -324,10 +335,16 @@ export function createCopyGit(deps: {
     async inCopy(copy, brought) {
       const wanted = { act: 'lost', brought, again: MADE_AGAIN } as const
       const done = await inTurn(copy, () => ask(copy, wanted))
-      const { files, tips, more = false, worktrees = 0, ignored, mark: state } = done
-      if (files === undefined || !tips || !ignored || !state) throw refusalOf('failed', '', 'lost')
-      const names = ignored.names.map((name) => Buffer.from(name, 'latin1').toString())
-      return { files, tips, more, worktrees, ignored: { ...ignored, names }, state }
+      const { files, tips, more = false, worktrees = 0, ignored, places, mark: state } = done
+      if (files === undefined || !tips || !ignored || !places || !state)
+        throw refusalOf('failed', '', 'lost')
+      return { files, tips, more, worktrees, ignored, places: placesFor(places), state }
+    },
+    async stays(folder, but) {
+      const wanted = { act: 'stays', but, again: MADE_AGAIN } as const
+      const { places, more = false } = await inTurn(folder, () => ask(folder, wanted))
+      if (!places) throw refusalOf('failed', '', 'lost')
+      return { places: placesFor(places), more }
     },
     async unmerged(folder, main, ids) {
       const { tips } = await inTurn(folder, () => ask(folder, { act: 'unmerged', main, ids }))

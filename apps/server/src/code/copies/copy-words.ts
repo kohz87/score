@@ -67,42 +67,39 @@ export function notesOf(uncommitted: number, main: string, about: About | null):
 }
 
 /** Why a copy couldn't be looked into, and what that means for Remove. */
-export const notLooked = (why: string): string =>
-  `${why} Score couldn’t look for work in it, so all that is only there would be lost for good.`
+export const notLooked = (why: string): string => `${why} Score couldn’t look for work in it.`
 
 const many = new Intl.NumberFormat('en')
 const NAME_MAX = 80
-/** Any name can stand in a sentence: a long one by its end, and no sign that breaks lines or can't be seen. */
-function shownName(name: string): string {
+/** Any name can be told: a long one by its end, and no sign that breaks lines or can't be seen. */
+export function shownName(name: string): string {
   const said = [...name.replace(/\p{C}/gu, ' ')]
-  return `“${said.length > NAME_MAX ? `…${said.slice(1 - NAME_MAX).join('')}` : said.join('')}”`
-}
-function ignoredWords({ count: n, names, more }: InCopy['ignored']): string {
-  const said = names.map(shownName)
-  const others = n - names.length
-  const last = others > 0 ? `${many.format(others)} more` : said.pop()
-  const list = said.length > 0 ? `${said.join(', ')} and ${last}` : last
-  return `${more ? 'more than ' : ''}${many.format(n)} ${n === 1 ? 'file' : 'files'} that Git ignores: ${list}`
+  return said.length > NAME_MAX ? `…${said.slice(1 - NAME_MAX).join('')}` : said.join('')
 }
 
-/** Null: nothing would be lost. `unmerged`: branches, tags, stashes and the like. */
+/** Null: nothing is only there. `unmerged`: branches, tags, stashes and the like. */
 export function lostWords({
   files,
   unmerged,
   worktrees,
   ignored,
-}: Pick<InCopy, 'files' | 'worktrees' | 'ignored'> & { unmerged: number }): string | null {
+  above,
+}: Pick<InCopy, 'files' | 'worktrees' | 'ignored'> & { unmerged: number; above: number }):
+  string | null {
   const what = [
     [files, 'file that isn’t committed', 'files that aren’t committed'],
     [unmerged, 'branch or stash that isn’t merged', 'branches or stashes that aren’t merged'],
     [worktrees, 'worktree that Score can’t look into', 'worktrees that Score can’t look into'],
   ] as const
   const said = what.flatMap(([n, one, many]) => (n > 0 ? [count(n, one, many)] : []))
-  // The last, for a list of names follows.
-  if (ignored.count > 0) said.push(ignoredWords(ignored))
+  if (ignored.count > 0)
+    said.push(
+      `${ignored.more ? 'more than ' : ''}${many.format(ignored.count)} ${ignored.count === 1 ? 'file' : 'files'} that Git ignores`,
+    )
+  if (above > 0) said.push(`${count(above, 'file', 'files')} in the folders above it`)
   if (said.length === 0) return null
   const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]!
-  return `This copy still has ${list}. It would be lost for good.`
+  return `This copy still has ${list}.`
 }
 
 /** An agent committed what never may be. */

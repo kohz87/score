@@ -1,5 +1,13 @@
-import { isFileToOpen, type ChatFile, type ChatPage, type JobResults } from '@score/contract'
+import {
+  isFileToOpen,
+  type AgentSummary,
+  type ChatFile,
+  type ChatPage,
+  type JobResults,
+} from '@score/contract'
 import type { FileTarget } from '../../routes/chat/message-files.ts'
+import { isCodingRuntime } from '../../routes/team/quota-view.ts'
+import { agentDisplayName } from '../bold-agents.ts'
 import { samePath, type WorkbenchTab } from '../bold-links.ts'
 import { fileKind } from '../file-kind.ts'
 import { isViewerWork } from './panel-model.ts'
@@ -34,12 +42,25 @@ function linkName(url: string): string {
 }
 
 /**
+ * A coding agent has a screen only where it looked at a page. What is recorded of its commands and files is told in its
+ * messages.
+ */
+export const screenNameOf =
+  (agents: readonly Pick<AgentSummary, 'id' | 'name' | 'runtime'>[]) =>
+  (id: string, surface: JobResults['screens'][number]['surface']): string | null => {
+    const agent = agents.find((one) => one.id === id)
+    if (surface !== 'browser' && isCodingRuntime(agent?.runtime)) return null
+    return `${agent ? agentDisplayName(agent) : id}’s screen`
+  }
+
+/**
  * The rows of one topic's results: the pages handed over, which are the result itself, then the rest, each newest first. A
  * file changed by several cards is one row.
  */
 export function fileRows(
   results: JobResults | undefined,
-  screenName: (agentId: string) => string,
+  /** Null: that is no screen. */
+  screenName: (agentId: string, surface: JobResults['screens'][number]['surface']) => string | null,
 ): FileRow[] {
   if (!results) return []
   const rows = new Map<string, FileRow>()
@@ -90,10 +111,12 @@ export function fileRows(
   }
   for (const screen of results.screens) {
     const key = `screen:${screen.agentId}`
+    const name = screenName(screen.agentId, screen.surface)
+    if (name === null) continue
     rows.set(key, {
       key,
       kind: 'screen',
-      name: screenName(screen.agentId),
+      name,
       title: screen.caption,
       by: [screen.agentId],
       at: screen.at,

@@ -29,6 +29,25 @@ test.each([false, true])(
   },
 )
 
+// A goal that is at work when Git begins to refuse would say that as its own trouble.
+test('no goal does its next thing once Score stops: that ends first of all, and the database waits for it', async () => {
+  const order: string[] = []
+  const server = new ServerLifecycle()
+  const goals = {
+    async close() {
+      order.push('goals')
+      for (let turn = 0; turn < 20; turn++) await Promise.resolve()
+      order.push('goals ended')
+    },
+  }
+  const code = { close: async () => void order.push('Git') }
+  const parts = { code, goals, close: async () => undefined }
+  server.app = parts as unknown as FastifyInstance
+  server.db = { close: () => order.push('closed') } as unknown as NonNullable<ServerLifecycle['db']>
+  await server.close()
+  expect(order).toEqual(['goals', 'Git', 'goals ended', 'closed'])
+})
+
 // Commands and Git of Code end in the sandboxes, which the engine closes; and what they did is stored (RT.U4-9).
 test.each([false, true])(
   'Code ends before the sandboxes and the database, also when the agents fail to stop: %s',
