@@ -19,10 +19,7 @@ export function HomeWorkButton() {
       onClick={bring}
     >
       <WorkMark mark={homeMark(work.counts)} />
-      <span>
-        {count}
-        <span className="wst-home-new-words"> {words}</span>
-      </span>
+      <span>{`${count} ${words}`}</span>
     </button>
   )
 }

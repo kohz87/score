@@ -194,3 +194,25 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* "Who does what" on a phone: what somebody does stands under the name. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .goal-tree .goal-part:not(.goal-part--own) {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding-block: var(--s1);
+  }
+
+  [data-ui='bold'] .goal-tree .goal-part > .goal-wide {
+    display: block;
+    flex: 1 0 100%;
+    order: 1;
+    box-sizing: border-box;
+    padding-left: 26px;
+  }
+
+  [data-ui='bold'] .goal-tree .goal-part-words {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

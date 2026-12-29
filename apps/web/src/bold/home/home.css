@@ -365,6 +365,17 @@
   }
 }
 
+/* The narrowest phones: the name and the line under it keep their room. */
+@media (max-width: 350px) {
+  [data-ui='bold'] .bold-home-head > .btn {
+    max-width: 92px;
+    padding-block: 0;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
 /* RT.U5-6: this chat holds words from outside, and a new one doesn't. */
 [data-ui='bold'] .bold-home-outside {
   display: flex;

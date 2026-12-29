@@ -300,16 +300,42 @@ test('with work going on: the brief can be used beneath the card, and work that 
     page.getByRole('button', { name: 'Home menu' }),
   ]
   const places = () => Promise.all(beneath.map((one) => one.boundingBox()))
+  /** Nothing in the head lies over something else, no word of it is cut, and a finger finds the button. */
+  const inHead = async (phone: boolean) => {
+    const name = page.locator('.bold-home-head h1')
+    const words = told.locator('span').last()
+    const boxes = await Promise.all([page.locator('.bold-home-head > .agent-glyph'), name, words, ...beneath.slice(-2)].map((one) => one.boundingBox())) // prettier-ignore
+    boxes.forEach((a, n) =>
+      boxes.slice(n + 1).forEach((other) => {
+        const isApart =
+          a!.x + a!.width <= other!.x + 0.5 ||
+          other!.x + other!.width <= a!.x + 0.5 ||
+          a!.y + a!.height <= other!.y + 0.5 ||
+          other!.y + other!.height <= a!.y + 0.5
+        expect(isApart, JSON.stringify([a, other])).toBe(true)
+      }),
+    )
+    for (const one of [name, words])
+      expect(await one.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    if (!phone) return
+    await expect(told.locator('.wst-mark')).toBeHidden()
+    await expect(told).toHaveCSS('box-shadow', 'none')
+    const { height } = await told.evaluate((e) => ({
+      height: parseFloat(getComputedStyle(e, '::after').height),
+    }))
+    expect(height).toBeGreaterThanOrEqual(44)
+  }
   for (const colorScheme of ['light', 'dark'] as const)
-    for (const width of [390, 1440]) {
+    for (const width of [320, 390, 1440]) {
+      const phone = width < 600
       const at = `${width}-${colorScheme}`
       const shot = async (what: string) => {
         const folder = process.env['SCORE_WORK_SHOTS']
         if (folder) await page.screenshot({ path: join(folder, `${what}-${at}.png`) })
       }
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-      const status = width === 390 ? page.getByRole('button', { name: /^Work status/ }) : card(page, 'Work status') // prettier-ignore
+      await page.setViewportSize({ width, height: phone ? 844 : 900 })
+      const status = phone ? page.getByRole('button', { name: /^Work status/ }) : card(page, 'Work status') // prettier-ignore
       const opened = async (first: string) => {
         scene = first
         await page.goto('/b/home')
@@ -332,18 +358,16 @@ test('with work going on: the brief can be used beneath the card, and work that 
         await expect(status).toHaveCount(0)
         expect(await inside(page)).toBe(true)
         if (next === 'home-trouble') {
-          await expect(told).toContainText('1')
-          if (width > 390) await expect(told).toHaveText(/1 waits for you$/)
+          await expect(told.getByText('1 waits for you', { exact: true })).toBeVisible()
         }
-        if (width === 390 && next !== 'home-none')
-          expect((await told.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        if (next !== 'home-none') await inHead(phone)
         await shot(`new-${next}`)
       }
       // Only the person's press brings the card.
       await told.click()
       await expect(status).toBeVisible()
       await expect(told).toHaveCount(0)
-      await expect(width === 390 ? status : status.getByRole('heading')).toBeFocused()
+      await expect(phone ? status : status.getByRole('heading')).toBeFocused()
       await shot('new-brought')
 
       // It was there from the first picture on: it stays, also with nothing at work.

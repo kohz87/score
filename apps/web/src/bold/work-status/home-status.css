@@ -141,16 +141,51 @@
     flex: none;
   }
 
-  /* Beside "What it may do" there is only room for the sign and the number. */
-  [data-ui='bold'] .wst-home-new {
-    gap: var(--s1);
-    justify-content: center;
-    min-width: 44px;
-    padding-inline: var(--s2);
+  /* It lies on the line under the name, which keeps its place: beside "What it may do" there is no room for its words. */
+  [data-ui='bold'] .bold-home-who {
+    position: relative;
   }
 
-  [data-ui='bold'] .wst-home-new-words {
+  [data-ui='bold'] .bold-home-who:has(> .wst-home-new) p {
+    visibility: hidden;
+  }
+
+  [data-ui='bold'] .wst-home-new > .wst-mark {
     display: none;
+  }
+
+  [data-ui='bold'] .bold-home-who > .wst-home-new {
+    position: absolute;
+    inset: auto 0 0;
+    display: block;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    box-shadow: none;
+    font-size: var(--text-quiet);
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: left;
+  }
+
+  [data-ui='bold'] .wst-home-new > span:last-child {
+    display: block;
+    overflow: hidden;
+    text-decoration: underline;
+    text-overflow: ellipsis;
+    text-underline-offset: 3px;
+  }
+
+  /* A finger finds it on the name too. */
+  [data-ui='bold'] .bold-home-who > .wst-home-new::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 44px;
   }
 
   [data-ui='bold'] .wst-home-bar {

@@ -209,6 +209,8 @@ for (const colorScheme of ['dark', 'light'] as const)
           await card.getByRole('button', { name: 'All 4 steps' }).click()
           await expect(dialog.getByRole('heading', { name: 'Round 1' })).toBeVisible()
           await expect(dialog.getByRole('heading', { name: 'Who does what' })).toBeVisible()
+          // Also on a phone it says what each of them does.
+          await expect(dialog.getByText('Repairs the page')).toBeVisible()
           await expect(dialog).toContainText('1.2M tokens')
           await shot('goal-all')
           await page.keyboard.press('Escape')
