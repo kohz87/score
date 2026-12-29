@@ -197,7 +197,7 @@ for (const width of [1440, 1920, 390])
 test('coming back after a goal ended shows its end, and one’s own next message comes into view', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(420_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await withAgents(page, 'back', async ([atlas, birch]) => {
     const room = await makeRoom(page, 'website', [atlas!, birch!], atlas)
@@ -211,9 +211,9 @@ test('coming back after a goal ended shows its end, and one’s own next message
       const card = page.getByRole('region', { name: 'Goal', exact: true }).last()
       await card.getByRole('button', { name: 'Start', exact: true }).click()
       await expect(page.getByRole('region', { name: 'Goal at work' })).toBeVisible()
-      // Away while it ends.
+      // Away while it ends. Of more than 30 starts in a minute, from other specs too, a goal waits a minute.
       await page.goto('/b/agents')
-      await expect.poll(async () => ((await (await page.request.get(`/api/goals?roomId=${room.id}`)).json()) as { goal: object | null }).goal, { timeout: 60_000 }).toBeNull() // prettier-ignore
+      await expect.poll(async () => ((await (await page.request.get(`/api/goals?roomId=${room.id}`)).json()) as { goal: object | null }).goal, { timeout: 130_000 }).toBeNull() // prettier-ignore
       await page.goto(`/b?room=${room.id}`)
       const ends = page.getByRole('region', { name: 'Done', exact: true })
       await expect(ends).toHaveCount(part)
