@@ -62,7 +62,8 @@ test('a press counts exactly when the innermost request it is on isn’t grey, a
       let spots: Spot[] = []
       let leave: (() => void)[] = []
       const answered: string[] = []
-      const left: { slot: number; id: string; at: number; gone: boolean }[] = []
+      const left: { slot: number; id: string; at: number; again: boolean }[] = []
+      let lastOn: string | null = null
       const came = new Map<string, number>()
       const pressedOn = new Set<string>()
       const card = make('article', panel)
@@ -106,14 +107,18 @@ test('a press counts exactly when the innermost request it is on isn’t grey, a
           all.some((one) => one.id === id && one.slot === slot && !(seenOnly && one.covered))
         for (const one of spots)
           if (!one.covered && !has(next, one, false))
-            left.push({ ...one, at: now(), gone: !next.some(({ id }) => id === one.id) })
+            left.push({
+              ...one,
+              at: now(),
+              again: one.id === lastOn && !next.some(({ id }) => id === one.id),
+            })
         for (const id of [...came.keys()]) if (!next.some((one) => one.id === id)) came.delete(id)
         for (const one of next) {
           if (one.covered || has(spots, one, true)) continue
           const isNew = !spots.some(({ id }) => id === one.id)
           const follows = left.some(
-            ({ slot, id, at, gone }) =>
-              slot === one.slot && (id !== one.id || gone) && now() - at < SETTLE_MS,
+            ({ slot, id, at, again }) =>
+              slot === one.slot && (id !== one.id || again) && now() - at < SETTLE_MS,
           )
           if (!follows && !(isNew && one.id === dialog?.id)) continue
           if (has(spots, one, false)) seen.uncovered += 1
@@ -153,6 +158,7 @@ test('a press counts exactly when the innermost request it is on isn’t grey, a
               const init = { bubbles: true, cancelable: true, clientX: 5, clientY: y, detail: 1 }
               const before = answered.length
               target.dispatchEvent(new MouseEvent('pointerdown', init))
+              lastOn = spot.id
               const ready = !marked(spot.owner)
               target.dispatchEvent(new MouseEvent('click', init))
               expect(answered.slice(before)).toEqual(ready ? [spot.id] : [])

@@ -8,6 +8,7 @@ import {
   streamOf,
 } from './bold-chat-helpers.ts'
 import { callHook } from './bold-connections-look-helpers.ts'
+import { pressReady } from './press-ready.ts'
 import { makeWorker, send } from './score-worker.ts'
 
 // RT.U3-18, in fake mode: the bell's card says how many calls of an app wait for its answer, and the steps by which agents ask
@@ -63,10 +64,13 @@ for (const width of [1440, 390])
       const refuse = card.getByRole('button', { name: 'Don’t', exact: true })
       await refuse.click()
       await expect(line).toHaveText(`1 more from ${app} waits behind this`, { timeout: 30_000 })
+      // The next one came where the one before was: it is grey for a moment.
+      await pressReady(refuse)
       await refuse.click()
       await expect(line).toHaveCount(0, { timeout: 30_000 })
       await expect(refuse).toBeVisible({ timeout: 30_000 })
       await expect(line).toHaveCount(0)
+      await pressReady(refuse)
       await refuse.click()
       await expect(card).toHaveCount(0, { timeout: 30_000 })
       await page.request.delete(`/api/triggers/${trigger.id}`, { headers: web })

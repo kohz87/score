@@ -191,3 +191,78 @@ test('a page scrolled right before the press makes no button that looks ready ig
   next.press()
   expect(next.pressed).toHaveBeenCalledTimes(1)
 })
+
+const down = (on: Element) =>
+  on.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 }))
+
+test('a request that goes and comes back counts at once, unless the last press was on it', async () => {
+  for (const pressed of [false, true]) {
+    now += 10_000
+    const first = request('a', 0)
+    await drawn()
+    down(pressed ? first.button : document.body)
+    first.leave()
+    await drawn()
+    now += 200
+    const back = request('a', 0)
+    await drawn()
+    // A press on the card under the bell opens its chat, with the same request in it.
+    expect(grey(back.card)).toBe(pressed)
+    back.leave()
+    await drawn()
+  }
+})
+
+test('on another page, opened by a press beside the requests, everything counts at once', async () => {
+  const home = window.location.pathname
+  for (const onRequest of [false, true]) {
+    now += 10_000
+    const here = request(`here-${onRequest}`, 0)
+    await drawn()
+    down(onRequest ? here.button : document.body)
+    window.history.pushState(null, '', `/b/other-${onRequest}`)
+    here.leave()
+    const there = request(`there-${onRequest}`, 0)
+    await drawn()
+    now += 100
+    expect(grey(there.card)).toBe(onRequest)
+    there.leave()
+    await drawn()
+  }
+  window.history.replaceState(null, '', home)
+})
+
+test('a button that looked ready when the press began isn’t taken away from under it', async () => {
+  const [first, next] = [request('a', 0), request('b', 100)]
+  await drawn()
+  first.leave()
+  await drawn()
+  now += 100
+  for (const end of ['click', 'pointerup']) {
+    down(next.button)
+    // The page was scrolled, and only now says so.
+    next.to(0)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise((done) => setTimeout(done, 50))
+    // Grey lets the pointer through, so the browser would click what is around the button.
+    expect(grey(next.card)).toBe(false)
+    if (end === 'click') {
+      next.press()
+      expect(next.pressed).toHaveBeenCalledTimes(1)
+    } else window.dispatchEvent(new Event('pointerup'))
+    await new Promise((done) => setTimeout(done, 5))
+    // Let go, it is like any other that came there.
+    expect(grey(next.card)).toBe(true)
+    now += 600
+    if (end === 'click') {
+      next.to(100)
+      window.dispatchEvent(new Event('scroll'))
+      await new Promise((done) => setTimeout(done, 50))
+      const again = request('c', 0)
+      await drawn()
+      again.leave()
+      await drawn()
+      now += 100
+    }
+  }
+})
