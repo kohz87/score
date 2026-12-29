@@ -6,8 +6,9 @@ import {
   type GoalPlaceResponse,
   type GoalWork,
   type LongWork,
+  type StreamEvent,
 } from '@score/contract'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { apiFetch } from '../../data/api.ts'
 import {
   useOnReconnect,
@@ -34,6 +35,9 @@ const workQuery = (id: string | null) =>
   })
 
 const COPY_LOOK_MS = 2000
+const isByPerson = (event: StreamEvent) =>
+  event.type === 'message.deleted' ||
+  (event.type === 'message.created' && event.data.author.kind === 'you')
 /** Read again whenever the goal changes. Null: nothing is asked. */
 export const useGoalWork = (id: string | null): GoalWork | null => useGoalWorkRead(id).work
 
@@ -46,6 +50,8 @@ export function useGoalWorkRead(id: string | null): { work: GoalWork | null; fai
     () =>
       stream.subscribe((event) => {
         if (event.type === 'goal.changed' && event.data.id === id) void again()
+        // What the person writes waits for the next step and changes nothing of the goal, so only the message tells of it.
+        if (id !== null && isByPerson(event)) void again()
       }),
     [again, id, stream],
   )
@@ -86,18 +92,24 @@ export function useGoalRound(id: string, round: number) {
   }
 }
 
-/** Where it would work: asked once, when the card is opened, because Git has to look. */
-export function useGoalPlaceLook(id: string, on: boolean): GoalPlaceResponse | null {
+/**
+ * Where it would work: asked once for each agent who may start and each folder, because Git has to look, and `again` after Git was set
+ * up. `folder` says which one of `starts` it is. `pending`: there is no answer for this one yet.
+ */
+export function useGoalPlaceLook(
+  id: string,
+  { starts, folder, on }: { starts: string; folder: string; on: boolean },
+): { place: GoalPlaceResponse | null; pending: boolean; again: () => Promise<void> } {
   const definition = useMemo(
     () =>
       defineStreamQuery<GoalPlaceResponse | null>({
-        key: ['goal', id, 'place', on],
+        key: ['goal', id, 'place', on, starts, folder],
         fetch: async (signal) => ({
           asOfSeq: 0,
           data: on
             ? GoalPlaceResponseSchema.parse(
                 await apiFetch(
-                  `goals/${encodeURIComponent(id)}/place`,
+                  `goals/${encodeURIComponent(id)}/place?${new URLSearchParams({ starts }).toString()}`,
                   signal ? { signal } : undefined,
                 ),
               )
@@ -106,9 +118,18 @@ export function useGoalPlaceLook(id: string, on: boolean): GoalPlaceResponse | n
         types: [],
         reduce: (place) => place,
       }),
-    [id, on],
+    [folder, id, on, starts],
   )
-  return useStreamQuery(definition).data ?? null
+  const again = useStreamQueryRefetch(definition)
+  const { data, status } = useStreamQuery(definition)
+  // Whoever comes back to a folder may have done something there since.
+  const asked = useRef(definition)
+  useEffect(() => {
+    const isBack = asked.current !== definition && data !== undefined
+    asked.current = definition
+    if (isBack) void again()
+  }, [again, data, definition])
+  return { place: data ?? null, pending: on && status === 'pending', again }
 }
 
 /** Whether there is anywhere to push to. Null: not known yet; when nobody can tell, the push itself says what is wrong. */

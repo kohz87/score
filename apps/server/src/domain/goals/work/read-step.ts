@@ -1,4 +1,4 @@
-import type { ExchangeAction, GoalPauseReason } from '@score/contract'
+import type { GoalPauseReason } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isCodingId } from '../../../engines/engine-of.ts'
@@ -7,25 +7,34 @@ import { TOO_FAST } from '../../../runtimes/coding/launch-pace.ts'
 import { LOST_ANSWER } from '../../../runtimes/coding/outcome-info.ts'
 import { endPart, givePart, pauseGoal, pauseInCircle, setPart, tickLine } from '../door.ts'
 import { lineViews } from '../lines.ts'
-import { goalAgents, type KnownAgents } from '../orders.ts'
+import { agentsOf, type KnownAgents } from '../orders.ts'
 import { goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, type GoalRow, type PartRow } from '../store.ts' // prettier-ignore
+import { quote } from '../../exchanges/agent-quote.ts'
+import { nameOf } from '../../plain-names.ts'
+import { brakeOf, weigh } from './brake.ts'
 import { isFar, usedUp } from './limit.ts'
-import { addStep, lastStepOf, noteChange, noteLimit, noteTrouble, runOfStep, stepBefore, stepRead, stepsOfRound, takeWords, wordsLeft, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
+import {
+  fitsLastRound,
+  gives,
+  isLast,
+  openNames,
+  openWork,
+  roundIsFull,
+  textOf,
+  workSoFar,
+  type Giving,
+} from './open-work.ts'
+import { replacePart, takesOver } from './round-end.ts'
+import { addStep, lastStepOf, giveWordsBack, noteChange, noteLimit, noteOpen, noteTrouble, runOfStep, stepBefore, stepRead, takeWords, wordsLeft, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
 import { askedInput, backInput, goOnInput, LOOK_NOW, LOST_NOW, partInput, readSaid, REFUSED, refusedInput, resultOf, short, toldInput, troubleInput, type Said } from './words.ts' // prettier-ignore
 
 // What follows from a turn that has ended (decision 241), in one write: which files changed, which lines were seen, who gets the next
 // turn. Parts are worked on like a stack: the agent that gave one goes on when it has come back. No open step afterwards means
 // that the round is over.
 
-/** A round of more turns than this gets nowhere, whoever works in it. */
-export const MOST_STEPS = 60
 export const TIMED_OUT = /^Stopped after \d+ minutes$/
 
-type Giving = Extract<ExchangeAction, { action: 'ask' | 'review' | 'handoff' }>
-const gives = (action: ExchangeAction): action is Giving =>
-  action.action === 'ask' || action.action === 'review' || action.action === 'handoff'
-const wordsOf = (action: Giving) =>
-  short(action.action === 'ask' ? action.question : action.note, 160)
+const wordsOf = (action: Giving) => short(textOf(action), 160)
 const nameIn = (known: KnownAgents, id: string) =>
   known.find(({ agentId }) => agentId === id)?.name ?? id
 
@@ -35,6 +44,8 @@ export interface Ended {
   step: StepRow
   /** The files after it. */
   tree: string
+  /** The newest commit after it. */
+  head: string | null
   /** Why nothing can be committed as its copy is now. */
   trouble: string | null
   /** The person hears of it at once. */
@@ -43,13 +54,31 @@ export interface Ended {
   why: string | null
 }
 
+/** Whatever it was and whatever comes next: nothing is given again for ever. */
 export function readStep(
+  sqlite: DatabaseSync,
+  goalId: string,
+  ended: Ended,
+  now: string,
+): DomainEventDraft[] {
+  weigh(sqlite, ended, now)
+  const events = readEnd(sqlite, goalId, ended, now)
+  const goal = goalRow(sqlite, goalId)
+  if (goal.state !== 'running') return events
+  const { agent_id: id } = ended.step
+  const note = brakeOf(sqlite, goal, { id, name: nameOf(sqlite, id) })
+  return note === null
+    ? events
+    : [...events, ...pauseGoal(sqlite, goalId, { reason: 'brake', note }, now)]
+}
+
+function readEnd(
   sqlite: DatabaseSync,
   goalId: string,
   { step, tree, trouble, isGrave, why }: Ended,
   now: string,
 ): DomainEventDraft[] {
-  const known = goalAgents(sqlite)
+  const known = agentsOf(sqlite, goalId)
   const goal = goalRow(sqlite, goalId)
   const part = partsOfRound(sqlite, goalId, goal.round).find(({ id }) => id === step.part_id)
   if (!part || !isOpenPart(part)) {
@@ -65,6 +94,11 @@ export function readStep(
   const name = nameIn(known, part.agent_id)
   const pause = (reason: Exclude<GoalPauseReason, 'you'>, note: string | null) =>
     events.push(...pauseGoal(sqlite, goalId, { reason, note }, now))
+
+  /** Its turns are used up: what would come next goes into the next round, or onto the end of the goal. */
+  const isFull = roundIsFull(sqlite, goal)
+  const last = isLast(sqlite, goal, now)
+  const later = (...open: Open[]) => events.push(...carry(sqlite, goal, open, now))
 
   // Whatever comes next may need the app, so all of it waits.
   const noMemory = workOfGoal(sqlite, goalId)?.wait_memory != null
@@ -112,7 +146,10 @@ export function readStep(
     stepRead(sqlite, step.n)
     const told = workOfGoal(sqlite, goalId)?.trouble_told === 1
     noteTrouble(sqlite, goalId, true)
-    again(troubleInput(takeWords(sqlite, goalId, now), trouble))
+    // The end of the goal says what the trouble is by itself.
+    if (isFull) later({ text: `${trouble} Put that right first.`, name: null })
+    else again(troubleInput(takeWords(sqlite, goalId, now), trouble))
+    if (isFull && last) return events
     if (isGrave) pause('problem', `${trouble} When you go on, ${name} is told to put that right. You can also end the goal or start clean.`) // prettier-ignore
     else if (told)
       pause('problem', `${trouble} ${name} didn’t put it right. Put it right yourself or write below what to do, then go on. You can also end the goal: a new one begins in a clean copy, and what is here stays on a branch of its own.`) // prettier-ignore
@@ -123,12 +160,34 @@ export function readStep(
     events.push(...tick(sqlite, goalId, part, said.seen, tree, now))
     if (said.ask !== '') {
       stepRead(sqlite, step.n)
-      again(askedInput(said.ask))
+      if (isFull)
+        later({
+          text: `${name} asked the person: “${said.ask}” Their answer stands below. If there is none, do it without what was asked for.`,
+          name: `${name}’s question to you “${short(said.ask, 80)}”`,
+        })
+      else again(askedInput(said.ask))
+      // Nobody is left who could read the answer.
+      if (isFull && last) return events
       pause('asks', `${name} asks: ${said.ask}`)
       return events
     }
     const actions = step.actions ?? []
     const wanted = actions.filter(gives)
+    if (isFull && wanted.length > 0) {
+      stepRead(sqlite, step.n)
+      later(
+        ...wanted.map((one) => ({
+          text: `${name} wanted to give this to ${nameIn(known, one.to)}, but the round had no turns left.\n\n${quote(name, textOf(one))}`,
+          name: `a part for ${nameIn(known, one.to)} “${short(textOf(one), 80)}”`,
+        })),
+      )
+      return events
+    }
+    if (wanted.length > 0 && !fitsLastRound(sqlite, goal, part, wanted.length, now)) {
+      stepRead(sqlite, step.n)
+      again(refusedInput([REFUSED.last_turns]))
+      return events
+    }
     // All of them, or none: a part that nobody comes back to would keep the round open for ever.
     for (const { to } of wanted) {
       const circle = pauseInCircle(sqlite, goalId, { from: part.id, to }, now)
@@ -151,12 +210,10 @@ export function readStep(
     // Its part isn't over: it couldn't look.
     else if (noMemory) again(goOnInput(takeWords(sqlite, goalId, now), LOOK_NOW, step.input))
     // Only the agent who starts hears the person at the end; a part that comes back has its giver.
-    else if (part.parent_id === null && wordsLeft(sqlite, goalId).length > 0)
+    else if (part.parent_id === null && !isFull && wordsLeft(sqlite, goalId).length > 0)
       again(toldInput(takeWords(sqlite, goalId, now)))
     else events.push(...partIsOver(sqlite, goal, part, resultOf(reply, actions[0]), known, now))
   }
-  if (goalRow(sqlite, goalId).state === 'running' && stepsOfRound(sqlite, goal) > MOST_STEPS)
-    pause('brake', `Round ${goal.round} has taken ${MOST_STEPS} turns.`)
   return events
 }
 
@@ -175,7 +232,41 @@ function lostAnswer(sqlite: DatabaseSync, step: StepRow, why: string | null) {
   return wasLost ? 'twice' : 'again'
 }
 
-/** It was removed from the team while it had a part: who gave the part goes on without it. */
+/** What is open: for the agent who goes on with it, and for the person when nobody does (null: the end says it anyway). */
+interface Open {
+  text: string
+  name: string | null
+}
+/** The round ends here though something of it is open: that is told at the beginning of the next one, or at the end of the goal. */
+function carry(sqlite: DatabaseSync, goal: GoalRow, more: Open[], now: string) {
+  // Another agent begins the next one: then it hears all of this one, and what the person wrote in it.
+  const isNew = takesOver(sqlite, goal)
+  if (isNew && !isLast(sqlite, goal, now)) giveWordsBack(sqlite, goal)
+  const open = isNew ? workSoFar(sqlite, goal) : openWork(sqlite, goal)
+  noteOpen(sqlite, goal.id, {
+    round: goal.round + 1,
+    text: [...open, ...more.map(({ text }) => text)],
+    names: [...openNames(sqlite, goal), ...more.flatMap(({ name }) => name ?? [])],
+  })
+  const { commit_id: commit } = goalRow(sqlite, goal.id)
+  return partsOfRound(sqlite, goal.id, goal.round)
+    .filter(isOpenPart)
+    .reverse()
+    .flatMap(({ id, changed }) =>
+      endPart(
+        sqlite,
+        goal.id,
+        id,
+        {
+          state: lastStepOf(sqlite, id) ? 'done' : 'stopped',
+          ...{ result: null, commit: changed === 1 ? commit : null, found: false },
+        },
+        now,
+      ),
+    )
+}
+
+/** It has left the team, or its goal's room, while it had a part: who gave the part goes on without it. */
 export function withoutAgent(
   sqlite: DatabaseSync,
   goal: GoalRow,
@@ -185,7 +276,10 @@ export function withoutAgent(
   now: string,
 ): DomainEventDraft[] {
   stepRead(sqlite, step.n)
-  const result = 'It was removed from the team.'
+  if (part.parent_id === null && takesOver(sqlite, goal))
+    return roundIsFull(sqlite, goal) ? carry(sqlite, goal, [], now) : replacePart(sqlite, goal, now)
+  const isOut = goal.gone.some(({ agentId, from }) => agentId === part.agent_id && from === 'room')
+  const result = isOut ? 'It left the room.' : 'It was removed from the team.'
   const events = endPart(sqlite, goal.id, part.id, { state: 'failed', result, commit: null, found: false }, now) // prettier-ignore
   const parent = partsOfRound(sqlite, goal.id, goal.round).find(({ id }) => id === part.parent_id)
   return parent ? [...events, ...next(sqlite, goal, parent, known, now)] : events
@@ -256,6 +350,7 @@ function next(
     const one = parts.find((part) => part.id === id)
     return one ? [{ ...one, action: wanted[n]! }] : []
   })
+  if (roundIsFull(sqlite, goal)) return carry(sqlite, goal, [], now)
   const waiting = given.find(isOpenPart)
   const fresh = goalRow(sqlite, goal.id)
   const inForce = ordersInForce(sqlite, fresh)

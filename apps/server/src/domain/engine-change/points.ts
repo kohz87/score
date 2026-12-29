@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redact } from '../../redact.ts'
+import { guestOf, OF_THIS_GOAL } from '../goals/work/guest.ts'
 import { defaultJobId, usesRoomSession } from '../job-sessions.ts'
-import { HAS_GOAL_NOTE, HAS_SUMMARY } from '../message-reads.ts'
+import { HAS_GOAL, HAS_SUMMARY } from '../message-reads.ts'
 import type { MessageRun } from '../message-runs-turns.ts'
 import { agentText } from '../message-text.ts'
 import { messageFromRow } from '../rooms-messages.ts'
@@ -102,8 +103,9 @@ export function changeRecap(
   if (given) return null
 
   const visible = `FROM messages WHERE job_id = ? AND rowid <= ? AND deleted_at IS NULL AND streaming = 0 AND id != ?
-    AND NOT (${HAS_SUMMARY}) AND NOT (${HAS_GOAL_NOTE})`
-  const args = [jobId, at, turn.parent_message_id]
+    AND NOT (${HAS_SUMMARY}) AND NOT ${HAS_GOAL} AND ${OF_THIS_GOAL}`
+  const guest = guestOf(sqlite, turn)
+  const args = [jobId, at, turn.parent_message_id, guest, guest, guest]
   const { n } = z
     .object({ n: z.int() })
     .parse(sqlite.prepare(`SELECT count(*) AS n ${visible}`).get(...args))

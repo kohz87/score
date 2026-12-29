@@ -3,9 +3,10 @@ import { Link, useSearchParams } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { roomsQuery } from '../../routes/chat/queries.ts'
 import { agentDisplayName } from '../bold-agents.ts'
-import { boldChatLink } from '../bold-links.ts'
+import { boldChatLink, boldRoomLink } from '../bold-links.ts'
 import { useFollowEnd } from '../room/follow-end.ts'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from '../room/needs-slots.tsx'
+import { teamRoomsQuery } from '../room/room-queries.ts'
 import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import { RoomRequests } from '../room/RoomRequests.tsx'
 import './goal.css'
@@ -25,19 +26,24 @@ export function GoalRoom({
 }) {
   const [params, setParams] = useSearchParams()
   const seek = params.get('message')
-  const directs = useStreamQuery(roomsQuery).data?.directs ?? []
+  const lists = useStreamQuery(roomsQuery).data
+  const teamRooms = useStreamQuery(teamRoomsQuery).data ?? []
+  const directs = lists?.directs ?? []
+  const given = [...(lists?.rooms ?? []), ...teamRooms].find(({ id }) => id === goalOf.roomId)
   const agentId = directs.find(({ id }) => id === goalOf.roomId)?.members[0]
   const agent = agents.find(({ id }) => id === agentId)
   const stream = useFollowEnd(`${room.id}:chat`, seek !== null)
-  const back = agentId ? boldChatLink(agentId, goalOf.jobId) : null
+  const back = given ? boldRoomLink(given.id) : agentId ? boldChatLink(agentId, goalOf.jobId) : null
   return (
     <NeedsSlotsProvider>
       <p className="goal-room-line">
         {back && <Link to={back}>← Goal</Link>}
         <span className="goal-quiet">
-          {agent
-            ? `Works on the goal you gave ${agentDisplayName(agent)}`
-            : 'Works on a goal of yours'}
+          {given
+            ? `Works on the goal you gave in ${given.name}`
+            : agent
+              ? `Works on the goal you gave ${agentDisplayName(agent)}`
+              : 'Works on a goal of yours'}
         </span>
       </p>
       <RoomRequests roomId={room.id} jobs={jobs} agents={agents} selectedJob="all" />

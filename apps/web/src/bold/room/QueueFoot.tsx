@@ -1,6 +1,8 @@
 import type { AgentSummary, Approval } from '@score/contract'
+import { useId } from 'react'
 import { allowAll, type Queue } from './approval-queue.ts'
 import { ApprovalRows } from './ApprovalRows.tsx'
+import { requestPlace } from './press-guard.ts'
 import { StepRow } from './StepRow.tsx'
 import type { RequestQueue } from './use-request-queue.ts'
 
@@ -14,6 +16,7 @@ export function QueueFoot({
   requests: RequestQueue
   agents: AgentSummary[]
 }) {
+  const id = useId()
   const waiting = others.toSpliced(place - 1, 0, current)
   if (!requests.many || requests.confirming) return null
   if (total === 1)
@@ -40,6 +43,7 @@ export function QueueFoot({
         </button>
         {allowAll(waiting) && (
           <button
+            ref={requestPlace(`ask-all:${id}`)}
             type="button"
             className="btn sm ghost bold-queue-ask"
             data-protected="any"

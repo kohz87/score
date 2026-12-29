@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { FolderRef } from '@score/contract'
-import { projectFolder } from '../../domain/workspaces.ts'
+import { goalProjectId, projectFolder } from '../../domain/workspaces.ts'
 import { codingFolderOf, isCodingId } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import { isClosed, type CodeFolders, type OpenFolder } from '../folders.ts'
@@ -50,23 +50,19 @@ export interface ChatFolder {
   /** As the settings write it. */
   chosen: string
 }
-/** The folder the agent works in for this chat without a copy: the project of its room, or its own. */
+/** The folder that a goal of this chat is copied from when this agent starts it: a project, or its own. */
 export function folderOfChat(sqlite: DatabaseSync, { jobId, agentId }: Chat): ChatFolder {
   const job = sqlite
-    .prepare(
-      `SELECT j.state, a.workspace_id FROM jobs j JOIN rooms r ON r.id = j.room_id
-       LEFT JOIN workspace_agents a ON a.workspace_id = r.workspace_id AND a.agent_id = ?
-       WHERE j.id = ? AND j.deleted_at IS NULL`,
-    )
-    .get(agentId, jobId)
+    .prepare('SELECT state FROM jobs WHERE id = ? AND deleted_at IS NULL')
+    .get(jobId)
   if (!job) throw new HttpError(404, 'not_found', 'Couldn’t find that chat.')
   if (job['state'] === 'closed') throw conflict('This job is closed. Reopen it first.')
   const own = codingFolderOf(sqlite, agentId)
   if (own === null || !isCodingId(sqlite, agentId))
     throw conflict('Only Claude Code and Codex agents work in a copy of a project.')
-  const id = job['workspace_id']
+  const id = goalProjectId(sqlite, { jobId, agentId })
   if (id === null) return { ref: `agent:${agentId}`, chosen: own }
-  return { ref: `project:${String(id)}`, chosen: projectFolder(sqlite, String(id))!.path }
+  return { ref: `project:${id}`, chosen: projectFolder(sqlite, id)!.path }
 }
 
 /** Whether the chat is still there, and when its agent last began something in it. */

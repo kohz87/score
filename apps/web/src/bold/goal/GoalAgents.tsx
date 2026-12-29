@@ -5,7 +5,7 @@ import { Choice, GoalGlyph } from './goal-parts.tsx'
 import { agentWords } from './goal-words.ts'
 import type { GoalForm } from './use-goal-form.ts'
 
-const SCREENS = { browser: 'Browser', desktop: 'Desktop' } as const
+export const SCREENS = { browser: 'Browser', desktop: 'Desktop' } as const
 
 /** Who works on the goal: only those on this list, and none of them gets more access than it has. */
 export function GoalAgents({

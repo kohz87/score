@@ -108,6 +108,26 @@ test('the room menu pins, archives and exports as JSON; the team room has none o
   )
 })
 
+test('a room with a goal at work isn’t archived: the menu says so and leads to the goal (NEW GR-9)', async () => {
+  const b = older('room-b', '#beta')
+  setup([b], [], b)
+  const words = 'A goal is at work in this room. End it first, then archive the room.'
+  const before = globalThis.fetch
+  vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) =>
+    init.method === 'PATCH'
+      ? Promise.resolve(
+          jsonResponse({ error: { code: 'room_busy', message: words, details: { goal: { jobId: 'one', messageId: 'message-1' } } } }, 409), // prettier-ignore
+        )
+      : before(url, init),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Room menu' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }))
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain(words)
+  const link = screen.getByRole('menuitem', { name: 'Show the goal' })
+  expect(link.getAttribute('href')).toMatch(/room=room-b&.*message=message-1/)
+})
+
 test('the team room menu has no rename, pin, archive or project rows', async () => {
   setup([], [], teamRoom)
   fireEvent.click(await screen.findByRole('button', { name: 'Room menu' }))

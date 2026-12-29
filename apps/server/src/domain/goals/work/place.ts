@@ -1,4 +1,4 @@
-import type { CodeAsk, GoalMergeSeen, GoalNamedFile } from '@score/contract'
+import type { CodeAsk, GoalGit, GoalGitLook, GoalGitSet, GoalMergeSeen, GoalNamedFile } from '@score/contract' // prettier-ignore
 import { HttpError } from '../../../errors.ts'
 
 // Where a goal's work happens (decision 241): Score's copy of the project, or, in fake mode, the agents' own folders.
@@ -71,6 +71,20 @@ export interface PlaceLook {
   leftOutMore: boolean
   /** Of the same kind, but there may be a key in them. */
   mayHoldKeys: string[]
+  /** Absent: the place needs no Git. */
+  git?: GoalGit
+}
+/** What the person decided against the usual, by paths: to save it all the same, or to leave it out. */
+export interface GitChoices {
+  save: ReadonlySet<string>
+  leave: ReadonlySet<string>
+}
+/** Git for the folder a goal would work from (decision 258). The last two only for a person's press. */
+export interface GoalGitPlace {
+  stateOf(chat: WorkChat): Promise<GoalGit>
+  look(chat: WorkChat, choices: GitChoices): Promise<GoalGitLook>
+  /** `choices`: those that `seen` was shown for. */
+  setUp(chat: WorkChat, seen: string, choices: GitChoices): Promise<GoalGitSet>
 }
 /** The way of the work to the person, each step only with their press (decision 243). Each refuses with a sentence for them. */
 export interface GoalHome {
@@ -89,6 +103,8 @@ export interface GoalHome {
 export interface GoalPlace {
   /** Absent: there is no copy to take the work from. */
   home?: GoalHome
+  /** Absent: the place needs no Git. */
+  git?: GoalGitPlace
   look(chat: WorkChat): Promise<PlaceLook>
   /**
    * A new branch in the chat's copy. `bring`: names from `look`; what isn't on offer any more is left out and said. `withKeys`: those

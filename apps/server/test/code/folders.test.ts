@@ -342,6 +342,20 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
     'code/copies/packages.ts: { constants as C }',
     'code/folders.ts: { access, lstat, readdir }',
     'code/folders.ts: { constants }',
+    // A folder without a first version (decision 258): looked at by `WorkspaceAccess`, and no link followed (git-setup/).
+    // The person's own settings of Git, outside the folder: only which ignore list they name, and that list.
+    ...[
+      'code/git-setup/global-list.ts: { constants as C }',
+      'code/git-setup/global-list.ts: { open }',
+    ],
+    'code/git-setup/look-folder.ts: { lstat, readdir, readlink }',
+    // In Score's own data folder; in the person's only what its record names (own-work.test.ts), and the last step, which
+    // writes nothing over (moments.test.ts).
+    'code/git-setup/own-work.ts: { lstat, mkdir, readdir, readFile, rename, rm, rmdir, unlink, writeFile }',
+    'code/git-setup/put-in-place.ts: { constants as C }',
+    'code/git-setup/put-in-place.ts: { cp, lstat, mkdir, open, rename, rmdir, writeFile }',
+    'code/git-setup/repository-of.ts: { constants as C }',
+    'code/git-setup/repository-of.ts: { lstat, open, readdir }',
     'code/git/transfer-file.ts: { constants as C }',
     'code/git/transfer-file.ts: { mkdir, open, readdir, rmdir, unlink, type FileHandle }',
     'code/git/undo-store.ts: { readdir, readFile, writeFile }',

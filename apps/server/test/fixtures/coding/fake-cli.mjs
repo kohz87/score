@@ -123,13 +123,16 @@ if (log)
     })}\n`,
   )
 
-if (isGoal(prompt) && !prompt.includes('[fixture:')) {
+// `[parts:NAME]` in a goal: whoever gets a part of it plays that fixture.
+const partOf =
+  prompt.includes('Your answer goes back to') && /\[parts:([a-z-]+)\]/.exec(prompt)?.[1]
+if (isGoal(prompt) && !partOf && !prompt.includes('[fixture:')) {
   process.on('SIGINT', () => process.exit(130))
   await playGoal(runtime, prompt, args)
   process.exit()
 }
 const taskWord = [...prompt.matchAll(/\[task:([^\]"\\]+)\]/g)].at(-1)?.[1]
-const name = /\[fixture:([a-z-]+)\]/.exec(prompt)?.[1] ?? 'basic'
+const name = partOf || (/\[fixture:([a-z-]+)\]/.exec(prompt)?.[1] ?? 'basic')
 // A resumed turn may have its own fixture (`<name>-resumed`): lets tests make a resume fail.
 const resumed = args.includes('--resume') || args.includes('resume')
 const base = join(here, `${fixtureNames[runtime]}-${name}`)

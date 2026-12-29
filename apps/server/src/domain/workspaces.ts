@@ -61,6 +61,28 @@ export function roomWorkspacePathFor(
   return row === undefined ? null : z.object({ path: z.string() }).parse(row).path
 }
 
+/**
+ * The project that a goal of this chat works on (decisions 241 and 257), or null: the own folder of whoever starts. A room's folder is
+ * that of its goal whoever starts, also an agent from outside; in a one-to-one chat the agent has to be in the project. A chat where a
+ * goal is worked on answers as the one that the goal is in, as it is now.
+ */
+export function goalProjectId(
+  sqlite: DatabaseSync,
+  { jobId, agentId }: { jobId: string; agentId: string },
+): string | null {
+  const row = sqlite
+    .prepare(
+      `SELECT CASE WHEN r.kind != 'direct' OR a.agent_id IS NOT NULL THEN r.workspace_id END AS id
+       FROM jobs j LEFT JOIN goal_rooms g ON g.room_id = j.room_id
+       LEFT JOIN jobs c ON c.id = g.chat_job_id
+       JOIN rooms r ON r.id = coalesce(c.room_id, j.room_id)
+       LEFT JOIN workspace_agents a ON a.workspace_id = r.workspace_id AND a.agent_id = ?
+       WHERE j.id = ?`,
+    )
+    .get(agentId, jobId)
+  return row?.['id'] == null ? null : String(row['id'])
+}
+
 /** The folders of the projects an agent is in, as they were given. */
 export const projectFoldersOf = (sqlite: DatabaseSync, agentId: string): string[] =>
   sqlite

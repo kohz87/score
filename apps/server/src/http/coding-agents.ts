@@ -37,6 +37,7 @@ import { forgetPastAgentsNews, pastAgentsNews, removeFromTeam } from '../runtime
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
 import { getCodingAgent, insertCodingAgent, updateCodingAgent } from '../runtimes/coding/store.ts'
 import { makeAgentWorkspace } from '../workspace/base.ts'
+import { noteNewFolder } from '../workspace/made-folders.ts'
 import { expandHome, checkRoot } from '../workspace/policy.ts'
 import { sessionKey } from './session.ts'
 
@@ -79,7 +80,10 @@ export function registerCodingAgentRoutes(
   }
 
   async function workspaceFor(id: string, requested: string | undefined): Promise<string> {
-    if (!requested) return makeAgentWorkspace(deps.workspaceBase(), id, coding.policy)
+    if (!requested) {
+      const made = (folder: string) => noteNewFolder(db, folder, new Date(clock()).toISOString())
+      return makeAgentWorkspace(deps.workspaceBase(), id, coding.policy, { made })
+    }
     const checked = await checkRoot(expandHome(requested.trim(), homedir()), coding.policy)
     if (!checked.ok) throw new HttpError(422, 'workspace_unavailable', checked.reason)
     return checked.real
@@ -185,6 +189,7 @@ export function registerCodingAgentRoutes(
       })
     })
     await publish(body.id)
+    app.code?.git.begin(`agent:${body.id}`)
     const created = getCodingAgent(db.sqlite, body.id)!
     return reply.code(201).send(CodingAgentSchema.parse(await coding.view(created)))
   })

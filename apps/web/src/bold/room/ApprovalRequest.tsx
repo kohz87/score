@@ -1,5 +1,5 @@
 import type { AgentSummary, Approval, ApprovalChoice, Job } from '@score/contract'
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { whereToAnswer } from '../../routes/chat/ApprovalCard.tsx'
 import type { ListPress } from '../../routes/chat/approval-list-model.ts'
@@ -25,7 +25,7 @@ export function ApprovalRequest({
   agents: AgentSummary[]
   /** Why the last answer didn't arrive. */
   error: string | null
-  onAnswer: (choice: ApprovalChoice, event?: { detail: number }, list?: ListPress) => void
+  onAnswer: (choice: ApprovalChoice, list?: ListPress) => void
 }) {
   const [more, setMore] = useState(false)
   const moreButton = useRef<HTMLButtonElement>(null)
@@ -33,7 +33,6 @@ export function ApprovalRequest({
   const agent = agents.find((item) => item.id === current.agentId)
   const retrying = current.actionable && current.delivery === 'failed'
   const { choices } = current
-  const presses = useRef(0)
 
   useEffect(() => {
     if (!more) return
@@ -56,26 +55,21 @@ export function ApprovalRequest({
     }
   }, [more])
 
-  const decide = (choice: ApprovalChoice) => (event: MouseEvent) => {
+  const decide = (choice: ApprovalChoice) => () => {
     setMore(false)
-    onAnswer(choice, event)
+    onAnswer(choice)
   }
 
   if (isScoreApproval(current)) {
     const name = agent ? agentDisplayName(agent) : current.agentId
     return (
-      <div
-        className="bold-approval-body bold-approval-body--score"
-        onClickCapture={(event) => {
-          presses.current = event.detail
-        }}
-      >
+      <div className="bold-approval-body bold-approval-body--score">
         <ScoreApprovalParts
           approval={current}
           agentName={name}
           busy={false}
           error={error}
-          decide={(choice, list) => onAnswer(choice, { detail: presses.current }, list)}
+          decide={onAnswer}
           head={
             <div className="bold-request-head">
               {agent && <AgentGlyph agent={agent} size="xs" decorative mood="needs" />}

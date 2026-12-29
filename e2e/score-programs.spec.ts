@@ -35,6 +35,8 @@ async function throughTheBell() {
   await expect(card).toBeVisible()
   await expect(card.getByRole('button')).toHaveCount(0)
   await pictures('8-bell')
+  // Where another request just was, a press doesn't count for half a second.
+  await page.waitForTimeout(650)
   await card.getByRole('link', { name: 'Open the connector' }).click()
   await expect(page).toHaveURL(/connectors\?connector=notes/)
 }

@@ -44,7 +44,8 @@ test('the brake on one of several parts gives none of them, and “Go on” goes
   await w.goOn()
   expect([state(), w.now()?.agent]).toEqual(['running', 'atlas'])
   await w.end()
-  expect(seen(w).view.round).toBe(2)
+  // The first round was over when three agents had used up their six turns (decision 257), so the seventh stood in the second.
+  expect(seen(w).view.round).toBe(3)
 })
 
 test('two questions to one agent are two parts, each with its own question', async () => {

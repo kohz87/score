@@ -137,13 +137,29 @@ export interface RoundAsk {
   leftBehind?: readonly string[]
   /** How ready the copy is: its packages, and what prepares it. */
   ready?: readonly string[]
+  /** What the round before left open. */
+  open?: readonly string[]
+  /** Whoever had the goal first has left in the middle of the round. */
+  after?: string | null
   /** The time is over; this one is for a change that came before. */
   last?: boolean
 }
 
 /** For the agent who starts, at the beginning of a round. */
 export function roundInput(ask: RoundAsk): string {
-  const { round, orders, lines, others, words, copy, word, leftBehind = [], ready = [] } = ask
+  const {
+    round,
+    orders,
+    lines,
+    others,
+    words,
+    copy,
+    word,
+    leftBehind = [],
+    ready = [],
+    open = [],
+    after = null,
+  } = ask
   const { end } = orders
   const until =
     end.kind === 'rounds' ? ` of at most ${end.rounds}` : ask.last ? ', the last one: the time is over' : end.kind === 'time' ? `; it ends at ${end.at}` : '; it ends when the person stops it' // prettier-ignore
@@ -173,6 +189,8 @@ export function roundInput(ask: RoundAsk): string {
       : []),
     'Do as much of the goal as makes sense in one go. The next round begins with you again.',
     ANSWER,
+    ...(after === null ? [] : ['', `${after}, so you take over in the middle of this round. Look at what is there and go on from it.`]), // prettier-ignore
+    ...(open.length ? ['', after === null ? 'Still open from the last round. See to it first:' : 'What there is so far:', ...open.flatMap((text) => ['', text]), ''] : []), // prettier-ignore
     ...(orders.stopEarly ? [] : ['The person wants it to go on until the end above, also when it looks done: look for what could be better.']), // prettier-ignore
     ...personWrote(words),
     '',
@@ -247,6 +265,7 @@ export const REFUSED = {
   own_work: 'you can’t give a part to yourself',
   too_deep: 'parts were passed on too often already',
   too_many: 'too many parts are open already',
+  last_turns: 'this is the last round, and its last turns are for finishing',
 } as const
 export const refusedInput = (reasons: readonly string[]): string =>
   `Score didn’t pass that on: ${reasons.join('; ')}. Do it yourself, or end your part.`

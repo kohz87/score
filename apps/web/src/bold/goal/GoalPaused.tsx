@@ -1,13 +1,17 @@
 import type { AgentSummary, GoalView } from '@score/contract'
 import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
+import { useTouchPhone } from '../../data/use-media.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { GoalClean } from './GoalClean.tsx'
+import { GoalGit } from './GoalGit.tsx'
 import { GoalNamed } from './GoalNamed.tsx'
 import { actOnGoal } from './goal-queries.ts'
 import { toMessageBox } from './use-goal-form.ts'
 import { GoalTree } from './GoalTree.tsx'
 import { clock, PAUSED, PAUSED_THEN } from './goal-words.ts'
 import { useGoalWork } from './goal-work-queries.ts'
+import { useGoalGit } from './use-goal-git.ts'
 
 /** A goal that stands still: why, and what the person can do about it. */
 export function GoalPaused({
@@ -27,6 +31,15 @@ export function GoalPaused({
   const work = useGoalWork(
     reason === 'limit' || reason === 'problem' || reason === 'asks' ? goal.id : null,
   )
+  /** There the row under it says what to do, and the note names a button that isn't there. */
+  const phone = useTouchPhone()
+  /** Without a copy it may be the folder's Git that is missing. */
+  const git = useGoalGit(
+    goal,
+    goal.orders.starts,
+    reason === 'problem' && work !== null && work.copy === null,
+  )
+  const then = git.missing || git.done ? null : PAUSED_THEN[reason]
   const resets = reason === 'limit' ? work?.waitsUntil : null
   const act = (what: 'go-on' | 'end') => {
     setBusy(true)
@@ -49,17 +62,26 @@ export function GoalPaused({
         {PAUSED[reason]}
       </h2>
       {resets && Date.parse(resets) > opened && <p>It resets at {clock(resets)}.</p>}
-      {note && <p className="goal-words">{note}</p>}
+      {note &&
+        !(phone && git.missing) &&
+        (git.done ? (
+          <p className="goal-instead" data-was={note}>
+            <span>“Go on” begins the goal.</span>
+          </p>
+        ) : (
+          <p className="goal-words">{note}</p>
+        ))}
+      {(git.done || git.git?.state !== 'made') && <GoalGit goalId={goal.id} state={git} />}
       <GoalNamed goalId={goal.id} files={work?.held ?? []} held />
-      {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} paused />}
-      {PAUSED_THEN[reason] && <p className="goal-paused-sub">{PAUSED_THEN[reason]}</p>}
+      {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} on={goal} paused />}
+      {then && <p className="goal-paused-sub">{then}</p>}
       {goal.offers.noStart && <p>{goal.offers.noStart}</p>}
-      <div className="goal-acts">
+      <div className="goal-acts" ref={requestPlace(`goal-paused:${goal.id}:${goal.paused!.at}`)}>
         {!goal.offers.noStart && (
           <button
             type="button"
             className="btn goal-go"
-            disabled={busy}
+            disabled={busy || git.missing}
             onClick={() => act('go-on')}
           >
             Go on

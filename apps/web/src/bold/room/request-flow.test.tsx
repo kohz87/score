@@ -13,6 +13,8 @@ let skipped = 0
 const look = () => (skipped += 1000)
 
 beforeEach(() => {
+  // What went with the chat of the test before is long gone.
+  look()
   layoutBoxes()
   const now = performance.now.bind(performance)
   vi.spyOn(performance, 'now').mockImplementation(() => now() + skipped)

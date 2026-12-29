@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { updateGoal, type GoalRow } from '../store.ts'
 import type { MadePlace, SavedPlace } from './place.ts'
 import { isGoalRoomId } from './room-id.ts'
+import { LOOK_NOW } from './words.ts'
 
 // The rows of what works on a goal (decision 241). A goal has at most one open step, and a step is one turn: so one agent after
 // another works, and after a restart the open step says where everything stood.
@@ -37,6 +38,8 @@ const WorkSchema = z.object({
   brought: json(
     z.array(z.object({ name: z.string(), place: z.string(), ids: z.array(z.string()) })),
   ),
+  /** What a round that had used up its turns left open, for the round it goes to (decision 257). */
+  open: json(z.object({ round: z.int(), text: z.array(z.string()), names: z.array(z.string()) })).nullable(), // prettier-ignore
 })
 export type WorkRow = z.infer<typeof WorkSchema>
 
@@ -44,6 +47,7 @@ const StepSchema = z.object({
   ...{ n: z.int(), goal_id: z.string(), part_id: z.string().nullable(), agent_id: z.string() },
   ...{ input: z.string(), state: z.enum(['next', 'going', 'ended', 'read']) },
   ...{ turn_id: z.string().nullable(), tree: z.string().nullable(), status: z.string().nullable() },
+  head: z.string().nullable(),
   reply: z.string().nullable(),
   actions: json(z.array(ExchangeActionSchema)).nullable(),
   halted: z.int(),
@@ -71,6 +75,14 @@ export const roomOfChat = (sqlite: DatabaseSync, chatJobId: string): GoalRoom | 
 export const goalRoom = (sqlite: DatabaseSync, roomId: string): GoalRoom | null =>
   one(RoomSchema, sqlite.prepare('SELECT * FROM goal_rooms WHERE room_id = ?').get(roomId))
 
+/** The rooms where the goals of this room's chats are worked on. */
+export const goalRoomsOf = (sqlite: DatabaseSync, roomId: string): string[] =>
+  sqlite
+    .prepare(
+      'SELECT r.room_id AS id FROM goal_rooms r JOIN jobs j ON j.id = r.chat_job_id WHERE j.room_id = ?',
+    )
+    .all(roomId)
+    .map(({ id }) => String(id))
 /** Not only while a turn runs there: between two of them the next one still comes. */
 export const isGoalRoomAtWork = (sqlite: DatabaseSync, roomId: string): boolean =>
   sqlite
@@ -197,6 +209,15 @@ export function noteTrouble(sqlite: DatabaseSync, goalId: string, told: boolean)
     .prepare('UPDATE goal_work SET trouble_told = ? WHERE goal_id = ?')
     .run(told ? 1 : 0, goalId)
 }
+/** `names`: the same for the person, a few words each. */
+export const noteOpen = (sqlite: DatabaseSync, goalId: string, open: NonNullable<WorkRow['open']>) =>
+  sqlite.prepare('UPDATE goal_work SET open = ? WHERE goal_id = ?').run(JSON.stringify(open), goalId) // prettier-ignore
+/** What this round has to go on with. */
+export const openFor = (sqlite: DatabaseSync, goalId: string, round: number): string[] => {
+  const open = workOfGoal(sqlite, goalId)?.open
+  return open?.round === round ? open.text : []
+}
+
 /** A new one for each round. */
 export function newWord(sqlite: DatabaseSync, goalId: string): string {
   const word = randomBytes(4).toString('hex')
@@ -218,6 +239,10 @@ export const lastStepOf = (sqlite: DatabaseSync, partId: string): StepRow | null
       .prepare('SELECT * FROM goal_steps WHERE part_id = ? ORDER BY n DESC LIMIT 1')
       .get(partId),
   )
+export const stepsOf = (sqlite: DatabaseSync, partId: string): StepRow[] =>
+  z
+    .array(StepSchema)
+    .parse(sqlite.prepare('SELECT * FROM goal_steps WHERE part_id = ? ORDER BY n').all(partId))
 /** The database refuses a second open one. */
 export function addStep(
   sqlite: DatabaseSync,
@@ -230,10 +255,12 @@ export function addStep(
     )
     .run(step.goalId, step.partId, step.agentId, step.input, now)
 }
-export function stepGoes(sqlite: DatabaseSync, n: number, turnId: string, tree: string | null) {
+/** What is there when it begins: its files, and the newest commit. */
+export type Before = Pick<StepRow, 'tree' | 'head'>
+export function stepGoes(sqlite: DatabaseSync, n: number, turnId: string, { tree, head }: Before) {
   sqlite
-    .prepare("UPDATE goal_steps SET state = 'going', turn_id = ?, tree = ? WHERE n = ? AND state = 'next'")
-    .run(turnId, tree, n) // prettier-ignore
+    .prepare("UPDATE goal_steps SET state = 'going', turn_id = ?, tree = ?, head = ? WHERE n = ? AND state = 'next'")
+    .run(turnId, tree, head, n) // prettier-ignore
 }
 export const stepRead = (sqlite: DatabaseSync, n: number, given: readonly string[] = []) =>
   sqlite
@@ -298,11 +325,16 @@ export function runOfStep(
     asks: asks === 1,
   }
 }
-export const stepsOfRound = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): number =>
+/** The step `s` counts as a turn of its round. */
+export const COUNTS = `s.status IS 'completed' AND s.halted = 0 AND coalesce((SELECT instr(t.input, '${LOOK_NOW}')
+  FROM goal_steps t WHERE t.part_id = s.part_id AND t.n > s.n ORDER BY t.n LIMIT 1), 0) != 1`
+/** Turns of the round that came to their end. One that was cut off, failed or had no memory for the app is given again, so it doesn't count. */
+export const turnsDone = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): number =>
   Number(
     sqlite
       .prepare(
-        'SELECT count(*) AS n FROM goal_steps s JOIN goal_parts p ON p.id = s.part_id WHERE p.goal_id = ? AND p.round = ?',
+        `SELECT count(*) AS n FROM goal_steps s JOIN goal_parts p ON p.id = s.part_id
+         WHERE p.goal_id = ? AND p.round = ? AND ${COUNTS}`,
       )
       .get(goal.id, goal.round)!['n'],
   )
@@ -347,6 +379,15 @@ export const wordsLeft = (sqlite: DatabaseSync, goalId: string) =>
       )
       .all(goalId),
   )
+/** What was told in this round to an agent that has left before it was done with it: the next one hears it again. */
+export function giveWordsBack(sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): void {
+  sqlite
+    .prepare(
+      `UPDATE goal_words SET told_at = NULL WHERE goal_id = ?1
+         AND told_at >= (SELECT started_at FROM goal_rounds WHERE goal_id = ?1 AND round = ?2)`,
+    )
+    .run(goal.id, goal.round)
+}
 export function takeWords(sqlite: DatabaseSync, goalId: string, now: string): string[] {
   const words = wordsLeft(sqlite, goalId)
   const told = sqlite.prepare('UPDATE goal_words SET told_at = ? WHERE message_id = ?')

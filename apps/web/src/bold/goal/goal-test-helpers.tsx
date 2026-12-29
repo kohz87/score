@@ -2,6 +2,7 @@ import type {
   Approval,
   CodeAsk,
   GoalPart,
+  GoalGitChoices,
   GoalPlaceResponse,
   GoalView,
   GoalWork,
@@ -110,6 +111,8 @@ function Chat({ goalId }: { goalId: string }) {
   )
 }
 
+type Place = Omit<GoalPlaceResponse, 'git'> & Partial<Pick<GoalPlaceResponse, 'git'>>
+
 export interface Sent {
   path: string
   body: { version?: number; orders?: GoalView['orders'] }
@@ -132,9 +135,13 @@ export function openChat(
     lost = null,
     remote = true,
     approvals = [],
+    gitLook = () => jsonResponse({}, 500),
   }: {
     work?: GoalWork
-    place?: GoalPlaceResponse
+    /** Of the folder of this agent. */
+    place?: Place | ((starts: string) => Place | Promise<Place>)
+    /** What the window for Git shows. */
+    gitLook?: (choices: GoalGitChoices & { starts: string }) => Response | Promise<Response>
     run?: LongWork | null
     more?: ReactNode
     /** What a look before a merge says. */
@@ -175,7 +182,13 @@ export function openChat(
       if (url.includes('/api/approvals?'))
         return jsonResponse({ asOfSeq: 1, items: approvals, nextCursor: null })
       if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse({ lost })
-      if (url.endsWith('/goals/goal-1/place')) return jsonResponse(place)
+      if (url.endsWith('/goals/goal-1/git/look'))
+        return gitLook(JSON.parse(String(init.body)) as GoalGitChoices & { starts: string })
+      const [at, query] = url.split('?')
+      if (at!.endsWith('/goals/goal-1/place')) {
+        const starts = new URLSearchParams(query).get('starts') ?? ''
+        return jsonResponse(await (typeof place === 'function' ? place(starts) : place))
+      }
       if (url.endsWith('/coding-agents/builder/goal-commands')) {
         if (init.method === 'POST') {
           const { command, folder, runs, password } = JSON.parse(String(init.body)) as Record<string, string> // prettier-ignore

@@ -1,6 +1,6 @@
 import type { StartedGoal } from '@score/contract'
 import { Link } from 'react-router'
-import { boldChatLink } from '../bold-links.ts'
+import { boldChatLink, boldRoomLink } from '../bold-links.ts'
 import { PAUSED } from '../goal/goal-words.ts'
 import { PinCard } from '../room/PinCards.tsx'
 
@@ -15,7 +15,7 @@ export function NeedsGoals({ goals }: { goals: readonly StartedGoal[] }) {
         <b>Long work</b>
       </div>
       <div className="bold-needs-slot bold-needs-fallback bold-needs-cards" data-protected="flex">
-        {goals.map(({ id, agentId, jobId, name, text, paused }) => (
+        {goals.map(({ id, agentId, roomId, jobId, name, room, text, paused }) => (
           <PinCard
             key={id}
             pinKey={`goal:${id}`}
@@ -26,11 +26,14 @@ export function NeedsGoals({ goals }: { goals: readonly StartedGoal[] }) {
               <b>{PAUSED[paused!.reason]}</b>
             </div>
             <span>
-              {name}’s goal: {text}
+              {name}’s goal{room ? ` in ${room}` : ''}: {text}
             </span>
             {paused!.note && <span>{paused!.note}</span>}
             <div className="row wrap">
-              <Link className="btn sm primary" to={boldChatLink(agentId, jobId)}>
+              <Link
+                className="btn sm primary"
+                to={room ? boldRoomLink(roomId) : boldChatLink(agentId, jobId)}
+              >
                 Open the goal
               </Link>
             </div>

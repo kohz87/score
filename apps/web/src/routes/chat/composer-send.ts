@@ -131,6 +131,7 @@ export function useComposerSend({
     // Reopen resends through the closure captured before the failed send; only that retry may bypass its stale
     // `pending` flag (the request it belonged to has already failed).
     if (!body || hold || (pending && !force) || uploading) return
+    if (!other && topicCommands?.holdBack?.(body)) return
     // Now, before anything is waited for: the person may look at another file meanwhile.
     const along = force ? (sendKey.current?.along ?? null) : (goesAlong?.() ?? null)
     if (other && (other.roomId === null || body.startsWith('/'))) {

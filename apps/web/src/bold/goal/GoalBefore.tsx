@@ -19,7 +19,16 @@ const KEYS =
   'These may hold a key or password. Score can’t tell, so look first: whoever gets one can use it. They are never committed.'
 
 /** What the person should know before Start: about the folder, and which files its copy won't have. */
-export function GoalBefore({ place, form }: { place: GoalPlaceResponse | null; form: GoalForm }) {
+export function GoalBefore({
+  place,
+  form,
+  still,
+}: {
+  place: GoalPlaceResponse | null
+  form: GoalForm
+  /** It is of another folder than the one that is looked at just now: only its room on the card is kept. */
+  still: boolean
+}) {
   const [open, setOpen] = useState(false)
   if (!place) return null
   const { notes, leftOut, leftOutMore, mayHoldKeys } = place
@@ -37,7 +46,7 @@ export function GoalBefore({ place, form }: { place: GoalPlaceResponse | null; f
   const come = bring.length + bringWithKeys.length
   const all = leftOut.length + mayHoldKeys.length
   return (
-    <>
+    <div className="goal-still" inert={still}>
       {notes.length > 0 && (
         <ul className="goal-before">
           {notes.map((note) => (
@@ -81,15 +90,17 @@ export function GoalBefore({ place, form }: { place: GoalPlaceResponse | null; f
           </Fold>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
-export const GoalFoot = ({ work }: { work: GoalWork | null }) => (
+export const GoalFoot = ({ work, elsewhere }: { work: GoalWork | null; elsewhere: boolean }) => (
   <p className="goal-quiet goal-note">
     {work && !work.long && (
       <>Long work is off, so each step stops after {work.turnMinutes} minutes. </>
     )}
-    No agent gets more access than it has on its page.
+    {elsewhere
+      ? 'Start it on a computer. The card waits here.'
+      : 'No agent gets more access than it has on its page.'}
   </p>
 )

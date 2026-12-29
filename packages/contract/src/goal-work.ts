@@ -138,6 +138,8 @@ export const GoalWorkSchema = z.object({
   chat: z.object({ roomId: z.string(), jobId: z.string() }).nullable(),
   /** Messages of the person that the next step reads. */
   unread: z.int().nonnegative(),
+  /** Which ones they are. */
+  unreadIds: z.array(z.string()).optional(),
   /** Worktrees of sub-agents with work that isn't on the goal's branch: folders in its copy. */
   leftBehind: z.array(z.string()).default([]),
   /** Files that Score’s commits leave out for their name. */
@@ -159,6 +161,78 @@ export type GoalWork = z.infer<typeof GoalWorkSchema>
 export const GoalWorkResponseSchema = z.object({ asOfSeq: z.int().nonnegative(), work: GoalWorkSchema }) // prettier-ignore
 export type GoalWorkResponse = z.infer<typeof GoalWorkResponseSchema>
 
+/**
+ * Whether the folder has the Git that a goal's copy needs (decision 258). `made`: Score made the folder, so it is there already.
+ * `none`: there is none. `empty`: nothing was ever saved in it. The person can set up both; `cant`: not here, for this reason.
+ */
+export const GoalGitSchema = z.discriminatedUnion('state', [
+  z.strictObject({ state: z.enum(['ready', 'made', 'none', 'empty']) }),
+  z.strictObject({ state: z.literal('cant'), why: z.string() }),
+])
+export type GoalGit = z.infer<typeof GoalGitSchema>
+export const GoalGitOutSchema = z.strictObject({
+  /** Its path in the folder, or, of several that are alike, their name. */
+  name: z.string(),
+  count: z.int().positive(),
+  why: z.enum([
+    ...(['shape', 'key', 'password', 'packages', 'again', 'ignored', 'large'] as const),
+    ...(['link', 'repository', 'name', 'unread'] as const),
+  ]),
+  /** Whether the person may have it saved all the same, and whether they did. */
+  canSave: z.boolean(),
+  isSaved: z.boolean(),
+  /** Another ignore list of the folder lets it in again, so a later save could take it. */
+  isLoose: z.boolean(),
+})
+export type GoalGitOut = z.infer<typeof GoalGitOutSchema>
+/** What the first version of a folder would have, for the person to look at. */
+export const GoalGitLookSchema = z.strictObject({
+  /** Its path as a person writes it. */
+  folder: z.string(),
+  /** Every file that would be saved, in order. */
+  names: z.array(z.string()),
+  /** What only looks as if it held a key or password. It is saved, unless the person left it out (`isOut`). */
+  maybe: z.array(
+    z.strictObject({
+      ...{ name: z.string(), why: z.enum(['key', 'password']) },
+      ...{ isOut: z.boolean(), isLoose: z.boolean() },
+    }),
+  ),
+  /** What stays out by itself. What the person has saved all the same is still in it. */
+  out: z.array(GoalGitOutSchema),
+  outMore: z.int().nonnegative(),
+  /** The `.gitignore` that says what stays out: made, added to, or left as it is. */
+  list: z.enum(['new', 'more', 'same']),
+  /** False: Score couldn't tell what the person's own ignore list for all projects says. */
+  isSure: z.boolean(),
+  /** Of exactly this state of the folder. */
+  seen: z.string().regex(/^[0-9a-f]{64}$/),
+})
+export type GoalGitLook = z.infer<typeof GoalGitLookSchema>
+const PathsSchema = z.array(z.string().min(1).max(4096)).max(5000).default([])
+/** What the person decided against the usual, by names out of the look. Any other name has no effect. */
+export const GoalGitChoicesSchema = z.strictObject({ save: PathsSchema, leave: PathsSchema })
+export type GoalGitChoices = z.infer<typeof GoalGitChoicesSchema>
+/** `starts`: the agent whose folder is shown; without it, whoever starts by the card as it is kept. */
+export const GoalPlaceQuerySchema = z.object({ starts: z.string().min(1).max(200).optional() })
+export const GoalGitLookRequestSchema = GoalGitChoicesSchema.extend(GoalPlaceQuerySchema.shape)
+/** `seen`: of the look that was made with these same choices, in the folder of the same agent. */
+export const GoalGitSetRequestSchema = GoalGitLookRequestSchema.extend({
+  seen: GoalGitLookSchema.shape.seen,
+})
+/** `changed`: the folder is another one than was shown, and nothing was done. */
+export const GoalGitSetSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('set'),
+    files: z.int().nonnegative(),
+    out: z.int().nonnegative(),
+    /** Left out, but Git's own look afterwards says that it wouldn't ignore them, and the window hadn't said so. */
+    loose: z.array(z.string()),
+  }),
+  z.strictObject({ state: z.literal('changed'), look: GoalGitLookSchema }),
+])
+export type GoalGitSet = z.infer<typeof GoalGitSetSchema>
+
 /** Where it would work, before Start. */
 export const GoalPlaceResponseSchema = z.object({
   /** Sentences for the person: such as unsaved files, which the copy doesn't have. */
@@ -168,6 +242,8 @@ export const GoalPlaceResponseSchema = z.object({
   leftOutMore: z.boolean(),
   /** Such files too, but Score can't rule out that a key is in them: each needs a tick of its own (`bringWithKeys`). */
   mayHoldKeys: z.array(z.string()).default([]),
+  /** Unless it is `ready` or `made`, the goal can't start, and nothing else is known of the folder. */
+  git: GoalGitSchema.default({ state: 'ready' }),
 })
 export type GoalPlaceResponse = z.infer<typeof GoalPlaceResponseSchema>
 

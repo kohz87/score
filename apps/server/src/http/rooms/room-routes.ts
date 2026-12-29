@@ -8,6 +8,9 @@ import {
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { chatReopened } from '../../domain/work/reopened.ts'
+import { roomMembers } from '../../domain/exchanges/actions.ts'
+import { assertRoomHasNoGoal } from '../../domain/goals/at-work.ts'
+import { leaveGoals } from '../../domain/goals/in-room.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { deleteRoom, roomDeletePlan } from '../../domain/room-delete.ts'
 import { roomFilesInPlay, roomLearned } from '../../domain/room-panels.ts'
@@ -191,7 +194,10 @@ export function registerRoomCatalogueRoutes(app: FastifyInstance, deps: RoomRout
         )
           assertRoomFree(sqlite, roomId, 'room.update')
         const row = roomRow(sqlite, roomId)
+        if (body.archived === true && row.kind !== 'direct')
+          assertRoomHasNoGoal(sqlite, roomId, 'archive')
         const before = readRoom(sqlite, roomId, row.updated_at)
+        const were = roomMembers(sqlite, roomId)
         if (
           row.kind === 'direct' &&
           body.leadAgentId !== undefined &&
@@ -245,7 +251,12 @@ export function registerRoomCatalogueRoutes(app: FastifyInstance, deps: RoomRout
           )
         room = readRoom(sqlite, roomId, now)
         unarchived = row.archived === 1 && !room.archived
-        return roomChanged(sqlite, roomId, now, before)
+        const stay = roomMembers(sqlite, roomId)
+        const left = were.filter((agentId) => !stay.includes(agentId))
+        return [
+          ...roomChanged(sqlite, roomId, now, before),
+          ...left.flatMap((agentId) => leaveGoals(sqlite, { agentId, roomId }, now)),
+        ]
       },
     })
     if (unarchived) chatReopened(roomId)

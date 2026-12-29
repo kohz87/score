@@ -2,13 +2,18 @@ import { z } from 'zod'
 import { mentionsIn } from './mentions.ts'
 import { AgentIdSchema } from './types.ts'
 
-// Long work: the goal of a one-to-one chat and its card (decision 240; contract section 34).
+// Long work: the goal of a chat and its card (decisions 240 and 257; contract section 34).
 
 export const GOAL_TEXT_MAX = 8000
 export const GOAL_LINES_MAX = 20
 export const GOAL_LINE_MAX = 300
 export const GOAL_ROUNDS_MAX = 999
 export const GOAL_AGENTS_MAX = 20
+/** Turns that each agent on the card may have in one round, all taken together (decision 257). */
+export const GOAL_TURNS_EACH = 2
+/** What so many rounds mean at most with so many agents. */
+export const goalTurns = (rounds: number, agents: number): number =>
+  rounds * GOAL_TURNS_EACH * agents
 
 /** Names and a model may stand in front, as in any message. "/goals" is another word. */
 const COMMAND = /^\s*(?:(?:@[\w-]+|\/model\s+\S+)\s+)*\/goal(?=\s|$)/i
@@ -166,6 +171,26 @@ export const GoalViewSchema = z.object({
   ended: z
     .object({ outcome: GoalOutcomeSchema, note: z.string().nullable(), at: z.iso.datetime() })
     .nullable(),
+  /** Of a goal in a room (decision 257); null: the goal of a one-to-one chat. */
+  room: z
+    .object({
+      name: z.string(),
+      /** Who is in it now. Anybody else on the card works for this goal only. */
+      members: z.array(AgentIdSchema),
+      /** Names of the members that can’t work on a goal. */
+      cannot: z.array(z.string()),
+      /** Where it works when this agent starts. `owner`: whose own folder it is; null: the room’s. */
+      folders: z.record(
+        AgentIdSchema,
+        z.object({ path: z.string(), owner: z.string().nullable() }),
+      ),
+      /** The agent who started has left, so the goal is paused until the person lets another one take over. */
+      left: z
+        .object({ agentId: AgentIdSchema, name: z.string(), from: z.enum(['room', 'team']) })
+        .nullable(),
+    })
+    .nullable()
+    .optional(),
   offers: z.object({
     /** Every agent that can work on a goal. */
     agents: z.array(z.object({ agentId: AgentIdSchema, name: z.string(), label: z.string() })),
@@ -201,9 +226,11 @@ export const StartedGoalSchema = z.object({
   id: z.string(),
   roomId: z.string(),
   jobId: z.string(),
-  /** Whose own chat it stands in. */
+  /** Whose own chat it stands in; in a room, who starts. */
   agentId: AgentIdSchema,
   name: z.string(),
+  /** The name of its room; null: a one-to-one chat. */
+  room: z.string().nullable().optional(),
   /** The first line of its text. */
   text: z.string(),
   state: z.enum(['waiting', 'running', 'paused']),
@@ -224,6 +251,10 @@ export type PutGoalRequest = z.infer<typeof PutGoalRequestSchema>
 /** Start and "Draft it for me": of the card as it was read. */
 export const GoalVersionRequestSchema = z.strictObject({ version: z.int().positive() })
 export type GoalVersionRequest = z.infer<typeof GoalVersionRequestSchema>
+
+/** An agent on the card takes over from the one who started and has left (decision 257). */
+export const GoalTakeOverRequestSchema = z.strictObject({ agentId: AgentIdSchema })
+export type GoalTakeOverRequest = z.infer<typeof GoalTakeOverRequestSchema>
 
 /** Something of a goal changed; whoever shows it reads it again. */
 export const GoalChangedSchema = z.strictObject({

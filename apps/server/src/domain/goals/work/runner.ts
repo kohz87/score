@@ -7,7 +7,7 @@ import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
 import { withKeyedLock } from '../../../keyed-lock.ts'
 import { countRestart, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
 import type { GoalRunner, GoalServices } from '../seam.ts'
-import { goalAgents } from '../orders.ts'
+import { agentsOf, copyOf } from '../orders.ts'
 import { findGoal, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import { appStuck, appWorks } from './app-failures.ts'
 import { ownParts } from './own-parts.ts'
@@ -169,12 +169,14 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     }
     if (!open) return endRound(goal, work)
     const late = db.read((sqlite) => roundIsLate(sqlite, goal, now()))
+    // Whoever has it left the room: it is taken from them, and whoever gave it goes on.
+    const isGone = goal.gone.some(({ agentId }) => agentId === open.agent_id)
     if (open.state === 'going') {
-      if (late) await halt(goalId)
-      return late && db.read((sqlite) => openStep(sqlite, goalId)?.state) === 'next'
+      if (late || isGone) await halt(goalId)
+      return (late || isGone) && db.read((sqlite) => openStep(sqlite, goalId)?.state) === 'next'
     }
     // The same step is given again, so no round is counted for it.
-    if (open.state === 'next' && !late && work.wait_until !== null) {
+    if (open.state === 'next' && !late && !isGone && work.wait_until !== null) {
       const isShort = work.wait_is_short === 1
       const wants =
         isShort || db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
@@ -190,7 +192,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     await write(goalId, ['running'], (sqlite, now, fresh) => {
       const still = openStep(sqlite, goalId)
       if (still?.n !== open.n || still.state !== open.state) return []
-      const { tree, trouble = null, isGrave = false } = saved
+      const { tree, commit: head, trouble = null, isGrave = false } = saved
       if (late) {
         if (open.state === 'ended' && open.tree !== tree && open.part_id !== null)
           noteChange(sqlite, fresh, open.part_id, tree, now)
@@ -198,16 +200,16 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       }
       if (open.state === 'next') {
         noteLimit(sqlite, goalId, null)
-        const known = goalAgents(sqlite)
+        const known = agentsOf(sqlite, goalId)
         const part = partsOfRound(sqlite, goalId, fresh.round).find(
           ({ id }) => id === still.part_id,
         )
         if (part && isOpenPart(part) && !known.some(({ agentId }) => agentId === still.agent_id))
           return withoutAgent(sqlite, fresh, still, part, known, now)
-        return giveTurn(sqlite, goalId, tree, now)
+        return giveTurn(sqlite, goalId, { tree, head }, now)
       }
       const why = open.turn_id === null ? null : (runOfStep(sqlite, open.turn_id)?.why ?? null)
-      return readStep(sqlite, goalId, { step: still, tree, trouble, isGrave, why }, now)
+      return readStep(sqlite, goalId, { step: still, tree, head, trouble, isGrave, why }, now)
     })
     if (open.state === 'next') kick()
     return true
@@ -249,7 +251,9 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
         if (!runs || closed || signal.aborted) return false
         const chat = chatOf(work, goal)
         // Read again before each: the person may have taken it off the list while the goal worked.
-        const listed = db.read((sqlite) => services().commands?.(sqlite, chat.agentId, goal.job_id))
+        const listed = db.read((sqlite) =>
+          services().commands?.(sqlite, chat.agentId, goal.job_id, copyOf(sqlite, goal)),
+        )
         const found = listed?.includes(words)
           ? await place.run(chat, placeOfWork(work), words, signal)
           : { met: false, note: 'It isn’t on the list of this project any more.' }

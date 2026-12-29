@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   CodeAskSchema,
   GoalMergeSeenSchema,
+  GoalPlaceQuerySchema,
   GoalOldCopySchema,
   GoalPlaceResponseSchema,
   GoalRemoteSchema,
@@ -15,7 +16,7 @@ import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { endGoal } from '../domain/goals/acts.ts'
 import type { GoalServices } from '../domain/goals/seam.ts'
-import { goalEvent, goalRow, newestOrders, ordersInForce } from '../domain/goals/store.ts'
+import { goalEvent, goalRow, ordersInForce } from '../domain/goals/store.ts'
 import { HoldsBrought, type GoalPlace } from '../domain/goals/work/place.ts'
 import { nameIsFree } from '../domain/goals/work/named-files.ts'
 import { noteHolds, noteMerged, placeOfWork, workOfGoal } from '../domain/goals/work/store.ts'
@@ -25,6 +26,7 @@ import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { withKeyedLock } from '../keyed-lock.ts'
+import { chatOfGoal, registerGoalGitRoutes } from './goal-git.ts'
 
 const ParamsSchema = z.object({ id: z.string().min(1) })
 
@@ -55,11 +57,8 @@ export function registerGoalWorkRoutes(
   app.get('/api/goals/:id/work', (request) => workNow(ParamsSchema.parse(request.params).id))
   // It asks Git in the project's folder, so not everybody who reads may start it.
   app.get('/api/goals/:id/place', guard, async (request) => {
-    const { id } = ParamsSchema.parse(request.params)
-    const chat = db.read((sqlite) => {
-      const goal = goalRow(sqlite, id)
-      return { jobId: goal.job_id, agentId: newestOrders(sqlite, id).orders.starts }
-    })
+    const { starts } = GoalPlaceQuerySchema.parse(request.query)
+    const chat = chatOfGoal(db, ParamsSchema.parse(request.params).id, starts)
     const nothing = { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }
     if (!place) return GoalPlaceResponseSchema.parse(nothing)
     const look = await place.look(chat).catch((error: unknown) => {
@@ -68,6 +67,7 @@ export function registerGoalWorkRoutes(
     })
     return GoalPlaceResponseSchema.parse(look)
   })
+  registerGoalGitRoutes(app, { db, place })
 
   /** Of a goal that is over, once its last commit is made. */
   const workOver = (id: string) => {

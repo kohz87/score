@@ -89,7 +89,10 @@ export function useComposerMenu({
     if (slash === null) return modelOpen ? modelRows : []
     // Where the chat handles `/model` itself (decision 182), its own row replaces the server's generic one.
     const chatModel = topicCommands?.typedOnly?.includes('model') ?? false
+    const asMessage = topicCommands?.asMessage ?? []
+    const first = topicCommands?.messagesFirst ?? false
     return [
+      ...(first ? asMessage : []),
       ...(commands.data ?? []).filter((item) => !(chatModel && item.name === 'model')),
       ...localCommandMenu(codingAgent).filter(
         (local) => !commands.data?.some((item) => item.name === local.name),
@@ -97,7 +100,7 @@ export function useComposerMenu({
       ...(topicCommands?.items ?? []).filter(
         (extra) => !commands.data?.some((item) => item.name === extra.name),
       ),
-      ...(topicCommands?.asMessage ?? []),
+      ...(first ? [] : asMessage),
       // The rows that say "set a model" give way to the real ones once they are here.
       ...(topicCommands?.menuFor?.(addressee) ?? []).filter(
         (item) => !(modelOpen && item.key === 'model-stub'),

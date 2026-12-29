@@ -6,6 +6,7 @@ import { RunningCount, RunningOverChat } from '../running/RunningCount.tsx'
 import '../running/running.css'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
+import { SecondGoal } from './SecondGoal.tsx'
 import { GoalUse } from './GoalUse.tsx'
 import { GoalWaits, useAsk } from './GoalWaits.tsx'
 import { Chevron } from './goal-parts.tsx'
@@ -22,6 +23,7 @@ export function GoalStrip({
   changing,
   onChange,
   onStop,
+  second = null,
 }: {
   goal: GoalView
   agents: readonly AgentSummary[]
@@ -29,6 +31,8 @@ export function GoalStrip({
   changing: boolean
   onChange: () => void
   onStop: () => Promise<string | null>
+  /** The person wrote another /goal in this chat (decision 257). */
+  second?: { onShow: () => void; onClose: () => void } | null
 }) {
   const id = useId()
   const [open, setOpen] = useState<'tree' | 'lines' | 'running' | null>(null)
@@ -67,18 +71,20 @@ export function GoalStrip({
       data-protected="flex"
       aria-label="Goal at work"
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || open === null) return
+        if (event.key !== 'Escape' || (open === null && !second)) return
         event.stopPropagation()
+        if (second) return second.onClose()
         event.currentTarget.querySelector<HTMLElement>('[aria-controls]')?.focus()
         setOpen(null)
       }}
     >
-      {open && (
+      {second && <SecondGoal goal={goal} {...second} />}
+      {open && !second && (
         <div className="goal-over" id={`${id}-over`} role="region" aria-label={title} tabIndex={-1}>
           <h3>{open === 'tree' ? `Round ${goal.round}` : title}</h3>
           {open === 'tree' ? (
             <>
-              <GoalTree parts={parts} agents={agents} paused={false} />
+              <GoalTree parts={parts} agents={agents} on={goal} paused={false} />
               <GoalUse use={work?.use ?? null} />
             </>
           ) : open === 'lines' ? (

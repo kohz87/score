@@ -78,7 +78,7 @@ export function RoomApprovals({
         <Card
           approval={queue.current}
           count={queue.total}
-          settling={requests.settling}
+          place={requests.place!}
           agents={agents}
           anchor={{ message: place, job: jobOf(queue.current)?.id }}
         >
@@ -96,9 +96,7 @@ export function RoomApprovals({
               job={jobOf(queue.current)}
               agents={agents}
               error={requests.errorOf(queue.current.id)}
-              onAnswer={(choice, event, list) =>
-                requests.answer(queue.current, choice, event, list)
-              }
+              onAnswer={(choice, list) => requests.answer(queue.current, choice, list)}
             />
           )}
           {foot?.(queue.current.id)}
@@ -114,14 +112,14 @@ export function RoomApprovals({
 function Card({
   approval,
   count,
-  settling,
+  place,
   agents,
   anchor,
   children,
 }: {
   approval: Approval
   count: number
-  settling: boolean
+  place: string
   agents: AgentSummary[]
   anchor: PinAnchor
   children: ReactNode
@@ -136,7 +134,7 @@ function Card({
       variant="approval"
       anchor={anchor}
       count={count}
-      settling={settling}
+      place={place}
     >
       {children}
     </PinCard>

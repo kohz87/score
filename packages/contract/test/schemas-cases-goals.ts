@@ -21,6 +21,11 @@ const goal = {
     ...{ screens: { atlas: ['browser'] }, limit: false, draft: false, noStart: null },
   },
 }
+const room = {
+  ...{ name: 'Website', members: ['atlas'], cannot: ['Scout'] },
+  folders: { atlas: { path: '/srv/list', owner: null } },
+  left: { agentId: 'birch', name: 'Birch', from: 'room' },
+}
 const at = '2026-12-28T08:00:00.000Z'
 const file = { path: 'list.md', added: 3, removed: null }
 const round = { round: 1, words: 'Made it shorter.', files: 1, startedAt: at, endedAt: null }
@@ -31,6 +36,15 @@ const work = {
   chat: { roomId: 'r', jobId: 'j' },
 }
 const place = { notes: ['2 files aren’t saved in Git.'], leftOut: ['data.csv'], leftOutMore: false }
+const out = {
+  ...{ name: 'notes/token.txt', count: 1, why: 'key' },
+  ...{ canSave: true, isSaved: false, isLoose: false },
+}
+const look = {
+  ...{ folder: '~/list', names: ['list.md'], out: [out], outMore: 0, list: 'new', isSure: true },
+  maybe: [{ name: 'list.md', why: 'password', isOut: false, isLoose: false }],
+  seen: 'c'.repeat(64),
+}
 const use = { tokens: 1200, price: { usd: 0.4, atMost: true }, spentUsd: null, limits: [] }
 const seen = { into: 'main', head: 'a'.repeat(40), tip: 'b'.repeat(40) }
 
@@ -51,6 +65,14 @@ export const goalCases = [
   ['GoalWorkResponseSchema', { asOfSeq: 1, work }, { asOfSeq: 1, work: null }],
   ['GoalUseSchema', use, { ...use, tokens: -1 }],
   ['GoalMergeSeenSchema', seen, { ...seen, force: true }],
+  ['GoalGitSchema', { state: 'cant', why: 'It is in another one.' }, { state: 'cant' }],
+  ['GoalGitOutSchema', out, { ...out, why: 'secret' }],
+  ['GoalGitLookSchema', look, { ...look, seen: 'c' }],
+  ['GoalGitChoicesSchema', { leave: ['list.md'] }, { leave: [''] }],
+  ['GoalPlaceQuerySchema', { starts: 'builder' }, { starts: '' }],
+  ['GoalGitLookRequestSchema', { starts: 'builder', leave: ['list.md'] }, { starts: '' }],
+  ['GoalGitSetRequestSchema', { seen: look.seen, save: [out.name] }, { save: [out.name] }],
+  ['GoalGitSetSchema', { state: 'changed', look }, { state: 'set', files: 1 }],
   ['GoalPlaceResponseSchema', place, { ...place, leftOutMore: 'yes' }],
   ['GoalScreenSchema', 'desktop', 'phone'],
   ['GoalEndSchema', { kind: 'me' }, { kind: 'rounds', rounds: 0 }],
@@ -65,12 +87,13 @@ export const goalCases = [
   ['GoalLineViewSchema', line, { ...line, state: 'ticked' }],
   ['GoalPartStateSchema', 'waits', 'paused'],
   ['GoalPartSchema', part, { ...part, own: undefined }],
-  ['GoalViewSchema', goal, { ...goal, version: 0 }],
+  ['GoalViewSchema', { ...goal, room }, { ...goal, room: { ...room, left: 'atlas' } }],
   ['GoalResponseSchema', { asOfSeq: 1, goal }, { asOfSeq: 1, goal: null }],
   ['OpenGoalResponseSchema', { asOfSeq: 1, goal: null }, { asOfSeq: 1 }],
   ['StartedGoalSchema', started, { ...started, state: 'filling' }],
   ['StartedGoalsResponseSchema', { asOfSeq: 1, goals: [started] }, { asOfSeq: 1 }],
   ['PutGoalRequestSchema', { version: 1, orders }, { version: 1, orders, state: 'waiting' }],
   ['GoalVersionRequestSchema', { version: 2 }, {}],
+  ['GoalTakeOverRequestSchema', { agentId: 'birch' }, { agentId: 'birch', version: 2 }],
   ['GoalChangedSchema', { id: 'g', roomId: 'r', jobId: 'j' }, { id: 'g', roomId: 'r' }],
 ] as const

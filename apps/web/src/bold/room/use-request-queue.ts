@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { sendAnswer, useAnswers } from '../../routes/chat/approval-answers.ts'
 import { shownCalls, type ListPress } from '../../routes/chat/approval-list-model.ts'
 import { afterAnswer, moved, queueOf } from './approval-queue.ts'
-import { useSettled } from './use-settled.ts'
 
 const left = (count: number) =>
   count === 0
@@ -14,7 +13,7 @@ const left = (count: number) =>
 /**
  * The turns a chat's (or a screen's) waiting requests take, oldest first: which one is the whole card, whether the list
  * or the step before "Allow all" is open, and the one way an answer is given. Every answer names the request it was
- * pressed on, and counts only once that request has been on screen for a moment.
+ * pressed on; whether that press counts is known for the whole page (press-guard.ts).
  */
 export function useRequestQueue(waiting: readonly Approval[]) {
   const client = useQueryClient()
@@ -45,11 +44,6 @@ export function useRequestQueue(waiting: readonly Approval[]) {
   // Asked for all: only those that were on the page then. One that came since waits for a look of its own.
   const batch = asked ? waiting.filter((approval) => asked.includes(approval.id)) : []
   const confirming = batch.length > 0
-  const { settled, settling } = useSettled(
-    queue
-      ? [confirming ? 'all' : queue.current.id, ...(listed ? queue.others.map(({ id }) => id) : [])]
-      : [],
-  )
 
   const send = (approval: Approval, choice: ApprovalChoice, list?: ListPress) => {
     const wasCard = queue?.current.id === approval.id
@@ -64,26 +58,19 @@ export function useRequestQueue(waiting: readonly Approval[]) {
     queue,
     spoken,
     many,
-    settling,
+    /** What stands in the card's place, for press-guard.ts. */
+    place: queue && (confirming ? `all:${queue.current.id}` : `approval:${queue.current.id}`),
     listed,
     setListed,
     batch,
     confirming,
-    ask: (event: { detail: number }) => settled(event) && setAsked(ids),
+    ask: () => setAsked(ids),
     back: () => setAsked(null),
-    allowBatch: (event: { detail: number }) => {
-      if (!settled(event)) return
+    allowBatch: () => {
       setAsked(null)
       for (const approval of batch) send(approval, 'once', shownCalls(approval))
     },
-    answer: (
-      approval: Approval,
-      choice: ApprovalChoice,
-      event?: { detail: number },
-      list?: ListPress,
-    ) => {
-      if (settled(event)) send(approval, choice, list)
-    },
+    answer: send,
     step: (id: string) => {
       setAsked(null)
       setStepped(id)

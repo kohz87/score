@@ -4,9 +4,11 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { assertJobOpen } from '../exchanges/job-life.ts'
 import { closeChatAfter } from './chat-after.ts'
-import { goalAgents, problemOf, tidied } from './orders.ts'
+import { assertChatIsFree, assertNotLeft, backAgain, leftStarter } from './in-room.ts'
+import { agentsOf, onTheList, problemOf, tidied } from './orders.ts'
 import { NO_RUNNER, type GoalServices } from './seam.ts'
-import { changeWaits, closeWork, goalEvent, goalRow, newestOrders, openGoal, updateGoal, writeOrders, type GoalRow } from './store.ts' // prettier-ignore
+import { changeWaits, closeWork, goalEvent, goalRow, newestOrders, noteGone, openGoal, updateGoal, writeOrders, type GoalRow } from './store.ts' // prettier-ignore
+import { countAnew } from './work/brake.ts'
 import { noteLimit } from './work/store.ts'
 
 // What a person does with a goal (decision 240). Only routes for a paired browser and the person's own message lead here:
@@ -68,16 +70,18 @@ export function saveOrders(
 ): DomainEventDraft[] {
   const goal = asRead(sqlite, id, version)
   const filling = goal.state === 'filling'
-  const next = filling ? orders : tidied(orders, goalAgents(sqlite))
+  const gone = backAgain(goal.gone, orders.added)
+  const next = filling ? orders : tidied(orders, agentsOf(sqlite, id, gone))
   const problem = filling
     ? null
-    : problemOf(sqlite, next, { services, jobId: goal.job_id, round: goal.round, now })
+    : problemOf(sqlite, next, { services, goalId: id, gone, jobId: goal.job_id, round: goal.round, now }) // prettier-ignore
   if (problem) throw new HttpError(422, 'not_ready', problem)
   // Nobody would work on it any more, and the goal could only end as not met. An end by a time has to be still to come anyway.
   const last = goal.round > 0 && next.end.kind === 'rounds' && next.end.rounds <= goal.round
   if (!filling && last && changeWaits(sqlite, goal, next))
     throw new HttpError(422, 'not_ready', LAST_ROUND)
   writeOrders(sqlite, id, next, now)
+  if (gone.length < goal.gone.length) noteGone(sqlite, id, gone)
   updateGoal(sqlite, id, { version: goal.version + 1 }, now)
   return [goalEvent(goal)]
 }
@@ -92,8 +96,15 @@ export function startGoal(
   if (goal.state !== 'filling') throw refuse('This goal was started already.')
   if (!services.runner) throw new HttpError(409, 'no_runner', NO_RUNNER)
   assertJobOpen(sqlite, goal.job_id)
-  const orders = tidied(newestOrders(sqlite, id).orders, goalAgents(sqlite))
-  const problem = problemOf(sqlite, orders, { services, jobId: goal.job_id, round: 0, now })
+  assertChatIsFree(sqlite, goal)
+  const orders = tidied(newestOrders(sqlite, id).orders, agentsOf(sqlite, id))
+  const problem = problemOf(sqlite, orders, {
+    services,
+    goalId: id,
+    jobId: goal.job_id,
+    round: 0,
+    now,
+  })
   if (problem) throw new HttpError(422, 'not_ready', problem)
   writeOrders(sqlite, id, orders, now)
   updateGoal(sqlite, id, { state: 'waiting', started_at: now, version: goal.version + 1 }, now)
@@ -117,11 +128,35 @@ export function goOn(sqlite: DatabaseSync, id: string, { services, now }: With) 
   if (goal.state !== 'paused')
     throw refuse(goal.state === 'ended' ? OVER : 'This goal isn’t paused.')
   if (!services.runner) throw new HttpError(409, 'no_runner', NO_RUNNER)
+  assertNotLeft(sqlite, goal)
   // It tries at once, whatever a plan's limit was thought to do.
   noteLimit(sqlite, id, null)
+  countAnew(sqlite, id)
   // The person says that it is worth going on, so the brake begins to count anew.
   updateGoal(sqlite, id, { state: 'waiting', ...NOT_PAUSED, news: goal.news + 1 }, now)
   return [goalEvent(goal)]
+}
+
+/** The one who started has left the room or the team: the person lets another agent of the card go on (decision 257). */
+export function takeOver(
+  sqlite: DatabaseSync,
+  id: string,
+  agentId: string,
+  { services, now }: With,
+): DomainEventDraft[] {
+  const goal = goalRow(sqlite, id)
+  if (goal.state === 'ended') throw refuse(OVER)
+  if (goal.state !== 'paused' || !leftStarter(sqlite, goal))
+    throw refuse('Nobody has to take over this goal.')
+  const { orders } = newestOrders(sqlite, id)
+  const known = agentsOf(sqlite, id)
+  if (!onTheList(orders, known, goal.gone).agents.some((one) => one.agentId === agentId))
+    throw refuse('Only an agent that is on the goal’s card can take over.')
+  const added = orders.added.filter((one) => one !== agentId)
+  const next = tidied({ ...orders, starts: agentId, added }, known)
+  writeOrders(sqlite, id, next, now)
+  updateGoal(sqlite, id, { version: goal.version + 1 }, now)
+  return goOn(sqlite, id, { services, now })
 }
 
 /** "Discard" of a card that was never started, "End the goal" of any other. */

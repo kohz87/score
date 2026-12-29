@@ -28,6 +28,10 @@ export type TopicCommands = {
   items: SlashCommand[]
   /** Offered in the palette and sent as they are: the server answers them. */
   asMessage?: SlashCommand[]
+  /** Those stand before all others. */
+  messagesFirst?: boolean
+  /** True: the page answers this text itself, and it stays in the box. */
+  holdBack?: (text: string) => boolean
   /** Names that run when typed but are not offered in the `/` palette. */
   typedOnly?: string[]
   /** Palette items for the one agent a bare command acts on (`/effort`'s levels); none when there isn't one. */

@@ -5,7 +5,7 @@ import { getCodingQuota } from '../../../runtimes/coding/store.ts'
 import { codingUseOfRuns } from '../../coding-tokens.ts'
 import { addPrices, type ApiPriceOf } from '../../prices/api-price.ts'
 import { money } from '../../reports-metrics.ts'
-import { goalAgents, onTheList } from '../orders.ts'
+import { agentsOf, onTheList } from '../orders.ts'
 import { newestOrders } from '../store.ts'
 
 /**
@@ -16,7 +16,7 @@ export function goalUse(sqlite: DatabaseSync, goalId: string, priceOf: ApiPriceO
   const steps = `SELECT m.run_id FROM goal_steps s JOIN message_runs m ON m.turn_id = s.turn_id WHERE s.goal_id = ?`
   const runs = sqlite.prepare(steps).all(goalId).flatMap(({ run_id: id }) => (id === null ? [] : [String(id)])) // prettier-ignore
   const used = [...codingUseOfRuns(sqlite, runs).values()]
-  const { agents } = onTheList(newestOrders(sqlite, goalId).orders, goalAgents(sqlite))
+  const { agents } = onTheList(newestOrders(sqlite, goalId).orders, agentsOf(sqlite, goalId))
   const limits = agents.flatMap(({ agentId }) => getCodingQuota(sqlite, agentId) ?? [])
   const newest = new Map<string, (typeof limits)[number]>()
   for (const one of limits)

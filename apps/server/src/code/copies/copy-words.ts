@@ -1,3 +1,4 @@
+import type { GoalGit } from '@score/contract'
 import type { About, WorkLeft } from './copy-git.ts'
 
 // What the person is told of a copy (decision 239).
@@ -6,6 +7,15 @@ export const MOVED =
   'This copy was made from another folder than the one this chat works in now, so the next job wasn’t begun. Remove the copy, then start again.'
 export const NOT_THERE =
   'The folder of this copy isn’t there any more, or it is a link now. Remove the copy from the list, then start again.'
+/** Why a goal can't begin in its folder yet, and what to do; null: it can (decision 258). */
+export function gitWords(git: GoalGit): string | null {
+  if (git.state === 'cant') return git.why
+  if (git.state === 'none')
+    return 'This folder has no Git yet, and a goal needs it to work in a copy. Press “Set up Git here” first.'
+  if (git.state === 'empty')
+    return 'Nothing is saved in the Git of this folder yet, and a goal needs a first version to work in a copy. Press “Set up Git here” first.'
+  return null
+}
 export const AWAY =
   'Score’s folder for copies isn’t there right now, so nothing was done. Perhaps its disk isn’t connected.'
 

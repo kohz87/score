@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { lineViews, newestTick } from './lines.ts'
-import { goalAgents, onTheList, problemOf } from './orders.ts'
+import { agentsOf, onTheList, problemOf } from './orders.ts'
 import type { GoalServices } from './seam.ts'
 import { closeChatAfter } from './chat-after.ts'
 import { changeIsOwed, changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow, type PartRow, timeIsOver } from './store.ts' // prettier-ignore
@@ -112,7 +112,13 @@ export function beginRound(
   const pause = (reason: 'problem' | 'brake', note: string) =>
     pauseGoal(sqlite, goalId, { reason, note }, now)
   const still = owed ? { ...orders, end: { kind: 'me' as const } } : orders
-  const problem = problemOf(sqlite, still, { services, jobId: goal.job_id, round: goal.round, now })
+  const problem = problemOf(sqlite, still, {
+    services,
+    goalId,
+    jobId: goal.job_id,
+    round: goal.round,
+    now,
+  })
   if (problem) return no('not_ready', pause('problem', problem))
   if (inVain(sqlite, goal, null, orders.starts) >= CIRCLE)
     return no('brake', pause('brake', `${CIRCLE} rounds with nothing new.`))
@@ -124,6 +130,41 @@ export function beginRound(
   const part = { parent: null, to: orders.starts, words: 'The goal', state: 'working' }
   const partId = addPart(sqlite, goalRow(sqlite, goalId), part, now)
   return { events: [goalEvent(goal)], refused: null, partId }
+}
+
+/**
+ * The agent who has the first part of the round has left (decision 257). The part goes to the one who takes over, by the newest card,
+ * and stays the first: no round is counted for it. What was changed until then stays that of whoever changed it.
+ */
+export function replaceFirst(
+  sqlite: DatabaseSync,
+  goalId: string,
+  now: string,
+): { events: DomainEventDraft[]; partId: string } {
+  const goal = running(sqlite, goalId)
+  const parts = partsOfRound(sqlite, goalId, goal.round)
+  const first = parts.find(({ parent_id }) => parent_id === null)
+  if (!first || !isOpenPart(first)) throw mistake('the first part isn’t open')
+  const { n, orders } = newestOrders(sqlite, goalId)
+  if (orders.starts === first.agent_id) throw mistake('nobody else starts')
+  for (const { id } of parts.filter((part) => part.id !== first.id && isOpenPart(part)))
+    endPart(sqlite, goalId, id, { state: 'stopped', result: null, commit: null, found: false }, now)
+  sqlite
+    .prepare('UPDATE goal_rounds SET orders_n = ? WHERE goal_id = ? AND round = ?')
+    .run(n, goalId, goal.round)
+  sqlite
+    .prepare(
+      "UPDATE goal_parts SET agent_id = ?, state = 'working', waits_for = NULL, changed = 0, commit_id = NULL WHERE id = ?",
+    )
+    .run(orders.starts, first.id)
+  const before = { parent: { ...first, agent_id: orders.starts }, to: first.agent_id }
+  const id = addPart(sqlite, goal, { ...before, words: 'The goal, before they left', state: 'working' }, now) // prettier-ignore
+  sqlite
+    .prepare(
+      `UPDATE goal_parts SET state = 'stopped', ended_at = ?, changed = ?, commit_id = ? WHERE id = ?`,
+    )
+    .run(now, first.changed, first.commit_id, id)
+  return { events: [goalEvent(goal)], partId: first.id }
 }
 
 /** After "Go on" or a restart, in the middle of a round. */
@@ -144,7 +185,7 @@ export function pauseInCircle(
   const goal = running(sqlite, goalId)
   const giver = openPart(sqlite, goal, from).agent_id
   if (inVain(sqlite, goal, giver, to) < CIRCLE) return null
-  const known = goalAgents(sqlite)
+  const known = agentsOf(sqlite, goalId)
   const name = (id: string) => known.find(({ agentId }) => agentId === id)?.name ?? id
   const note = `${name(giver)} asked ${name(to)} ${CIRCLE} times with nothing new.`
   return pauseGoal(sqlite, goalId, { reason: 'brake', note }, now)
@@ -160,7 +201,7 @@ export function givePart(
   const goal = running(sqlite, goalId)
   const parent = openPart(sqlite, goal, from)
   if (parent.own === 1) throw mistake('a sub-agent speaks through its agent')
-  const { agents } = onTheList(ordersInForce(sqlite, goal).orders, goalAgents(sqlite))
+  const { agents } = onTheList(ordersInForce(sqlite, goal).orders, agentsOf(sqlite, goalId))
   const receiver = agents.find(({ agentId }) => agentId === to)
   if (!receiver) return no('not_listed')
   if (to === parent.agent_id) return no('own_work')
@@ -328,7 +369,7 @@ export function finishGoal(
   const goal = running(sqlite, goalId)
   if (met && changeWaits(sqlite, goal))
     throw mistake('a change of the card waits for the next round')
-  const lines = lineViews(sqlite, goal, ordersInForce(sqlite, goal), goalAgents(sqlite))
+  const lines = lineViews(sqlite, goal, ordersInForce(sqlite, goal), agentsOf(sqlite, goalId))
   if (met && lines.some(({ state }) => state !== 'met' && state !== 'says'))
     throw mistake('a line isn’t met')
   closeWork(sqlite, goalId, now)

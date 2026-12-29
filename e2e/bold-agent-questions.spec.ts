@@ -147,6 +147,8 @@ for (const { name, viewport } of sizes) {
       await expect(card).toBeVisible({ timeout: 30_000 })
       // The reviewer's question adds exactly one to the count while it waits...
       await expect.poll(waitingCount, { timeout: 30_000 }).toBe(before + 1)
+      // Where another request just was, a press doesn't count for half a second.
+      await page.waitForTimeout(650)
       await card.getByRole('button', { name: 'develop' }).click()
       await expect(card).toHaveCount(0, { timeout: 30_000 })
       // ...and answering it takes that one away again (the dock ring's "clears" check).

@@ -184,7 +184,8 @@ export function layoutBoxes() {
       ? (cardBoxes[key] ?? { top: 100, bottom: 200 })
       : this.id === 'bold-room-stream'
         ? viewBox
-        : { top: 0, bottom: 0 }
+        : // Every button at one place: what comes always comes where another one just was.
+          { top: 0, bottom: this.matches('button') ? 20 : 0 }
     return {
       ...box,
       left: 0,

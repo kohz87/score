@@ -3,6 +3,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { ORCH_CHECK_LIMITS } from '@score/contract'
 import type {
   Brought,
+  GoalGitPlace,
   GoalHome,
   GoalPlace,
   MadePlace,
@@ -17,10 +18,10 @@ import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import type { GitFolder } from '../git/git-run.ts'
 import { above, bringAbove } from './above.ts'
 import { BRING_MAX, bringable, bringAlong, readFrom, takeAway } from './bring-along.ts'
-import { nameInCopy } from './brought.ts'
-import { folded } from './brought.ts'
+import { folded, nameInCopy } from './brought.ts'
 import type { CopyGit, Named } from './copy-git.ts'
 import type { CopyStore } from './copy-store.ts'
+import { gitWords } from './copy-words.ts'
 import { mayHoldKeys } from './keys-in.ts'
 import { lockState, packagesBefore, sizeWords } from './packages.ts'
 import type { ProjectLook, WorkCopies } from './work-copies.ts'
@@ -94,8 +95,10 @@ export function createGoalPlace(deps: {
   /** Why a command that the person allowed can't run in this folder as it is now; null: it can. */
   refused(command: string, folder: string): string | null
   home?: GoalHome
+  /** Whether the folder has Git, and how it gets it (decision 258). */
+  setup?: GoalGitPlace
 }): GoalPlace {
-  const { copies, store, git, spawn, home } = deps
+  const { copies, store, git, spawn, home, setup } = deps
   const folderOf = ({ agentId }: WorkChat, { root }: MadePlace): GitFolder => {
     if (root === null) throw new Error('This goal has no copy.')
     return { ref: `agent:${agentId}`, root, key: folderKey(root) }
@@ -133,14 +136,20 @@ export function createGoalPlace(deps: {
   }
   return {
     ...(home && { home }),
+    ...(setup && { git: setup }),
     async look(chat) {
+      const state = (await setup?.stateOf(chat)) ?? { state: 'ready' }
+      if (gitWords(state) !== null)
+        return { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [], git: state }
       const look = await copies.look(chat)
       const { up, names, more, keyed } = await offerOf(look)
       const packages = await packagesBefore(look.source, look.copy?.root ?? null)
       const notes = [...look.notes, ...[up.note, packages].filter((note) => note !== null)]
-      return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed }
+      return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed, git: state }
     },
     async make(chat, bring, { withKeys = [], before = [] } = {}) {
+      const missing = setup ? gitWords(await setup.stateOf(chat)) : null
+      if (missing !== null) throw conflict(missing)
       const look = await copies.look(chat)
       // Before the new branch, which may have a file of the same name.
       const old = before.find(({ root }) => root === look.copy?.root)

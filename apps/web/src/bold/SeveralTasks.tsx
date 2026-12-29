@@ -1,6 +1,7 @@
 import type { AgentSummary, TaskSummary } from '@score/contract'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { isFinished } from './bold-tasks-model.ts'
+import { requestPlace } from './room/press-guard.ts'
 import { PressedLine, TaskTicks, type Pressed } from './TaskTicks.tsx'
 import './task-need.css'
 
@@ -37,10 +38,15 @@ export function SeveralTasks({
   const words = KINDS[kind]
   const [listed, setListed] = useState<TaskSummary[] | null>(null)
   const [said, setSaid] = useState<Pressed | null>(null)
+  const id = useId()
   const waiting = tasks.filter(words.has)
   if (waiting.length < 2 && !listed && !said) return null
   return (
-    <div className="bold-several" data-protected="flex">
+    <div
+      ref={requestPlace(`${listed ? 'several' : 'ask-several'}:${id}`)}
+      className="bold-several"
+      data-protected="flex"
+    >
       {listed ? (
         <TaskTicks
           {...{ agents, tasks: listed, label: words.label, texts: kind === 'start' }}

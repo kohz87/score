@@ -1,0 +1,46 @@
+/* A goal in a room (decision 257): what opens on its card or above its strip lies over the page, and nothing moves. */
+[data-ui='bold'] .goal-at {
+  position: relative;
+}
+
+[data-ui='bold'] .goal-box.goal-lies {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--s2));
+  right: -1px;
+  left: -1px;
+  margin: 0;
+  padding: var(--s4) 20px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+  box-shadow: var(--menu-shadow);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .goal-full {
+  flex: 0 0 100%;
+}
+
+[data-ui='bold'] .goal-folder {
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-folder .goal-mono {
+  margin-right: var(--s2);
+}
+
+[data-ui='bold'] .goal-second {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+@container (max-width: 480px) {
+  [data-ui='bold'] .goal-box.goal-lies {
+    padding: var(--s3) 14px;
+  }
+  /* What it is stands beside its name, and the buttons in the next line. */
+  [data-ui='bold'] .goal-lies > .goal-grow {
+    flex: 1 0 60%;
+  }
+}
