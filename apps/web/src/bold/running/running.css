@@ -1,4 +1,4 @@
-/* What runs beside the work of a chat's agents (decision 246): the card in Results, the list over the chat, the window. */
+/* What runs beside the work of a chat's agents (decisions 246 and 260): what is over in Activity, the strip, the window. */
 [data-ui='bold'] .run-list {
   margin: 0;
   padding: 0;
@@ -65,13 +65,9 @@
   font-size: 13px;
 }
 
-[data-ui='bold'] :is(.run-time, .run-kind) {
+[data-ui='bold'] .run-kind {
   color: var(--muted);
   font-size: 13px;
-}
-
-[data-ui='bold'] .run-time {
-  flex: none;
 }
 
 [data-ui='bold'] .run-more {
@@ -93,11 +89,6 @@
   font-size: 13px;
 }
 
-[data-ui='bold'] .run-rest {
-  min-height: 32px;
-  font-size: 13px;
-}
-
 /* The strip keeps one size, whatever runs. */
 [data-ui='bold'] .goal-strip .goal-strip-foot {
   flex-wrap: nowrap;
@@ -109,17 +100,6 @@
   min-width: 0;
 }
 
-[data-ui='bold'] .run-sum {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s3);
-  white-space: nowrap;
-}
-
-[data-ui='bold'] [aria-expanded='true'] .run-sum > .goal-chevron {
-  transform: rotate(90deg);
-}
-
 [data-ui='bold'] .run-toggles {
   flex: none;
   display: flex;
@@ -129,34 +109,6 @@
 
 [data-ui='bold'] .run-count {
   white-space: nowrap;
-}
-
-[data-ui='bold'] .run-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-[data-ui='bold'] .run-steps li {
-  display: flex;
-  gap: var(--s3);
-  padding: 6px 0;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-[data-ui='bold'] .run-steps li > span {
-  flex: none;
-  width: 14px;
-  text-align: center;
-}
-
-[data-ui='bold'] .run-steps li.is-doing {
-  color: var(--ink);
-}
-
-[data-ui='bold'] .run-steps li.is-done > span {
-  color: var(--ok);
 }
 
 /* The window with the output. */
@@ -239,38 +191,6 @@
   font-size: 13px;
 }
 
-/* Over the chat there is room for one line each. */
-@media (min-width: 601px) {
-  [data-ui='bold'] .goal-over .run-row {
-    display: flex;
-    align-items: center;
-    gap: var(--s4);
-    min-height: 44px;
-    padding: 0;
-  }
-
-  [data-ui='bold'] .goal-over .run-what {
-    flex: 1;
-    min-width: 0;
-  }
-
-  [data-ui='bold'] .goal-over .run-more {
-    flex: none;
-    max-width: 60%;
-    padding: 0;
-  }
-
-  [data-ui='bold'] .goal-over .run-kind {
-    min-width: 76px;
-  }
-
-  /* "Open" is as wide as "Output", so the times stand under each other. */
-  [data-ui='bold'] .goal-over .run-kind + .link {
-    justify-content: flex-end;
-    min-width: 46px;
-  }
-}
-
 @media (max-width: 600px) {
   [data-ui='bold'] .run-wide {
     display: none;
@@ -303,7 +223,7 @@
 }
 
 @media (pointer: coarse), (max-width: 600px) {
-  [data-ui='bold'] :is(.run-list .link, .run-rest, .run-dialog .btn) {
+  [data-ui='bold'] :is(.run-list .link, .run-dialog .btn) {
     min-height: 44px;
   }
 }

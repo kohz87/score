@@ -43,7 +43,7 @@ export function asksBeside(approvals: readonly Approval[]): (task: TaskSummary) 
     taskNeedsPerson(task) && (task.hermesStatus === 'blocked' || !approving.has(task.id))
 }
 
-const PAUSE_TITLE: Record<string, string> = {
+export const exchangePauseTitles: Record<string, string> = {
   exchange_budget: 'The exchange used its turns without agreeing',
   job_limit: 'This job used its turn limit',
   spend_cap: 'This job reached its spend cap',
@@ -73,7 +73,7 @@ const PAUSE_ASK: Record<string, string> = {
 
 export function exchangePauseTitle(exchange: Exchange): string {
   if (!exchange.pause) return 'This exchange needs you'
-  return PAUSE_TITLE[exchange.pause.reason] ?? 'This exchange needs you'
+  return exchangePauseTitles[exchange.pause.reason] ?? 'This exchange needs you'
 }
 
 const isTurnPause = (reason: string) => reason === 'exchange_budget' || reason === 'job_limit'

@@ -201,6 +201,11 @@ test('with fifteen waiting: the first suggestion is in view, and the card stands
     const answer = (await (await route.fetch()).json()) as { main: { look: object } }
     await route.fulfill({ json: { ...answer, main: { ...answer.main, ...full() } } })
   })
+  // The samples have chats at work: their card above the chat takes room too (decision 260).
+  const none = { at: new Date().toISOString(), counts: { asks: 0, failed: 0, works: 0 }, lines: [], linesLeft: 0 } // prettier-ignore
+  await page.route('**/api/work-status/home', (route) =>
+    route.fulfill({ json: { asOfSeq: 0, home: none } }),
+  )
   const stream = page.locator('.roomcol .stream')
   /** How far under the bar the card begins. */
   const gap = async () => {

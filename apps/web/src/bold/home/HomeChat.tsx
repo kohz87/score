@@ -31,6 +31,8 @@ import { SentItem } from './SentItem.tsx'
 import { useBriefFirst } from './use-brief-first.ts'
 import { useBrief } from './use-brief.tsx'
 import { WorkCard } from './WorkCard.tsx'
+import { HomeStatus } from '../work-status/HomeStatus.tsx'
+import { useChatOpened } from '../work-status/work-queries.ts'
 
 const nowhere = () => {}
 
@@ -59,6 +61,7 @@ export function HomeChat({
   const [systemLines, setSystemLines] = useState<SystemLine[]>([])
   const showDeleted = useShowDeleted(room.id)
   useAnswers(home.sent)
+  useChatOpened(room.id, chat.id)
   const jobs = useMemo(() => [chat], [chat])
   const say = (text: string) =>
     setSystemLines((lines) => [...lines, { id: newId(), at: new Date().toISOString(), text }])
@@ -109,6 +112,7 @@ export function HomeChat({
           )}
           {home.outside && <OutsideLine outside={home.outside} />}
           <RoomRequests roomId={room.id} jobs={jobs} agents={agents} selectedJob="all" />
+          <HomeStatus />
           <div className="stream" ref={streamRef}>
             <RoomMessageStream
               roomId={room.id}

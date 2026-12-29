@@ -762,9 +762,12 @@ window has the command to run yourself. Under **Before it starts** on the card l
 a new database** for what fills it. There the database is on port 5432, and the computer's Chrome, for apps that make PDFs, is `/usr/bin/google-chrome`: some apps want to be told. Nothing is downloaded: the app gets the installed packages (`node_modules`) of your folder and can't change yours. What the agent finds stands in the round and on the card at the end, with a picture before and after. It says
 **Repaired** only when an agent has looked again. You can watch on the agent's screen page and take over. If the app doesn't start twice in a row, the goal pauses and says why. If too little memory is free for the app, the goal waits until there is enough, and the line of the goal says how much.
 
-**Running now.** While Claude Code works long, the first card under **Results** shows the commands it left running and the agents it started itself.
-**Output** shows the last lines, **Stop** ends only that one. One that failed stays there until you opened its output; what is over is under **Activity**.
-The strip above the message box counts them too.
+**Work status.** Claude Code and Codex keep a list of steps while they work on something longer. The first card under **Results** shows it: what is done now, what comes next and what was done last.
+A tick means that the agent says so; Score hasn't looked. **All steps** opens the whole list, for a goal round by round. In a room each line has the name of its agent, and **Answer** leads
+to what one of them asks you. Under the step stands what runs beside it: commands, and agents that Claude Code started itself. **Output** shows the last lines, **Stop** ends only that one.
+One that failed stays there until you opened its output; what is over is under **Activity**. The list stays until the agent writes the next one. An agent that keeps no list has no card.
+Where Results is hidden, as on a phone, the strip above the message box has the count; press it for the list.
+On **Home** the card above the chat shows every chat where an agent works, waits for you or failed; press a line to go there. A chat that failed leaves Home once you opened it. With nothing at work there is no card.
 
 **Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
 **Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. The card says that it isn't ready yet

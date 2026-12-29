@@ -146,11 +146,7 @@ test('the strip says when Score checks, and what a program tells of its turn', a
   const now = { kind: 'agent', agentId: 'builder', name: 'builder', runId: 'run-1' } as const
   openChat(atWork(), undefined, { work: workOf({ now }), run })
   const strip = await screen.findByRole('region', { name: 'Goal at work' })
-  await waitFor(() =>
-    expect(strip.textContent).toContain(
-      'builder works with 3 sub-agents · Write the tests · 1 command running',
-    ),
-  )
+  await waitFor(() => expect(strip.textContent).toContain('builder works with 3 sub-agents'))
   expect(lineNow([], workOf({ now: { kind: 'checks' } }), null)).toBe('Score runs the checks')
   const copying = (total: number) => lineNow([], workOf({ now: { kind: 'packages', done: total / 4, total } }), null) // prettier-ignore
   expect(copying(0)).toBe('Copying the installed packages')

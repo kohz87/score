@@ -6,6 +6,9 @@ import { useOpenGoal } from './goal-queries.ts'
 import { useGoalWork } from './goal-work-queries.ts'
 import { GoalPanel } from './GoalPanel.tsx'
 import { useAsk } from './GoalWaits.tsx'
+import { stateWords } from '../work-status/work-model.ts'
+import { useChatWork } from '../work-status/work-queries.ts'
+import { nameIn } from '../work-status/WorkRows.tsx'
 import { THIS_GOAL } from './goal-words.ts'
 import { useGoalChat } from './use-room-goal.tsx'
 
@@ -44,8 +47,9 @@ export function RoomAgents({
   const goal = useOpenGoal(at.roomId ?? '', at.jobId, at.isStarted)
   const work = useGoalWork(goal?.id ?? null)
   const asks = useAsk(work)
+  const words = stateWords(useChatWork(room.id, jobId), nameIn(agents))
   const stateOf = (agentId: string): string | null => {
-    if (!goal) return null
+    if (!goal) return words.get(agentId) ?? null
     if (goal.paused) return goal.agents.some((one) => one.agentId === agentId) ? 'paused' : null
     const open = goal.parts.filter((part) => !part.own && part.agentId === agentId)
     if (open.some(({ state }) => state === 'working')) {

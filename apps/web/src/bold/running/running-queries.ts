@@ -82,7 +82,7 @@ export function useChatRunning(
 }
 
 /** The lines of the list. One that ends while somebody looks stays a moment. */
-export function useRows(running: Running | null): RunningItem[] {
+export function useRows(running: Pick<ChatRunning, 'items' | 'over'> | null): RunningItem[] {
   const [before, setBefore] = useState<ReadonlySet<string>>(new Set())
   const [just, setJust] = useState<ReadonlySet<string>>(new Set())
   const ran = running?.items.filter((one) => one.state === 'running').map(keyOf) ?? []
@@ -101,7 +101,7 @@ export function useRows(running: Running | null): RunningItem[] {
 }
 
 /** The server's time now, a few times a minute. */
-export function useServerNow(running: Running | null, on: boolean): number {
+export function useServerNow(running: { at: string; readAt: number } | null, on: boolean): number {
   const [now, setNow] = useState(0)
   useEffect(() => {
     if (!on) return

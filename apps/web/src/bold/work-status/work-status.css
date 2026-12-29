@@ -1,0 +1,322 @@
+/* "Work status" (decision 260): the card in Results, the whole list over the page, the count in a strip. */
+[data-ui='bold'] .bold-panel-card.wst-card {
+  --wst-row: 32px;
+  padding-bottom: 14px;
+}
+
+[data-ui='bold'] .wst-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-panel-card .wst-head h3 {
+  margin: 0;
+}
+
+[data-ui='bold'] .wst-card h3:focus {
+  outline: none;
+}
+
+[data-ui='bold'] :is(.wst-card, .wst-dialog, .wst-home) :is(ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ten lines, whatever the list: work-model.ts never puts more in. Nothing beneath it moves. */
+[data-ui='bold'] .wst-body {
+  height: calc(10 * var(--wst-row));
+  overflow: hidden;
+}
+
+[data-ui='bold'] .wst-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  box-sizing: border-box;
+  height: 44px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .wst-foot .link {
+  flex: none;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .wst-foot .goal-quiet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .wst-title {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+  box-sizing: border-box;
+  height: var(--wst-row, 32px);
+  margin: 0;
+  padding-bottom: 3px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+
+[data-ui='bold'] .wst-title.is-asks {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .wst-title > span {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+[data-ui='bold'] .wst-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  box-sizing: border-box;
+  height: var(--wst-row, 32px);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-ui='bold'] .wst-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .wst-mark.is-done {
+  color: var(--ok);
+}
+
+[data-ui='bold'] :is(.wst-mark.is-failed, .wst-side.is-bad, .wst-side.is-failed, .wst-text.is-bad) {
+  color: var(--bad);
+}
+
+[data-ui='bold'] :is(.wst-mark.is-asks, .wst-side.is-asks) {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .wst-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .wst-row:is(.is-next, .is-done) .wst-text {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .wst-row:is(.is-now, .is-asks) .wst-text {
+  font-weight: 500;
+}
+
+[data-ui='bold'] .wst-row.is-quiet .wst-text {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .wst-side {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui='bold'] .wst-row .link {
+  flex: none;
+  min-height: 28px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .wst-press {
+  flex: none;
+  display: inline-flex;
+}
+
+/* What came under the pointer a moment ago can't be pressed yet (press-guard.ts). */
+[data-ui='bold'] .wst-press[data-settling] {
+  opacity: 0.55 !important;
+  pointer-events: none !important;
+}
+
+[data-ui='bold'] .wst-who {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 84px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .wst-who .agent-glyph {
+  flex: none;
+  --glyph-tile-size: 12px;
+  --glyph-svg-size: 12px;
+  width: 12px;
+  height: 12px;
+}
+
+[data-ui='bold'] .wst-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What runs beside a step stands under it. */
+[data-ui='bold'] .wst-run:not(.is-alone) {
+  padding-left: 26px;
+}
+
+[data-ui='bold'] .wst-card.is-several .wst-run:not(.is-alone) {
+  padding-left: 20px;
+}
+
+[data-ui='bold'] .wst-run .wst-text {
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .wst-run .wst-text.is-command {
+  font-family: var(--font-m);
+  font-size: 12.5px;
+}
+
+[data-ui='bold'] .wst-run .wst-text.is-bad {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .wst-run .wst-side {
+  min-width: 44px;
+  text-align: right;
+}
+
+/* In a strip. */
+[data-ui='bold'] .wst-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  white-space: nowrap;
+}
+
+/* The whole list, over the page. Only the window itself scrolls. */
+[data-ui='bold'] .run-dialog.wst-dialog {
+  width: min(880px, 100vw - 32px);
+  max-width: none;
+  padding: 0;
+}
+
+[data-ui='bold'] .wst-dialog.is-behind {
+  visibility: hidden;
+}
+
+[data-ui='bold'] .wst-window {
+  padding: var(--s6);
+}
+
+[data-ui='bold'] .wst-dialog h2:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+[data-ui='bold'] .run-dialog .goal-quiet.wst-sub {
+  margin: var(--s1) 0 0;
+}
+
+[data-ui='bold'] .wst-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--s7);
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .wst-columns.is-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-ui='bold'] .wst-columns h3 {
+  margin: var(--s4) 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+[data-ui='bold'] .wst-dialog .wst-title {
+  height: auto;
+  padding: var(--s4) 0 var(--s1);
+}
+
+[data-ui='bold'] .wst-dialog h3 + section > .wst-title {
+  padding-top: var(--s2);
+}
+
+[data-ui='bold'] .wst-dialog .wst-row {
+  align-items: flex-start;
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+}
+
+[data-ui='bold'] .wst-dialog .wst-text {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+[data-ui='bold'] .wst-dialog .wst-row :is(.wst-mark, .wst-who) {
+  height: 20px;
+}
+
+[data-ui='bold'] .wst-dialog .wst-row .link {
+  min-height: 20px;
+}
+
+/* For the finger: a link is as tall as its line, and reaches over the lines beside it. */
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-panel-card.wst-card {
+    --wst-row: 36px;
+  }
+
+  [data-ui='bold'] :is(.wst-row, .wst-foot, .wst-dialog .wst-row) .link {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .wst-dialog .wst-row .link {
+    margin-block: -12px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .run-dialog.wst-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  [data-ui='bold'] .wst-window {
+    padding: var(--s4);
+  }
+
+  [data-ui='bold'] .wst-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,9 +1,6 @@
 import type { ChatRunning, RunningItem, RunningTurn } from '@score/contract'
 
-// What the card "Running now", the strip and the window with the output say (decision 246).
-
-/** So many lines in the card before "N more". */
-export const CARD_ROWS = 5
+// What the lines, the strip and the window with the output say of what runs beside the work (decisions 246 and 260).
 
 export const keyOf = ({ runId, id }: Pick<RunningItem, 'runId' | 'id'>) => `${runId}/${id}`
 
@@ -51,7 +48,6 @@ export const stateWord = (item: RunningItem): string =>
 export function countOf(items: readonly RunningItem[]): [number, string, string] | null {
   const failed = items.filter((one) => one.state === 'failed')
   const running = items.filter((one) => one.state === 'running')
-  const commands = running.filter((one) => one.kind === 'command')
   const say = (of: readonly RunningItem[], state: string): [number, string, string] => {
     const word = of.every((one) => one.kind === 'command')
       ? 'command'
@@ -61,7 +57,6 @@ export function countOf(items: readonly RunningItem[]): [number, string, string]
     return [of.length, word && of.length > 1 ? `${word}s` : word, state]
   }
   if (failed.length > 0) return say(failed, 'failed')
-  if (commands.length > 0) return say(commands, 'running')
   return running.length > 0 ? say(running, 'running') : null
 }
 
@@ -82,11 +77,4 @@ export function turnNow(turn: RunningTurn, items: readonly RunningItem[]): strin
   const does = tool && Object.hasOwn(DOES, tool) ? DOES[tool] : undefined
   if (does) return `${does} ${about}`
   return turn.steps.find((step) => step.state === 'doing')?.text ?? turn.now ?? 'Works'
-}
-
-export const stepsWords = ({ steps, stepsLeft }: RunningTurn): string => {
-  const all = steps.length + stepsLeft
-  // Older ones that aren't sent were done long ago, or they would still be sent.
-  const done = steps.filter((step) => step.state === 'done').length + stepsLeft
-  return `${done} of ${all} ${all === 1 ? 'step' : 'steps'}`
 }

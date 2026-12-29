@@ -2,7 +2,6 @@ import type { AgentSummary, RunningItem } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { copyText } from '../../data/clipboard.ts'
 import { agentDisplayName } from '../bold-agents.ts'
-import { focusLine, placeOf } from './running-focus.ts'
 import { forWords, keyOf, kindWord } from './running-model.ts'
 import {
   itemSeen,
@@ -12,7 +11,9 @@ import {
   type Running,
 } from './running-queries.ts'
 import { showOutput, useShownOutput } from './running-window.ts'
-import { useStop } from './RunningList.tsx'
+import { useStop } from './use-stop.ts'
+import { useWindow } from './use-window.ts'
+import { useStepsShown } from '../work-status/work-place.ts'
 import './running.css'
 
 /** The window with the output, once for a chat. It stays when the line it was opened from goes. */
@@ -67,29 +68,8 @@ function Output({
   const failed = item.state === 'failed'
   const read = !isPending && !isError
 
-  useEffect(() => {
-    const element = dialog.current
-    const from = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const place = from && placeOf(from)
-    if (typeof element?.showModal === 'function' && !element.open) element.showModal()
-    return () => {
-      if (typeof element?.close === 'function' && element.open) element.close()
-      if (from?.isConnected) from.focus()
-      // Its line went while the window was open, as a failure does that was looked at.
-      if (place && document.activeElement !== from) focusLine(place.list, place.at)
-    }
-  }, [])
-  useEffect(() => {
-    // Before the panel beneath it, and also when the focus was on Stop, which can't be pressed any more.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      showOutput(null)
-    }
-    window.addEventListener('keydown', escape, true)
-    return () => window.removeEventListener('keydown', escape, true)
-  }, [])
+  const fromList = useStepsShown()
+  useWindow(dialog, () => showOutput(null))
   useEffect(() => {
     // Looked at: it needn't wait in the list any more, on no screen.
     if (failed && read) void itemSeen(item).catch(() => undefined)
@@ -130,7 +110,7 @@ function Output({
           {item.name}
         </h2>
         <button type="button" className="btn sm ghost" onClick={() => showOutput(null)}>
-          Close
+          {fromList ? 'Back' : 'Close'}
         </button>
       </div>
       <p className="goal-quiet">

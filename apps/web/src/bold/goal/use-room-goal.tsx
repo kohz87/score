@@ -7,6 +7,7 @@ import { ReadsLine } from '../room/ReadsNext.tsx'
 import { useStartedGoals } from './goal-queries.ts'
 import { useGoalWork } from './goal-work-queries.ts'
 import { useGoalPlace } from './use-goal-place.tsx'
+import { RoomStrip } from '../work-status/RoomStrip.tsx'
 
 /** The chat of the room whose goal is shown: the one that is written in, else another one that has a goal, so it can always be stopped. */
 export function useGoalChat(roomId: string | null, jobId: string | null) {
@@ -63,7 +64,9 @@ export function useRoomGoal({
   const starter = place.goal?.agents.find(({ starts }) => starts)?.name
   if (asked && !reads) setAsked(false)
   return {
-    ...{ strip: place.strip, atEnd: place.atEnd },
+    // Without a goal: who is at work, where Results can't be seen.
+    strip: place.strip || <RoomStrip roomId={room.id} jobId={jobId} agents={agents} />,
+    atEnd: place.atEnd,
     commands: {
       ...commands,
       ...{ asMessage: offered, messagesFirst: true },

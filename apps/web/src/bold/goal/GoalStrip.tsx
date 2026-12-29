@@ -1,8 +1,11 @@
 import type { AgentSummary, GoalView } from '@score/contract'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { useChatRunning, useRows } from '../running/running-queries.ts'
-import { useListAsked } from '../running/running-window.ts'
-import { RunningCount, RunningOverChat } from '../running/RunningCount.tsx'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { requestPlace } from '../room/press-guard.ts'
+import { useChatRunning } from '../running/running-queries.ts'
+import { RunningCount } from '../running/RunningCount.tsx'
+import { ResultsPlaceContext } from '../work-status/work-place.ts'
+import { useChatWork } from '../work-status/work-queries.ts'
+import { StripSum } from '../work-status/StripSum.tsx'
 import '../running/running.css'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
@@ -35,7 +38,7 @@ export function GoalStrip({
   second?: { onShow: () => void; onClose: () => void } | null
 }) {
   const id = useId()
-  const [open, setOpen] = useState<'tree' | 'lines' | 'running' | null>(null)
+  const [open, setOpen] = useState<'tree' | 'lines' | null>(null)
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const root = useRef<HTMLElement>(null)
@@ -46,9 +49,11 @@ export function GoalStrip({
   const asks = useAsk(work)
   const waitsFor = asks ? 'your yes' : run?.state === 'asking' ? 'your answer' : null
   const parts = now && waitsFor ? partsWaiting(goal.parts, now.agentId, waitsFor) : goal.parts
-  const running = useChatRunning(goal.roomId, goal.jobId)
-  const rows = useRows(running)
-  useListAsked(useCallback(() => setOpen('running'), []))
+  // The steps and what runs beside them stand in Results; here only where Results can't be seen, so nothing is said twice.
+  const isCounted = useContext(ResultsPlaceContext) !== 'seen'
+  const running = useChatRunning(isCounted ? goal.roomId : null, goal.jobId)
+  const steps = useChatWork(isCounted ? goal.roomId : null, goal.jobId)
+  const hasSteps = steps !== null && steps.total > 0
   useEffect(() => {
     if (open === null) return
     const outside = (event: PointerEvent) => {
@@ -57,8 +62,8 @@ export function GoalStrip({
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
-  const title = open === 'tree' ? 'Who does what' : open === 'lines' ? 'Done when' : 'Running now'
-  const toggle = (what: 'tree' | 'lines' | 'running') => ({
+  const title = open === 'tree' ? 'Who does what' : 'Done when'
+  const toggle = (what: 'tree' | 'lines') => ({
     'aria-expanded': open === what,
     'aria-controls': open === what ? `${id}-over` : undefined,
     onClick: () => setOpen(open === what ? null : what),
@@ -87,15 +92,15 @@ export function GoalStrip({
               <GoalTree parts={parts} agents={agents} on={goal} paused={false} />
               <GoalUse use={work?.use ?? null} />
             </>
-          ) : open === 'lines' ? (
-            <GoalLines lines={lines} />
           ) : (
-            <RunningOverChat running={running} rows={rows} />
+            <GoalLines lines={lines} />
           )}
         </div>
       )}
       <div className="goal-strip-top">
-        {parts.length > 0 ? (
+        {hasSteps ? (
+          <StripSum words={roundWords(goal)} work={steps} />
+        ) : parts.length > 0 ? (
           <button type="button" className="goal-sum" {...toggle('tree')}>
             <b>{roundWords(goal)}</b>
             <span>{countWords(parts)}</span>
@@ -107,20 +112,22 @@ export function GoalStrip({
         <button type="button" className="btn sm ghost" aria-expanded={changing} onClick={onChange}>
           Change
         </button>
-        <button
-          type="button"
-          className="btn sm ghost"
-          disabled={stopping}
-          onClick={() => {
-            setStopping(true)
-            void onStop().then((failed) => {
-              setStopping(false)
-              setError(failed)
-            })
-          }}
-        >
-          Stop
-        </button>
+        <span className="wst-press" ref={requestPlace(`stop-goal:${goal.id}`)}>
+          <button
+            type="button"
+            className="btn sm ghost"
+            disabled={stopping}
+            onClick={() => {
+              setStopping(true)
+              void onStop().then((failed) => {
+                setStopping(false)
+                setError(failed)
+              })
+            }}
+          >
+            Stop
+          </button>
+        </span>
       </div>
       <div className="goal-strip-foot">
         {/* One line for all three, so that the strip keeps its size. */}
@@ -129,8 +136,7 @@ export function GoalStrip({
             <GoalWaits work={work} roomId={goal.roomId}>
               {goal.changed
                 ? `Your change holds from round ${goal.round + 1}`
-                : // The button beside it says how many commands run.
-                  lineNow(parts, work, run && running ? { ...run, commands: [] } : run)}
+                : lineNow(parts, work, run)}
             </GoalWaits>
           )}
         </p>
@@ -141,7 +147,7 @@ export function GoalStrip({
               <Chevron />
             </button>
           )}
-          <RunningCount items={running?.items ?? []} {...toggle('running')} />
+          {isCounted && <RunningCount items={running?.items ?? []} />}
         </div>
       </div>
     </section>

@@ -25,6 +25,7 @@ import { useRoomSheet } from './chats/use-room-sheet.ts'
 import { useChatPicker } from './chats/use-chat-picker.tsx'
 import { NO_LIST, PHONE, SHEET } from './bold-shell-model.ts'
 import { isEveryoneRoom } from './room/room-model.ts'
+import { ResultsPlaceContext } from './work-status/work-place.ts'
 
 /** The room column and the switchable side panel (PLAN 11.3), with the one-to-one as its agent mode (11.7). */
 export function BoldRoom() {
@@ -239,6 +240,7 @@ export function BoldRoom() {
   // Over the chat or full screen the panel holds the waiting cards. An open file needs that room: the cards stay in the
   // conversation then, and the file's bar counts them and leads back.
   const over = (sheet && sheetOpen) || panel.full
+  const results = sheet || panel.hidden ? 'away' : shownMode === 'results' ? 'seen' : 'behind'
 
   return (
     <div
@@ -260,21 +262,23 @@ export function BoldRoom() {
         </p>
       )}
       <NeedsCover element={over && shownMode !== 'file' ? cover : null}>
-        <BoldRoomChatColumn
-          directMode={directMode}
-          directId={directId}
-          directAgent={directAgent}
-          agents={agents}
-          agentsPending={agentsState.status === 'pending'}
-          phone={phone}
-          covered={sheet && sheetOpen}
-          hidden={panel.full}
-          head={head}
-          onChatInfo={showInfo}
-          onOpenElsewhere={openElsewhere}
-          onOpenThread={openThread}
-          onShowGraph={showGraph}
-        />
+        <ResultsPlaceContext value={results}>
+          <BoldRoomChatColumn
+            directMode={directMode}
+            directId={directId}
+            directAgent={directAgent}
+            agents={agents}
+            agentsPending={agentsState.status === 'pending'}
+            phone={phone}
+            covered={sheet && sheetOpen}
+            hidden={panel.full}
+            head={head}
+            onChatInfo={showInfo}
+            onOpenElsewhere={openElsewhere}
+            onOpenThread={openThread}
+            onShowGraph={showGraph}
+          />
+        </ResultsPlaceContext>
       </NeedsCover>
 
       {!sheet && !panel.hidden && (

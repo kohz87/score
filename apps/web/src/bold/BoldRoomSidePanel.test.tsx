@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { createRef, type ComponentProps } from 'react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { BoldRoomSidePanel } from './BoldRoomSidePanel.tsx'
 import type { ChatSource } from './chats/ChatSteps.tsx'
@@ -14,6 +15,14 @@ vi.mock('./chats/ChatSteps.tsx', () => ({
 vi.mock('./chats/PanelResults.tsx', () => ({ PanelResults: () => null }))
 // It has tests of its own, and needs the server too.
 vi.mock('./running/RunningWindow.tsx', () => ({ RunningWindow: () => null }))
+vi.mock('./work-status/StepsWindow.tsx', () => ({ StepsWindow: () => null }))
+vi.mock('./work-status/work-queries.ts', () => ({
+  useChatOpened: () => undefined,
+  useChatWork: () => null,
+}))
+vi.mock('./goal/use-room-goal.tsx', () => ({
+  useGoalChat: () => ({ roomId: null, jobId: null, isStarted: false }),
+}))
 // What the chat made has tests of its own; here it must not need a server.
 vi.mock('./chats/chat-results-queries.ts', () => ({
   useChatResults: () => ({ jobs: [], pending: false, failed: false, more: false }),
@@ -54,6 +63,7 @@ const panel = (part: Partial<Props>) =>
       } as unknown as Props)}
       {...part}
     />,
+    { wrapper: MemoryRouter },
   )
 
 // docs/bugs/v2.md: a hidden panel, or a closed sheet, went on counting steps on every streamed word.

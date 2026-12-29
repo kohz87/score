@@ -1,0 +1,180 @@
+import {
+  ChatWorkResponseSchema,
+  HomeWorkResponseSchema,
+  type ChatWork,
+  type HomeWork,
+  type StreamEvent,
+} from '@score/contract'
+import { useCallback, useEffect, useMemo } from 'react'
+import { ApiError, apiFetch } from '../../data/api.ts'
+import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
+import { defineStreamQuery } from '../../data/resync.ts'
+import type { StreamClient } from '../../data/stream.ts'
+
+/** What was read, and when by this device's clock, which may differ from the server's. */
+type Read<T> = T & { readAt: number }
+
+/** What happens together is one reading… */
+export const SOON_MS = 400
+/** …and while much happens there is one in so long. */
+export const EVERY_MS = 1_500
+
+const TELLS = new Set<StreamEvent['type']>([
+  ...(['run.updated', 'long-work.changed', 'work-status.changed', 'goal.changed'] as const),
+  ...(['approval.requested', 'approval.updated'] as const),
+  ...(['question.requested', 'question.updated', 'exchange.upserted', 'job.deleted'] as const),
+])
+
+type Told = { users: number; stop: () => void }
+const shared = new WeakMap<StreamClient, Map<string, Told>>()
+
+/** Reads again soon after something happened, while the page can be seen; else once when it is seen again. */
+function follow(
+  stream: StreamClient,
+  concerns: (event: StreamEvent) => boolean,
+  again: () => void,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = -Infinity
+  let missed = false
+  const read = () => {
+    timer = undefined
+    missed = document.visibilityState === 'hidden'
+    if (missed) return
+    last = Date.now()
+    again()
+  }
+  const soon = () => {
+    if (document.visibilityState === 'hidden') missed = true
+    else timer ??= setTimeout(read, Math.max(SOON_MS, last + EVERY_MS - Date.now()))
+  }
+  const seen = () => {
+    if (missed && timer === undefined) read()
+  }
+  const stops = [
+    stream.subscribe((event) => {
+      if (TELLS.has(event.type) && concerns(event)) soon()
+    }),
+    // After the connection was lost and is back: what was told meanwhile may never come.
+    stream.onControl(({ frame, first }) => {
+      if (frame.type === 'stream.hello' && !first) soon()
+    }),
+  ]
+  document.addEventListener('visibilitychange', seen)
+  return () => {
+    for (const stop of stops) stop()
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', seen)
+  }
+}
+
+/** Several places on the page show the same reading: it is read once for all of them. `key` null: nothing is followed. */
+function useFollowed(
+  key: string | null,
+  concerns: (event: StreamEvent) => boolean,
+  again: () => void,
+) {
+  const stream = useStream()
+  useEffect(() => {
+    if (key === null) return
+    const all = shared.get(stream) ?? new Map<string, Told>()
+    shared.set(stream, all)
+    const told = all.get(key) ?? { users: 0, stop: follow(stream, concerns, again) }
+    told.users += 1
+    all.set(key, told)
+    return () => {
+      told.users -= 1
+      if (told.users > 0) return
+      told.stop()
+      all.delete(key)
+    }
+  }, [again, concerns, key, stream])
+}
+
+const chatQuery = (roomId: string | null, jobId: string | null, all: boolean) =>
+  defineStreamQuery<Read<ChatWork> | null>({
+    key: ['work-status', roomId, jobId, all],
+    fetch: async (signal) => {
+      if (roomId === null) return { asOfSeq: 0, data: null }
+      const which = { roomId, ...(jobId ? { jobId } : {}), ...(all ? { all: '1' } : {}) }
+      try {
+        const { asOfSeq, work } = ChatWorkResponseSchema.parse(
+          await apiFetch(
+            `work-status?${new URLSearchParams(which).toString()}`,
+            signal ? { signal } : undefined,
+          ),
+        )
+        return { asOfSeq, data: { ...work, readAt: Date.now() } }
+      } catch (error) {
+        // A chat that is gone.
+        if (error instanceof ApiError && error.status === 404) return { asOfSeq: 0, data: null }
+        throw error
+      }
+    },
+    types: [],
+    reduce: (work) => work,
+  })
+
+/** The work of one chat. Without a room nothing is asked. `all`: whole lists, and the earlier rounds of its goal. */
+export function useChatWork(
+  roomId: string | null,
+  jobId: string | null,
+  all = false,
+): Read<ChatWork> | null {
+  const definition = useMemo(() => chatQuery(roomId, jobId, all), [all, jobId, roomId])
+  const again = useStreamQueryRefetch(definition)
+  const concerns = useCallback(
+    (event: StreamEvent) => event.type !== 'work-status.changed' || event.data.roomId === roomId,
+    [roomId],
+  )
+  useFollowed(roomId === null ? null : JSON.stringify(definition.key), concerns, again)
+  return useStreamQuery(definition).data ?? null
+}
+
+const homeWork = defineStreamQuery<Read<HomeWork>>({
+  key: ['work-status', 'home'],
+  fetch: async (signal) => {
+    const { asOfSeq, home } = HomeWorkResponseSchema.parse(
+      await apiFetch('work-status/home', signal ? { signal } : undefined),
+    )
+    return { asOfSeq, data: { ...home, readAt: Date.now() } }
+  },
+  types: [],
+  reduce: (home) => home,
+})
+const always = () => true
+export function useHomeWork(): Read<HomeWork> | null {
+  useFollowed('home', always, useStreamQueryRefetch(homeWork))
+  return useStreamQuery(homeWork).data ?? null
+}
+
+/** The person has this chat before them, so what failed in it leaves Home. Only a page that can be seen says so. */
+export function useChatOpened(roomId: string | null, jobId: string | null): void {
+  const stream = useStream()
+  useEffect(() => {
+    if (roomId === null) return
+    let isDue = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tell = () => {
+      timer = undefined
+      if (!isDue || document.visibilityState !== 'visible') return
+      isDue = false
+      const body = JSON.stringify({ roomId, ...(jobId ? { jobId } : {}) })
+      // Missed: the next look at the chat says it again.
+      void apiFetch('work-status/opened', { method: 'POST', body }).catch(() => undefined)
+    }
+    tell()
+    const stop = stream.subscribe((event) => {
+      if (event.type !== 'run.updated') return
+      if (event.data.status !== 'failed' && event.data.status !== 'interrupted') return
+      isDue = true
+      timer ??= setTimeout(tell, SOON_MS)
+    })
+    document.addEventListener('visibilitychange', tell)
+    return () => {
+      stop()
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', tell)
+    }
+  }, [jobId, roomId, stream])
+}

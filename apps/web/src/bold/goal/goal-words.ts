@@ -80,7 +80,7 @@ export const withoutGoalBlocks = (text: string): string =>
     : text
 
 const gigabytes = (bytes: number) => (bytes / 1024 ** 3).toFixed(1)
-/** What it waits for, what Score itself does, or the agent and what its program tells of the turn. */
+/** What it waits for, what Score itself does, or who works. The steps and the commands stand in Results (decision 260). */
 export function lineNow(
   parts: readonly GoalPart[],
   work: GoalWork | null,
@@ -95,15 +95,11 @@ export function lineNow(
   }
   if (work?.now?.kind === 'prepare') return `Score runs ${work.now.command}`
   if (work?.now?.kind === 'checks') return 'Score runs the checks'
-  const commands = run?.commands.filter(({ state }) => state === 'running').length ?? 0
   const unread = work?.unread ?? 0
   if (run?.state === 'asking' && work?.now?.kind === 'agent')
     return `${work.now.name} waits for your answer`
-  const step = run?.steps.find(({ state }) => state === 'doing')?.text
   return [
     nowWords(parts),
-    step ?? '',
-    commands ? `${commands} ${commands === 1 ? 'command' : 'commands'} running` : '',
     unread ? `${unread} ${unread === 1 ? 'message' : 'messages'} for the next step` : '',
   ]
     .filter(Boolean)

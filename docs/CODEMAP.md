@@ -277,8 +277,12 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `apps/web/src/bold/running/RunningCard.tsx` — the first card of Results, and what is over in Activity; `RunningList.tsx` — its lines with Output and Stop; `RunningCount.tsx` — the button of a strip and the list it opens; `running.css`.
-- `apps/web/src/bold/running/RunningWindow.tsx` — the end of the output, live; `running-window.ts` — which one is shown, and the card's “N more” to the strip.
+- `apps/web/src/bold/work-status/work-model.ts` — which lines the card “Work status” has room for, and its words; `work-queries.ts` — reads a chat and Home, once for a burst of events and only while the page is seen, and says that a chat was opened; `work-place.ts` — whether Results is in sight, and whether the window is open.
+- `apps/web/src/bold/work-status/StatusCard.tsx` — the first card of Results; `WorkRows.tsx` — its lines with Answer, Output and Stop; `StepsWindow.tsx` in `WorkDialog.tsx` — all steps and rounds over the page; `go-to-request.ts` — from “Answer” to the request in the chat; `WorkingAgents.tsx` — what the agent of a one-to-one does; `work-status.css`.
+- `apps/web/src/bold/work-status/StripSum.tsx`, `RoomStrip.tsx` — the count in a strip, and the strip of a room without a goal, where Results is hidden.
+- `apps/web/src/bold/work-status/HomeStatus.tsx`, `home-model.ts`, `home-status.css` — the card on Home, its line on a phone and its window; `work-samples.ts` — made-up work for the tests.
+- `apps/web/src/bold/running/RunningOver.tsx` — what is over, in Activity; `RunningCount.tsx` — the button of a strip; `use-stop.ts`, `use-window.ts` — Stop, and what the windows share; `running.css`.
+- `apps/web/src/bold/running/RunningWindow.tsx` — the end of the output, live; `running-window.ts` — which one is shown.
 - `apps/web/src/bold/running/WorkStrip.tsx` — the strip of a long turn that has no goal.
 - `apps/web/src/bold/running/running-queries.ts` — reads, Stop and seen; `running-model.ts` — words, times and which lines are shown; `running-focus.ts` — where the focus goes when a line goes.
 - `apps/web/src/bold/goal/GoalCard.tsx` — the goal in its message: the form, what it says while it works, how it ended.
@@ -328,7 +332,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in, and the programs that wait for a yes, with a link to their page; `NeedsConnectors.test.tsx`.
 - `apps/web/src/bold/needs/NeedsGoals.tsx` — the goals that Score paused or that wait for an answer, one card each, with a link to their chat; `NeedsGoals.test.tsx`.
 - `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
-- `apps/web/src/bold/running/` — what runs beside the work of a chat's agents (decision 246): the card “Running now”, the list over the chat, the window with the output, the strip of an ordinary long turn.
+- `apps/web/src/bold/running/` — what runs beside the work of a chat's agents (decision 246): the window with the output, what is over, the strip of an ordinary long turn. Its lines stand in `work-status/`.
+- `apps/web/src/bold/work-status/` — “Work status” (decision 260): the steps that agents keep, in Results, over the page, in the strips and on Home.
 - `apps/web/src/bold/goal/` — long work: the goal’s card in the chat, the strip over the message box, who does what (decision 240).
 - `apps/web/src/bold/long-work/` — Long work on an agent’s page (decision 245): `LongWorkCard.tsx` (the tile), `LongWorkWindow.tsx` (switching on), `FolderRulesWindow.tsx`, `CommandsWindow.tsx`, `CommandRows.tsx` (a list with Remove), `AddCommand.tsx`, `GoalCommands.tsx` and `goal-commands-queries.ts` (what Score may run for goals, also from a goal’s card), `ReadWindow.tsx` (their frame), `long-work-model.ts` (words), `long-work-queries.ts`, `long-work.css` (also the card’s form and Own sub-agents); `long-work-card.test.tsx`.
 - `apps/web/src/bold/coding-screen/` — Screen of a coding agent (decision 249): `CodingScreenCard.tsx` (the switch), `AppWindow.tsx` (how the app starts), `AppDatabase.tsx`, what runs before it from `long-work/GoalCommands.tsx`, `app-model.ts`, `app-queries.ts`.
@@ -2775,7 +2780,8 @@ likely to be the entry point for a change.
 - `e2e/score-goal-git.spec.ts` — no Git, set up from the card, and the pause without it, in a one-to-one chat and in a room by who starts, with made-up answers; 1440, 1920 and 390 px (a phone), and a narrow window.
 - `e2e/score-goal-work.spec.ts` — made-up programs work on a goal: three rounds with two agents, their room, Stop, “Go on” and End; `e2e/goal-helpers.ts` — the two agents, and pictures (`SCORE_GOAL_SHOTS`).
 - `e2e/score-goal-room.spec.ts` — a goal in a room: the card, somebody from outside, a second `/goal`, the delete window, who takes over; 1440, 1920 and 390 px, dark and light.
-- `e2e/score-running.spec.ts` — “Running now” with made-up answers: strip, list, card and window at 1440, 1920 and 390 px; nothing outside moves.
+- `e2e/score-running.spec.ts` — what runs beside a turn, with made-up answers: strip, list, card and output at 1440, 1920 and 390 px; nothing outside moves.
+- `e2e/score-work-status.spec.ts`, `work-status-scenes.ts` — every scene of “Work status” in a chat, a room, a goal and on Home; `SCORE_WORK_WIDTHS` and `SCORE_WORK_SHOTS` for pictures at more widths.
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.
 - `e2e/customizer-helpers.ts` — shared customizer session, cleanup, preview and package helpers.

@@ -5,7 +5,8 @@ import { keyOf } from './running-model.ts'
 // A line goes away under the person's hands: when it ended after their Stop, or when its failure was looked at. The keyboard goes on
 // from where it stood, not from the top of the page.
 
-const ROW = '.run-row'
+const ROW = '[data-run]'
+const LIST = '[data-runs]'
 const usable = 'button:not(:disabled)'
 
 function lost(): boolean {
@@ -13,12 +14,12 @@ function lost(): boolean {
   return !at || at === document.body || (at instanceof HTMLButtonElement && at.disabled)
 }
 
-/** To the line that stands there now, else to the card's heading, else to the strip's button. */
+/** To the line that stands there now, else to the heading of the window or the card, else to the strip's button. */
 export function focusLine(list: Element | null, at: number): void {
   const rows = list?.isConnected ? [...list.querySelectorAll(ROW)] : []
   const places = [
-    rows[Math.min(at, rows.length - 1)]?.querySelector<HTMLElement>(usable),
-    ...document.querySelectorAll<HTMLElement>('.run-card h3[tabindex]'),
+    rows[Math.min(Math.max(at, 0), rows.length - 1)]?.querySelector<HTMLElement>(usable),
+    ...document.querySelectorAll<HTMLElement>('.wst-dialog h2[tabindex], .wst-card h3[tabindex]'),
     ...document.querySelectorAll<HTMLElement>(`.goal-strip ${usable}`),
   ]
   for (const place of places) {
@@ -31,13 +32,13 @@ export function focusLine(list: Element | null, at: number): void {
 /** The line of a list that something is in. */
 export function placeOf(element: Element): { list: Element | null; at: number } {
   const row = element.closest(ROW)
-  const list = row?.parentElement ?? null
-  return { list, at: row && list ? [...list.children].indexOf(row) : 0 }
+  const list = row?.closest(LIST) ?? null
+  return { list, at: row && list ? [...list.querySelectorAll(ROW)].indexOf(row) : -1 }
 }
 
 /** For the list itself. */
 export function useFocusKept(items: readonly RunningItem[]) {
-  const list = useRef<HTMLUListElement>(null)
+  const list = useRef<HTMLDivElement & HTMLUListElement>(null)
   const had = useRef<{ key: string; at: number } | null>(null)
   useLayoutEffect(() => {
     const was = had.current

@@ -1,0 +1,256 @@
+import type { AgentSummary, ChatWork, HomeWork, HomeWorkLine } from '@score/contract'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import fc from 'fast-check'
+import { afterEach, expect, test, vi } from 'vitest'
+import { agents, disposeRoomTest, jsonResponse, mockFetch, renderInRoom } from '../room/room-test-utils.tsx' // prettier-ignore
+import { HomeStatus } from './HomeStatus.tsx'
+import { RoomStrip } from './RoomStrip.tsx'
+import { StatusCard } from './StatusCard.tsx'
+import { StepsWindow } from './StepsWindow.tsx'
+import { EVERY_MS, SOON_MS, useChatOpened } from './work-queries.ts'
+import { ResultsPlaceContext, showSteps, type ResultsPlace } from './work-place.ts'
+import { agentOf, itemOf, min, steps, workOf } from './work-samples.ts'
+
+afterEach(() => {
+  showSteps(false)
+  look('visible')
+  vi.useRealTimers()
+  disposeRoomTest()
+  vi.unstubAllGlobals()
+})
+const look = (state: DocumentVisibilityState) => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+const coders = agents.map((agent): AgentSummary => ({ ...agent, runtime: 'claude-code' }))
+
+function serve(answer: { work?: ChatWork; all?: ChatWork; home?: HomeWork }) {
+  const asked: string[] = []
+  const sent: unknown[] = []
+  vi.stubGlobal(
+    'fetch',
+    mockFetch((url, init) => {
+      if (init.method === 'POST') {
+        sent.push(JSON.parse(String(init.body)))
+        return new Response(null, { status: 204 })
+      }
+      if (!url.includes('/work-status')) return jsonResponse({ asOfSeq: 0, rooms: [], directs: [] })
+      asked.push(url)
+      if (url.endsWith('/home')) return jsonResponse({ asOfSeq: 0, home: answer.home })
+      return jsonResponse({
+        asOfSeq: 0,
+        work: (url.includes('all=1') && answer.all) || answer.work,
+      })
+    }),
+  )
+  return { asked, sent, answer }
+}
+const onAnswer = vi.fn()
+const at = { roomId: 'room-1', jobId: 'job', agents: coders }
+const open = (place: ResultsPlace = 'seen') =>
+  renderInRoom(
+    <ResultsPlaceContext value={place}>
+      <StatusCard {...at} onAnswer={onAnswer} />
+      <StepsWindow {...at} onAnswer={onAnswer} />
+      <RoomStrip {...at} />
+    </ResultsPlaceContext>,
+  )
+const card = () => screen.findByRole('region', { name: 'Work status' })
+const LIST = steps('x Read', '> Build', 'Test', 'Tell')
+
+test('the card: the count, the lines, and all of them over the page', async () => {
+  serve({ work: workOf([agentOf('builder', LIST)], [itemOf('1')]) })
+  open()
+  const root = await card()
+  expect(within(root).getAllByRole('heading').map((one) => one.textContent)).toEqual(['Work status', 'Now', 'Next', 'Done']) // prettier-ignore
+  expect(root.textContent).toContain('1 of 4 done')
+  // What a tick means is said where the count stands.
+  expect(within(root).getByText('1 of 4 done').title).toBe('A tick means that the agent says so.')
+  expect(screen.queryByRole('region', { name: 'Work in progress' })).toBeNull()
+  fireEvent.click(within(root).getByRole('button', { name: 'All 4 steps' }))
+  const window = await screen.findByRole('dialog', { name: 'Work status' })
+  expect(within(window).getAllByRole('listitem')).toHaveLength(5)
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('no list and nothing that runs: no card; only a command: a small one', async () => {
+  const { asked } = serve({ work: workOf([agentOf('builder', [])]) })
+  open('away')
+  await waitFor(() => expect(asked).not.toEqual([]))
+  await act(async () => Promise.resolve())
+  expect(screen.queryByRole('region')).toBeNull()
+  cleanup()
+  serve({ work: workOf([agentOf('builder', [])], [itemOf('1')]) })
+  open()
+  const root = await card()
+  expect(root.querySelector('.wst-small')).not.toBeNull()
+  expect(root.querySelector('.wst-body, .wst-foot')).toBeNull()
+})
+
+test('in a room: names, "Answer" hands on what is asked, and the strip only where Results isn’t', async () => {
+  const ask = {
+    kind: 'approval',
+    id: 'one',
+    runId: 'run',
+    text: 'npm install',
+    at: min(3),
+  } as const
+  const work = workOf([
+    agentOf('lead', LIST, { state: 'asks', ask }),
+    agentOf('builder', steps('> Look'), { state: 'waits', waitsFor: 'lead' }),
+  ])
+  serve({ work })
+  open('away')
+  const root = await card()
+  expect([...root.querySelectorAll('.wst-name')].map((one) => one.textContent)).toEqual(['lead', 'builder', 'lead', 'lead', 'lead']) // prettier-ignore
+  expect(root.textContent).toContain('waits for lead')
+  const button = within(root).getByRole('button', { name: 'Answer: Build' })
+  // Under the guard of the whole page: it can't be pressed the moment it comes.
+  expect(button.closest('.wst-press')).not.toBeNull()
+  fireEvent.click(button)
+  expect(onAnswer).toHaveBeenCalledWith({ kind: 'approval', id: 'one', roomId: 'room-1' })
+  const strip = await screen.findByRole('region', { name: 'Work in progress' })
+  expect(strip.textContent).toContain('lead waits for you')
+  fireEvent.click(within(strip).getByRole('button', { name: 'lead waits for you 1 of 5 done' }))
+  expect(await screen.findByRole('dialog')).toBeTruthy()
+})
+
+test('a goal: its rounds stand beside each other in the window', async () => {
+  const goal = { goalId: 'goal', round: 2 }
+  const work = workOf([agentOf('builder', LIST)], [], { goal })
+  const earlier = [{ round: 1, done: 1, total: 1, agents: [agentOf('lead', steps('x Plan'), { state: 'done', endedAt: min(9) })] }] // prettier-ignore
+  serve({ work, all: { ...work, earlier } })
+  open()
+  fireEvent.click(within(await card()).getByRole('button', { name: 'All 4 steps' }))
+  const window = await screen.findByRole('dialog')
+  await waitFor(() => expect(within(window).getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(['Round 2', 'Round 1'])) // prettier-ignore
+})
+
+const changed = (n: number) =>
+  ({ seq: n, type: 'work-status.changed', at: min(0), data: { roomId: 'room-1', jobId: 'job', runId: 'run', done: 1, total: 4, updatedAt: min(0) } }) as never // prettier-ignore
+
+test('a burst of news is one reading; a page out of sight reads once when it is seen again', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const { asked } = serve({ work: workOf([agentOf('builder', LIST)]) })
+  const view = open('away')
+  await card()
+  const before = asked.length
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  for (let n = 2; n < 30; n++) act(() => view.emit(changed(n)))
+  await pass(SOON_MS + 50)
+  expect(asked.length).toBe(before + 1)
+  for (let n = 30; n < 60; n++) act(() => view.emit(changed(n)))
+  await pass(SOON_MS + 50)
+  expect(asked.length).toBe(before + 1)
+  await pass(EVERY_MS)
+  expect(asked.length).toBe(before + 2)
+  act(() => look('hidden'))
+  for (let n = 60; n < 90; n++) act(() => view.emit(changed(n)))
+  await pass(5_000)
+  expect(asked.length).toBe(before + 2)
+  act(() => look('visible'))
+  await pass(50)
+  expect(asked.length).toBe(before + 3)
+})
+
+test('a chat counts as opened only when the page can be seen', async () => {
+  const { sent } = serve({})
+  const Open = () => {
+    useChatOpened('room-1', 'job')
+    return null
+  }
+  look('hidden')
+  renderInRoom(<Open />)
+  await act(async () => Promise.resolve())
+  expect(sent).toEqual([])
+  act(() => look('visible'))
+  expect(sent).toEqual([{ roomId: 'room-1', jobId: 'job' }])
+  // Once, not at each look.
+  act(() => look('visible'))
+  expect(sent).toHaveLength(1)
+})
+
+test('whatever happens and in whatever order: a page out of sight reads nothing and opens nothing, and in sight it has the newest', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const Open = () => {
+    useChatOpened('room-1', 'job')
+    return null
+  }
+  const failed = (n: number) =>
+    ({ seq: n, type: 'run.updated', at: min(0), data: { status: 'failed' } }) as never
+  const act1 = fc.constantFrom('hide', 'show', 'change', 'fail', 'wait' as const)
+  await fc.assert(
+    fc.asyncProperty(fc.array(act1, { maxLength: 25 }), async (acts) => {
+      look('visible')
+      const { asked, sent } = serve({ work: workOf([agentOf('builder', LIST)]) })
+      const view = renderInRoom(
+        <>
+          <StatusCard {...at} onAnswer={onAnswer} />
+          <Open />
+        </>,
+      )
+      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      await pass(50)
+      let seq = 1
+      // How much had been read and told when something last happened, if nothing was since.
+      let due = null as { asked: number; sent: number } | null
+      for (const one of acts) {
+        const before = { asked: asked.length, sent: sent.length }
+        const wasHidden = document.visibilityState === 'hidden'
+        if (one === 'hide' || one === 'show') act(() => look(one === 'hide' ? 'hidden' : 'visible'))
+        else if (one === 'wait') await pass(SOON_MS + EVERY_MS)
+        else {
+          act(() => view.emit(one === 'fail' ? failed(++seq) : changed(++seq)))
+          due = { asked: before.asked, sent: one === 'fail' ? before.sent : (due?.sent ?? -1) }
+        }
+        if (wasHidden && one !== 'show')
+          expect({ asked: asked.length, sent: sent.length }).toEqual(before)
+      }
+      act(() => look('visible'))
+      await pass(SOON_MS + EVERY_MS)
+      if (due) expect(asked.length).toBeGreaterThan(due.asked)
+      if (due) expect(sent.length).toBeGreaterThan(due.sent)
+      disposeRoomTest()
+    }),
+    { numRuns: 40 },
+  )
+})
+
+const line = (n: number, over: Partial<HomeWorkLine> = {}): HomeWorkLine => ({
+  ...{ roomId: 'r', jobId: `j${n}`, name: `Chat ${n}`, title: null, kind: 'works', agentId: null },
+  ...{ restarted: false, ask: null, reason: null, step: 'Write', at: min(70), next: ['Test'] },
+  ...{ done: 0, total: 3 },
+  ...over,
+})
+const homeOf = (lines: HomeWorkLine[]): HomeWork => {
+  const count = (kind: string) => lines.filter((one) => one.kind === kind).length
+  const counts = { asks: count('asks'), failed: count('failed'), works: count('works') }
+  return { at: min(101), counts, lines, linesLeft: 0 }
+}
+
+test('Home: a line leads to its chat; many are cut, and the window has them all in groups', async () => {
+  const lines = [line(0, { kind: 'asks', ask: 'May I?' }), line(1, { kind: 'failed' }), ...[2, 3, 4, 5, 6].map((n) => line(n))] // prettier-ignore
+  serve({ home: homeOf(lines) })
+  renderInRoom(<HomeStatus />)
+  const root = await card()
+  expect(root.textContent).toContain('5 at work · 1 waits for you · 1 failed')
+  const links = within(root).getAllByRole('link')
+  expect(links).toHaveLength(5)
+  expect(links[0]!.textContent).toBe('?Chat 0May I?Waits for you')
+  expect(links[0]!.getAttribute('href')).toBe('/b?room=r&job=j0')
+  expect(links[2]!.textContent).toContain('31 min')
+  fireEvent.click(within(root).getByRole('button', { name: '2 more' }))
+  const window = await screen.findByRole('dialog')
+  expect(within(window).getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(['Waits for you', 'Failed', 'At work']) // prettier-ignore
+  expect(within(window).getAllByRole('link')).toHaveLength(7)
+})
+
+test('Home with nothing at work is as it was', async () => {
+  const { asked } = serve({ home: homeOf([]) })
+  renderInRoom(<HomeStatus />)
+  await waitFor(() => expect(asked).toHaveLength(1))
+  await act(async () => Promise.resolve())
+  expect(screen.queryByRole('region')).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
+})

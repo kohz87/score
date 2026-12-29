@@ -1,9 +1,11 @@
 import type { AgentSummary, Job, OutsideSession, Room } from '@score/contract'
 import { useMemo, useState, type ReactNode, type RefObject } from 'react'
+import { useNavigate } from 'react-router'
 import { useStreamQuery } from '../data/query-client.ts'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { ChatOfFile } from './apps/save-source.ts'
 import { agentMood } from './bold-agents.ts'
+import { boldRoomLink } from './bold-links.ts'
 import type { SideMode } from './bold-room-types.ts'
 import { ChatActivity, StepCount, type ChatSource } from './chats/ChatSteps.tsx'
 import { useChatResults } from './chats/chat-results-queries.ts'
@@ -18,13 +20,22 @@ import { currentChat } from './direct/direct-model.ts'
 import { directChatsQuery } from './direct/direct-queries.ts'
 import { GoalPanel } from './goal/GoalPanel.tsx'
 import { RoomAgents, RoomGoalPanel } from './goal/RoomGoalPanel.tsx'
+import { useGoalChat } from './goal/use-room-goal.tsx'
 import { goalCommands } from './direct/use-direct-topic-commands.ts'
 import { FilesPanel } from './files/FilesPanel.tsx'
 import { useFilesPlace } from './files/files-state.ts'
 import { PanelFile } from './PanelFile.tsx'
 import { BoldElsewhere } from './room/BoldElsewhere.tsx'
-import { RunningCard, RunningOver } from './running/RunningCard.tsx'
+import { RunningOver } from './running/RunningOver.tsx'
+import { mayRun } from './running/running-queries.ts'
 import { RunningWindow } from './running/RunningWindow.tsx'
+import { goToRequest, isHere } from './work-status/go-to-request.ts'
+import type { Asked } from './work-status/work-model.ts'
+import { showSteps } from './work-status/work-place.ts'
+import { StatusCard } from './work-status/StatusCard.tsx'
+import { StepsWindow } from './work-status/StepsWindow.tsx'
+import { WorkingAgents } from './work-status/WorkingAgents.tsx'
+import { useChatOpened } from './work-status/work-queries.ts'
 
 type Props = {
   directMode: boolean
@@ -193,13 +204,29 @@ function PanelFrame({
   )
   const inRoom = { jobId: chat.jobId, members: chat.members, agents, onNavigate }
   const at = { roomId: chat.roomId, jobId: chat.jobId, members: chat.members }
+  useChatOpened(chat.roomId, chat.jobId)
+  // The work of the goal that Results shows, also when that is another chat of the room. Only coding programs keep lists.
+  const workJob = useGoalChat(directMode ? null : chat.roomId, chat.jobId).jobId
+  const workRoom = mayRun(directMode ? chat.members : agents) ? chat.roomId : null
+  const navigate = useNavigate()
+  const work = {
+    ...{ jobId: workJob, agents },
+    onAnswer: (asked: Asked) => {
+      showSteps(false)
+      if (sheet) onCloseSheet()
+      else if (mode === 'full') onMode('open')
+      // A goal’s agent asks in the room where it works.
+      if (asked.roomId !== chat.roomId && !isHere(asked)) void navigate(boldRoomLink(asked.roomId))
+      goToRequest(asked)
+    },
+  }
   // Full screen has room for the tree and the file side by side.
   const beside = mode === 'full' && !sheet
   let body: ReactNode = null
   if (shownMode === 'results')
     body = (
       <PanelResults
-        running={<RunningCard {...at} visible={visible} sheet={sheet || mode === 'full'} />}
+        work={<StatusCard {...work} roomId={visible ? workRoom : null} />}
         goal={
           directAgent && visible && chat.roomId && goalCommands(directAgent).length > 0 ? (
             <GoalPanel roomId={chat.roomId} jobId={chat.jobId} />
@@ -213,7 +240,11 @@ function PanelFrame({
         agents={agents}
         members={chat.members}
         inChat={
-          !directMode && openGroup && visible ? <RoomAgents room={openGroup} {...inRoom} /> : null
+          !visible
+            ? null
+            : directMode
+              ? workRoom && <WorkingAgents {...at} roomId={workRoom} onNavigate={onNavigate} />
+              : openGroup && <RoomAgents room={openGroup} {...inRoom} />
         }
         visible={visible}
         onNavigate={onNavigate}
@@ -278,6 +309,7 @@ function PanelFrame({
 
   return (
     <>
+      <StepsWindow {...work} roomId={workRoom} />
       <RunningWindow roomId={chat.roomId} jobId={chat.jobId} agents={agents} />
       <div
         className={`bold-sidecol${sheet && sheetOpen ? ' open' : ''}`}

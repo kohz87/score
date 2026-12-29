@@ -1,15 +1,7 @@
 import type { ChatRunning, RunningItem, RunningTurn } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import {
-  countOf,
-  forWords,
-  keyOf,
-  rowsOf,
-  stateWord,
-  stepsWords,
-  turnNow,
-} from './running-model.ts'
+import { countOf, forWords, keyOf, rowsOf, stateWord, turnNow } from './running-model.ts'
 
 const AT = '2026-10-24T09:00:00.000Z'
 const item = (over: Partial<RunningItem> = {}): RunningItem => ({
@@ -38,7 +30,8 @@ test('the button counts what failed first, then commands, then sub-agents', () =
   const failed = item({ id: 'c', state: 'failed' })
   expect(words()).toBeNull()
   expect(words(item())).toBe('1 command running')
-  expect(words(item(), item({ id: 'd' }), agent)).toBe('2 commands running')
+  expect(words(item(), item({ id: 'd' }))).toBe('2 commands running')
+  expect(words(item(), item({ id: 'd' }), agent)).toBe('3 running')
   expect(words(agent)).toBe('1 sub-agent running')
   expect(words(item(), agent, failed)).toBe('1 command failed')
   expect(words({ ...agent, state: 'failed' }, failed)).toBe('2 failed')
@@ -88,7 +81,6 @@ test('the line says what the agent does, or what it waits for', () => {
     { id: '2', text: 'Write the test', state: 'doing' },
   ]
   expect(now(null, { steps })).toBe('Write the test')
-  expect(stepsWords(turn({ steps, stepsLeft: 3 }))).toBe('4 of 5 steps')
   expect(now('Bash: x', { state: 'asking' })).toBe('Waits for your answer')
   const waits = turn({ state: 'waiting' })
   expect(turnNow(waits, [item({ only: true })])).toBe('Waits for pnpm test to end')

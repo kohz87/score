@@ -1,0 +1,162 @@
+/* "Work status" on Home (decision 260): the card above the chat, one line on a phone, and the window with every chat. */
+[data-ui='bold'] .wst-home {
+  flex: none;
+  box-sizing: border-box;
+  width: min(860px, 100% - 80px);
+  margin: 24px auto 0;
+  padding: 18px 20px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .wst-home h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Six lines, whatever is at work: the chat beneath it stays where it is. */
+[data-ui='bold'] .wst-lines {
+  height: calc(6 * 36px);
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+[data-ui='bold'] .wst-lines > .link {
+  min-height: 36px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .wst-line {
+  display: grid;
+  grid-template-columns: 14px 148px minmax(0, 1fr) auto;
+  gap: 0 var(--s3);
+  align-items: center;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .wst-lines .wst-line {
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+
+[data-ui='bold'] .wst-line:hover {
+  background: var(--field);
+}
+
+[data-ui='bold'] .wst-lines .wst-line > * {
+  height: 36px;
+  line-height: 36px;
+}
+
+[data-ui='bold'] .wst-line b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .wst-next {
+  grid-column: 3;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .wst-lines .wst-line .wst-next {
+  line-height: 28px;
+}
+
+/* Under the words after "Next: ". */
+[data-ui='bold'] .wst-next + .wst-next {
+  padding-left: 36px;
+}
+
+[data-ui='bold'] .wst-home-bar {
+  display: none;
+}
+
+/* In the window every word can be read. */
+[data-ui='bold'] .wst-groups h3 {
+  font-weight: 500;
+}
+
+[data-ui='bold'] .wst-groups .wst-line {
+  align-items: start;
+  margin: 0 -8px;
+  padding: var(--s1) 8px;
+}
+
+[data-ui='bold'] .wst-groups .wst-line > * {
+  padding: 6px 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+[data-ui='bold'] .wst-groups .wst-line > .wst-mark {
+  height: 32px;
+  padding: 0;
+}
+
+[data-ui='bold'] .wst-groups .wst-line > .wst-next {
+  padding-top: 0;
+}
+
+@media (max-width: 1180px) {
+  [data-ui='bold'] .wst-home {
+    width: calc(100% - 48px);
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .wst-home {
+    display: none;
+  }
+
+  [data-ui='bold'] .wst-home-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    min-height: 48px;
+    margin: 12px 8px 0;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+  }
+
+  [data-ui='bold'] .wst-home-bar .goal-chevron {
+    margin-left: auto;
+  }
+
+  [data-ui='bold'] .wst-line {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+  }
+
+  [data-ui='bold'] .wst-line > :is(.wst-text, .wst-next) {
+    grid-column: 2 / -1;
+    padding-top: 0;
+  }
+
+  [data-ui='bold'] .wst-line > .wst-side {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
