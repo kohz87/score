@@ -144,10 +144,10 @@ export interface GoalPlace {
   startClean?(root: string): Promise<void>
   /** One that was set aside. Absent: there are no copies. */
   oldCopy?: {
-    /** What would be lost with it, in a sentence; null: nothing. */
-    lost(root: string): Promise<string | null>
-    /** For good. `lost`: what the person was told; refuses when it is something else by now. */
-    remove(root: string, lost: string | null): Promise<void>
+    /** What would be lost with it, in sentences; null: nothing. `seen`: of the very state that this was said of. */
+    lost(root: string): Promise<{ lost: string | null; seen: string }>
+    /** For good. `seen`: what the person was told of; refuses when something could be lost and it is another by now. */
+    remove(root: string, seen: string): Promise<void>
   }
   /** Score itself runs a command there, to its end or until `signal` or the time ends it: `minutes`, or an hour. `late`: the time did. */
   run(

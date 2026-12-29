@@ -4,6 +4,7 @@ import type { Disk } from '../../runtimes/score/sandbox/disk-guard.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
 import type { CodeFolders } from '../folders.ts'
 import type { CopyGit, ProjectNow } from './copy-git.ts'
+import type { Loss } from './copy-loss.ts'
 import type { Chat, CopyRow, InstallEnd } from './copy-store.ts'
 import type { LeftOut } from './left-out.ts'
 import type { PackagesEnd, PackagesWay } from './packages.ts'
@@ -61,9 +62,9 @@ export interface WorkCopies {
     job: { seen: Seen; branch?: string; levels?: number; aside?: boolean },
   ): Promise<{ copy: WorkCopy; note: string | null }>
   list(): Promise<WorkCopy[]>
-  /** What would be lost with it, or why nobody can tell; null: nothing. */
-  lost(id: string): Promise<string | null>
-  /** `evenWork`: the person was told what isn't merged and said yes. A text: that is what they were told, and only that may go. */
+  /** What would be lost with it, or why nobody can tell. */
+  lost(id: string): Promise<Loss>
+  /** `evenWork`: the person was told what would be lost and said yes. A text is `seen` of what they were told: only that may go. */
   remove(id: string, options?: { evenWork?: boolean | string }): Promise<void>
   /** The chat's next job gets a new copy, and this one stays as it is. */
   setAside(root: string): Promise<void>

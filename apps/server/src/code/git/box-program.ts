@@ -3,6 +3,7 @@ import { COPY_SCRIPT } from './box-copy.ts'
 import { FIRST_SCRIPT } from './box-first.ts'
 import { GOAL_SCRIPT } from './box-goal.ts'
 import { HOME_SCRIPT } from './box-home.ts'
+import { LOST_SCRIPT } from './box-lost.ts'
 import { REVIEW_SCRIPT } from './box-review.ts'
 import { STATE_SCRIPT } from './box-state.ts'
 import { TRANSFER_SCRIPT } from './box-transfer.ts'
@@ -397,10 +398,11 @@ ${TRANSFER_SCRIPT}
 ${REVIEW_SCRIPT}
 ${COPY_SCRIPT}
 ${GOAL_SCRIPT}
+${LOST_SCRIPT}
 ${HOME_SCRIPT}
 ${FIRST_SCRIPT}
 /** Answered without the state. */
-const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, executable, ...TRANSFERS, programs: () => ({ programs: programSettings() }), ...REVIEWS, ...COPIES, ...GOALS, ...HOMES, ...FIRSTS }
+const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, executable, ...TRANSFERS, programs: () => ({ programs: programSettings() }), ...REVIEWS, ...COPIES, ...GOALS, ...LOSSES, ...HOMES, ...FIRSTS }
 const ACTS = { stage, unstage, commit, switch: change, discard, undo }
 function answer() {
   try {

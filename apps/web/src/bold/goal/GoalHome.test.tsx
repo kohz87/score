@@ -20,7 +20,14 @@ async function endCard(
 ) {
   const work = workOf({
     files: [{ path: 'a.ts', added: 1, removed: 0 }],
-    copy: { branch: 'goal-tidy', note: null, mergedInto, startClean: null, ready: [] },
+    copy: {
+      branch: 'goal-tidy',
+      note: null,
+      mergedInto,
+      startClean: null,
+      replaced: false,
+      ready: [],
+    },
   })
   const { sent } = openChat(atWork({ state: 'ended', ended }), answer, {
     ...{ work, merge, asks: [makeAsk('push')], more: <GoalNote goalId="goal-1" round={null} /> },
@@ -62,7 +69,14 @@ test('Push shows the card of Code and pushes nothing itself; what is merged is s
 test('a project without a remote offers no push (LW-t-13)', async () => {
   const work = workOf({
     files: [{ path: 'a.ts', added: 1, removed: 0 }],
-    copy: { branch: 'goal-tidy', note: null, mergedInto: null, startClean: null, ready: [] },
+    copy: {
+      branch: 'goal-tidy',
+      note: null,
+      mergedInto: null,
+      startClean: null,
+      replaced: false,
+      ready: [],
+    },
   })
   const more = <GoalNote goalId="goal-1" round={null} />
   openChat(atWork({ state: 'ended', ended }), undefined, { work, more, remote: false })
@@ -77,6 +91,7 @@ test('Start clean is offered when a commit holds what may not go on, and says wh
     note: null,
     mergedInto: null,
     startClean: 'offered',
+    replaced: false,
     ready: [] as string[],
   } as const
   const paused = { reason: 'problem', note: 'local.json is in its commits.', at: ended.at } as const
@@ -107,34 +122,60 @@ test('Start clean is offered when a commit holds what may not go on, and says wh
     disposeRoomTest()
   }
 })
+test('a copy that a later goal replaced says why, and can be removed', async () => {
+  const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: 'done', replaced: true, ready: [] as string[] } as const // prettier-ignore
+  openChat(atWork({ state: 'ended', ended }), undefined, { work: workOf({ copy }), more: <GoalNote goalId="goal-1" round={null} /> }) // prettier-ignore
+  const card = within(await screen.findByRole('group', { name: 'Old copy' }))
+  expect(card.getByText(/^A later goal in this chat has a new copy/)).toBeTruthy()
+  expect(card.getByRole('button', { name: 'Remove the old copy' })).toBeTruthy()
+  expect(screen.queryByText('Start clean')).toBeNull()
+})
 test('Remove names what is lost with the old copy, and sends exactly that', async () => {
-  const lost = 'This copy still has 2 files that aren’t committed. It would be lost for good.'
-  const more = lost.replace('2', '3')
+  const words = (n: number) =>
+    `This copy still has ${n} files that Git ignores: “uploads/report.txt” and ${n - 1} more. It would be lost for good.`
+  // The last time there is as much as before, and yet it is another: only `seen` tells.
+  const lost = vi.fn<() => object>()
+  lost
+    .mockReturnValueOnce({ lost: words(2), seen: 'one' })
+    .mockReturnValueOnce({ lost: words(3), seen: 'two' })
+    .mockReturnValueOnce({ lost: null, seen: 'three' })
+  const changed = () => jsonResponse({ error: { code: 'unmerged_work', message: 'x' } }, 409)
   const copy = {
     branch: 'goal-tidy',
     note: null,
     mergedInto: null,
     startClean: 'done',
+    replaced: false,
     ready: [] as string[],
   } as const
   const answer = vi.fn<() => Response>()
   answer
-    .mockReturnValueOnce(jsonResponse({ error: { code: 'unmerged_work', message: more } }, 409))
+    .mockReturnValueOnce(changed())
+    .mockReturnValueOnce(changed())
     .mockReturnValueOnce(jsonResponse({}))
   const { sent } = openChat(atWork({ state: 'ended', ended }), answer, { lost, work: workOf({ copy }), more: <GoalNote goalId="goal-1" round={null} /> }) // prettier-ignore
   fireEvent.click(await screen.findByRole('button', { name: 'Remove the old copy' }))
   const box = within(screen.getByRole('dialog', { name: 'Remove the old copy?' }))
   const remove = box.getByRole<HTMLButtonElement>('button', { name: 'Remove' })
   expect(remove.disabled).toBe(true)
-  expect(await box.findByText(/2 files that aren’t committed/)).toBeTruthy()
+  expect(
+    await box.findByText(/2 files that Git ignores: “uploads\/report.txt” and 1 more/),
+  ).toBeTruthy()
+  expect(box.getByRole('button', { name: 'Keep the copy' })).toBeTruthy()
+  expect(box.queryByText(/merged/)).toBeNull()
   expect(sent).toEqual([])
   fireEvent.click(remove)
   // It has more by now, so it is asked again.
-  expect(await box.findByText(/3 files that aren’t committed/)).toBeTruthy()
-  expect(box.getByRole('alert').textContent).toContain('nothing was removed')
+  expect(await box.findByText(/3 files that Git ignores/)).toBeTruthy()
+  expect((await box.findByRole('alert')).textContent).toContain('nothing was removed')
+  await waitFor(() => expect(remove.disabled).toBe(false))
+  fireEvent.click(remove)
+  expect(await box.findByText(/All work in it is merged/)).toBeTruthy()
+  expect(box.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+  await waitFor(() => expect(remove.disabled).toBe(false))
   fireEvent.click(remove)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(sent).toEqual([lost, more].map((lost) => ({ path: '/remove-copy', body: { lost } })))
+  expect(sent).toEqual(['one', 'two', 'three'].map((seen) => ({ path: '/remove-copy', body: { seen } }))) // prettier-ignore
 })
 test('the pause for a commit of the agent offers to let the name go, but not for the text itself', async () => {
   const paused = { reason: 'problem', note: 'notes.md is in its commits.', at: ended.at } as const

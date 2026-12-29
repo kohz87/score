@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openBoldRoom, type RoomRequest } from './bold-room-fixtures.ts'
 import { approval, at, roomJobs, sizes, type Json } from './bold-needs-you-helpers.ts'
+import { pressReady } from './press-ready.ts'
 
 // RT.U1-20: ten permission requests in one chat. One whole card, the others behind it; answered ones leave.
 
@@ -92,8 +93,6 @@ const answerButton = (page: Page, name: 'Allow' | 'Don’t allow') =>
   cards(page).locator('.bold-approval-actions').getByRole('button', { name, exact: true })
 const showing = (page: Page, n: number) =>
   expect(cards(page)).toHaveAttribute('data-pin-key', `approval:${ids[n - 1]}`)
-/** Past the moment in which a press on a new card doesn't count. */
-const settle = (page: Page) => page.waitForTimeout(650)
 
 /** A call of a connector about one mail (RT.R3-31). */
 const mail = (n: number): Json => ({
@@ -127,7 +126,7 @@ for (const size of sizes) {
       await showing(page, 1)
       await expect(cards(page)).toContainText('1 of 10')
       await cards(page).scrollIntoViewIfNeeded()
-      await settle(page)
+      await pressReady(page)
 
       const allow = answerButton(page, 'Allow')
       const box = (await allow.boundingBox())!
@@ -146,7 +145,7 @@ for (const size of sizes) {
       expect(Math.abs((await allow.boundingBox())!.y - box.y)).toBeLessThanOrEqual(1)
 
       for (const n of [2, 3, 4]) {
-        await settle(page)
+        await pressReady(page)
         await page.mouse.click(point.x, point.y)
         await showing(page, n + 1)
       }
@@ -161,7 +160,7 @@ for (const size of sizes) {
       page,
     }) => {
       const { sent } = await open(page)
-      await settle(page)
+      await pressReady(page)
       // Each next card takes nearly as long to draw as a press on it has to wait, on a page that is always drawing something.
       await page.evaluate(() => {
         const frame = () => requestAnimationFrame(frame)
@@ -189,7 +188,7 @@ for (const size of sizes) {
 
     test('“Allow all” shows the subject and the sender of every mail', async ({ page }) => {
       const { sent } = await open(page, undefined, mail)
-      await settle(page)
+      await pressReady(page)
       await cards(page).getByRole('button', { name: 'Allow all 10…' }).click()
       const items = cards(page).getByRole('list', { name: 'What you would allow' }).locator('> li')
       await expect(items).toHaveCount(10)
@@ -203,7 +202,7 @@ for (const size of sizes) {
         await cards(page).screenshot({
           path: `${process.env.SCORE_ELICIT_OUT}/7-allow-all-${size.width}.png`,
         })
-      await settle(page)
+      await pressReady(page)
       await cards(page).getByRole('button', { name: 'Allow these 10' }).click()
       await expect.poll(() => sent.length).toBe(10)
     })
@@ -220,11 +219,11 @@ for (const size of sizes) {
       await expect(rows).toHaveCount(9)
       // A row that can't show all of its command brings it up as the card instead of allowing it.
       await expect(rows.first().getByRole('button', { name: /^Read and allow/ })).toBeVisible()
-      await settle(page)
+      await pressReady(page)
       for (const n of [3, 4, 5]) {
         await page.getByRole('button', { name: new RegExp(`^Don’t allow .*step-${n}$`) }).click()
         await expect(rows).toHaveCount(11 - n)
-        await settle(page)
+        await pressReady(page)
       }
       const line = page.locator('.bold-request-note')
       await expect(line).toHaveCount(1)
@@ -254,10 +253,10 @@ for (const size of sizes) {
         answerButton(page, name).evaluate((button: HTMLElement) => button.click())
       const reading = page.getByText('Update 19.')
       await stream.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-      await settle(page)
+      await pressReady(page)
       await press('Allow')
       await showing(page, 2)
-      await settle(page)
+      await pressReady(page)
       expect(await gap()).toBeLessThanOrEqual(1)
 
       await stream.evaluate((el) => el.scrollBy(0, -120))
@@ -267,7 +266,7 @@ for (const size of sizes) {
       await press('Don’t allow')
       await showing(page, 3)
       await expect(page.locator('.bold-request-note')).toHaveCount(1)
-      await settle(page)
+      await pressReady(page)
       expect(Math.abs((await reading.boundingBox())!.y - before)).toBeLessThanOrEqual(1)
     })
 
@@ -276,7 +275,7 @@ for (const size of sizes) {
     }) => {
       const { requests } = await open(page, '/b/needs-you')
       await cards(page).scrollIntoViewIfNeeded()
-      await settle(page)
+      await pressReady(page)
       const badge = page.locator('.bold-nav-count, .bold-tab-count')
       const before = Number(await badge.textContent())
       await answerButton(page, 'Don’t allow').click()

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureNow } from './now-fixture.ts'
 import { pair } from './pair.ts'
+import { pressReady } from './press-ready.ts'
 import {
   openCodingRecipeStart,
   openFrozenRunInChat,
@@ -306,7 +307,7 @@ test.describe('a coding step in the live workflow view', () => {
     })
     await page.getByRole('button', { name: 'Next decision' }).click()
     // A card that has just come can't be pressed for a moment.
-    await page.waitForTimeout(650)
+    await pressReady(page)
     const limit = page.getByRole('region', { name: 'Coding step limit' })
     await limit.getByLabel(/New limit/).fill('8')
     await limit.getByRole('button', { name: 'Raise the limit and continue' }).click()

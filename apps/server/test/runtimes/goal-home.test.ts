@@ -36,9 +36,10 @@ const home = {
 const startClean = vi.fn<(root: string) => Promise<void>>(async (root) => {
   db.sqlite.prepare('UPDATE work_copies SET set_aside_at = ? WHERE root = ?').run(AT, root)
 })
+const LOST = { lost: 'It has 2 files.', seen: 'one' }
 const oldCopy = {
-  lost: vi.fn<(root: string) => Promise<string | null>>(() => Promise.resolve('It has 2 files.')),
-  remove: vi.fn<(root: string, lost: string | null) => Promise<void>>(async (root) => {
+  lost: vi.fn<(root: string) => Promise<typeof LOST>>(() => Promise.resolve(LOST)),
+  remove: vi.fn<(root: string, seen: string) => Promise<void>>(async (root) => {
     db.sqlite.prepare('DELETE FROM work_copies WHERE root = ?').run(root)
   }),
 }
@@ -175,20 +176,37 @@ test('the old copy goes only after “Start clean”, with what the person was t
   await post(`/api/goals/${id}/end`)
   await over(id)
   db.sqlite.exec('UPDATE goal_work SET holds_brought = 1')
-  const remove = (lost: string | null) => post(`/api/goals/${id}/remove-copy`, { lost })
+  const remove = (seen: string) => post(`/api/goals/${id}/remove-copy`, { seen })
   expect((await request('GET', `/api/goals/${id}/old-copy`)).statusCode).toBe(409)
-  expect((await remove(null)).statusCode).toBe(409)
+  expect((await remove('one')).statusCode).toBe(409)
   await post(`/api/goals/${id}/start-clean`)
-  expect((await request('GET', `/api/goals/${id}/old-copy`)).json()).toEqual({ lost: 'It has 2 files.' }) // prettier-ignore
+  expect((await request('GET', `/api/goals/${id}/old-copy`)).json()).toEqual(LOST) // prettier-ignore
   expect(oldCopy.remove).not.toHaveBeenCalled()
   oldCopy.remove.mockRejectedValueOnce(new HttpError(409, 'unmerged_work', 'It has 3 files.'))
-  expect((await remove('It has 2 files.')).json()).toMatchObject({ error: { code: 'unmerged_work', message: 'It has 3 files.' } }) // prettier-ignore
+  expect((await remove('one')).json()).toMatchObject({ error: { code: 'unmerged_work', message: 'It has 3 files.' } }) // prettier-ignore
   expect(await clean(id)).toBe('done')
-  expect((await remove('It has 3 files.')).json()).toMatchObject({ work: { copy: { startClean: null } } }) // prettier-ignore
-  expect(oldCopy.remove).toHaveBeenLastCalledWith(join(dir, COPY), 'It has 3 files.')
+  expect((await remove('two')).json()).toMatchObject({ work: { copy: { startClean: null } } }) // prettier-ignore
+  expect(oldCopy.remove).toHaveBeenLastCalledWith(join(dir, COPY), 'two')
   // The same press again, when its answer got lost.
-  expect((await remove('It has 3 files.')).statusCode).toBe(200)
+  expect((await remove('two')).statusCode).toBe(200)
   expect(oldCopy.remove).toHaveBeenCalledTimes(2)
+})
+
+// docs/bugs/v2.md: after the chat's folder had changed nothing led to the old copy.
+test('a copy that a later goal replaced can be removed from the end card, also when nothing in it needs a clean start', async () => {
+  const id = await started('Never ends. [slow]')
+  copyRow()
+  await post(`/api/goals/${id}/end`)
+  await over(id)
+  expect(await copyOf(id)).toMatchObject({ startClean: null, replaced: false })
+  expect((await request('GET', `/api/goals/${id}/old-copy`)).statusCode).toBe(409)
+  db.sqlite.prepare('UPDATE work_copies SET set_aside_at = ?').run(AT)
+  expect(await copyOf(id)).toMatchObject({ startClean: 'done', replaced: true })
+  expect((await post(`/api/goals/${id}/start-clean`)).statusCode).toBe(409)
+  expect((await request('GET', `/api/goals/${id}/old-copy`)).json()).toEqual(LOST) // prettier-ignore
+  const removed = await post(`/api/goals/${id}/remove-copy`, { seen: 'one' })
+  expect(removed.json()).toMatchObject({ work: { copy: { startClean: null, replaced: false } } })
+  expect((await post(`/api/goals/${id}/remove-copy`, { seen: 'one' })).statusCode).toBe(200)
 })
 
 test('“It’s another file” is committed at once after the end, and can be merged again', async () => {

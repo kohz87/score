@@ -6,8 +6,10 @@ import { bringable, bringAlong } from '../../../src/code/copies/bring-along.ts'
 import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
 import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
 import { makeCheckSpawner } from '../../../src/runtimes/check/spawn-check.ts'
-import { NO_ROWS } from '../git/helpers.ts'
-import { CHAT, copies, everything, inCopy } from './helpers.ts'
+import { insertRow } from '../../db-helpers.ts'
+import { gitIn, NO_ROWS, refusal } from '../git/helpers.ts'
+import { NOW } from '../helpers.ts'
+import { CHAT, copies, everything, inCopy, message } from './helpers.ts'
 
 // Decision 241: a goal's work in its copy, with real Git: what counts as a change, what is committed, and what comes along.
 
@@ -84,6 +86,68 @@ test('the next goal of the chat goes on in the same folder on a new branch', asy
   expect(two.root).toBe(one.root)
   expect(two.branch).not.toBe(one.branch)
   expect(fs.existsSync(path.join(two.root!, 'of-round-one.txt'))).toBe(false)
+})
+
+// docs/bugs/v2.md: Start said "ready", and then the goal paused: "Remove the copy, then start again", which nothing on the page did.
+test('the chat got another folder: the next goal gets a copy of that one, and the old copy stays whole until it is removed', async () => {
+  const all = placed()
+  const { place, at } = all
+  const { sqlite } = at.at.db
+  const move = (to: string) => {
+    at.at.team.get('builder')!.cwd = to
+    sqlite.prepare('UPDATE coding_agents SET workspace = ?').run(to)
+  }
+  at.put('mine.txt', 'Mine')
+  const one = await place.make(CHAT, ['mine.txt'])
+  fs.writeFileSync(path.join(one.root!, 'made.txt'), 'x')
+  await place.save(CHAT, one, 'Round 1')
+  fs.writeFileSync(path.join(one.root!, 'open.txt'), 'x')
+  const kept = everything(one.root!)
+  gitIn(at.at.home, ['clone', '-q', at.at.own, at.at.site])
+  fs.writeFileSync(path.join(at.at.site, 'site.txt'), 'x')
+  gitIn(at.at.site, ['add', 'site.txt'])
+  gitIn(at.at.site, ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'Site']) // prettier-ignore
+  move(at.at.site)
+
+  // As it is by then: the next goal stands in the chat and has no copy yet.
+  message(at, 'm-g')
+  const goal = { id: 'g', room_id: 'room', job_id: 'chat', created_at: NOW, updated_at: NOW }
+  insertRow(sqlite, 'goals', { ...goal, message_id: 'm-g', state: 'waiting', started_at: NOW })
+  insertRow(sqlite, 'goal_work', { goal_id: 'g', job_id: 'job', message_id: 'm-g' })
+  sqlite.exec("UPDATE message_runs SET state = 'completed'")
+  expect((await all.copies.look(CHAT)).copy).toBeNull()
+  const before = [{ root: one.root!, brought: one.brought ?? [] }]
+  const two = await place.make(CHAT, [], { before })
+  expect(two.root).not.toBe(one.root)
+  expect(two.note).toContain('The old copy is kept')
+  expect(fs.existsSync(path.join(two.root!, 'site.txt'))).toBe(true)
+  expect(everything(one.root!)).toEqual(kept)
+  // The one after it goes on there as always.
+  expect((await place.make(CHAT, [])).root).toBe(two.root)
+
+  // What would be lost is still told by the project that it was made from.
+  const { lost, seen } = await place.oldCopy!.lost(one.root!)
+  expect(lost).toBe('This copy still has 1 file that isn’t committed and 1 branch or stash that isn’t merged. It would be lost for good.') // prettier-ignore
+  expect(await refusal(place.oldCopy!.remove(one.root!, 'another'))).toContain(lost)
+  expect(fs.existsSync(one.root!)).toBe(true)
+  await place.oldCopy!.remove(one.root!, seen)
+  expect(fs.existsSync(one.root!)).toBe(false)
+  expect(fs.existsSync(two.root!)).toBe(true)
+  expect(all.errors).toEqual([])
+})
+
+test('the main branch got another name: a new copy too; and with the old project gone, that is what is said of the old copy', async () => {
+  const { place, at, own } = placed()
+  const one = await place.make(CHAT, [])
+  at.run('branch', '-m', 'main', 'master')
+  const two = await place.make(CHAT, [])
+  expect(two.root).not.toBe(one.root)
+  expect((await place.oldCopy!.lost(one.root!)).lost).toBeNull()
+  fs.renameSync(own, `${own}-away`)
+  const { lost, seen } = await place.oldCopy!.lost(one.root!)
+  expect(lost).toMatch(/can’t tell what is merged/)
+  await place.oldCopy!.remove(one.root!, seen)
+  expect(fs.existsSync(one.root!)).toBe(false)
 })
 
 test('a ticked file comes along and is never committed; keys and links never do', async () => {

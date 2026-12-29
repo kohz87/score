@@ -57,6 +57,7 @@ const READS: readonly GitAsk['act'][] = [
   'executable',
   'programs',
   'work',
+  'lost',
   'unmerged',
   'about',
 ]

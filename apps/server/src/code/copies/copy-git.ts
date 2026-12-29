@@ -17,6 +17,7 @@ import {
 import { refusalOf } from '../git/refusals.ts'
 import { dropFile, keepTransferFolder, putIn, takeOut } from '../git/transfer-file.ts'
 import { isBundle } from '../remote/bundle-file.ts'
+import { MADE_AGAIN } from '../git-setup/leave-out.ts'
 import type { Never } from './brought.ts'
 import { troubleWords } from './copy-words.ts'
 import { LOADED_FROM } from './left-out.ts'
@@ -32,13 +33,19 @@ export interface ProjectNow {
   uncommitted: number
   remotes: readonly GitRemote[]
 }
-/** What would be lost with a copy. */
-export interface WorkLeft {
+/** What is in a copy and perhaps nowhere else. */
+export interface InCopy {
+  /** Not committed. */
   files: number
-  /** Branches, tags, stashes and the like with commits that the project's main branch doesn't have. */
-  unmerged: number
+  /** The newest commits of all its branches, tags, stashes and the like; `more`: there are others. */
+  tips: string[]
+  more: boolean
   /** Folders that belong to the copy's Git beside it. Score can't look into them. */
   worktrees: number
+  /** What Git ignores and nobody can surely make again: how many files, or more than that, and the first names. */
+  ignored: { count: number; names: string[]; more: boolean }
+  /** Another one whenever anything of all this is another. */
+  state: string
 }
 /** What the person should know of what comes along. */
 export interface About {
@@ -102,7 +109,10 @@ export interface CopyGit {
   broughtIn(copy: GitFolder, at: { base: string; id: string; never: Never }): Promise<string[]>
   /** Whether the branch has the commit. */
   has(folder: GitFolder, branch: string, id: string): Promise<boolean>
-  workLeft(folder: GitFolder, copy: GitFolder, main: string): Promise<WorkLeft>
+  /** `brought`: what came along, by its name in the copy, with Git's ids of its texts. */
+  inCopy(copy: GitFolder, brought: readonly { name: string; ids: string[] }[]): Promise<InCopy>
+  /** Those of these commits that the project's main branch doesn't have. */
+  unmerged(folder: GitFolder, main: string, ids: readonly string[]): Promise<string[]>
   /** What the copy's files are now; with a `message` they are committed on `branch` (decision 241). */
   save(
     copy: GitFolder,
@@ -311,17 +321,18 @@ export function createCopyGit(deps: {
           ...{ leftBehind: known(left), notSaved: those(out), held: those(held) },
         }
       }),
-    async workLeft(folder, copy, main) {
-      const {
-        files,
-        tips,
-        more,
-        worktrees = 0,
-      } = await inTurn(copy, () => ask(copy, { act: 'work' }))
-      if (files === undefined || !tips) throw refusalOf('failed', '', 'work')
-      const left = await inTurn(folder, () => ask(folder, { act: 'unmerged', main, ids: tips }))
-      if (!left.tips) throw refusalOf('failed', '', 'unmerged')
-      return { files, unmerged: left.tips.length + Number(more === true), worktrees }
+    async inCopy(copy, brought) {
+      const wanted = { act: 'lost', brought, again: MADE_AGAIN } as const
+      const done = await inTurn(copy, () => ask(copy, wanted))
+      const { files, tips, more = false, worktrees = 0, ignored, mark: state } = done
+      if (files === undefined || !tips || !ignored || !state) throw refusalOf('failed', '', 'lost')
+      const names = ignored.names.map((name) => Buffer.from(name, 'latin1').toString())
+      return { files, tips, more, worktrees, ignored: { ...ignored, names }, state }
+    },
+    async unmerged(folder, main, ids) {
+      const { tips } = await inTurn(folder, () => ask(folder, { act: 'unmerged', main, ids }))
+      if (!tips) throw refusalOf('failed', '', 'unmerged')
+      return tips
     },
   }
 }

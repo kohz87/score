@@ -98,6 +98,17 @@ for (const colorScheme of ['dark', 'light'] as const)
             await expect(strip).toContainText('Working for 48 min')
             await expect(strip.getByRole('button')).toHaveCount(1)
           }
+          // Stop looks held back while it is, under a custom look too.
+          const held = await strip.locator('.wst-press').evaluate((one) => {
+            document.documentElement.dataset['look'] = 'custom'
+            one.toggleAttribute('data-settling', true)
+            const { opacity } = getComputedStyle(one)
+            const { pointerEvents } = getComputedStyle(one.querySelector('button')!)
+            one.toggleAttribute('data-settling', false)
+            delete document.documentElement.dataset['look']
+            return { opacity, pointerEvents }
+          })
+          expect(held).toEqual({ opacity: '0.55', pointerEvents: 'none' })
           let size: { height: number; width: number; y: number } | null = null
           for (const scene of Object.keys(scenes).filter((name) => name !== 'nolist')) {
             await open(scene)

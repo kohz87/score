@@ -8,12 +8,36 @@
 
 /* What came where another request just stood can't be pressed for a moment. press-guard.ts sets and takes away the sign, so
    no button looks ready before a press on it counts. It is a state and no movement: it shows with reduced motion too.
-   A row of the list and Code's question have the mark themselves, so the card around them doesn't grey them. */
-[data-ui='bold'] .bold-request[data-settling] > :not(.bold-queue-row, .bold-queue-list, .code-ask),
-[data-ui='bold'] .bold-queue-list > li[data-settling],
-[data-ui='bold'] :is(.bold-queue-ask, .bold-several, .goal-acts)[data-settling] {
-  opacity: 0.55 !important;
-  pointer-events: none !important;
+   A row of the list and Code's question have the mark themselves, so the card around them doesn't grey them. It is in the
+   layer of the protected surfaces (styles/protected.css), which keeps them bright under a custom look: this must win there. */
+@layer score-protected {
+  [data-ui='bold']
+    .bold-request[data-settling]
+    > :not(.bold-queue-row, .bold-queue-list, .code-ask),
+  [data-ui='bold'] .bold-queue-list > li[data-settling],
+  [data-ui='bold']
+    :is(
+      .bold-queue-ask,
+      .bold-several,
+      .goal-acts,
+      .goal-home-acts,
+      .chat-rewind-actions,
+      .code-ask,
+      .wst-press,
+      .wst-home,
+      .wst-home-line,
+      .btn
+    )[data-settling] {
+    opacity: 0.55 !important;
+    pointer-events: none !important;
+  }
+  [data-ui='bold']
+    .bold-request[data-settling]
+    > :not(.bold-queue-row, .bold-queue-list, .code-ask)
+    *,
+  [data-ui='bold'] [data-settling]:not(.bold-request) * {
+    pointer-events: none !important;
+  }
 }
 
 /* A long command scrolls inside, so the answers stay in reach under it. */

@@ -7,6 +7,7 @@ import { showSteps } from './work-place.ts'
 import { nameIn, runsIn, WorkSection } from './WorkRows.tsx'
 import '../goal/goal.css'
 import '../running/running.css'
+import '../room/bold-request-queue.css'
 import './work-status.css'
 
 /**

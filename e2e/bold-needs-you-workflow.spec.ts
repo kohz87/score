@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { openBoldRoom, showAllJobsOnPhone } from './bold-room-fixtures.ts'
 import { roomJobs, sizes, workflowRun } from './bold-needs-you-helpers.ts'
+import { pressReady } from './press-ready.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -39,7 +40,6 @@ for (const viewport of sizes) {
       })
       await showAllJobsOnPhone(page)
       // RT.U1-20: a run's decisions take turns in one place. A card that has just come can't be pressed for a moment.
-      const settle = () => page.waitForTimeout(650)
       await expect(page.locator('[data-pin-key^="workflow:"]')).toHaveCount(1)
 
       const retry = page
@@ -48,14 +48,14 @@ for (const viewport of sizes) {
       await retry.getByLabel(/earlier try may still be running/).check()
       await retry.getByRole('button', { name: 'Retry Review the draft' }).click()
       await expect(retry).toHaveCount(0)
-      await settle()
+      await pressReady(page)
 
       const refusal = page
         .getByRole('article', { name: /A step needs another try/ })
         .filter({ hasText: 'Hermes has refused this step 3 times' })
       await refusal.getByRole('button', { name: 'Try again' }).click()
       await expect(refusal).toHaveCount(0)
-      await settle()
+      await pressReady(page)
 
       const remap = page.getByRole('article', { name: /An agent was replaced/ })
       await remap.getByRole('button', { name: 'Use the new reviewer for this run' }).click()
@@ -87,7 +87,7 @@ for (const viewport of sizes) {
       await expect(card).toHaveCount(1)
       await expect(card.getByRole('heading', { name: /Score can’t read this run/ })).toBeVisible()
       await expect(card.getByRole('button', { name: 'Stop' })).toBeVisible()
-      await page.waitForTimeout(650)
+      await pressReady(card)
       await card.getByRole('button', { name: 'Try again' }).click()
       await expect(card).toHaveCount(0)
       expect(state.requests.map((request) => request.path)).toContain(

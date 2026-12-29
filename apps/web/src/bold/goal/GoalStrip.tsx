@@ -107,22 +107,21 @@ export function GoalStrip({
         <button type="button" className="btn sm ghost" aria-expanded={changing} onClick={onChange}>
           Change
         </button>
-        <span className="wst-press" ref={requestPlace(`stop-goal:${goal.id}`)}>
-          <button
-            type="button"
-            className="btn sm ghost"
-            disabled={stopping}
-            onClick={() => {
-              setStopping(true)
-              void onStop().then((failed) => {
-                setStopping(false)
-                setError(failed)
-              })
-            }}
-          >
-            Stop
-          </button>
-        </span>
+        <button
+          ref={requestPlace(`goal-stop:${goal.id}`)}
+          type="button"
+          className="btn sm ghost"
+          disabled={stopping}
+          onClick={() => {
+            setStopping(true)
+            void onStop().then((failed) => {
+              setStopping(false)
+              setError(failed)
+            })
+          }}
+        >
+          Stop
+        </button>
       </div>
       <div className="goal-strip-foot">
         {/* One line for all three, so that the strip keeps its size. */}

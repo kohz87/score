@@ -2,8 +2,9 @@ import type { GoalView } from '@score/contract'
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { requestPlace } from '../room/press-guard.ts'
-import { disposeRoomTest } from '../room/room-test-utils.tsx'
-import { button, madeUpGoal, openChat } from './goal-test-helpers.tsx'
+import { disposeRoomTest, jsonResponse } from '../room/room-test-utils.tsx'
+import { GoalNote } from './GoalNote.tsx'
+import { atWork, button, madeUpGoal, openChat, workOf } from './goal-test-helpers.tsx'
 
 // NEW LW-s12 for the cards of a goal: an answered request goes, the card comes up under the pointer, and the second press of a double
 // click must not start a goal, let it go on or give it to another agent.
@@ -61,6 +62,66 @@ test.each([
     await waitFor(() => expect(sent.at(-1)?.path).toBe(path))
   },
 )
+
+const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: 'offered' as const, replaced: false, ready: [] } // prettier-ignore
+const problem = { reason: 'problem' as const, note: 'It is in a commit.', at: paused.at }
+const ended = { outcome: 'met', note: null, at: paused.at } as const
+const files = [{ path: 'a.ts', added: 1, removed: 0 }]
+const named = [{ path: 'notes.md', canSave: true }]
+const more = <GoalNote goalId="goal-1" round={null} />
+
+// docs/bugs/v2.md: these took the second press of a double click on a request above them.
+test.each([
+  ['Start clean', '/start-clean', 'paused'],
+  ['It’s another file, save it: notes.md', '/save-file', 'paused'],
+  ['Start clean', '/start-clean', 'ended'],
+  ['It’s another file, save it: notes.md', '/save-file', 'ended'],
+  ['Push…', '/push', 'ended'],
+  ['Stop', '/stop', 'running'],
+] as const)('“%s” (%s, %s) keeps the same rule', async (name, path, state) => {
+  const isOver = state === 'ended'
+  const goal = isOver
+    ? atWork({ state, ended })
+    : atWork(state === 'paused' ? { state, paused: problem } : {})
+  const work = workOf({ copy, files, held: named })
+  const { sent } = openChat(goal, () => jsonResponse({}), { work, ...(isOver && { more }) })
+  const asked = document.body.appendChild(document.createElement('article'))
+  asked.appendChild(document.createElement('button'))
+  const leave = requestPlace('approval:one')(asked)!
+  const its = await screen.findByRole('button', { name })
+  await drawn()
+  asked.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+  leave()
+  asked.remove()
+  top = 0
+  await drawn()
+  now += 100
+  its.click()
+  await drawn()
+  expect(sent).toEqual([])
+  expect(its.closest('[data-settling]')).toBeTruthy()
+  now += 1000
+  button(name).click()
+  await waitFor(() => expect(sent.at(-1)?.path).toBe(path))
+})
+
+test('“Merge” comes where “Merge…” was: a double click merges nothing', async () => {
+  top = 0
+  const work = workOf({ copy: { ...copy, startClean: null }, files })
+  const { sent } = openChat(atWork({ state: 'ended', ended }), () => jsonResponse({}), { work, more, merge: jsonResponse({ into: 'main', head: 'a'.repeat(40), tip: 'b'.repeat(40) }) }) // prettier-ignore
+  const look = await screen.findByRole('button', { name: 'Merge…' })
+  await drawn()
+  look.click()
+  const merge = await screen.findByRole('button', { name: 'Merge' })
+  await drawn()
+  now += 100
+  merge.click()
+  await drawn()
+  expect(sent).toEqual([])
+  now += 1000
+  button('Merge').click()
+  await waitFor(() => expect(sent.at(-1)?.path).toBe('/merge'))
+})
 
 test('“Change the goal” opens its card in the same place: a double click ends nothing there', async () => {
   top = 0

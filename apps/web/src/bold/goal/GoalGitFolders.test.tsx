@@ -66,10 +66,9 @@ test.each([
     // Until the answer the row keeps its room, and nothing of the other folder can be pressed.
     expect(await screen.findByText('Looking at this folder…')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Set up Git here' })).toBeNull()
-    expect(screen.getByText('Of builder.').closest('[inert]')).toBeTruthy()
     await waitFor(() => expect(answer).not.toBeNull())
     answer!()
-    expect(await screen.findByText('Of reviewer.')).toBeTruthy()
+    expect(await screen.findByText('No Git here yet')).toBeTruthy()
     expect(asked).toEqual(['builder', 'reviewer'])
     const dialog = await openWindow()
     await within(dialog).findByText('/srv/reviewer')
@@ -79,6 +78,8 @@ test.each([
     expect(sent.find(({ path }) => path === '/git')?.body).toMatchObject({ starts: 'reviewer', seen: 'b'.repeat(64) }) // prettier-ignore
     expect(screen.getByText('1 file saved.')).toBeTruthy()
     expect(start().disabled).toBe(false)
+    fireEvent.click(button('1 note'))
+    expect(screen.getByText('Of reviewer.')).toBeTruthy()
     // The first folder still has none.
     letStart('builder')
     expect(await screen.findByText('No Git here yet')).toBeTruthy()
@@ -97,7 +98,7 @@ test('whoever starts is taken off: the folder of the next one is looked at', asy
       return place(starts === 'builder' ? { state: 'made' } : { state: 'empty' })
     },
   })
-  await screen.findByText('Score made this folder, so Git is already there.')
+  await screen.findByText('Score made this folder.')
   fireEvent.click(button(/^builder/))
   fireEvent.click(button('Take off'))
   expect(await screen.findByText('Nothing is saved in Git here yet')).toBeTruthy()
@@ -131,7 +132,7 @@ test('the window stays with the folder that it shows when another agent starts m
   await within(dialog).findByText('/srv/builder')
   // From another window of the person.
   chat.set({ ...first, version: 2, orders: { ...first.orders, starts: 'reviewer', added: ['builder'] } }) // prettier-ignore
-  await screen.findByText('Of reviewer.')
+  await screen.findByText('This folder has Git')
   expect(within(dialog).getByText('/srv/builder')).toBeTruthy()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Set up Git' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

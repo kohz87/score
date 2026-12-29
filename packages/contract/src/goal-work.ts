@@ -101,6 +101,8 @@ export const GoalWorkSchema = z.object({
       mergedInto: z.string().nullable(),
       /** A commit on its branch has a file that was only brought along. `done`: the chat's next goal gets a new copy. */
       startClean: z.enum(['offered', 'done']).nullable().default(null),
+      /** With `done`: a later goal of the chat has another folder, and so a copy of its own. */
+      replaced: z.boolean().default(false),
       /** Sentences: what became of the installed packages, and which command to prepare it failed. */
       ready: z.array(z.string()).default([]),
     })
@@ -247,9 +249,17 @@ export const GoalPlaceResponseSchema = z.object({
 })
 export type GoalPlaceResponse = z.infer<typeof GoalPlaceResponseSchema>
 
-/** What would be lost with the copy that “Start clean” put aside, as the person is told it; null: nothing. */
-export const GoalOldCopySchema = z.strictObject({ lost: z.string().max(2000).nullable() })
+const CopySeen = z.string().min(1).max(100)
+/**
+ * What would be lost with the copy that “Start clean” put aside, as the person is told it; null: nothing. `seen`: of the very state
+ * that this is said of. Only that may go.
+ */
+export const GoalOldCopySchema = z.strictObject({
+  lost: z.string().max(4000).nullable(),
+  seen: CopySeen,
+})
 export type GoalOldCopy = z.infer<typeof GoalOldCopySchema>
+export const GoalRemoveCopySchema = GoalOldCopySchema.pick({ seen: true })
 
 /** Whether the goal's project has a remote; without one there is nothing to push to. */
 export const GoalRemoteSchema = z.object({ remote: z.boolean() })

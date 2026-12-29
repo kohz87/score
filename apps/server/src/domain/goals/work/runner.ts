@@ -8,7 +8,7 @@ import { withKeyedLock } from '../../../keyed-lock.ts'
 import { countRestart, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
 import type { GoalRunner, GoalServices } from '../seam.ts'
 import { agentsOf, copyOf } from '../orders.ts'
-import { findGoal, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
+import { findGoal, goalEvent, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import { appStuck, appWorks } from './app-failures.ts'
 import { ownParts } from './own-parts.ts'
 import type { GoalPlace, SavedPlace, WorkChat } from './place.ts'
@@ -17,7 +17,7 @@ import { readStep, withoutAgent } from './read-step.ts'
 import { roomForGoal, sayGoal } from './room.ts'
 import { cutRound, nextRound, roundIsLate, roundIsOpen, roundOver } from './round-end.ts'
 import { isReset } from './limit.ts'
-import { broughtBefore, noteChange, noteFiles, noteLimit, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
+import { broughtBefore, goalOfReplaced, noteChange, noteFiles, noteLimit, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
 import { giveTurn, haltStep, sayInChat } from './turns.ts'
 import { short } from './words.ts'
 
@@ -149,6 +149,13 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
         const { root: copy, branch } = made
         if (copy !== null && branch !== null) setGoalCopy(sqlite, goalId, { branch, copy }, now())
         placeMade(sqlite, goalId, made)
+      })
+      await ingest.submit({
+        ...{ source: 'goals', identity: randomUUID() },
+        apply({ sqlite }) {
+          const old = goalOfReplaced(sqlite, goal)
+          return old ? [goalEvent(old)] : []
+        },
       })
       return true
     }

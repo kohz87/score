@@ -233,9 +233,10 @@ test('deleting a room removes its jobs and job sessions', () => {
 
 test('no Score session id is built outside domain/job-sessions.ts', () => {
   // Known `score-${…}` templates that are not session ids: export file names, a pairing label, coding unit names, the name
-  // of a sandbox's container or unit, and that of a desk's.
+  // of a sandbox's container or unit, that of a desk's, and the folder in which a repository is made (decision 258).
   const allowed = new Map([
     ['http/conversations.ts', 1],
+    ['code/git-setup/own-work.ts', 1],
     ['hermes/live/settings-providers.ts', 1],
     ['runtimes/coding/unit-names.ts', 1],
     ['runtimes/score/sandbox/docker-args.ts', 1],

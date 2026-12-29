@@ -21,12 +21,25 @@ import {
 
 const TURN_MINUTES = 30
 
-/** Whether the next goal of the chat could take over what may not go on, and what became of that copy. */
-export function cleanOf(sqlite: DatabaseSync, { root, holds_brought }: WorkRow) {
-  if (holds_brought === 0 || root === null) return null
+const lastIn = (sqlite: DatabaseSync, root: string) =>
+  sqlite
+    .prepare(
+      `SELECT w.goal_id FROM goal_work w JOIN goals g ON g.id = w.goal_id
+       WHERE g.work_copy = ? ORDER BY w.rowid DESC LIMIT 1`,
+    )
+    .get(root)?.['goal_id']
+
+/**
+ * Whether the next goal of the chat could take over what may not go on, and what became of that copy. One that was set aside for
+ * another reason is of the last goal in it.
+ */
+export function cleanOf(sqlite: DatabaseSync, { goal_id, root, holds_brought }: WorkRow) {
+  if (root === null) return null
   const copy = sqlite.prepare('SELECT set_aside_at FROM work_copies WHERE root = ?').get(root)
   if (!copy) return null
-  return copy['set_aside_at'] === null ? 'offered' : 'done'
+  const holds = holds_brought !== 0
+  if (copy['set_aside_at'] === null) return holds ? 'offered' : null
+  return holds || lastIn(sqlite, root) === goal_id ? 'done' : null
 }
 
 /** What the strip, the lines in the chat and the panel show beside the card. */
@@ -58,13 +71,15 @@ export function goalWork(
       }
     return roundIsOpen(sqlite, goal) ? { kind: 'checks' } : null
   }
+  const startClean = work && cleanOf(sqlite, work)
   const unread = goal.state === 'ended' ? [] : wordsLeft(sqlite, id)
   return {
     ...{ id, long: worksLong(sqlite, starts), turnMinutes: TURN_MINUTES },
     copy: work?.branch
       ? {
           ...{ branch: work.branch, note: work.note, mergedInto: work.merged_into },
-          ...{ startClean: cleanOf(sqlite, work), ready: readyNotes(work) },
+          ...{ startClean, replaced: startClean === 'done' && work.holds_brought === 0 },
+          ready: readyNotes(work),
         }
       : null,
     ...{ files: work?.files ?? [], filesLeft: work?.files_left ?? 0 },

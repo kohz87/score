@@ -8,7 +8,10 @@ import {
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { useTouchPhone } from '../../data/use-media.ts'
+import { requestPlace } from '../room/press-guard.ts'
 import { Look, many, type Choose } from './GoalGitLook.tsx'
+import { GoalBefore } from './GoalBefore.tsx'
+import type { GoalForm } from './use-goal-form.ts'
 import type { GitDone, GitFolder, GoalGitState } from './use-goal-git.ts'
 import './goal-work.css'
 import './goal-git.css'
@@ -25,14 +28,24 @@ const MISSING: Record<Exclude<Git['state'], 'ready' | 'made' | 'cant'>, [string,
 }
 
 /**
- * Git of the folder a goal works from, under the line of that folder (decision 258). Nothing when it was there already. The window stays
- * with the folder it was opened for, whoever starts by then.
+ * Git of the folder a goal works from, under the line of that folder (decision 258): one row, there from the start and of one height, so
+ * that nothing under it moves when an answer comes. The window stays with the folder it was opened for, whoever starts by then.
  */
-export function GoalGit({ goalId, state }: { goalId: string; state: GoalGitState }) {
+export function GoalGit({
+  goalId,
+  state,
+  form = null,
+}: {
+  goalId: string
+  state: GoalGitState
+  /** Null: there is nothing to choose any more. */
+  form?: GoalForm | null
+}) {
   const [open, setOpen] = useState<GitFolder | null>(null)
+  if (state.off) return null
   return (
     <>
-      <GitRow state={state} onSetUp={() => setOpen(state.at)} />
+      <GitRow state={state} form={form} onSetUp={() => setOpen(state.at)} />
       {open && (
         <GitDialog
           {...{ goalId, starts: open.starts }}
@@ -45,58 +58,78 @@ export function GoalGit({ goalId, state }: { goalId: string; state: GoalGitState
 }
 
 function GitRow({
-  state: { git, done, before, again },
+  state: { at, place, git, done, looking: isFirst, again },
+  form,
   onSetUp,
 }: {
   state: GoalGitState
+  form: GoalForm | null
   onSetUp: () => void
 }) {
   const [looking, setLooking] = useState(false)
   const phone = useTouchPhone()
-  if (done)
+  const isReady = (
+    <>
+      {place && form && <GoalBefore key={at.folder} {...{ place, form }} />}
+      <span className="goal-quiet goal-met" role={done ? 'status' : undefined}>
+        ✓ Ready
+      </span>
+    </>
+  )
+  const lookAgain = (
+    <button
+      type="button"
+      className="btn ghost sm"
+      disabled={looking}
+      onClick={() => {
+        setLooking(true)
+        void again().finally(() => setLooking(false))
+      }}
+    >
+      {looking ? 'Looking…' : 'Look again'}
+    </button>
+  )
+  if (done) {
+    const out = done.out > 0 ? ` ${done.out.toLocaleString('en')} left out.` : ''
     return (
-      <Row
-        title="Git is set up"
-        words={`${many(done.files)} saved.${done.out > 0 ? ` ${done.out.toLocaleString('en')} left out.` : ''}`}
-      >
-        <span className="goal-quiet goal-met" role="status">
-          ✓ Ready
-        </span>
+      <Row title="Git is set up" words={`${many(done.files)} saved.${out}`}>
+        {isReady}
       </Row>
     )
-  if (before) {
-    const { state: was } = before.place.git
-    if (before.done || (was !== 'ready' && was !== 'made'))
-      return (
-        <Row title="Looking at this folder…" words="A goal needs Git in it.">
-          <span />
-        </Row>
-      )
-    return was === 'made' ? <p className="goal-quiet">Looking at this folder…</p> : null
   }
-  if (git === null || git.state === 'ready') return null
-  if (git.state === 'made')
-    return <p className="goal-quiet">Score made this folder, so Git is already there.</p>
+  if (isFirst)
+    return (
+      <Row title="Looking at this folder…" words="A goal needs Git in it.">
+        <span />
+      </Row>
+    )
+  if (git === null)
+    return (
+      <Row title="Git isn’t known yet" words="Score couldn’t look, so its copy may miss files.">
+        {lookAgain}
+      </Row>
+    )
+  if (git.state === 'ready' || git.state === 'made')
+    return (
+      <Row
+        title="This folder has Git"
+        words={git.state === 'made' ? 'Score made this folder.' : 'The goal gets a copy.'}
+      >
+        {isReady}
+      </Row>
+    )
   if (git.state === 'cant')
     return (
       <Row title="No Git for a goal here" words={git.why}>
-        <button
-          type="button"
-          className="btn ghost sm"
-          disabled={looking}
-          onClick={() => {
-            setLooking(true)
-            void again().finally(() => setLooking(false))
-          }}
-        >
-          {looking ? 'Looking…' : 'Look again'}
-        </button>
+        {lookAgain}
       </Row>
     )
   const [title, words] = MISSING[git.state]
   return (
-    <Row title={title} words={phone ? `${words} Set it up on a computer.` : words}>
-      {!phone && (
+    <Row title={title} words={words}>
+      {phone ? (
+        <span className="goal-quiet">Set it up on a computer.</span>
+      ) : (
         <button type="button" className="btn sm" onClick={onSetUp}>
           Set up Git here
         </button>
@@ -107,13 +140,13 @@ function GitRow({
 
 function Row({ title, words, children }: { title: string; words: string; children: ReactNode }) {
   return (
-    <div className="goal-folds goal-git">
+    <div className="goal-folds goal-git goal-at">
       <div className="goal-fold goal-home" role="group" aria-label={title}>
         <div>
           <b>{title}</b>
           <p className="goal-quiet">{words}</p>
         </div>
-        {children && <div className="goal-home-acts">{children}</div>}
+        <div className="goal-home-acts">{children}</div>
       </div>
     </div>
   )
@@ -233,7 +266,7 @@ function GitDialog({
       ) : (
         <Look {...{ look, choose, alert }} isBusy={busy || saved !== null} />
       )}
-      <div className="chat-rewind-actions">
+      <div className="chat-rewind-actions" ref={requestPlace(`goal-git:${goalId}`)}>
         {saved === null && (
           <button ref={cancel} type="button" disabled={busy} onClick={onClose}>
             Cancel

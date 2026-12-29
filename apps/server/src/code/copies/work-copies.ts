@@ -13,6 +13,7 @@ import { branchFor, ownNames } from './copy-branch.ts'
 import { assertIdle, folderOfChat, lifeOf, openProject, type ChatFolder } from './copy-chat.ts'
 import type { ProjectNow } from './copy-git.ts'
 import { checkedCommand, createCopyInstall } from './copy-install.ts'
+import { createCopyLoss } from './copy-loss.ts'
 import { assertRoom } from './copy-room.ts'
 import {
   branchIn,
@@ -26,7 +27,7 @@ import {
   removeCopy,
 } from './copy-place.ts'
 import { createCopyStore, type Chat, type CopyRow } from './copy-store.ts'
-import { AWAY, keptNote, lostWords, MOVED, NOT_THERE, notesOf, uncommittedNote } from './copy-words.ts' // prettier-ignore
+import { AWAY, keptNote, MOVED, NOT_THERE, notesOf, REPLACED, SOURCE_GONE, uncommittedNote } from './copy-words.ts' // prettier-ignore
 import type { WorkCopies, WorkCopiesDeps, WorkCopy } from './copy-types.ts'
 import { leftOut, missingFrom, missingIn } from './left-out.ts'
 import { bringPackages } from './packages.ts'
@@ -138,30 +139,41 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       }
   }
 
+  /** Whether the copy was made from what the chat works in now. */
+  const isOf = (row: CopyRow, { root }: OpenFolder, { main }: ProjectNow): boolean =>
+    row.source === root && row.main === main
   type Job = { main: string; head: string; branch: string }
   async function make(
     chat: Chat,
     chosen: string,
     folder: OpenFolder,
     now: ProjectNow,
-    levels: number,
-    wanted?: string,
+    {
+      levels,
+      wanted,
+      instead,
+    }: { levels: number; wanted: string | undefined; instead: CopyRow | null },
   ) {
     const place = await copiesPlace(deps.base(), policy)
     await assertRoom({ disk, home }, folder.root, place, true)
     const id = randomUUID()
     const job: Job = { main: now.main, head: now.head, branch: branchFor(id, 1, now.main, wanted) }
     const root = copyRoot(place, id, levels)
-    store.making({
-      ...{ id, job_id: chat.jobId, agent_id: chat.agentId, root, main: now.main },
-      ...{ source: folder.root, chosen, source_ref: folder.ref },
-    })
+    store.making(
+      {
+        ...{ id, job_id: chat.jobId, agent_id: chat.agentId, root, main: now.main },
+        ...{ source: folder.root, chosen, source_ref: folder.ref },
+      },
+      instead !== null,
+    )
     const row = store.get(id)!
     try {
       await makeCopyFolder(root)
       await git.begin(folderOf(row), now)
       await git.job(folder, folderOf(row), { ...job, known: null })
-      store.began(id, job.branch, job.head)
+      // Until here the chat has its old copy, whatever fails and whenever Score is stopped.
+      if (instead === null) store.began(id, job.branch, job.head)
+      else if (!store.beganInstead(id, job.branch, job.head, instead.id)) throw conflict(MOVED)
     } catch (error) {
       store.removing(id)
       await discard(row).catch(onError)
@@ -178,7 +190,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     { wanted, kept }: { wanted: string | undefined; kept: string[] | null },
   ) {
     const { id, root } = row
-    if (row.source !== folder.root || row.main !== now.main) throw conflict(MOVED)
+    if (!isOf(row, folder, now)) throw conflict(MOVED)
     await assertCopy(row)
     const first = branchFor(id, row.jobs + 1, now.main, wanted)
     const { other, aside } = ownNames(id, row.jobs, first)
@@ -232,29 +244,18 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     }
   }
 
-  /** Throws with what would be lost, or with why nobody can tell. */
-  async function assertNothingLost(row: CopyRow): Promise<void> {
-    if (!(await isThere(row.root))) return
-    await assertCopy(row)
-    const folder = await projectOf({ ref: row.source_ref })
-    if (folder.root !== row.source)
-      throw conflict('The project lies in another folder now, so Score can’t tell what is merged.')
-    const left = await git.workLeft(folder, folderOf(row), row.main)
-    const words = lostWords(left)
-    if (words !== null) throw new HttpError(409, 'unmerged_work', words, left)
+  /** What the copy was made from, also when the chat, its room or its agent has another folder by now. */
+  async function sourceOf(row: CopyRow): Promise<GitFolder> {
+    const { source: root, source_ref: ref } = row
+    const now = await folders.openFiles(ref)
+    if (!isClosed(now) && now.root === root) return projectOf({ ref })
+    const found = await checkRoot(root, policy)
+    if (!found.ok || found.real !== root || (await gitOf(root)).reason !== null)
+      throw conflict(SOURCE_GONE)
+    return { ref, root, key: folderKey(root) }
   }
 
-  /** Why it can't go without a yes; null: nothing would be lost. */
-  async function lossOf(row: CopyRow): Promise<HttpError | null> {
-    try {
-      await settle(row)
-      await assertNothingLost(row)
-      return null
-    } catch (error) {
-      if (error instanceof HttpError && error.message !== AWAY) return error
-      throw error
-    }
-  }
+  const lossOf = createCopyLoss({ git, store, settle, assertCopy, folderOf, sourceOf })
 
   return {
     ready,
@@ -267,7 +268,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       // The next job begins from the main branch, so that is what counts, and not what a copy has now.
       const missing = await missingFrom(folder.root, about?.tracked ?? null)
       const [row, hooks] = [store.ofChat(chat), await gitHooks(folder.root)]
-      const made = row?.state === 'ready'
+      const made = row?.state === 'ready' && isOf(row, folder, now)
       const copy = made ? row.root : path.join(deps.base(), COPIES, 'new')
       return {
         ...{
@@ -309,11 +310,13 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         // One whose removal had failed goes now.
         if (row && row.state !== 'ready') await discardOrSay(row)
         const kept: string[] = []
+        const old = row?.state === 'ready' ? row : null
+        const instead = old !== null && aside && !isOf(old, folder, now) ? old : null
         const id =
-          row?.state === 'ready'
-            ? await goOn(row, chosen, folder, now, { wanted: branch, kept: aside ? kept : null })
-            : await make(chat, chosen, folder, now, levels, branch)
-        const notes = [uncommittedNote(now.uncommitted), keptNote(kept)]
+          old !== null && instead === null
+            ? await goOn(old, chosen, folder, now, { wanted: branch, kept: aside ? kept : null })
+            : await make(chat, chosen, folder, now, { levels, wanted: branch, instead })
+        const notes = [uncommittedNote(now.uncommitted), keptNote(kept), instead && REPLACED]
         return { copy: await shown(store.get(id)!), note: notes.filter(Boolean).join(' ') || null }
       }),
     async list() {
@@ -331,7 +334,8 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         const row = store.get(id)
         if (!row) throw noCopy()
         if (!(await placeIsThere(row.root))) throw conflict(AWAY)
-        return row.state === 'ready' ? ((await lossOf(row))?.message ?? null) : null
+        // Of one whose removal had begun the person was told.
+        return row.state === 'ready' ? lossOf(row) : { lost: null, seen: row.state }
       })
     },
     async remove(id, { evenWork = false } = {}) {
@@ -346,8 +350,10 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
           return store.gone(id)
         }
         if (row.state === 'ready') {
-          const why = evenWork === true ? null : await lossOf(row)
-          if (why !== null && why.message !== evenWork) throw why
+          if (evenWork !== true) {
+            const { lost, seen } = await lossOf(row)
+            if (lost !== null && seen !== evenWork) throw new HttpError(409, 'unmerged_work', lost)
+          }
           // A message can have come while this looked: its turn waits, and would then work in the project.
           db.read((sqlite) => assertIdle(sqlite, chatOf(row)))
           store.removing(id)

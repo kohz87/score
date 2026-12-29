@@ -148,7 +148,7 @@ export function openChat(
     merge?: Response
     asks?: CodeAsk[]
     /** What would go with the old copy. */
-    lost?: string | null
+    lost?: string | null | (() => object)
     /** Whether the project has one. */
     remote?: boolean
     approvals?: Approval[]
@@ -181,7 +181,7 @@ export function openChat(
       if (url.endsWith('/goals/goal-1/remote')) return jsonResponse({ remote })
       if (url.includes('/api/approvals?'))
         return jsonResponse({ asOfSeq: 1, items: approvals, nextCursor: null })
-      if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse({ lost })
+      if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse(typeof lost === 'function' ? lost() : { lost, seen: 'one' }) // prettier-ignore
       if (url.endsWith('/goals/goal-1/git/look'))
         return gitLook(JSON.parse(String(init.body)) as GoalGitChoices & { starts: string })
       const [at, query] = url.split('?')

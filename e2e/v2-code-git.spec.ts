@@ -7,6 +7,7 @@ import { exceptions } from './alignment-exceptions.ts'
 import { installGeometry } from './alignment-geometry.ts'
 import { serveCode } from './code-app.ts'
 import { pair } from './pair.ts'
+import { pressReady } from './press-ready.ts'
 import { unreadable } from './themes-protection-helpers.ts'
 
 // RT.U4-8: the Git and Review side of Code, in every state, on its lines. SCORE_CODE_OUT=<folder> keeps the pictures.
@@ -117,7 +118,7 @@ for (const [width, height] of [
       await expect(dialog).toHaveCount(0)
       await look('ask-row')
       await button(page, 'Look and answer').click()
-      await page.waitForTimeout(700)
+      await pressReady(page)
       await dialog.getByRole('button', { name: /^Push \d/ }).click()
       await expect(
         page.locator('.code-ask-dialog').getByText('You said yes. Pushing…'),

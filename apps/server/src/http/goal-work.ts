@@ -4,6 +4,7 @@ import {
   GoalMergeSeenSchema,
   GoalPlaceQuerySchema,
   GoalOldCopySchema,
+  GoalRemoveCopySchema,
   GoalPlaceResponseSchema,
   GoalRemoteSchema,
   GoalSaveFileSchema,
@@ -158,30 +159,31 @@ export function registerGoalWorkRoutes(
       return workNow(id)
     })
   })
-  /** The copy that "Start clean" put aside. Null: it is gone. */
+  /** The copy that "Start clean" or a later goal put aside. Null: it is gone. */
   const oldCopy = (id: string) => {
-    const { work, clean } = db.read((sqlite) => {
+    const { work, clean, isThere } = db.read((sqlite) => {
       goalRow(sqlite, id)
       const work = workOfGoal(sqlite, id)
-      return { work, clean: work && cleanOf(sqlite, work) }
+      const isThere = sqlite.prepare('SELECT 1 FROM work_copies WHERE root = ?').get(work?.root ?? '') // prettier-ignore
+      return { work, clean: work && cleanOf(sqlite, work), isThere: isThere !== undefined }
     })
-    if (!place?.oldCopy || work?.root == null || work.holds_brought === 0 || clean === 'offered')
+    if (!place?.oldCopy || work?.root == null || (isThere && clean !== 'done'))
       throw new HttpError(409, 'conflict', 'This goal has no old copy.')
     return clean === null ? null : { ...place.oldCopy, root: work.root }
   }
   app.get('/api/goals/:id/old-copy', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)
     const old = oldCopy(id)
-    return GoalOldCopySchema.parse({ lost: old && (await old.lost(old.root)) })
+    return GoalOldCopySchema.parse(old ? await old.lost(old.root) : { lost: null, seen: 'gone' })
   })
   app.post('/api/goals/:id/remove-copy', guard, (request) => {
     const { id } = ParamsSchema.parse(request.params)
-    const { lost } = GoalOldCopySchema.parse(request.body)
+    const { seen } = GoalRemoveCopySchema.parse(request.body)
     return withKeyedLock(`goal-home:${id}`, async () => {
       const old = oldCopy(id)
       // The same press again, when its answer got lost.
       if (old === null) return workNow(id)
-      await old.remove(old.root, lost)
+      await old.remove(old.root, seen)
       await write(id, () => [])
       return workNow(id)
     })

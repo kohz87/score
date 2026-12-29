@@ -87,6 +87,8 @@ const PROGRAM_SETTINGS = `^(${[
 /** The commands the program in the box knows by these names. `author`: whose name stands on a commit. */
 export const gitCommands = (author: CodeAuthor = NOBODY) => ({
   status: status('all'),
+  /** With what is ignored: a folder that a rule names stands for all in it. */
+  withIgnored: status('all').map((arg) => (arg === '--ignored=no' ? '--ignored=matching' : arg)),
   statusTracked: status('no'),
   branch: read('symbolic-ref', '--quiet', 'HEAD'),
   head: read('rev-parse', '--quiet', '--verify', 'HEAD'),

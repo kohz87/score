@@ -2,6 +2,7 @@ import type { ChatWork } from '@score/contract'
 import { Chevron } from '../goal/goal-parts.tsx'
 import { countWords, TICK_NOTE } from './work-model.ts'
 import { showSteps } from './work-place.ts'
+import '../room/bold-request-queue.css'
 import './work-status.css'
 
 /** The first words of a strip, with "3 of 7 done" where Results doesn't say it: then a press opens the whole list over the page. */

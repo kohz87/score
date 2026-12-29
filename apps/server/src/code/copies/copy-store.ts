@@ -36,6 +36,9 @@ type NewCopy = Pick<
   'id' | 'job_id' | 'agent_id' | 'root' | 'source' | 'chosen' | 'source_ref' | 'main'
 >
 
+const BEGAN = `UPDATE work_copies SET state = 'ready', branch = ?, base = ?, jobs = jobs + 1, used_at = ?,
+  going_branch = NULL, going_base = NULL WHERE id = ?`
+
 export function createCopyStore(db: ScoreDb, clock: () => number) {
   const now = () => new Date(clock()).toISOString()
   const run = (sql: string, ...values: (string | number | null)[]) =>
@@ -69,6 +72,23 @@ export function createCopyStore(db: ScoreDb, clock: () => number) {
             )
             .run(now(), id).changes === 1,
       ),
+    /**
+     * The new copy of a goal that couldn't go on in the `old` one stands: both change places in one step, so the chat always has one
+     * whole copy. False: a goal works in the old one, and nothing changed.
+     */
+    beganInstead: (id: string, branch: string, base: string, old: string): boolean =>
+      db.tx((sqlite) => {
+        const aside = sqlite
+          .prepare(
+            `UPDATE work_copies SET set_aside_at = ? WHERE id = ? AND set_aside_at IS NULL AND NOT EXISTS (
+               SELECT 1 FROM goals g WHERE g.work_copy = work_copies.root AND g.state != 'ended')`,
+          )
+          .run(now(), old)
+        if (aside.changes === 0) return false
+        sqlite.prepare(BEGAN).run(branch, base, now(), id)
+        sqlite.prepare('UPDATE work_copies SET set_aside_at = NULL WHERE id = ?').run(id)
+        return true
+      }),
     /** Before the file is there, and for good. */
     remember: (source: string, { place, ids }: Brought) =>
       void db.durableTx((sqlite) => {
@@ -105,20 +125,28 @@ export function createCopyStore(db: ScoreDb, clock: () => number) {
           .map(({ name }) => String(name))
         return { names: found('name'), ids: found('id'), freed }
       }),
-    making: (row: NewCopy) =>
+    /** What was ever brought into copies of this project, by its name there, with the ids of its texts. */
+    cameInto: (source: string): { name: string; ids: string[] }[] => {
+      const found = new Map<string, string[]>()
+      const all = db.read((sqlite) =>
+        sqlite
+          .prepare("SELECT name, id FROM work_brought WHERE source = ? AND name != '' AND id != ''")
+          .all(source),
+      )
+      for (const { name, id } of all)
+        found.set(String(name), [...(found.get(String(name)) ?? []), String(id)])
+      return [...found].map(([name, ids]) => ({ name, ids }))
+    },
+    /** `beside`: the chat still has another one, and keeps that until this one stands. */
+    making: (row: NewCopy, beside: boolean) =>
       run(
-        `INSERT INTO work_copies (id, job_id, agent_id, root, source, chosen, source_ref, main, state, made_at, used_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'making', ?, ?)`,
+        `INSERT INTO work_copies (id, job_id, agent_id, root, source, chosen, source_ref, main, state, made_at, used_at, set_aside_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'making', ?, ?, ?)`,
         ...[row.id, row.job_id, row.agent_id, row.root, row.source, row.chosen],
-        ...[row.source_ref, row.main, now(), now()],
+        ...[row.source_ref, row.main, now(), now(), beside ? now() : null],
       ),
     /** The first job of a new copy, or the one that was being begun. */
-    began: (id: string, branch: string, base: string) =>
-      run(
-        `UPDATE work_copies SET state = 'ready', branch = ?, base = ?, jobs = jobs + 1, used_at = ?,
-           going_branch = NULL, going_base = NULL WHERE id = ?`,
-        ...[branch, base, now(), id],
-      ),
+    began: (id: string, branch: string, base: string) => run(BEGAN, branch, base, now(), id),
     going: (id: string, branch: string, base: string, chosen: string) =>
       run(
         'UPDATE work_copies SET going_branch = ?, going_base = ?, chosen = ? WHERE id = ?',

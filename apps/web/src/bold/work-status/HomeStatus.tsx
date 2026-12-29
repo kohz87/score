@@ -14,6 +14,7 @@ import { useHomeCard } from './HomeCard.tsx'
 import { WorkDialog } from './WorkDialog.tsx'
 import { WorkMark } from './WorkRows.tsx'
 import '../goal/goal.css'
+import '../room/bold-request-queue.css'
 import './work-status.css'
 import './home-status.css'
 
