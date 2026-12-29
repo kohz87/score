@@ -4,6 +4,8 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { createBrief } from '../brief-links.ts'
 import { reserveMessageRun } from '../message-runs-turns.ts'
+import { goalAt } from '../goals/work/store.ts'
+import { HAS_GOAL } from '../message-reads.ts'
 import { lineIn } from '../not-in-room.ts'
 import { agentText } from '../message-text.ts'
 import { parseMessage } from '../parse.ts'
@@ -98,12 +100,15 @@ export function giveUnreadStepIn(
   now: string,
 ): { agentId: string; drafts: DomainEventDraft[] } | null {
   if (jobState(sqlite, job.id, ending?.turnId ?? '') === 'working') return null
+  // Nothing else starts beside a goal, and what the person writes meanwhile is the goal's.
+  if (goalAt(sqlite, job.id) !== null) return null
   const last = jobReadUpTo(sqlite, job.id)
   if (!last) return null
   const unread = postedAfter(sqlite, job.id, last).flatMap((id) => {
     const row = sqlite
       .prepare(
-        `SELECT * FROM messages WHERE id = ? AND NOT EXISTS (
+        `SELECT * FROM messages WHERE id = ? AND NOT ${HAS_GOAL}
+           AND NOT EXISTS (SELECT 1 FROM goal_words WHERE message_id = messages.id) AND NOT EXISTS (
            SELECT 1 FROM message_runs t WHERE t.job_id = messages.job_id AND ${ANSWERS('t', 'messages.id')})`,
       )
       .get(id)

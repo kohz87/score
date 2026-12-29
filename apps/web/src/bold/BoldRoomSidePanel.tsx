@@ -17,6 +17,7 @@ import { DirectInfo } from './direct/DirectInfo.tsx'
 import { currentChat } from './direct/direct-model.ts'
 import { directChatsQuery } from './direct/direct-queries.ts'
 import { GoalPanel } from './goal/GoalPanel.tsx'
+import { RoomAgents, RoomGoalPanel } from './goal/RoomGoalPanel.tsx'
 import { goalCommands } from './direct/use-direct-topic-commands.ts'
 import { FilesPanel } from './files/FilesPanel.tsx'
 import { useFilesPlace } from './files/files-state.ts'
@@ -190,6 +191,7 @@ function PanelFrame({
       />
     </ChatOfFile>
   )
+  const inRoom = { jobId: chat.jobId, members: chat.members, agents, onNavigate }
   const at = { roomId: chat.roomId, jobId: chat.jobId, members: chat.members }
   // Full screen has room for the tree and the file side by side.
   const beside = mode === 'full' && !sheet
@@ -201,6 +203,8 @@ function PanelFrame({
         goal={
           directAgent && visible && chat.roomId && goalCommands(directAgent).length > 0 ? (
             <GoalPanel roomId={chat.roomId} jobId={chat.jobId} />
+          ) : !directMode && openGroup && visible ? (
+            <RoomGoalPanel room={openGroup} jobId={chat.jobId} />
           ) : null
         }
         jobId={chat.jobId}
@@ -208,6 +212,9 @@ function PanelFrame({
         agentIds={chat.agentIds}
         agents={agents}
         members={chat.members}
+        inChat={
+          !directMode && openGroup && visible ? <RoomAgents room={openGroup} {...inRoom} /> : null
+        }
         visible={visible}
         onNavigate={onNavigate}
         onFiles={() => {

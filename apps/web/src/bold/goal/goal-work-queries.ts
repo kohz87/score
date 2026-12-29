@@ -6,6 +6,7 @@ import {
   type GoalPlaceResponse,
   type GoalWork,
   type LongWork,
+  type StreamEvent,
 } from '@score/contract'
 import { useCallback, useEffect, useMemo } from 'react'
 import { apiFetch } from '../../data/api.ts'
@@ -34,6 +35,9 @@ const workQuery = (id: string | null) =>
   })
 
 const COPY_LOOK_MS = 2000
+const isByPerson = (event: StreamEvent) =>
+  event.type === 'message.deleted' ||
+  (event.type === 'message.created' && event.data.author.kind === 'you')
 /** Read again whenever the goal changes. Null: nothing is asked. */
 export const useGoalWork = (id: string | null): GoalWork | null => useGoalWorkRead(id).work
 
@@ -46,6 +50,8 @@ export function useGoalWorkRead(id: string | null): { work: GoalWork | null; fai
     () =>
       stream.subscribe((event) => {
         if (event.type === 'goal.changed' && event.data.id === id) void again()
+        // What the person writes waits for the next step and changes nothing of the goal, so only the message tells of it.
+        if (id !== null && isByPerson(event)) void again()
       }),
     [again, id, stream],
   )

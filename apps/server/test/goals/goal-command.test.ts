@@ -82,8 +82,12 @@ test('/goal puts the card in the chat, with the words in it, and starts nothing'
 
 test('where a goal can’t be it says so in a sentence, and nobody is asked', async () => {
   const { chat, other, room } = await rooms()
-  const elsewhere = '/goal works in a one-to-one chat with a Codex or Claude Code agent.'
-  for (const roomId of [other, room]) {
+  // Of a room only one without a coding agent (decision 257): `goal-in-room.test.ts` has the others.
+  db.sqlite.prepare('UPDATE rooms SET members = \'["lead"]\' WHERE id = ?').run(room)
+  for (const [roomId, elsewhere] of [
+    [other, '/goal works in a one-to-one chat with a Codex or Claude Code agent.'],
+    [room, '/goal works in a room when a Codex or Claude Code agent is a member.'],
+  ] as const) {
     const refused = await say(roomId, '/goal Tidy the list')
     expect([refused.statusCode, errorOf(refused)]).toEqual([400, elsewhere])
   }

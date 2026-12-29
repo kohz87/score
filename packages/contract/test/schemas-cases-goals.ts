@@ -21,6 +21,11 @@ const goal = {
     ...{ screens: { atlas: ['browser'] }, limit: false, draft: false, noStart: null },
   },
 }
+const room = {
+  ...{ name: 'Website', members: ['atlas'], cannot: ['Scout'] },
+  folders: { atlas: { path: '/srv/list', owner: null } },
+  left: { agentId: 'birch', name: 'Birch', from: 'room' },
+}
 const at = '2026-12-28T08:00:00.000Z'
 const file = { path: 'list.md', added: 3, removed: null }
 const round = { round: 1, words: 'Made it shorter.', files: 1, startedAt: at, endedAt: null }
@@ -65,12 +70,13 @@ export const goalCases = [
   ['GoalLineViewSchema', line, { ...line, state: 'ticked' }],
   ['GoalPartStateSchema', 'waits', 'paused'],
   ['GoalPartSchema', part, { ...part, own: undefined }],
-  ['GoalViewSchema', goal, { ...goal, version: 0 }],
+  ['GoalViewSchema', { ...goal, room }, { ...goal, room: { ...room, left: 'atlas' } }],
   ['GoalResponseSchema', { asOfSeq: 1, goal }, { asOfSeq: 1, goal: null }],
   ['OpenGoalResponseSchema', { asOfSeq: 1, goal: null }, { asOfSeq: 1 }],
   ['StartedGoalSchema', started, { ...started, state: 'filling' }],
   ['StartedGoalsResponseSchema', { asOfSeq: 1, goals: [started] }, { asOfSeq: 1 }],
   ['PutGoalRequestSchema', { version: 1, orders }, { version: 1, orders, state: 'waiting' }],
   ['GoalVersionRequestSchema', { version: 2 }, {}],
+  ['GoalTakeOverRequestSchema', { agentId: 'birch' }, { agentId: 'birch', version: 2 }],
   ['GoalChangedSchema', { id: 'g', roomId: 'r', jobId: 'j' }, { id: 'g', roomId: 'r' }],
 ] as const

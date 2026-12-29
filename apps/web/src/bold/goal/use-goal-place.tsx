@@ -1,9 +1,10 @@
-import type { AgentSummary } from '@score/contract'
+import type { AgentSummary, GoalView } from '@score/contract'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { askPlace } from '../../routes/chat/hold-place.ts'
 import { actOnGoal, useOpenGoal } from './goal-queries.ts'
 import { GoalForm } from './GoalForm.tsx'
+import { GoalLeft } from './GoalLeft.tsx'
 import { GoalPaused } from './GoalPaused.tsx'
 import { GoalStrip } from './GoalStrip.tsx'
 import './goal.css'
@@ -18,13 +19,16 @@ export function useGoalPlace({
   jobId,
   on,
   agents,
+  second = null,
 }: {
   roomId: string
   jobId: string | null
   /** The agent of this chat can work on a goal. */
   on: boolean
   agents: readonly AgentSummary[]
-}): { atEnd: ReactNode; strip: ReactNode } {
+  /** Another /goal was written while one is at work: said above the strip. */
+  second?: { onShow: () => void; onClose: () => void } | null
+}): { atEnd: ReactNode; strip: ReactNode; goal: GoalView | null } {
   const goal = useOpenGoal(roomId, jobId, on)
   const [changing, setChanging] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -45,7 +49,7 @@ export function useGoalPlace({
     title.scrollIntoView({ block: 'nearest' })
     askPlace(title)
   }, [change, paused, started?.id, wanted])
-  if (!started) return { atEnd: null, strip: null }
+  if (!started) return { atEnd: null, strip: null, goal: null }
   const toggle = () => {
     if (!change) back.current = document.activeElement
     setChanging(change ? null : started.id)
@@ -56,11 +60,15 @@ export function useGoalPlace({
     if (back.current instanceof HTMLElement && back.current.isConnected) back.current.focus()
     else setWanted(started.id)
   }
+  const left = started.room?.left
   return {
+    goal: started,
     atEnd: (change || paused) && (
       <div ref={end} className="goal-end-of-chat">
         {change ? (
           <GoalForm key={started.id} goal={started} agents={agents} mode="change" onClose={close} />
+        ) : left ? (
+          <GoalLeft goal={started} left={left} agents={agents} onChange={toggle} />
         ) : (
           <GoalPaused goal={started} agents={agents} onChange={toggle} />
         )}
@@ -72,6 +80,7 @@ export function useGoalPlace({
         agents={agents}
         changing={change}
         onChange={toggle}
+        second={second}
         onStop={async () => {
           try {
             await actOnGoal(started.id, 'stop')

@@ -1,10 +1,21 @@
 import { GOAL_TEXT_MAX, type AgentSummary, type GoalEnd, type GoalView } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
-import { PHONE_QUERY, useMediaQuery } from '../../data/use-media.ts'
-import { dayWords, lastRound, namesAt, nextAt, ordersOf } from './goal-form-model.ts'
+import { PHONE_QUERY, useMediaQuery, useTouchPhone } from '../../data/use-media.ts'
+import {
+  dayWords,
+  lastRound,
+  listOf,
+  namesAt,
+  nextAt,
+  ordersOf,
+  roundsOf,
+} from './goal-form-model.ts'
 import { GoalBefore, GoalFoot } from './GoalBefore.tsx'
 import { useGoalPlaceLook, useGoalWork } from './goal-work-queries.ts'
 import { GoalAgents } from './GoalAgents.tsx'
+import { turnsWords } from './goal-words.ts'
+import { GoalFolder } from './GoalFolder.tsx'
+import { GoalRoomAgents } from './GoalRoomAgents.tsx'
 import { GoalMore } from './GoalMore.tsx'
 import { Choice, GoalGlyph, Tick } from './goal-parts.tsx'
 import { toMessageBox, useGoalForm, type GoalForm as Form } from './use-goal-form.ts'
@@ -39,10 +50,13 @@ export function GoalForm({
     if (problem && problem.at !== 'card')
       root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [problem])
+  const agentsOn = listOf(form.filled.orders, goal.offers, goal.room).length
   const starter = goal.agents.find(({ starts }) => starts)?.name ?? 'The agent'
   const { noStart } = goal.offers
   const work = useGoalWork(change ? null : goal.id)
   const place = useGoalPlaceLook(goal.id, !change && noStart === null)
+  /** The card is filled in anywhere, and started on a computer (decision 257). The server says what may start. */
+  const elsewhere = useTouchPhone()
   /** What was pressed took the card away. */
   const over = (act: Promise<boolean>) =>
     void act.then((done) => {
@@ -89,10 +103,16 @@ export function GoalForm({
       {!only && (
         <>
           <GoalText {...{ id, form, goal, agents }}>{wrong('text')}</GoalText>
-          <GoalAgents {...{ form, goal, agents }} />
+          {goal.room ? (
+            <GoalRoomAgents {...{ form, goal, agents }} />
+          ) : (
+            <GoalAgents {...{ form, goal, agents }} />
+          )}
+          {agentsOn > 0 && <GoalFolder goal={goal} starts={form.filled.orders.starts} />}
+          {/* The place of the Git part, under the folder line. */}
         </>
       )}
-      <GoalEnds {...{ id, form }}>{wrong('end')}</GoalEnds>
+      <GoalEnds {...{ id, form, goal }}>{wrong('end')}</GoalEnds>
       <GoalMore {...{ form, goal, only }} />
       <GoalBefore {...{ place, form }} />
       <div>
@@ -124,7 +144,7 @@ export function GoalForm({
             </>
           ) : (
             <>
-              {!noStart && (
+              {!noStart && !elsewhere && (
                 <button
                   type="button"
                   className="btn primary"
@@ -155,7 +175,7 @@ export function GoalForm({
             )}
           </p>
         )}
-        {!change && <GoalFoot work={work} />}
+        {!change && <GoalFoot work={work} elsewhere={elsewhere} />}
       </div>
     </section>
   )
@@ -234,7 +254,17 @@ function GoalText({
   )
 }
 
-function GoalEnds({ id, form, children }: { id: string; form: Form; children: React.ReactNode }) {
+function GoalEnds({
+  id,
+  form,
+  goal,
+  children,
+}: {
+  id: string
+  form: Form
+  goal: GoalView
+  children: React.ReactNode
+}) {
   const { orders, rounds, time } = form.filled
   const { end } = orders
   const [now] = useState(() => new Date())
@@ -278,7 +308,13 @@ function GoalEnds({ id, form, children }: { id: string; form: Form; children: Re
                 form.write((filled) => ({ ...filled, rounds: target.value }))
               }
             />
-            <span>at most</span>
+            <span>
+              {turnsWords(
+                roundsOf(rounds),
+                listOf(orders, goal.offers, goal.room).length,
+                goal.round,
+              )}
+            </span>
           </label>
         )}
         {end.kind === 'time' && (

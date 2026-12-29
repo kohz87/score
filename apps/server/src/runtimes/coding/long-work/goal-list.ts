@@ -74,8 +74,20 @@ export function removeGoalCommand(sqlite: DatabaseSync, agentId: string, id: str
     sqlite.prepare('UPDATE goal_commands SET removed_at = ? WHERE id = ?').run(now, id)
 }
 
-/** The real folder of the project that this chat works on, or null: this agent has no copy of a project there. */
-export function goalFolder(sqlite: DatabaseSync, agentId: string, jobId: string): string | null {
+/**
+ * The real folder of the project that this chat works on, or null: this agent has no copy of a project there. `copy`: a goal in a room
+ * stays with the project it began in, whoever takes over.
+ */
+export function goalFolder(
+  sqlite: DatabaseSync,
+  agentId: string,
+  jobId: string,
+  copy?: string,
+): string | null {
+  const made = copy
+    ? sqlite.prepare('SELECT source FROM work_copies WHERE root = ?').get(copy)
+    : undefined
+  if (made) return String(made['source'])
   try {
     return realOf(folderOfChat(sqlite, { agentId, jobId }).chosen)
   } catch (error) {
@@ -86,8 +98,8 @@ export function goalFolder(sqlite: DatabaseSync, agentId: string, jobId: string)
 /** What stands on the project's list now, for `GoalServices`. */
 const listFor =
   (runs: Row['runs']) =>
-  (sqlite: DatabaseSync, agentId: string, jobId: string): string[] => {
-    const folder = goalFolder(sqlite, agentId, jobId)
+  (sqlite: DatabaseSync, agentId: string, jobId: string, copy?: string): string[] => {
+    const folder = goalFolder(sqlite, agentId, jobId, copy)
     if (folder === null) return []
     // The rules of now: they may have become stricter since it was added. Its script is read in the copy, right before it runs.
     return rowsIn(sqlite, folder)

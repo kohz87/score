@@ -22,8 +22,9 @@ export async function withAgents(
   tag: string,
   work: (ids: string[]) => Promise<void>,
   second: 'claude-code' | 'codex' = 'claude-code',
+  names = ['Atlas', 'Birch'],
 ) {
-  const ids = ['atlas', 'birch'].map((name) => `${name}-${tag}-${Date.now().toString(36)}`)
+  const ids = names.map((name) => `${name.toLowerCase()}-${tag}-${Date.now().toString(36)}`)
   await pair(page, 'score-agent')
   await setScorePassword(page)
   await withLock('roster', async () => {
@@ -33,20 +34,20 @@ export async function withAgents(
         await api(page, 'coding-agents', {
           ...{
             id,
-            name: n ? 'Birch' : 'Atlas',
+            name: names[n],
             runtime: n ? second : 'claude-code',
             permission: 'workspace-write',
           },
           acknowledgeReads: true,
-          style: { color: n ? '#FFB61E' : '#19C39A', shape: 'triangle' },
+          style: { color: ['#19C39A', '#FFB61E', '#6B8CFF'][n], shape: 'triangle' },
         })
       await work(ids)
     } catch (error) {
       // The agents may still be at work then. Its own failure is what the test has to show.
       for (const [n, id] of ids.entries())
-        await removeCodingAgent(page, id, n ? 'Birch' : 'Atlas').catch(() => {})
+        await removeCodingAgent(page, id, names[n]!).catch(() => {})
       throw error
     }
-    for (const [n, id] of ids.entries()) await removeCodingAgent(page, id, n ? 'Birch' : 'Atlas')
+    for (const [n, id] of ids.entries()) await removeCodingAgent(page, id, names[n]!)
   })
 }

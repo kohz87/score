@@ -19,10 +19,10 @@ export function ReadsNext({
     .flatMap((job) => job.waitingMessages ?? [])
     .filter((one) => one.messageId === messageId)
     .flatMap(({ agentId }) => agents.find((agent) => agent.id === agentId) ?? [])
-  return readers.length > 0 ? <Line names={readers.map(agentDisplayName)} /> : null
+  return readers.length > 0 ? <ReadsLine names={readers.map(agentDisplayName)} /> : null
 }
 
-function Line({ names }: { names: string[] }) {
+export function ReadsLine({ names }: { names: string[] }) {
   const [shown, setShown] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), QUIET_MS)

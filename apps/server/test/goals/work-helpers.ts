@@ -2,7 +2,9 @@ import type { GoalOrders } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { settleExchangeTurn } from '../../src/domain/exchanges/settle-turn.ts'
-import { goOn, endGoal, startGoal, stopGoal } from '../../src/domain/goals/acts.ts'
+import { roomMembers } from '../../src/domain/exchanges/actions.ts'
+import { goOn, endGoal, startGoal, stopGoal, takeOver } from '../../src/domain/goals/acts.ts'
+import { leaveGoals } from '../../src/domain/goals/in-room.ts'
 import type { GoalServices } from '../../src/domain/goals/seam.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
 import { goalRefusal } from '../../src/domain/goals/work/gate.ts'
@@ -14,7 +16,7 @@ import { MessageRunSchema } from '../../src/domain/message-runs.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import { connections, insertRow } from '../db-helpers.ts'
-import { AT, change, newGoal, ROOM, team, view } from './helpers.ts'
+import { AT, change, newGoal, newRoom, ROOM, team, view } from './helpers.ts'
 
 // The runner of goals with made-up programs: a turn is a row, and the test says how it ends. The files are one number.
 
@@ -52,6 +54,8 @@ export interface Ready {
   minutes: (number | undefined)[]
   /** Also on the project's list. */
   listed?: string[]
+  /** The goal stands in a room with these members (decision 257). */
+  members?: string[]
   /** What really runs a command. */
   run?: GoalPlace['run']
   /** The person presses Stop while the packages are copied, once. */
@@ -64,7 +68,9 @@ export interface World {
   room: { free: boolean }
   sqlite: DatabaseSync
   ingest: Ingest
-  id: string
+  readonly id: string
+  /** Another goal in the same chat; from then on everything here is of it. */
+  another(orders: Partial<GoalOrders>): Promise<void>
   /** Who works, newest last; each at the moment its program started. */
   begun: { agent: string; goal: string; input: string }[]
   /** What Score ran, with the files it ran on. */
@@ -99,6 +105,9 @@ export interface World {
   retry(agent?: string): string | null
   /** From the team. */
   remove(agent: string): void
+  /** From the room. */
+  leave(agent: string): Promise<void>
+  takeOver(agent: string): Promise<void>
   close(): Promise<void>
 }
 
@@ -128,7 +137,8 @@ export async function world(
   const sqlite = team()
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
   sqlite.exec('DELETE FROM goal_rooms')
-  const id = newGoal(sqlite)
+  const at = given.members ? newRoom(sqlite, given.members) : ROOM
+  let id = newGoal(sqlite, undefined, at)
   change(sqlite, id, { added: ['birch'], ...orders })
   const errors: unknown[] = []
   const room = { free: true }
@@ -264,10 +274,17 @@ export async function world(
   await settle()
   if (start) await act(() => startGoal(sqlite, id, goalRow(sqlite, id).version, { services, now: now() }), 'wake') // prettier-ignore
   return {
+    get id() {
+      return id
+    },
+    async another(orders) {
+      id = newGoal(sqlite, undefined, at)
+      change(sqlite, id, orders)
+      await act(() => startGoal(sqlite, id, goalRow(sqlite, id).version, { services, now: now() }), 'wake') // prettier-ignore
+    },
     ...{
       sqlite,
       ingest,
-      id,
       begun,
       commands,
       commits,
@@ -302,7 +319,7 @@ export async function world(
         .prepare(
           "INSERT INTO messages (id, room_id, author_kind, \"to\", parts, refs, streaming, created_at, updated_at) VALUES (?, ?, 'you', '[]', '[]', '[]', 0, ?, ?)",
         ) // prettier-ignore
-        .run(messageId, ROOM, AT, AT)
+        .run(messageId, at, AT, AT)
       keepWords(sqlite, { goalId: id, messageId, text })
       await settle()
     },
@@ -310,7 +327,7 @@ export async function world(
       const turnId = `again-${id}-${++count}`
       const goal = goalRow(sqlite, id)
       insertRow(sqlite, 'message_runs', {
-        ...{ turn_id: turnId, room_id: ROOM, message_id: `reply-${turnId}`, job_id: goal.job_id },
+        ...{ turn_id: turnId, room_id: at, message_id: `reply-${turnId}`, job_id: goal.job_id },
         ...{
           agent_id: agent,
           input: 'Again',
@@ -331,6 +348,18 @@ export async function world(
       return refusal
     },
     remove: (agent) => void removeCodingAgent(sqlite, agent, AT),
+    async leave(agent) {
+      await ingest.submit({
+        ...{ source: 'test', identity: `leave:${id}:${agent}:${++count}` },
+        apply({ sqlite, now }) {
+          const stay = roomMembers(sqlite, at).filter((one) => one !== agent)
+          sqlite.prepare('UPDATE rooms SET members = ? WHERE id = ?').run(JSON.stringify(stay), at)
+          return leaveGoals(sqlite, { agentId: agent, roomId: at }, now)
+        },
+      })
+      await settle()
+    },
+    takeOver: (agent) => act(() => takeOver(sqlite, id, agent, { services, now: now() }), 'wake'),
     change: (next) => void change(sqlite, id, next, now()),
     async restart() {
       dead = true
@@ -347,13 +376,16 @@ export async function world(
         .prepare(
           "SELECT json_extract(p.value, '$.round') AS round FROM messages m, json_each(m.parts) p WHERE m.room_id = ? AND json_extract(p.value, '$.kind') = 'goal_note' AND json_extract(p.value, '$.goalId') = ? ORDER BY m.rowid",
         ) // prettier-ignore
-        .all(ROOM, id)
+        .all(at, id)
         .map(({ round }) => round as number | null),
     async close() {
       await running.close()
       await ingest.close()
       sqlite.exec("UPDATE coding_agents SET removed_at = NULL WHERE id IN ('atlas', 'birch')")
-      sqlite.exec('DELETE FROM goals; DELETE FROM exchange_actions; DELETE FROM message_runs; DELETE FROM messages') // prettier-ignore
+      sqlite.exec(
+        'DELETE FROM goals; DELETE FROM exchange_actions; DELETE FROM message_runs; DELETE FROM messages',
+      )
+      sqlite.exec("DELETE FROM jobs WHERE room_id LIKE 'room-%'; DELETE FROM rooms WHERE id LIKE 'room-%'") // prettier-ignore
     },
   }
 }

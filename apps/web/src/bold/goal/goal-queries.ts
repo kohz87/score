@@ -113,5 +113,8 @@ export const startGoal = (id: string, version: number) =>
   send(`${encodeURIComponent(id)}/start`, 'POST', { version })
 export const draftGoal = (id: string, version: number) =>
   send(`${encodeURIComponent(id)}/draft`, 'POST', { version })
+/** Who started has left the room: this one of the card has the goal from now on (decision 257). */
+export const takeOver = (id: string, agentId: string) =>
+  send(`${encodeURIComponent(id)}/take-over`, 'POST', { agentId })
 export const actOnGoal = (id: string, act: 'stop' | 'go-on' | 'end') =>
   send(`${encodeURIComponent(id)}/${act}`, 'POST', {})

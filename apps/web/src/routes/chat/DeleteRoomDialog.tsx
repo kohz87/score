@@ -1,16 +1,19 @@
-import type { Room } from '@score/contract'
+import type { Room, RoomDeletePlan } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
+import { Link } from 'react-router'
+import { boldRoomLink } from '../../bold/bold-links.ts'
 import { deleteRoom, fetchDeletePlan } from './room-actions.ts'
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
-const BLOCKED: Record<'room_busy' | 'orchestration_owned' | 'direct', string> = {
+const BLOCKED: Record<NonNullable<RoomDeletePlan['blocked']>, string> = {
   room_busy: 'An agent is working in this room. Stop it first, then delete the room.',
   orchestration_owned:
     'An orchestration or workflow run still owns this room. Stop the run, or wait until it finishes.',
+  goal: 'A goal is at work in this room. End it first, then delete the room.',
   direct: 'A direct room is the agent’s home and can’t be deleted.',
 }
 
@@ -138,6 +141,15 @@ export function DeleteRoomDialog({
         <button type="button" onClick={onClose} disabled={busy}>
           Cancel
         </button>
+        {data?.goal && (
+          <Link
+            className="chat-rewind-link"
+            to={boldRoomLink(room.id, data.goal.messageId)}
+            onClick={onClose}
+          >
+            Show the goal
+          </Link>
+        )}
         <button
           type="button"
           className="chat-rewind-primary"

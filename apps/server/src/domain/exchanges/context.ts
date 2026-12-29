@@ -8,6 +8,7 @@ import { agentText, picturesSaid } from '../message-text.ts'
 import { HAS_GOAL, HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
+import { guestOf, OF_THIS_GOAL } from '../goals/work/guest.ts'
 import { answersQuestion, routesWork } from './actions.ts'
 import { crossContext } from './sharing.ts'
 import { missedByLastTurn } from './step-ins.ts'
@@ -141,14 +142,18 @@ function jobMessages(
   pictures: boolean,
 ): string[] {
   const last = lastReply(sqlite, turn, jobId)
+  const guest = guestOf(sqlite, turn)
   // A turn the person started carries their message as its instruction; a hand-over keeps the other agent's reply.
   const repeated = turn.hop === 0 ? messagesOf(sqlite, turn) : []
   // `+`: read along the job's own index, so another job's messages in the room are never gone through.
   const visible = `+room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0
     AND id NOT IN (SELECT value FROM json_each(?)) AND NOT (${HAS_SUMMARY}) AND NOT ${HAS_GOAL} AND NOT EXISTS (SELECT 1 FROM message_runs q WHERE q.job_id = messages.job_id AND q.state = 'pending'
-      AND q.agent_id = ? AND q.hop = 0 AND q.turn_id != ? AND ${ANSWERS('q', 'messages.id')})`
+      AND q.agent_id = ? AND q.hop = 0 AND q.turn_id != ? AND ${ANSWERS('q', 'messages.id')}) AND ${OF_THIS_GOAL}`
   // Nor a message that waits as a turn of its own for this agent: it would do the same twice.
-  const args = [turn.room_id, jobId, JSON.stringify(repeated), turn.agent_id, turn.turn_id]
+  const args = [
+    ...[turn.room_id, jobId, JSON.stringify(repeated), turn.agent_id, turn.turn_id],
+    ...[guest, guest, guest],
+  ]
   const NEWEST = 'ORDER BY created_at DESC, id DESC'
   if (last) {
     const missed = missedByLastTurn(sqlite, jobId, last)
@@ -172,7 +177,9 @@ function jobMessages(
     return leftOut(kept, Math.min(dropped, LEFT_OUT_MAX), dropped > LEFT_OUT_MAX)
   }
   // A fresh session in this job: its summary when there is a usable one, else its first message and the latest ones.
-  const summarised = summaryContext(sqlite, turn.room_id, jobId, ...repeated)
+  // One of the whole chat says too much to a guest.
+  const summarised =
+    guest === null ? summaryContext(sqlite, turn.room_id, jobId, ...repeated) : null
   if (summarised) return fit([summarised])
   const newest = sqlite
     .prepare(`SELECT * FROM messages WHERE ${visible} ${NEWEST} LIMIT ?`)
@@ -224,7 +231,11 @@ export function jobRunInput(
     .filter(Boolean)
     .join('\n')
   const messages = jobMessages(sqlite, turn, job.id, inProcess)
-  const cross = crossContext(sqlite, turn.room_id, ...messagesOf(sqlite, turn))
+  // Nor what was pinned there, which is of any goal.
+  const cross =
+    guestOf(sqlite, turn) === null
+      ? crossContext(sqlite, turn.room_id, ...messagesOf(sqlite, turn))
+      : null
   return [
     preamble,
     ...(cross ? ['', cross] : []),

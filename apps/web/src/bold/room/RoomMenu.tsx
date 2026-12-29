@@ -1,10 +1,12 @@
 import type { Room } from '@score/contract'
 import { useId, useRef, useState, type RefObject } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { ApiError } from '../../data/api.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { patchRoom } from '../../routes/chat/conversation-api.ts'
 import { setShowDeleted, useShowDeleted } from '../../routes/chat/deleted-toggle.ts'
 import { roomsQuery } from '../../routes/chat/queries.ts'
+import { boldRoomLink } from '../bold-links.ts'
 import { TrashIcon } from '../BoldIcons.tsx'
 import { useSharedWorkspaces } from '../workspaces-queries.ts'
 import { DotsIcon, moveInMenu, useMenu } from './menu-primitives.tsx'
@@ -17,6 +19,15 @@ import {
 } from './RoomDialogs.tsx'
 import { isEveryoneRoom } from './room-model.ts'
 import { NewTeamDialog, TeamMembersDialog } from './TeamDialogs.tsx'
+
+/** The refusal of a room whose goal is at work, and where that goal is (decision 257). */
+function goalInTheWay(error: unknown): { words: string; goal: string } | null {
+  if (!(error instanceof ApiError) || error.code !== 'room_busy') return null
+  const { goal } = (error.details ?? {}) as { goal?: { messageId: string } }
+  return goal ? { words: error.message, goal: goal.messageId } : null
+}
+
+const intoView = (note: HTMLElement | null) => note?.scrollIntoView?.({ block: 'nearest' })
 
 export function RoomMenu({
   room,
@@ -55,14 +66,15 @@ export function RoomMenu({
   const [dialog, setDialog] = useState<
     'rename' | 'project' | 'lead' | 'members' | 'workspace' | 'new' | null
   >(null)
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<{ words: string; goal?: string } | null>(null)
   async function organise(body: { pinned: boolean } | { archived: boolean }, what: string) {
     setFailure(null)
     try {
       await patchRoom(room.id, body)
       close()
-    } catch {
-      setFailure(`Couldn’t ${what}. Try again.`)
+    } catch (error) {
+      const goal = goalInTheWay(error)
+      setFailure(goal ?? { words: `Couldn’t ${what}. Try again.` })
     }
   }
   return (
@@ -167,11 +179,6 @@ export function RoomMenu({
                 >
                   Project…
                 </button>
-              )}
-              {failure && (
-                <div className="small bold-menu-note" role="alert">
-                  {failure}
-                </div>
               )}
             </>
           )}
@@ -280,6 +287,24 @@ export function RoomMenu({
               <TrashIcon />
               Delete {room.name}
             </button>
+          )}
+          {/* Last, so that no row moves under the pointer. */}
+          {failure && (
+            <div ref={intoView} role="none">
+              <div className="small bold-menu-note" role="alert">
+                {failure.words}
+              </div>
+              {failure.goal && (
+                <Link
+                  className="mi"
+                  role="menuitem"
+                  to={boldRoomLink(room.id, failure.goal)}
+                  onClick={() => close(false)}
+                >
+                  Show the goal
+                </Link>
+              )}
+            </div>
           )}
         </div>
       )}

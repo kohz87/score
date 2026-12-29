@@ -1134,7 +1134,7 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
 { id }` after the transaction (the briefs simply disappear from the next read). The
   web asks for the typed name, offers the room export first, and then returns to Chat home.
   `GET /api/rooms/:roomId/delete-plan` (**S**) → `RoomDeletePlan` `{ name; messages; files; runs; briefs; blocked: 'room_busy' |
-'orchestration_owned' | 'direct' | null }`, the counts the dialog lists (`files` = distinct attachments, `runs` = message runs
+'orchestration_owned' | 'direct' | 'goal' | null; goal? }`, with `goal` `{ jobId, messageId }` of the goal that is at work there (the delete is `409` then; decision 257), and the counts the dialog lists (`files` = distinct attachments, `runs` = message runs
   plus an orchestration run's records).
 - `GET /api/search/messages?q=&roomId?&jobId?&jobs=default?&limit=` (`jobs=default`: only rooms' default jobs, what the
   classic shell opens) (limit ≤ 50, default 20) → `{ items: { messageId; roomId; roomName;
@@ -4565,7 +4565,7 @@ question or MCP call has any of them, and no linked phone.
 ## 34. Goals: long work (decision 240; schemas in `packages/contract/src/goals.ts`)
 
 A message of the person that begins with `/goal` (names or `/model x` may stand in front; `goalCommand` reads it, for the page too) in a one-to-one
-chat with a Codex or Claude Code agent makes a goal and starts no turn: the message is stored with its text and a part `{ kind: 'goal', goalId }`,
+chat with a Codex or Claude Code agent, or in a chat of a room that has such a member (decision 257), makes a goal and starts no turn: the message is stored with its text and a part `{ kind: 'goal', goalId }`,
 and `routedTo` is empty. `400 bad_request` in any other chat, from Telegram or a phone (whose door refuses it before, `403 only_in_score`), as an edit, with files, for a suggestion of an agent and
 for words of others; `409 conflict` while the chat has an open goal. Agents named in front of `/goal` are on its list (`added`); `400` names one that can't work on a goal. A retry of such a message is refused, and as the last wall a coding program is
 never started with the command. No tool, hook, trigger, app or MCP call reaches a goal.
@@ -4578,6 +4578,7 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `PUT /api/goals/:id` | paired browser | `{ version, orders }` | `GoalResponse`. A card that is being filled in is kept as it is; of a goal that was started, `422 not_ready` says what is missing. `409 conflict` when `version` isn't the newest |
 | `POST /api/goals/:id/start` | paired browser | `{ version }` | `GoalResponse`; `409 no_runner` when this Score has nothing that works on goals (`offers.noStart` says so before), `422 not_ready` |
 | `POST /api/goals/:id/stop`, `/go-on` | paired browser | | `GoalResponse`: paused, and waiting for its next round |
+| `POST /api/goals/:id/take-over` | paired browser | `{ agentId }` | `GoalResponse` (decision 257): the agent who started has left the room or the team, and this one of the card goes on in its place. `409 conflict` for one that isn't on the card, or when nobody has left; until then `/go-on` is `409 conflict` too |
 | `POST /api/goals/:id/end` | paired browser | | `GoalResponse`: `discarded` before the start, else `not_met` |
 | `POST /api/goals/:id/draft` | paired browser | `{ version }` | `GoalResponse` with another text and more lines to be seen; `409 no_drafter`, `502 no_draft`. What was written on the card while it was drafted stays (`onlyUntouched`); `409 conflict` when it was started or discarded meanwhile |
 | `GET /api/goals/:id/work` | | | `GoalWorkResponse` `{ asOfSeq, work: GoalWork }` (`goal-work.ts`): the copy, the files, the rounds, what happens `now` (also `packages` with `done` and `total` in bytes, which changes without an event, and `prepare` with its command), the agents' `chat`, messages not read yet. `copy.ready`: sentences on the installed packages and on what failed to prepare it (decision 253). `answer` `{ text, round }`, only once the goal has ended: the last answer of the agent who starts, whole, without the blocks that Score took from it; `null`: there was none (decision 256). `/phone` gives the same text as a text part of the message that says the goal has ended |
@@ -4595,6 +4596,11 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
   `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`); in the last round `422 not_ready` refuses another text or line without one more round.
 - `bring`: files from `leftOut` that Score copies into the goal's copy when it is made, once. `bringWithKeys`: the same for files from `mayHoldKeys`; one of those
   in `bring` doesn't come. None of them is ever committed: with one in a commit of the branch, `merge` and `push` answer `409 conflict` and name it.
+- `room` (of a `GoalView`; `null` or missing in a one-to-one chat): `name`, `members` now, `cannot` (names of members that can't work on a goal), `folders` by the agent who would start, with `owner` when it is that agent's own, and `left` `{ agentId, name, from: 'room' | 'team' }`, the agent who started and has left, with the name it had then, while the goal waits for `take-over`. Whoever is on the card and not in `members` works for this goal only. `StartedGoal.room` is the room's name.
+- A round has at most `GOAL_TURNS_EACH` (2) turns for each agent on the card, taken together; `goalTurns(rounds, agents)` is the most there can be. What is open then goes into the next round; the last one ends the same way, and `ended.note` names what is open (“Still open: …”). A turn that failed, was stopped or cut or had no memory isn't counted; after 5 of one agent in a round that came to nothing (no file changed, no commit, no answer), or 60 turns of any kind, the goal is `paused` with the reason `brake`, `paused.note` says what was counted, and `go-on` counts anew. Turns that only met the plan’s limit count for neither. Who leaves the room or the team is on the card no more (`agents`, `orders.added`), and later rounds have no turns for them.
+- `409 conflict` on `start` while agents are at work in that chat of the room, or when the room is archived; `422 not_ready` when all that were on the card have left. An agent whose id is in `added` of a saved card is back on it.
+- `PATCH /api/rooms/:id` with `archived: true` is `409 room_busy` while a goal is at work in the room, with `details.goal` `{ jobId, messageId }`, as the delete is.
+- `work.unreadIds`: the messages of the person that `work.unread` counts.
 - `work.waitsUntil`: a plan's limit resets then (decision 244). While the goal is `running` its next step waits for it; with `paused.reason` `limit` it is only told.
 - `work.use`: tokens of the coding agents with their price at API prices (`atMost` as in Reports), `spentUsd` of Score's own agents, and `limits`, the newest reading of each plan; `null` before any program said. A gauge: nothing stops a goal for it.
 - `work.now.waits` (of an agent): its run stands still until the person answers a request; a long turn can work on beside an open one. It changes with `run.updated`.
@@ -4611,4 +4617,4 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 - A message in a chat whose goal is at work starts no turn: `routedTo` is empty and the next step reads it. The app's messages are read like the page's. With files, with words that were shared from another app, or from Telegram, it is `409 conflict`.
 - A message with an open goal that was started, its chat, and versions before it can't be deleted or taken back until the goal has ended. A chat that closes by
   itself (a task's, a schedule's, a trigger's) waits for the goal too, and closes with its end.
-- Removing the agent of the chat ends its goals in the same write: `not_met` with the reason in `ended.note`, `discarded` when it was never started.
+- Removing the agent of a one-to-one chat ends its goals in the same write: `not_met` with the reason in `ended.note`, `discarded` when it was never started. In a room the goal pauses instead when that agent had it first (`left`), and otherwise goes on; one that isn't started loses the agent from its card.

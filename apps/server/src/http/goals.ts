@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   GoalResponseSchema,
+  GoalTakeOverRequestSchema,
   GoalVersionRequestSchema,
   onlyUntouched,
   OpenGoalResponseSchema,
@@ -12,9 +13,9 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { endGoal, goOn, saveOrders, startGoal, stopGoal } from '../domain/goals/acts.ts'
+import { endGoal, goOn, saveOrders, startGoal, stopGoal, takeOver } from '../domain/goals/acts.ts'
 import { readDraft, withDraft } from '../domain/goals/draft.ts'
-import { goalAgents, onTheList } from '../domain/goals/orders.ts'
+import { agentsOf, onTheList } from '../domain/goals/orders.ts'
 import type { GoalServices } from '../domain/goals/seam.ts'
 import { goalRow, lastStarted, newestOrders, openGoal } from '../domain/goals/store.ts'
 import { goalView, startedGoals } from '../domain/goals/view.ts'
@@ -91,6 +92,13 @@ export function registerGoalRoutes(
     services.runner?.wake(id)
     return goal
   })
+  app.post('/api/goals/:id/take-over', guard, async (request) => {
+    const { id } = ParamsSchema.parse(request.params)
+    const { agentId } = GoalTakeOverRequestSchema.parse(request.body)
+    const goal = await write(id, (sqlite, now) => takeOver(sqlite, id, agentId, { services, now }))
+    services.runner?.wake(id)
+    return goal
+  })
   app.post('/api/goals/:id/end', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)
     const goal = await write(id, (sqlite, now) => endGoal(sqlite, id, now))
@@ -113,7 +121,7 @@ export function registerGoalRoutes(
     })
     const raw = await drafter.draft({ goalId: id, agentId: asked.starts, text: asked.text })
     return write(id, (sqlite, now) => {
-      const { agents } = onTheList(asked, goalAgents(sqlite))
+      const { agents } = onTheList(asked, agentsOf(sqlite, id))
       const draft = readDraft(raw, new Set(agents.map(({ agentId }) => agentId)))
       if (!draft) throw new HttpError(502, 'no_draft', 'The answer was no draft. Try again.')
       const { state, version } = goalRow(sqlite, id)

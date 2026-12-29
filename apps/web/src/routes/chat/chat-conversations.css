@@ -184,7 +184,7 @@
   gap: var(--space-2);
   margin-top: 16px;
 }
-.chat-rewind-actions button {
+.chat-rewind-actions :is(button, .chat-rewind-link) {
   min-height: 40px;
   padding: 0 18px;
   border: 1px solid var(--hairline);
@@ -194,6 +194,11 @@
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
+}
+.chat-rewind-actions .chat-rewind-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 .chat-rewind-actions .chat-rewind-primary {
   border-color: var(--ink);

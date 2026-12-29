@@ -43,7 +43,7 @@ export function nextAt(time: string, now: Date): string | null {
   return at.toISOString()
 }
 
-const roundsOf = (typed: string): number | null => {
+export const roundsOf = (typed: string): number | null => {
   const rounds = /^\d{1,3}$/.test(typed.trim()) ? Number(typed) : 0
   return rounds >= 1 && rounds <= GOAL_ROUNDS_MAX ? rounds : null
 }
@@ -98,11 +98,19 @@ export function problemIn({ orders, rounds, time }: Filled, round: number): Prob
 }
 
 type Offers = GoalView['offers']
-/** The list as it stands while the card is written on. */
-export function listOf(orders: GoalOrders, { agents }: Pick<Offers, 'agents'>): GoalAgent[] {
+/** The list as it stands while the card is written on. In a room all that were on it may have left: then nobody is. */
+export function listOf(
+  orders: GoalOrders,
+  { agents }: Pick<Offers, 'agents'>,
+  room: GoalView['room'] | undefined = null,
+): GoalAgent[] {
   const known = agents.map(({ agentId }) => agentId)
   const named = goalMentions(orders.text, known).mentions
-  const ids = [orders.starts, ...known.filter((id) => named.includes(id)), ...orders.added]
+  const ids = [orders.starts, ...known.filter((id) => named.includes(id)), ...orders.added].filter(
+    // Who had it first and left: the person says who starts now.
+    (id) => id !== room?.left?.agentId,
+  )
+  if (room && !ids.some((id) => known.includes(id))) return []
   return [...new Set(ids)].map((agentId) => ({
     agentId,
     name: agents.find((agent) => agent.agentId === agentId)?.name ?? agentId,
@@ -112,6 +120,12 @@ export function listOf(orders: GoalOrders, { agents }: Pick<Offers, 'agents'>): 
   }))
 }
 
+/** The first on an empty card starts. Their name among those added puts back somebody who had left. */
+export const putOn = (orders: GoalOrders, agentId: string, nobody: boolean): GoalOrders =>
+  nobody
+    ? { ...orders, starts: agentId, added: [agentId] }
+    : { ...orders, added: [...orders.added, agentId] }
+
 /** Whoever started before stays on the list. */
 export const letStart = (orders: GoalOrders, agentId: string): GoalOrders => ({
   ...orders,
@@ -120,6 +134,21 @@ export const letStart = (orders: GoalOrders, agentId: string): GoalOrders => ({
     (id) => id !== agentId,
   ),
 })
+
+/** In a room everybody may be taken off but the last one (decision 257): the next one starts then, and a name in the text stays as a word. */
+export function offTheCard(
+  orders: GoalOrders,
+  agentId: string,
+  offers: Pick<Offers, 'agents'>,
+): GoalOrders {
+  const others = listOf(orders, offers).filter((one) => one.agentId !== agentId)
+  const starts = orders.starts === agentId ? others[0]!.agentId : orders.starts
+  const text = goalMentions(orders.text, [agentId]).mentions.length
+    ? orders.text.replace(new RegExp(`(^|[^\\w.+-])@${agentId}(?![\\w-])`, 'gi'), `$1${agentId}`)
+    : orders.text
+  const off = takeOff(orders, agentId)
+  return { ...off, text, starts, added: off.added.filter((id) => id !== starts) }
+}
 
 export function takeOff(orders: GoalOrders, agentId: string): GoalOrders {
   const screens = { ...orders.screens }

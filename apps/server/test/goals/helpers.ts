@@ -41,16 +41,30 @@ export function team(): DatabaseSync {
 
 let count = 0
 /** A card that nobody filled in yet, with its message. */
-export function newGoal(sqlite: DatabaseSync, text = 'Tidy the list.'): string {
+export function newGoal(
+  sqlite: DatabaseSync,
+  text = 'Tidy the list.',
+  roomId = ROOM,
+  added: string[] = [],
+): string {
   const id = `goal-${++count}`
   const messageId = `message-${count}`
-  const jobId = defaultJobId(sqlite, ROOM)!
+  const jobId = defaultJobId(sqlite, roomId)!
   insertRow(sqlite, 'messages', {
-    ...{ id: messageId, room_id: ROOM, author_kind: 'you', to: '[]', refs: '[]', streaming: 0 },
+    ...{ id: messageId, room_id: roomId, author_kind: 'you', to: '[]', refs: '[]', streaming: 0 },
     parts: JSON.stringify([{ kind: 'goal', goalId: id }]),
     ...{ created_at: AT, updated_at: AT },
   })
-  makeGoal(sqlite, { id, roomId: ROOM, jobId, messageId, agentId: 'atlas', text }, AT)
+  makeGoal(sqlite, { id, roomId, jobId, messageId, agentId: 'atlas', text, added }, AT)
+  return id
+}
+/** A room with Atlas, Birch and Cedar, where nobody leads. */
+export function newRoom(sqlite: DatabaseSync, members = ['atlas', 'birch', 'cedar']): string {
+  const id = `room-${++count}`
+  insertRow(sqlite, 'rooms', {
+    ...{ id, name: `Room ${count}`, kind: 'room', members: JSON.stringify(members) },
+    ...{ created_at: AT, updated_at: AT, role: 'room', routing: 'exchanges' },
+  })
   return id
 }
 
