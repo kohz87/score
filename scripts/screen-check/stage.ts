@@ -76,9 +76,9 @@ export async function openStage(
   db.sqlite
     .prepare(
       `INSERT INTO coding_agents (id, name, runtime, workspace, permission, color, shape, created_at)
-       VALUES (?, 'Check', 'claude-code', ?, 'workspace-write', 'blue', 'circle', 'now')`,
+       VALUES (?, 'Check', 'claude-code', ?, 'workspace-write', '#6B8CFF', 'circle-dot', ?)`,
     )
-    .run(agentId, person)
+    .run(agentId, person, new Date().toISOString())
   let faults = 0
   const onError = () => void (faults += 1)
   const desks = buildDesks({
