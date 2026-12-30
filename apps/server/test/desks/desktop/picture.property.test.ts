@@ -1,9 +1,11 @@
 import fc from 'fast-check'
 import { randomBytes } from 'node:crypto'
+import { crc32, deflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import { encodeJpeg } from '../../../src/desks/desktop/jpeg.ts'
+import { pictureOf } from '../../../src/desks/desktop/picture.ts'
 import { readPng } from '../../../src/desks/desktop/read-png.ts'
-import { DesktopError } from '../../../src/desks/desktop/types.ts'
+import { DesktopError, SCREEN } from '../../../src/desks/desktop/types.ts'
 import { encodePng } from '../../../src/desks/view/png.ts'
 import { filteredPng, readJpeg } from './read-pictures.ts'
 
@@ -45,6 +47,35 @@ test('LD-4: whatever bytes come, reading a PNG gives a picture of the asked size
     }),
     { numRuns: 500 },
   )
+})
+
+test('NEW DT-18, LD-4: a small PNG whose sums are right and whose picture is none is refused, however little is wrong', () => {
+  const { width, height } = SCREEN
+  const plain = encodePng(width, height, new Uint8Array(width * height * 4).fill(200))
+  expect(pictureOf(plain)).toMatchObject({ type: 'image/png', bytes: plain })
+  const whole = Buffer.alloc((width * 3 + 1) * height)
+  const chunk = (kind: string, body: Buffer) => {
+    const named = Buffer.concat([Buffer.from(kind, 'latin1'), body])
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    length.writeUInt32BE(body.length)
+    sum.writeUInt32BE(crc32(named))
+    return Buffer.concat([length, named, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width, 0)
+  head.writeUInt32BE(height, 4)
+  head.set([8, 2], 8)
+  const png = (data: Buffer) =>
+    Buffer.concat([plain.subarray(0, 8), chunk('IHDR', head), chunk('IDAT', data), chunk('IEND', Buffer.alloc(0))]) // prettier-ignore
+  expect(pictureOf(png(deflateSync(whole))).type).toBe('image/png')
+  const filter = Buffer.from(whole)
+  filter[(width * 3 + 1) * (height - 1)] = 9
+  for (const data of [
+    ...[Buffer.from('not packed at all'), Buffer.alloc(0), deflateSync(Buffer.from('words'))],
+    ...[deflateSync(whole.subarray(1)), deflateSync(Buffer.concat([whole, Buffer.of(0)]))],
+    ...[deflateSync(whole).subarray(0, -5), deflateSync(filter)],
+  ])
+    expect(() => pictureOf(png(data))).toThrow(DesktopError)
 })
 
 test('LD-4: a JPEG shows what was given, at any size', () => {

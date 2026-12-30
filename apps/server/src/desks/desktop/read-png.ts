@@ -42,8 +42,6 @@ function parts(png: Buffer, size: Size): { channels: 3 | 4; data: Buffer[] } {
 }
 
 /** Throws `DesktopError` when it isn't a whole picture of this size. */
-export const checkPng = (png: Buffer, size: Size): void => void parts(png, size)
-
 export function readPng(png: Buffer, size: Size): Points {
   const { channels, data } = parts(png, size)
   const stride = size.width * channels
