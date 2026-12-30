@@ -89,3 +89,13 @@ test('a card asks for its screen every 5 seconds, on or off, and reads the switc
   expect(paths.filter((path) => path.endsWith('/bot-screen')).length).toBeLessThanOrEqual(12)
   expect(paths.filter((path) => path.endsWith('shared-browser'))).toEqual([])
 })
+
+test.each(['browser', 'desktop'] as const)(
+  'a card names what the agent has: a %s',
+  async (kind) => {
+    open({ state: 'running', ...size, kind })
+    const card = await screen.findByRole('link', { name: 'builder, live. Open screen' })
+    expect(within(card).getByText(`builder’s ${kind}`)).toBeDefined()
+    expect(within(card).getByRole('img').getAttribute('alt')).toBe(`builder’s ${kind}, live`)
+  },
+)

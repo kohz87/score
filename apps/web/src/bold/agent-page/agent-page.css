@@ -190,8 +190,8 @@
   gap: var(--s4);
 }
 
-/* The three share what height Can use has beyond theirs, so neither column leaves a hole. */
-[data-ui='bold'] .bold-agent-stack > .bold-agent-tile {
+/* They share what height the card beside them has beyond theirs, so neither column leaves a hole. */
+[data-ui='bold'] .bold-agent-stack > :is(.bold-agent-tile, .bold-mc) {
   flex: 1 0 auto;
 }
 

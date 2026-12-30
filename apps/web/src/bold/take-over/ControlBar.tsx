@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { BotInputEvent } from '@score/contract'
 import { readClipboardText } from '../../data/clipboard.ts'
 import { clock } from '../security-lock.ts'
+import type { ScreenKind } from '../screens/screen-state.ts'
 import { press, SHORTCUTS, textToEvents } from './keysyms.ts'
 import { IDLE_SECONDS } from './use-control-session.ts'
 
@@ -13,12 +14,14 @@ const MORE_KEYS = SHORTCUTS.filter((shortcut) => shortcut !== CTRL_C && shortcut
 /** The keys card beside the screen while in control (prototype): until when, a field to type from, and the keys a page can't catch. */
 export function ControlBar({
   agentName,
-  screenName = `${agentName}’s desktop`,
+  kind = 'desktop',
+  screenName = `${agentName}’s ${kind}`,
   boxRef,
   lastInputAt,
   push,
 }: {
   agentName: string
+  kind?: ScreenKind
   screenName?: string | undefined
   boxRef: RefObject<HTMLDivElement | null>
   lastInputAt: { current: number }

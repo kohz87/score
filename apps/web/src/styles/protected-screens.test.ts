@@ -11,7 +11,7 @@ const SCREENS: Record<string, string> = {
   'bold-screen-address': 'bold/screens/ScreenAddress.tsx',
   'bold-sb-driver': 'bold/shared-browser/DriverSwitch.tsx',
   'bold-sb-dialog': 'bold/shared-browser/SharedBrowserDialog.tsx',
-  'bold-screen-switch': 'bold/agent-page/ScreenSwitch.tsx',
+  'bold-screen-switch': 'bold/agent-page/WebSearchSwitch.tsx',
   'bold-lw-card': 'bold/long-work/LongWorkCard.tsx',
   'bold-lw-always': 'routes/chat/AlwaysForAgent.tsx',
   'bold-cs': 'bold/coding-screen/CodingScreenCard.tsx',

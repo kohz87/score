@@ -180,6 +180,7 @@ export function openChat(
           ...{ asOfSeq: 1, goal: goal.state === 'ended' ? null : goal },
           last: goal.state === 'filling' ? null : goal.id,
         })
+      if (url.endsWith('/api/agents')) return jsonResponse({ asOfSeq: 1, items: agents })
       if (url.endsWith('/goals/goal-1/work')) return jsonResponse({ asOfSeq: 1, work })
       if (url.endsWith('/code/asks')) return jsonResponse({ asks })
       if (url.endsWith('/merge') && init.method !== 'POST') return merge

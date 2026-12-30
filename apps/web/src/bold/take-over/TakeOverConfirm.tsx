@@ -32,11 +32,16 @@ export interface TakeOverWords {
   act: string
   acting: string
 }
-export const takeOverWords = (agentName: string, kind: ScreenKind = 'desktop'): TakeOverWords => ({
+/** `own`: Score's own desk, on which no terminal of the agent runs. */
+export const takeOverWords = (
+  agentName: string,
+  kind: ScreenKind = 'desktop',
+  own = false,
+): TakeOverWords => ({
   title: `Take over ${agentName}’s ${kind}?`,
   points: [
-    kind === 'browser'
-      ? `${agentName}’s browser tools pause until you hand back. The rest of its work goes on.`
+    own || kind === 'browser'
+      ? `${agentName}’s ${kind} tools pause until you hand back. The rest of its work goes on.`
       : `${agentName}’s screen and browser tools pause until you hand back. Programs it started in its terminal keep running.`,
     `Your clicks and keys go to its ${kind}. Nobody else sees the screen while you have control.`,
     `${agentName} will see this page when you give it back. What you type isn’t stored.`,

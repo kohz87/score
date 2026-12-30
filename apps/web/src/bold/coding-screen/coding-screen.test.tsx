@@ -52,13 +52,28 @@ test('off says little and asks for nothing; one press turns it on', async () => 
   const server = open(false)
   const browser = await toggle()
   expect(browser.checked).toBe(false)
-  expect(screen.queryByText('The app')).toBeNull()
+  // Their place is kept, so that nothing moves when it is turned on.
+  for (const name of [/^The app/, /^Before it starts/]) expect(button(name).disabled).toBe(true)
+  const lines = document.querySelectorAll('.bold-cs button, .bold-cs p, .bold-cs a').length
   expect(server.sent.map(({ path }) => path)).not.toContain(APP)
   fireEvent.click(browser)
   await waitFor(() => expect(browser.checked).toBe(true))
   expect(server.by('PATCH')[0]?.body).toEqual({ browser: true })
   expect(await screen.findByText('The browser is on')).toBeTruthy()
   expect(await screen.findByText('Say how it starts')).toBeTruthy()
+  expect(document.querySelectorAll('.bold-cs button, .bold-cs p, .bold-cs a').length).toBe(lines)
+})
+
+test('a desktop in the browser’s place is asked first, and the app is the same', async () => {
+  const server = open(true, {}, some)
+  await toggle()
+  fireEvent.click(screen.getByRole('switch', { name: 'Desktop' }))
+  expect(screen.getByRole('dialog').textContent).toContain('Only one can be on.')
+  fireEvent.click(button('Use the desktop'))
+  await waitFor(() => expect(server.by('PATCH')[0]?.body).toEqual({ desktop: true }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByText('The desktop is on')).toBeTruthy()
+  expect(button(/^The app npm run dev/).disabled).toBe(false)
 })
 
 test('turning it off asks first', async () => {

@@ -67,7 +67,7 @@ export function BoldComputer() {
           this computer, so no agent is given that access.
         </p>
       </section>
-      <ComputerScreens desk={status.data?.desk} />
+      <ComputerScreens desk={status.data?.desk} desktop={status.data?.desktop} />
     </div>
   )
 }

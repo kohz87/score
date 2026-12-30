@@ -61,6 +61,26 @@ test('a coding agent has a browser, everybody else a desktop, in every name of t
   expect(open(builder, live()).textContent).toContain('Take over builder’s desktop?')
 })
 
+test('an agent with a Linux desktop: its name, no address line, and the words of a desktop of its own (decision 263)', () => {
+  const live = () =>
+    desktop({ status: { state: 'running', ...size, kind: 'desktop' }, confirming: true })
+  for (const [engine, about] of [
+    ['score', 'A Linux desktop in a box of its own, without your files and sign-ins.'],
+    ['codex', 'A Linux desktop in a box of its own, with the work’s own copy of the app.'],
+  ] as const) {
+    const text = open({ ...builder, engine }, live()).textContent
+    expect(text).toContain('builder’s desktop')
+    expect(text).toContain('Take over builder’s desktop?')
+    expect(text).toContain('builder’s desktop tools pause until you hand back.')
+    expect(text).toContain(about)
+    expect(text).not.toContain('No site yet')
+    cleanup()
+  }
+  // Until the server has said which it is, it is only a screen.
+  const unknown = open(score, desktop({}))
+  expect(unknown.querySelector('h1')!.textContent).toBe('builder’s screen')
+})
+
 test('a picture as narrow as a phone is shown whole, a wide one fills its window', () => {
   const image = document.createElement('img')
   for (const [width, height, tall] of [
@@ -110,8 +130,8 @@ const SCORE: Case[] = [
     'switched off',
     { status: { state: 'unavailable', why: 'switched_off', reason: 'x' } },
     'off',
-    'builder has no screen: “Screen and browser” is off.',
-    ['link', 'Turn it on for builder'],
+    'builder has no screen: “Browser” and “Desktop” are off.',
+    ['link', 'Turn one on for builder'],
   ],
   [
     'not ready',

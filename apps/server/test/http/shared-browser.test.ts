@@ -209,11 +209,11 @@ test('Hermes’ screens stay Hermes’: a take-over there never reaches a desk',
 test('a Score agent’s desk answers under its own path; with the switch off, a sentence', async () => {
   expect((await get(WRITER)).json()).toMatchObject({ state: 'running', width: 4, height: 2 })
   on.delete('writer')
-  expect((await get(WRITER)).json()).toEqual({ state: 'off' })
+  expect((await get(WRITER)).json()).toEqual({ state: 'off', kind: 'browser' })
   patchScoreAgent(db.sqlite, 'writer', { screen: false }, NOW)
   expect((await get(WRITER)).json()).toEqual({
     state: 'unavailable',
-    reason: 'Turn on “Screen and browser” for this agent first.',
+    reason: 'Turn on “Browser” or “Desktop” on this agent’s page first.',
     why: 'switched_off',
   })
 })

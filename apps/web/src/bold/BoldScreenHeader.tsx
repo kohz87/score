@@ -4,13 +4,14 @@ import { Link } from 'react-router'
 import { AgentMoreMenu } from './agent-page/AgentMoreMenu.tsx'
 import { agentDisplayName, canTalkTo } from './bold-agents.ts'
 import { boldAgentScreenLink } from './bold-links.ts'
-import { screenKind } from './screens/screen-state.ts'
+import { screenKind, type ScreenKind } from './screens/screen-state.ts'
 
 export type ScreenAction = { label: string; run: () => void; disabled?: boolean }
 
 /** The head of an opened screen (prototype `.subhead`): the way back, whose desktop, the chip, then what can be done. */
 export function BoldScreenHeader({
   agent,
+  kind,
   chip,
   control,
   onFullScreen,
@@ -18,6 +19,7 @@ export function BoldScreenHeader({
   others,
 }: {
   agent: AgentSummary
+  kind: ScreenKind
   chip: ReactNode
   /** Take over, or Give back control. */
   control: ReactNode
@@ -33,7 +35,7 @@ export function BoldScreenHeader({
         ← Screens
       </Link>
       <h1 id="bold-screen-title">
-        {name}’s {screenKind(agent)}
+        {name}’s {kind}
       </h1>
       {chip}
       <div className="bold-screen-actions">
@@ -79,7 +81,7 @@ export function BoldScreenHeader({
                   to={boldAgentScreenLink(item.agent.id)}
                   onClick={close}
                 >
-                  {agentDisplayName(item.agent)}’s {screenKind(item.agent)}
+                  {agentDisplayName(item.agent)}’s {screenKind(item.agent, null)}
                 </Link>
               ))}
             </>

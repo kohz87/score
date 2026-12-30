@@ -42,6 +42,7 @@ import { registerShareRoutes } from './http/shares.ts'
 import { registerStreamRoute } from './http/stream.ts'
 import { registerSystemRoutes } from './http/system.ts'
 import { registerWebAssets } from './http/web-assets.ts'
+import type { ServerDesks } from './start-server-desks.ts'
 import { registerTerminal } from './app-terminal.ts'
 import { keyDoorOf } from './app-key-door.ts'
 
@@ -67,6 +68,7 @@ export interface SystemRouteDeps {
   mediaStore: MediaStore | undefined
   https: BuildAppOptions['https']
   terminal: BuildAppOptions['terminal']
+  desks: Pick<ServerDesks, 'running'> | undefined
 }
 
 export function registerSystemAndSessionRoutes({
@@ -89,6 +91,7 @@ export function registerSystemAndSessionRoutes({
   mediaStore,
   https,
   terminal,
+  desks,
 }: SystemRouteDeps): void {
   if (db && ingest && coding)
     registerCodingAgentRoutes(app, {
@@ -105,7 +108,7 @@ export function registerSystemAndSessionRoutes({
     const settings = { db, coding, security: securityPassword, clock }
     registerWorkAppRoutes(app, settings)
     registerRunningRoutes(app, { db, coding })
-    if (ingest) registerWorkStatusRoutes(app, { db, ingest, coding })
+    if (ingest) registerWorkStatusRoutes(app, { db, ingest, coding, screensOn: desks?.running })
     registerLongWorkSettingsRoutes(app, settings)
     registerGoalCommandRoutes(app, { db, security: securityPassword, clock })
   }

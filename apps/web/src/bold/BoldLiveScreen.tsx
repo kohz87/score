@@ -120,6 +120,7 @@ export function LiveSide({
   agentId,
   agentName,
   kind = 'desktop',
+  own = false,
   screenName,
   boxRef,
 }: {
@@ -127,6 +128,8 @@ export function LiveSide({
   agentId: string
   agentName: string
   kind?: ScreenKind
+  /** A screen of Score's own, whose agent has no terminal on it. */
+  own?: boolean
   /** Where typed text goes, when it isn't one agent's own desktop but every agent's. */
   screenName?: string | undefined
   boxRef: RefObject<HTMLDivElement | null>
@@ -137,6 +140,7 @@ export function LiveSide({
       <ControlBar
         agentName={agentName}
         screenName={screenName}
+        kind={kind}
         boxRef={boxRef}
         lastInputAt={live.session.lastInputAt}
         push={live.session.push}
@@ -147,7 +151,7 @@ export function LiveSide({
       <TakeOverConfirm
         agentId={agentId}
         agentName={agentName}
-        words={takeOverWords(agentName, kind)}
+        words={takeOverWords(agentName, kind, own)}
         onCancel={() => live.ask(false)}
         onTaken={live.taken}
       />

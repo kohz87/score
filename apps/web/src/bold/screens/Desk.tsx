@@ -120,20 +120,32 @@ function EditorWindow({ editor }: { editor: Editor }) {
   )
 }
 
-function BrowserWindow({ browser }: { browser: Browser }) {
+const DESKTOP = 'Linux desktop'
+/** What stands in the front window. A step on a Linux desktop is recorded as one of a browser without a page (decision 263). */
+export const windowName = (frame: Pick<WatchFrame, 'surface' | 'browser'>): string =>
+  frame.browser?.desktop ? DESKTOP : surfaceLabels[frame.surface]
+
+function BrowserWindow({ browser, caption }: { browser: Browser; caption: string }) {
+  const { desktop } = browser
   return (
-    <Window light title={browser.url || 'about:blank'}>
+    <Window light title={desktop ? DESKTOP : browser.url || 'about:blank'}>
       {browser.imageUrl ? (
         <img
           className="bold-desk-shot"
           src={browser.imageUrl}
-          alt={`Screenshot of ${browser.title ?? browser.url}`}
+          alt={
+            desktop ? `The desktop: ${caption}` : `Screenshot of ${browser.title ?? browser.url}`
+          }
           onLoad={noteTall}
         />
       ) : (
         <div className="bold-desk-page">
-          <b>{browser.title || hostOf(browser.url)}</b>
-          <span>Score has no picture of this page, only its title and address.</span>
+          <b>{desktop ? caption : browser.title || hostOf(browser.url)}</b>
+          <span>
+            {desktop
+              ? 'Score has no picture of this step.'
+              : 'Score has no picture of this page, only its title and address.'}
+          </span>
         </div>
       )}
     </Window>
@@ -144,6 +156,7 @@ function BrowserWindow({ browser }: { browser: Browser }) {
 function whereOf(frame: WatchFrame): string {
   if (frame.terminal) return frame.terminal.cwd
   if (frame.editor) return frame.editor.path
+  if (frame.browser?.desktop) return frame.caption
   return frame.browser?.url ? hostOf(frame.browser.url) : (frame.browser?.title ?? '')
 }
 
@@ -153,7 +166,9 @@ function Glimpse({ frame }: { frame: WatchFrame }) {
     ? lastLines([], frame.terminal, CARD_LINES).join('\n')
     : frame.editor
       ? frame.editor.diff.split('\n').slice(0, CARD_LINES).join('\n')
-      : `${frame.browser?.title ?? ''}\n${frame.browser?.url ?? ''}`
+      : frame.browser?.desktop
+        ? frame.caption
+        : `${frame.browser?.title ?? ''}\n${frame.browser?.url ?? ''}`
   return <span className="bold-desk-glimpse">{text}</span>
 }
 
@@ -168,10 +183,10 @@ export function RecordedDesk({
   const { front, behind, history } = step
   return (
     <>
-      <div role="group" aria-label={surfaceLabels[front.surface]} className="bold-desk-front">
+      <div role="group" aria-label={windowName(front)} className="bold-desk-front">
         {front.terminal && <TerminalWindow terminal={front.terminal} history={history} />}
         {front.editor && <EditorWindow editor={front.editor} />}
-        {front.browser && <BrowserWindow browser={front.browser} />}
+        {front.browser && <BrowserWindow browser={front.browser} caption={front.caption} />}
       </div>
       {onShow && behind.length > 0 && (
         <div role="group" aria-label="Other windows" className="bold-desk-behind">
@@ -181,7 +196,7 @@ export function RecordedDesk({
               key={place}
               type="button"
               className="bold-desk-paper"
-              aria-label={`${surfaceLabels[frame.surface]}, ${whereOf(frame)}. Show large`}
+              aria-label={`${windowName(frame)}, ${whereOf(frame)}. Show large`}
               onClick={() => onShow(frame.surface)}
             >
               <Glimpse frame={frame} />
@@ -222,7 +237,7 @@ export function SmallDesk({ step }: { step: DeskStep }) {
         </Window>
       )}
       {front.browser && (
-        <Window light title={hostOf(front.browser.url)}>
+        <Window light title={front.browser.desktop ? DESKTOP : hostOf(front.browser.url)}>
           {front.browser.imageUrl ? (
             <img
               className="bold-desk-shot"
@@ -233,7 +248,11 @@ export function SmallDesk({ step }: { step: DeskStep }) {
             />
           ) : (
             <span className="bold-desk-page">
-              <b>{front.browser.title || hostOf(front.browser.url)}</b>
+              <b>
+                {front.browser.desktop
+                  ? front.caption
+                  : front.browser.title || hostOf(front.browser.url)}
+              </b>
             </span>
           )}
         </Window>

@@ -48,7 +48,7 @@ export const shownOn = (call: CheckedCall, command: CommandCheck | null): GateFa
     : shownCompletely(call, redact, command)
 
 const NO_BROWSER = "This tool isn't available to you."
-const SCREEN_OFF = 'This agent’s “Screen and browser” is off. A person can turn it on.'
+const SCREEN_OFF = 'This agent’s “Browser” is off. A person can turn it on.'
 
 function browserFacts(
   sqlite: DatabaseSync,
@@ -69,7 +69,7 @@ function browserFacts(
   }
 }
 
-const DESKTOP_OFF = 'This agent’s “Linux desktop” is off. A person can turn it on.'
+const DESKTOP_OFF = 'This agent’s “Desktop” is off. A person can turn it on.'
 /** Why it has no Linux desktop now, or null. */
 function noDesktop(sqlite: DatabaseSync, who: Asker, source: BrowserSource | undefined) {
   if (!source || who.helperId !== undefined) return NO_BROWSER

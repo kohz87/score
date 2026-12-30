@@ -304,7 +304,7 @@ test('the switch off ends the grants and closes the cards; the next call is told
   })
   expect(await waits).toMatchObject({ state: 'error', refused: true })
   expect(world.pending()).toEqual([])
-  expect((await world.call(run, 'browser_read')).text).toContain('“Screen and browser” is off')
+  expect((await world.call(run, 'browser_read')).text).toContain('“Browser” is off')
   // On again: the site of the browser is asked about anew, the one of web_fetch isn't.
   setScreen(world.made, 'builder')
   const live = rows(world.db, 'SELECT * FROM score_grants WHERE ended_at IS NULL')

@@ -28,6 +28,8 @@ export interface StepRow {
   quiet: boolean
   side: { since: string } | { at: string } | { words: string } | { waitsFor: string } | null
   ask: Asked | null
+  /** Its agent's screen is on, and this is the first line that says what the agent does. */
+  screen: WorkAgent['screen'] | null
 }
 export interface RunRow {
   kind: 'run'
@@ -78,6 +80,7 @@ function stepRow(agent: WorkAgent, step: WorkStep, over: Partial<StepRow>): Step
   return {
     ...{ kind: 'step', key: `${agent.agentId}/${agent.runId}/${step.id}`, agentId: agent.agentId },
     ...{ text: step.text, mark: 'next', quiet: false, side: null, ask: null },
+    screen: null,
     ...over,
   }
 }
@@ -110,6 +113,7 @@ export function partsOf(
     const quiet = (text: string, more: Partial<StepRow> = {}): StepRow => ({
       ...{ kind: 'step', key: `${agent.agentId}/now`, agentId: agent.agentId, text, mark: 'now' },
       ...{ quiet: true, side: agent.startedAt ? { since: agent.startedAt } : null, ask: null },
+      screen: agent.screen ?? null,
       ...more,
     })
     if (agent.state === 'asks') {
@@ -125,14 +129,18 @@ export function partsOf(
       })
     } else if (doing.length > 0)
       parts.now.push(
-        ...doing.map((step) => {
+        ...doing.map((step, n) => {
           const waits = agent.state === 'waits' && agent.waitsFor
           const side = waits
             ? { waitsFor: agent.waitsFor! }
             : step.startedAt
               ? { since: step.startedAt }
               : null
-          return stepRow(agent, step, { mark: 'now', side })
+          return stepRow(agent, step, {
+            mark: 'now',
+            side,
+            screen: (n === 0 && agent.screen) || null,
+          })
         }),
       )
     else if (agent.state === 'works' && (several || own.length === 0))
@@ -172,6 +180,7 @@ export function partsOf(
     ...pauses.map((pause): StepRow => ({
       ...{ kind: 'step', key: `${pause.kind}/${pause.id}`, agentId: pause.agentId },
       ...{ text: pauseWords(pause), mark: 'asks', quiet: false, side: null },
+      screen: null,
       ask: { kind: pause.kind, id: pause.id, roomId },
     })),
   )

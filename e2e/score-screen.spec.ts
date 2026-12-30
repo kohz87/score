@@ -50,13 +50,13 @@ for (const width of [1280, 390])
     await page.goto(`/b/screen/${id}`)
     await expect(page.getByText('Watching · read-only')).toBeVisible({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Take over' }).click()
-    const confirm = page.getByRole('form', { name: `Take over ${name}’s desktop?` })
+    const confirm = page.getByRole('form', { name: `Take over ${name}’s browser?` })
     await confirm.getByLabel('Security password').fill('not it')
     await confirm.getByRole('button', { name: 'Take over' }).click()
     await expect(confirm.getByRole('alert')).toHaveText('That is not the security password.')
     await confirm.getByLabel('Security password').fill(SCORE_PASSWORD)
     await confirm.getByRole('button', { name: 'Take over' }).click()
-    const screen = page.getByRole('application', { name: `${name}’s desktop: you have control` })
+    const screen = page.getByRole('application', { name: `${name}’s browser: you have control` })
     await expect(screen).toBeVisible({ timeout: 20_000 })
 
     // The field “Message” of the made-up page, whatever the size of its picture here.
@@ -143,7 +143,7 @@ for (const [width, hand] of [
 
     // The switch, off at first.
     await page.goto(`/b/agents/${id}#agent-screen`)
-    const toggle = page.getByRole('switch', { name: 'Screen and browser' })
+    const toggle = page.getByRole('switch', { name: 'Browser', exact: true })
     await expect(toggle).not.toBeChecked()
     if (hand === 'keyboard') await press(toggle, 'Space')
     else await toggle.click()

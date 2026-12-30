@@ -85,6 +85,8 @@ export const WorkAgentSchema = z.object({
   now: z.string().max(500).nullable(),
   startedAt: Time.nullable(),
   endedAt: Time.nullable(),
+  /** Its own screen is on now, so a person can watch it work there (decision 263). */
+  screen: z.enum(['browser', 'desktop']).optional(),
   ask: WorkAskSchema.nullable(),
   /** Of the whole list, whatever is sent of it. `total` 0: it keeps none. */
   ...{ done: Count, total: Count },

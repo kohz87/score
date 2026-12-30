@@ -9,14 +9,21 @@ import { screensStatusQuery } from './shared-browser-queries.ts'
 const SHOWN = 6
 
 /** Settings › Computer, "Screens": whether an agent can have one here, how many are on, and which hosts they reached. */
-export function ComputerScreens({ desk }: { desk: SandboxStatus['desk'] | undefined }) {
+export function ComputerScreens({
+  desk,
+  desktop,
+}: {
+  desk: SandboxStatus['desk'] | undefined
+  /** Absent: an older server. */
+  desktop?: SandboxStatus['desktop']
+}) {
   const screens = useQuery(screensStatusQuery)
   const { on, max, reached } = screens.data ?? {}
   return (
     <section className="card" aria-labelledby="computer-screens">
       <h3 id="computer-screens">Screens</h3>
       <p className="muted">
-        An agent with “Screen and browser” on its page works in a browser of its own, in a box that
+        An agent with “Browser” or “Desktop” on its page works on a screen of its own, in a box that
         can’t reach your files, your sign-ins or your local network.
       </p>
       <ul className="bold-computer-screens">
@@ -41,6 +48,20 @@ export function ComputerScreens({ desk }: { desk: SandboxStatus['desk'] | undefi
             </span>
           )}
         </li>
+        {desktop && (
+          <li>
+            <span>
+              <b>Linux desktops</b>
+              <span className="small muted">For any program. Cua Driver operates them.</span>
+              {!desktop.ready && (
+                <span className="small">{desktop.reason ?? 'Score can’t say why.'}</span>
+              )}
+            </span>
+            <span className="bold-state-chip" data-tone={desktop.ready ? 'ok' : 'warn'}>
+              {desktop.ready ? 'Ready' : 'Can’t turn on'}
+            </span>
+          </li>
+        )}
         <li>
           <span>
             <b>Shared browser</b>

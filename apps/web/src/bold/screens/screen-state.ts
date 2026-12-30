@@ -17,10 +17,30 @@ export const isOwnScreen = (
   agentCan(agent, 'ownProviders') ||
   (isCodingProgram(agent) && status != null && !(status.state === 'unavailable' && !status.why))
 
-export type ScreenKind = 'browser' | 'desktop'
-/** What is seen on it, in its name: a coding agent has a browser and nothing else. */
-export const screenKind = (agent: Pick<AgentSummary, 'engine' | 'runtime'>): ScreenKind =>
-  isCodingProgram(agent) ? 'browser' : 'desktop'
+export type ScreenKind = 'browser' | 'desktop' | 'screen'
+/**
+ * What is seen on it, in its name. An agent of Score's or a coding one has a browser or a Linux desktop (decision 263), as the
+ * server says; until that is known, or while it has neither, it is only a screen. The others are Hermes', with their desktop.
+ */
+export function screenKind(
+  agent: Pick<AgentSummary, 'engine' | 'runtime'>,
+  status: Pick<BotScreenStatus, 'kind' | 'state'> | undefined | null,
+): ScreenKind {
+  const coding = isCodingProgram(agent)
+  if (!coding && !agentCan(agent, 'ownProviders')) return 'desktop'
+  if (status?.kind) return status.kind
+  // A server that doesn't say so yet knew only browsers.
+  return status && status.state !== 'unavailable' ? 'browser' : 'screen'
+}
+
+/** What stands under a live picture: what it is, and where it ends. */
+export function pictureNote(kind: ScreenKind, works: boolean): string | null {
+  if (kind === 'desktop' && works)
+    return 'A Linux desktop in a box of its own, with the work’s own copy of the app. Other sites are closed.'
+  if (kind === 'desktop')
+    return 'A Linux desktop in a box of its own, without your files and sign-ins.'
+  return works ? 'This is the work’s own copy of the app. Other sites are closed.' : null
+}
 
 export type ScreenWords = {
   text: string
@@ -54,8 +74,8 @@ export function screenWords(
   const text = status.reason ?? 'Score can’t show this screen.'
   if (status.why === 'switched_off' && agent)
     return {
-      text: `${agent.name} has no screen: “Screen and browser” is off.`,
-      link: { to: agentScreenSwitchLink(agent.id), label: `Turn it on for ${agent.name}` },
+      text: `${agent.name} has no screen: “Browser” and “Desktop” are off.`,
+      link: { to: agentScreenSwitchLink(agent.id), label: `Turn one on for ${agent.name}` },
     }
   if (status.why === 'not_ready') return { text, link: COMPUTER }
   if (status.why === 'failed') return { text, act: 'again' }

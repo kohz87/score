@@ -49,6 +49,8 @@ export const BotScreenStatusSchema = z.object({
   height: z.number().int().positive().optional(),
   /** Bumped with each screen update; the frame's ETag. */
   frameSeq: z.number().int().nonnegative().optional(),
+  /** Decision 263: which of the two an agent of Score's or a coding one has. Absent: neither, or a Hermes desktop. */
+  kind: z.enum(['browser', 'desktop']).optional(),
   reason: z.string().optional(),
   /** RT.R6-9, beside `off`: it is coming up now, or waits for a place (`reason`). */
   starting: z.literal(true).optional(),

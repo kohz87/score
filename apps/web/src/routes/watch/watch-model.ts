@@ -132,6 +132,8 @@ export type ActivityItem = {
   at: string
   /** The frame to replay when the item is chosen. */
   seq: number | null
+  /** Done on a Linux desktop (decision 263). */
+  desktop?: true
   /** A coding agent's sub-agent did this; `text` is then without Score's caption prefix. */
   sub?: true
   /** The Agent call the sub-agent ran under (C1); absent on frames stored before it, which group by the caption prefix. */
@@ -151,6 +153,7 @@ export function activityItems(frames: WatchFrame[], approvals: Approval[]): Acti
       : frame.caption,
     at: frame.at,
     seq: frame.seq,
+    ...(frame.browser?.desktop ? { desktop: true as const } : {}),
     ...(frame.parentCallId || frame.caption.startsWith(SUB_PREFIX) ? { sub: true as const } : {}),
     ...(frame.parentCallId ? { parentCallId: frame.parentCallId } : {}),
   }))

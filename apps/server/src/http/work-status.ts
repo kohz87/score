@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { ChatOpenedSchema, ChatWorkResponseSchema, HomeWorkResponseSchema } from '@score/contract'
+import {
+  ChatOpenedSchema,
+  ChatWorkResponseSchema,
+  HomeWorkResponseSchema,
+  type WorkAgent,
+} from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -11,6 +16,7 @@ import { homeWork } from '../domain/work-status/home.ts'
 import { chatOpened } from '../domain/work-status/lists.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
+import { ownScreen } from '../engines/own-screens.ts'
 import { headSeq, snapshot } from '../hub/snapshot.ts'
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
 import { sharedReading } from './shared-reading.ts'
@@ -33,13 +39,32 @@ function chatOf(sqlite: DatabaseSync, { roomId, jobId }: z.infer<typeof ChatOpen
 /** The steps that agents keep themselves, of a chat and for Home (decision 260). */
 export function registerWorkStatusRoutes(
   app: FastifyInstance,
-  { db, ingest, coding }: { db: ScoreDb; ingest: Pick<Ingest, 'submit'>; coding: CodingRuntime },
+  {
+    db,
+    ingest,
+    coding,
+    screensOn = () => [],
+  }: {
+    db: ScoreDb
+    ingest: Pick<Ingest, 'submit'>
+    coding: CodingRuntime
+    /** Whose screens are on now. */
+    screensOn?: (() => readonly string[]) | undefined
+  },
 ): void {
+  /** An agent at work whose screen is on can be watched there. */
+  const withScreen = (sqlite: DatabaseSync, agent: WorkAgent, on: readonly string[]): WorkAgent => {
+    const atWork = ['works', 'asks'].includes(agent.state) && on.includes(agent.agentId)
+    const screen = atWork ? ownScreen(sqlite, agent.agentId) : null
+    return screen ? { ...agent, screen } : agent
+  }
   app.get('/api/work-status', (request) => {
     const { all, ...chat } = QuerySchema.parse(request.query)
     const { asOfSeq, data } = snapshot(db, (sqlite) => {
       const job = chatOf(sqlite, chat)
-      return chatWork(sqlite, job, coding.runningIn(sqlite, job), all === '1')
+      const work = chatWork(sqlite, job, coding.runningIn(sqlite, job), all === '1')
+      const on = screensOn()
+      return { ...work, agents: work.agents.map((agent) => withScreen(sqlite, agent, on)) }
     })
     return ChatWorkResponseSchema.parse({ asOfSeq, work: data })
   })

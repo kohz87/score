@@ -25,11 +25,11 @@ import { BoldScreenReplay } from './BoldScreenReplay.tsx'
 import { BoldScreenSteps } from './BoldScreenSteps.tsx'
 import { isCodingProgram } from './agent-page/engine-sections.ts'
 import { agentDisplayName } from './bold-agents.ts'
-import { Desk, DeskLine, RecordedDesk } from './screens/Desk.tsx'
+import { Desk, DeskLine, RecordedDesk, windowName } from './screens/Desk.tsx'
 import { deskAt } from './screens/desk-lines.ts'
 import { ScreenAddress } from './screens/ScreenAddress.tsx'
 import { ScreenNote } from './screens/ScreenNote.tsx'
-import { isOwnScreen, screenKind, screenWords } from './screens/screen-state.ts'
+import { isOwnScreen, pictureNote, screenKind, screenWords } from './screens/screen-state.ts'
 import { useTryAgain } from './screens/use-try-again.ts'
 import { liveNote, liveView, type LiveScreen } from './screens/use-live-screen.ts'
 import './bold-screen.css'
@@ -259,7 +259,9 @@ export function BoldScreenView({
   const own = isOwnScreen(agent, desktop?.status)
   // A coding agent sees only the app of the work it is on.
   const works = own && isCodingProgram(agent)
+  const kind = screenKind(agent, desktop?.status)
   const words = own && live && desktop ? screenWords(desktop, { id: agent.id, name, works }) : null
+  const about = own && !words ? pictureNote(kind, works) : null
   const note = !own && live && desktop ? liveNote(desktop) : null
   const last = step ? ' This is its last recorded step.' : ''
 
@@ -267,6 +269,7 @@ export function BoldScreenView({
     <section className="page bold-screen" aria-labelledby="bold-screen-title">
       <BoldScreenHeader
         agent={agent}
+        kind={kind}
         chip={
           words && !desktop?.hidden ? (
             <span className="bold-sc-chip bold-sc-chip--off">
@@ -320,7 +323,7 @@ export function BoldScreenView({
           onGoLive={goLive}
         />
         <div ref={stageRef} className="bold-screen-stage">
-          {own && picture && <ScreenAddress live={picture} />}
+          {own && picture && kind !== 'desktop' && <ScreenAddress live={picture} />}
           <Desk size={size}>
             {picture ? (
               <LivePicture
@@ -328,7 +331,7 @@ export function BoldScreenView({
                 live={picture}
                 agentId={agent.id}
                 agentName={name}
-                kind={screenKind(agent)}
+                kind={kind}
                 boxRef={boxRef}
                 releaseRef={releaseRef}
               />
@@ -339,7 +342,10 @@ export function BoldScreenView({
                 step={step}
                 onShow={(surface) => {
                   setPinned({ from: front?.surface ?? null, surface })
-                  setSwapped(`${surfaceLabels[surface]} is now the large screen.`)
+                  const shown = step.behind.find((frame) => frame.surface === surface)
+                  setSwapped(
+                    `${shown ? windowName(shown) : surfaceLabels[surface]} is now the large screen.`,
+                  )
                 }}
               />
             ) : (
@@ -361,14 +367,11 @@ export function BoldScreenView({
             markers={markers}
             cursor={cursor}
             locked={inControl}
+            desktop={step?.front.browser?.desktop}
             onSelect={select}
             onLive={goLive}
           />
-          {works && !words && (
-            <p className="bold-screen-quiet">
-              This is the work’s own copy of the app. Other sites are closed.
-            </p>
-          )}
+          {about && <p className="bold-screen-quiet">{about}</p>}
           {note && (
             <p className="bold-screen-quiet" role="status">
               {note}
@@ -396,7 +399,8 @@ export function BoldScreenView({
               live={desktop}
               agentId={agent.id}
               agentName={name}
-              kind={screenKind(agent)}
+              kind={kind}
+              own={own}
               boxRef={boxRef}
             />
           )}

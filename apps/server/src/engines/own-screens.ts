@@ -39,7 +39,7 @@ export function whyNoScreen(
     return { reason: 'This agent has no desktop to show.' }
   return engine !== 'score' || ownScreen(sqlite, agentId)
     ? null
-    : { reason: 'Turn on “Screen and browser” for this agent first.', why: 'switched_off' }
+    : { reason: 'Turn on “Browser” or “Desktop” on this agent’s page first.', why: 'switched_off' }
 }
 
 /** `others`: the guarded Hermes port, which refuses the agents of every other engine. */

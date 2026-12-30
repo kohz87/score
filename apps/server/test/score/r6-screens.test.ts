@@ -2,6 +2,7 @@ import {
   ScreensStatusSchema,
   SharedBrowserStepsSchema,
   type BotScreenStatus,
+  type ChatWork,
 } from '@score/contract'
 import { expect, test } from 'vitest'
 import { DESKS_MAX } from '../../src/desks/desks.ts'
@@ -122,3 +123,26 @@ test('“Try again” is for an agent with a screen only, and nothing of it is a
   ] as const)
     expect((await joined.server.app.inject({ method, url, headers })).statusCode, url).toBe(401)
 })
+
+test('a page is told which of the two an agent has, and that one at work can be watched (decision 263)', async () => {
+  const joined = await start()
+  await withPassword(joined)
+  const chat = await screened(joined)
+  const own = async () => (await joined.api<BotScreenStatus>('GET', OWN)).kind
+  const atWork = async () => {
+    const query = `roomId=${chat.roomId}&jobId=${chat.id}`
+    const { work } = await joined.api<{ work: ChatWork }>('GET', `/api/work-status?${query}`)
+    return work.agents.map(({ state, screen }) => [state, screen])
+  }
+  expect(await own()).toBe('browser')
+  await through(joined, await browse(joined, chat, `open ${FORM}; read`))
+  // On still, but nobody is at work.
+  expect((await atWork()).filter(([, screen]) => screen !== undefined)).toEqual([])
+  const run = await browse(joined, chat, `open ${SHOP}; read`)
+  await expect.poll(atWork, { timeout: 10_000 }).toContainEqual(['asks', 'browser'])
+  await through(joined, run)
+  await joined.api('PATCH', '/api/agents/writer/profile', { desktop: true })
+  expect(await own()).toBe('desktop')
+  await joined.api('PATCH', '/api/agents/writer/profile', { desktop: false })
+  expect(await own()).toBeUndefined()
+}, 60_000)

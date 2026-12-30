@@ -132,3 +132,21 @@ test('the small desktop holds nothing to press and draws the diff’s own lines'
   expect(document.querySelector('button, a, input')).toBeNull()
   expect(document.querySelector('.bold-desk-text')!.textContent).toBe(' keep-old line+new line')
 })
+
+test('a step on a Linux desktop is one of a desktop, not of a page without an address (decision 263)', () => {
+  const step = (imageUrl: string | null): WatchFrame => ({
+    ...base,
+    seq: 9,
+    at: '2026-12-30T09:00:00.000Z',
+    surface: 'browser',
+    browser: { url: '', title: null, desktop: true, imageUrl },
+    caption: 'Clicked in “Portal”',
+  })
+  const { rerender } = render(<RecordedDesk step={deskAt([step('/api/media/one')])!} />)
+  expect(screen.getByRole('group', { name: 'Linux desktop' })).toBeDefined()
+  expect(screen.getByRole('img', { name: 'The desktop: Clicked in “Portal”' })).toBeDefined()
+  rerender(<RecordedDesk step={deskAt([step(null)])!} />)
+  expect(screen.getByText('Clicked in “Portal”')).toBeDefined()
+  expect(screen.getByText('Score has no picture of this step.')).toBeDefined()
+  expect(screen.queryByText('about:blank')).toBeNull()
+})

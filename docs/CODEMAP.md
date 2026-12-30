@@ -92,7 +92,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/RunsOnScoreCard.tsx` — Runs on of a Score agent: engine, model, effort and up to three fallbacks.
 - `apps/web/src/bold/agent-page/ModelPicker.tsx` — one of Score's endpoints and one of its models, from its list or typed; the line for a missing key.
 - `apps/web/src/bold/agent-page/profile-queries.ts` — reads and writes of a Score agent's profile, its creation, and a sentence per error.
-- `apps/web/src/bold/agent-page/WebSearchSwitch.tsx` — "Web search" of a Score agent (protected, with the look of ScreenSwitch).
+- `apps/web/src/bold/agent-page/WebSearchSwitch.tsx` — "Web search" of a Score agent (protected; `screen-switch.css`).
 - `apps/web/src/bold/agent-page/score-agent.css` — the texts, the conflict and the model forms of a Score agent.
 - `apps/web/src/bold/agent-page/coding-page.css` — a coding agent's sections in the calm shape of a Hermes agent's page.
 - `apps/web/src/bold/agent-page/profile-text.invariants.test.ts` — two editors of one text in any order.
@@ -299,7 +299,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/goal/GoalBefore.tsx` — before Start: links in the row of Git to what the copy won’t have and the files to bring along, which open over the card; and that steps stop after 30 minutes when long work is off.
 - `apps/web/src/bold/goal/GoalGit.tsx` — Git of the folder (decision 258): the row on the card and in a pause, and the window; `GoalGitLook.tsx` — what may hold a password, what is left out and what is saved, by name, with the person's choices; `use-goal-git.ts` — its state, and whether Start waits for it; `goal-git.css`.
 - `apps/web/src/bold/goal/GoalGitFolders.test.tsx` — the same for a goal whose starter, and so whose folder, changes; `goal-press.test.tsx` — the cards of a goal keep the rule of the press guard.
-- `apps/web/src/bold/goal/GoalPanel.tsx` — “Done when” and “Changed files” in the right panel; `GoalRoom.tsx` — the agents’ own room of a goal, only to read; `GoalUse.tsx` — what a goal has used, in the strip’s details and on the end card; `GoalWork.test.tsx` — all of these.
+- `apps/web/src/bold/goal/GoalPanel.tsx` — “Done when” and “Changed files” in the right panel; `GoalScreens.tsx` — the screens on which its agents look at the app, live; `GoalRoom.tsx` — the agents’ own room of a goal, only to read; `GoalUse.tsx` — what a goal has used, in the strip’s details and on the end card; `GoalWork.test.tsx` — all of these.
 - `apps/web/src/bold/goal/use-room-goal.tsx` — a goal in a room (decision 257): the strip, the message box that writes to it, a second `/goal`; `SecondGoal.tsx`, `GoalLeft.tsx` (who takes over), `RoomGoalPanel.tsx` (the panel beside the room), `GoalRoomAgents.tsx` and `GoalFolder.tsx` (its card), `goal-room.css`; `GoalInRoom.test.tsx` — all of these.
 - `apps/web/src/main.tsx` — browser bootstrap: routers, providers, stream, theme and service worker.
 - `apps/web/src/App.tsx` — route table and classic/bold shell choice.
@@ -336,7 +336,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/work-status/` — “Work status” (decision 260): the steps that agents keep, in Results, over the page, in the strips and on Home.
 - `apps/web/src/bold/goal/` — long work: the goal’s card in the chat, the strip over the message box, who does what (decision 240).
 - `apps/web/src/bold/long-work/` — Long work on an agent’s page (decision 245): `LongWorkCard.tsx` (the tile), `LongWorkWindow.tsx` (switching on), `FolderRulesWindow.tsx`, `CommandsWindow.tsx`, `CommandRows.tsx` (a list with Remove), `AddCommand.tsx`, `GoalCommands.tsx` and `goal-commands-queries.ts` (what Score may run for goals, also from a goal’s card), `ReadWindow.tsx` (their frame), `long-work-model.ts` (words), `long-work-queries.ts`, `long-work.css` (also the card’s form and Own sub-agents); `long-work-card.test.tsx`.
-- `apps/web/src/bold/coding-screen/` — Screen of a coding agent (decision 249): `CodingScreenCard.tsx` (the switch), `AppWindow.tsx` (how the app starts), `AppDatabase.tsx`, what runs before it from `long-work/GoalCommands.tsx`, `app-model.ts`, `app-queries.ts`.
+- `apps/web/src/bold/coding-screen/` — Screen of a coding agent (decisions 249 and 263): `CodingScreenCard.tsx` (the card), `ScreenKinds.tsx` (Browser and Desktop, one at a time, and why no desktop can start; also on a Score agent’s page), `AppWindow.tsx` (how the app starts), `AppDatabase.tsx`, what runs before it from `long-work/GoalCommands.tsx`, `app-model.ts`, `app-queries.ts`.
 - `apps/web/src/bold/goal/GoalFindings.tsx`, `goal-findings-model.ts` — what agents found in the app of a goal, with its pictures (decision 251).
 - `apps/web/src/bold/home/` — Home: `HomePage.tsx` (loads, or asks for a main agent in `ChooseMain.tsx`), `HomeChat.tsx` (the chat and its message box), `HomeHead.tsx`, `HomeSide.tsx` (rooms and agents), `HomeTo.tsx` (who gets the message), `WorkCard.tsx` (work passed on), `WaitingWork.tsx` with `use-start-work.ts` and `waiting-work.css` (work that waits for the person's Start), `SentItem.tsx` (words to another agent and the answer), `MainAgentItem.tsx` (the agent page's menu), `home-model.ts` (who gets the words, which card stands where), `home-queries.ts` (reads, kept fresh), `use-choose-main.ts`, `OutsideLine.tsx` with `use-new-chat.ts` (since when the chat holds words from outside, and a clean one), `home.css`; the morning brief and the suggestions: `use-brief.tsx` (one thing between the messages, folded or not), `MorningBrief.tsx`, `Suggestions.tsx` with `SuggestionRow.tsx` (a press; words from outside are read first) and `SuggestionMenu.tsx` (its other buttons on a phone), `MoreRows.tsx` (three rows and "N more"), `brief-place.ts` (the card comes to stand under the top bar), `WhereRead.tsx` (links of the server), `brief-words.ts` (what they say), `use-brief-first.ts` (Home opens at its first line), `looking-queries.ts`, `morning-brief.css`; tests with `home-test-helpers.tsx` and `looking-test-helpers.ts`, `e2e/v2-home.spec.ts` and `e2e/v2-home-brief.spec.ts` (both with `e2e/home-samples.ts`).
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
@@ -611,7 +611,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/place-card.test.tsx` — the place form and Settings › Computer.
 - `apps/web/src/bold/agent-page/NoFolder.test.tsx` — that offer: password, refusal, and who gets none.
 - `apps/web/src/bold/agent-page/AgentConnectorsSection.tsx` — Tools of a Score agent: the connectors it may use.
-- `apps/web/src/bold/agent-page/ScreenSwitch.tsx` — “Screen and browser” of a Score agent; turning it off asks first (protected; `screen-switch.css`).
+- `apps/web/src/bold/agent-page/ScreenSwitch.tsx` — “Screen” of a Score agent: a browser, a Linux desktop or none (protected; the switches are `coding-screen/ScreenKinds.tsx`).
 - `apps/web/src/bold/agent-page/screen-switch.test.tsx` — that switch, and “Screens” in Settings › Computer.
 - `apps/web/src/bold/agent-page/EngineChange.tsx` — the Engine select and its dialog: blockers, texts, password or model, result.
 - `apps/web/src/bold/agent-page/engine-change-model.ts` — the words and links of that dialog, and which agents can be changed (pure).
@@ -2726,6 +2726,7 @@ likely to be the entry point for a change.
 - `e2e/score-claude-code.spec.ts` — Claude Code: its row in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
 - `e2e/score-claude-code-asks.spec.ts` — Claude Code's questions as cards: Approve, Don’t, several at once, a long file, the bell, Stop, on a phone too (RT.CC-11).
 - `e2e/score-claude-code-long.spec.ts` — the Long work card, its windows and "Always for this agent", at three widths; nothing beside the card moves (decision 245).
+- `e2e/score-desktop.spec.ts` — a Linux desktop instead of the browser, watched from every page that leads to it, taken over, its steps, and why none can start, at four widths (decision 263).
 - `e2e/score-coding-screen.spec.ts` — the Screen card, the app, and a goal in which an agent finds something and sees it repaired, at three widths (decisions 249 to 251).
 - `e2e/engines-off.spec.ts` — how an agent of a coding tool this version doesn’t start (OpenCode) looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.

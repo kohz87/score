@@ -118,6 +118,10 @@ export function ScreenCard({ card }: { card: Card }) {
   const live = bot?.state === 'running' || Boolean(overview?.live)
   const chip = held ? 'Someone has control' : live ? 'live' : 'idle'
   const doing = overview?.status || 'Nothing going on'
+  const kind = screenKind(agent, bot)
+  const surface = overview?.surface
+  const at =
+    surface === 'browser' && kind === 'desktop' ? 'Desktop' : surface && surfaceLabels[surface]
   const own = hasOwnScreen(card) ? cardLine(bot, name) : null
   return (
     <Link
@@ -127,20 +131,18 @@ export function ScreenCard({ card }: { card: Card }) {
     >
       <Desk small>
         <CardDesk
-          {...{ bot, unknown: card.unknown, id: agent.id, name: `${name}’s ${screenKind(agent)}` }}
+          {...{ bot, unknown: card.unknown, id: agent.id, name: `${name}’s ${kind}` }}
           off={<LastStep agentId={agent.id} />}
         />
       </Desk>
       <span className="bold-sc-who">
         <AgentGlyph agent={agent} size="xs" bare decorative />
         <b className="bold-sc-name">
-          {name}’s {screenKind(agent)}
+          {name}’s {kind}
         </b>
         <Chip tone={held ? 'control' : live ? 'live' : 'quiet'}>{chip}</Chip>
       </span>
-      <span className="bold-sc-doing">
-        {own ?? (overview?.surface ? `${surfaceLabels[overview.surface]} · ${doing}` : doing)}
-      </span>
+      <span className="bold-sc-doing">{own ?? (at ? `${at} · ${doing}` : doing)}</span>
     </Link>
   )
 }

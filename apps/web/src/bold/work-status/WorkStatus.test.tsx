@@ -312,3 +312,14 @@ test('Home with nothing at work is as it was', async () => {
   expect(screen.queryByRole('region')).toBeNull()
   expect(screen.queryByRole('button')).toBeNull()
 })
+
+test('who works on a screen of its own has the way to it once, on the first line that says what it does', async () => {
+  const both = agentOf('builder', steps('> Look', '> Read', 'Tell'), { screen: 'desktop' })
+  serve({ work: workOf([both, agentOf('lead', steps('> Write'))]) })
+  open()
+  const links = within(await card()).getAllByRole('link', { name: /^Watch / })
+  expect(links.map((one) => [one.getAttribute('aria-label'), one.textContent])).toEqual([
+    ['Watch builder’s desktop', 'Desktop'],
+  ])
+  expect(links[0]!.getAttribute('href')).toBe('/b/screen/builder')
+})

@@ -56,6 +56,25 @@
   color: var(--warn);
 }
 
+[data-ui='bold'] .bold-cs-cannot {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The switches change no height: what is of no use yet is grey or empty, in its own place. */
+[data-ui='bold'] .bold-cs > .bold-mc > button.bold-lw-row:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+[data-ui='bold'] .bold-cs > .bold-mc > button.bold-lw-row:disabled:hover > :first-child {
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-cs .link[data-off] {
+  visibility: hidden;
+}
+
 [data-ui='bold'] .bold-cs-phone {
   display: flex;
   justify-content: space-between;

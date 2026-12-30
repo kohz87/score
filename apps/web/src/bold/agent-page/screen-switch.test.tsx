@@ -8,7 +8,7 @@ import { ComputerScreens } from '../shared-browser/ComputerScreens.tsx'
 import { profileQuery } from './profile-queries.ts'
 import { ScreenSwitch } from './ScreenSwitch.tsx'
 
-// "Screen and browser" on an agent's page, and what Settings › Computer says of the screens (RT.R6-9).
+// "Screen" on a Score agent's page: a browser, a Linux desktop or none (decision 263), and what Settings › Computer says of the screens (RT.R6-9).
 
 afterEach(() => {
   disposeRoomTest()
@@ -23,22 +23,32 @@ const start: AgentProfile = {
   webSearch: true,
 }
 const agent = { ...agents[1]!, engine: 'score' } as AgentDetail
-const sandbox = (desk: SandboxStatus['desk']): SandboxStatus => ({
+const sandbox = (
+  desk: SandboxStatus['desk'],
+  desktop: SandboxStatus['desktop'],
+): SandboxStatus => ({
   docker: { ready: true, reason: null },
   local: { ready: true, reason: null, note: null },
-  desk,
+  ...{ desk, desktop },
 })
 function open(
   profile: Partial<AgentProfile> = {},
   answers: Parameters<typeof serve>[0] = {},
   desk: SandboxStatus['desk'] = { ready: true, reason: null },
+  desktop: SandboxStatus['desktop'] = { ready: true, reason: null },
 ) {
   let now = { ...start, ...profile }
   const server = serve({
     'GET agents/builder/profile': () => Response.json(now),
-    'GET settings/sandbox': () => Response.json(sandbox(desk)),
+    'GET settings/sandbox': () => Response.json(sandbox(desk, desktop)),
     'PATCH agents/builder/profile': (body) => {
-      now = { ...now, ...(body as Partial<AgentProfile>) }
+      // As the server: one turned on turns the other off.
+      const patch = body as Partial<AgentProfile>
+      now = {
+        ...now,
+        ...(patch.desktop ? { screen: false } : patch.screen ? { desktop: false } : {}),
+        ...patch,
+      }
       return Response.json(now)
     },
     ...answers,
@@ -50,15 +60,21 @@ function open(
   renderInRoom(<Page />)
   return server
 }
-const box = () => screen.findByRole<HTMLInputElement>('switch', { name: 'Screen and browser' })
+const box = (name: 'Browser' | 'Desktop' = 'Browser') =>
+  screen.findByRole<HTMLInputElement>('switch', { name })
+/** Its place is kept while there is nothing to open, so that no line below moves. */
+const isOffered = () =>
+  !screen.getByRole('link', { name: 'Open builder’s screen' }).hasAttribute('data-off')
 
 test('off at first; on is one press and no password, and then its screen can be opened', async () => {
   const { by } = open()
   expect((await box()).checked).toBe(false)
-  expect(screen.getByText(/It works in a browser of its own, without your files/)).toBeDefined()
-  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.getByText(/It works there without your files and sign-ins/)).toBeDefined()
+  expect(screen.getByText(/One of the two at a time/)).toBeDefined()
+  expect(isOffered()).toBe(false)
   fireEvent.click(await box())
-  const link = await screen.findByRole('link', { name: 'Open builder’s screen' })
+  await waitFor(() => expect(isOffered()).toBe(true))
+  const link = screen.getByRole('link', { name: 'Open builder’s screen' })
   expect(link.getAttribute('href')).toBe('/b/screen/builder')
   expect((await box()).checked).toBe(true)
   expect(by('PATCH').map(({ body }) => body)).toEqual([{ screen: true }])
@@ -67,19 +83,67 @@ test('off at first; on is one press and no password, and then its screen can be 
 test('turning it off says what ends and waits for a yes', async () => {
   const { by } = open({ screen: true })
   fireEvent.click(await box())
-  const asks = screen.getByRole('group', { name: 'Turn off builder’s screen' })
+  const asks = screen.getByRole('dialog', { name: 'Turn off builder’s browser?' })
   expect(asks.textContent).toMatch(/goes off now, also in the middle of a job/)
   expect(asks.textContent).toMatch(/signed in to stays until you remove builder/)
-  expect(document.activeElement).toBe(button('Keep it on'))
   fireEvent.click(button('Keep it on'))
-  expect(screen.queryByRole('group')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect((await box()).checked).toBe(true)
   expect(by('PATCH')).toEqual([])
   fireEvent.click(await box())
   fireEvent.click(button('Turn off'))
   await waitFor(async () => expect((await box()).checked).toBe(false))
   expect(by('PATCH').map(({ body }) => body)).toEqual([{ screen: false }])
-  expect(screen.queryByRole('group')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('only one is on: the other one takes its place after a yes, and nothing moves on the page', async () => {
+  const { by } = open({ screen: true })
+  const lines = () => document.querySelector('.bold-cs')!.querySelectorAll('p, label, a').length
+  await box()
+  const before = lines()
+  fireEvent.click(await box('Desktop'))
+  const asks = screen.getByRole('dialog', { name: 'Give builder a desktop instead?' })
+  expect(asks.textContent).toMatch(/Only one can be on\. The browser goes off now/)
+  fireEvent.click(button('Keep the browser'))
+  expect(by('PATCH')).toEqual([])
+  fireEvent.click(await box('Desktop'))
+  fireEvent.click(button('Use the desktop'))
+  await waitFor(async () => expect((await box('Desktop')).checked).toBe(true))
+  expect((await box()).checked).toBe(false)
+  expect(by('PATCH').map(({ body }) => body)).toEqual([{ desktop: true }])
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(lines()).toBe(before)
+})
+
+const driver = {
+  ...{ state: 'not_set_up', reason: null, got: 0, bytes: 5, version: '1', source: '' },
+  licences: [],
+}
+test.each([
+  ['not set up', driver, 'Not set up yet.'],
+  ['another reason', { ...driver, state: 'ready' }, 'xfwm4 is missing.'],
+  ['nobody can say more', null, 'xfwm4 is missing.'],
+])(
+  'a desktop that can’t start here says why and can’t be turned on: %s',
+  async (_name, answer, words) => {
+    const answers: Parameters<typeof serve>[0] = answer
+      ? { 'GET settings/linux-desktop/driver': () => Response.json(answer) }
+      : {}
+    open({}, answers, { ready: true, reason: null }, { ready: false, reason: 'xfwm4 is missing.' })
+    expect(await screen.findByText(words)).toBeDefined()
+    expect((await box('Desktop')).disabled).toBe(true)
+    expect((await box()).disabled).toBe(false)
+  },
+)
+
+test('one that is on can still be turned off when it can’t start any more', async () => {
+  open({ desktop: true }, {}, undefined, { ready: false, reason: 'xfwm4 is missing.' })
+  expect(await screen.findByText('xfwm4 is missing.')).toBeDefined()
+  expect((await box('Desktop')).disabled).toBe(false)
+  fireEvent.click(await box('Desktop'))
+  fireEvent.click(button('Turn off'))
+  await waitFor(async () => expect((await box('Desktop')).disabled).toBe(true))
 })
 
 test('a refusal is said and the switch stays; a computer that isn’t ready says why and where', async () => {

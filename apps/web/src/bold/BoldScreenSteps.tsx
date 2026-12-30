@@ -71,18 +71,19 @@ export function BoldScreenSteps({
     const current = item.key === currentKey
     const number = numberOf(item)
     const time = clockSeconds(item.at)
+    const where = item.desktop ? 'Desktop' : markerLabels[item.kind]
     return (
       <li key={item.key}>
         <button
           type="button"
           className={`bold-screen-step${current && !live ? ' sel' : ''}`}
           aria-current={current ? 'true' : undefined}
-          title={`${markerLabels[item.kind]} at ${time}`}
+          title={`${where} at ${time}`}
           disabled={locked}
           onClick={() => onSelect(item)}
         >
           <span className="bold-screen-number">{number ?? '·'}</span>
-          <span className="sr-only">{markerLabels[item.kind]}: </span>
+          <span className="sr-only">{where}: </span>
           <span className="bold-screen-did">{item.text}</span>
           {expanded && (
             <time className="bold-screen-number" dateTime={item.at}>

@@ -288,6 +288,7 @@ export function buildApp({
     mediaStore,
     https,
     terminal,
+    desks,
   })
   if (collaboration && score && db && ingest)
     registerLooking(app, {

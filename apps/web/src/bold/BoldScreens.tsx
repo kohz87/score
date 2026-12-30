@@ -88,8 +88,9 @@ export function BoldScreensPage() {
       <header className="bold-sc-head">
         <h1>Screens</h1>
         <p className="bold-lede">
-          Every agent works on its own desktop. Watch live, scrub back through what happened, or
-          take over. The shared browser is one browser you and the agents both use.
+          Every agent works on its own screen, in a browser or on a desktop. Watch live, scrub back
+          through what happened, or take over. The shared browser is one browser you and the agents
+          both use.
         </p>
       </header>
       {overview.isError && (
@@ -133,7 +134,7 @@ export function BoldScreensPage() {
             cards={rest.filter(isSwitchedOff)}
             before="No screen:"
             to={agentScreenSwitchLink}
-            after=". Turn on “Screen and browser” on an agent’s page, and its screen shows here."
+            after=". Turn on “Browser” or “Desktop” on an agent’s page, and its screen shows here."
           />
         </>
       )}

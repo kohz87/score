@@ -1,5 +1,7 @@
 import type { AgentSummary } from '@score/contract'
+import { Link } from 'react-router'
 import { agentDisplayName } from '../bold-agents.ts'
+import { boldAgentScreenLink } from '../bold-links.ts'
 import { GoalGlyph } from '../goal/goal-parts.tsx'
 import { clock } from '../goal/goal-words.ts'
 import { requestPlace } from '../room/press-guard.ts'
@@ -86,6 +88,15 @@ function Step({ row, agents, several, now, onAnswer }: { row: StepRow } & Shown)
             Answer
           </button>
         </span>
+      )}
+      {row.screen && row.agentId && (
+        <Link
+          className="link"
+          to={boldAgentScreenLink(row.agentId)}
+          aria-label={`Watch ${nameIn(agents)(row.agentId)}’s ${row.screen}`}
+        >
+          {row.screen === 'desktop' ? 'Desktop' : 'Browser'}
+        </Link>
       )}
       <Side {...{ row, now, agents }} />
     </li>

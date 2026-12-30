@@ -13,11 +13,11 @@ import { z } from 'zod'
 import { humanGuard, requirePaired } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import type { ScreenPort } from '../desks/screen-port.ts'
-import { SHARED_DESK } from '../desks/types.ts'
+import { SHARED_DESK, type ScreenKind } from '../desks/types.ts'
 import { readAgent, reconcileAgents } from '../domain/agents.ts'
 import { isLive, readWatch } from '../domain/watch-frames.ts'
 import { HttpError } from '../errors.ts'
-import { onlyPaired, WATCHED, whyNoScreen } from '../engines/own-screens.ts'
+import { onlyPaired, ownScreen, WATCHED, whyNoScreen } from '../engines/own-screens.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -117,13 +117,14 @@ export function registerWatchRoutes(
   }
   type Screens = Pick<ScreenPort, 'botScreenStatus' | 'botScreenFrame'>
   /** Whose screen a request is about, or the answer when there is none to ask. */
-  type Asked = { id: string; screens: Screens } | { none: BotScreenStatus }
+  type Asked =
+    { id: string; screens: Screens; kind?: ScreenKind | null } | { none: BotScreenStatus }
   const ofAgent = (request: FastifyRequest): Asked => {
     const id = botScreenAgent(request.params)
     const none = withoutScreen(id)
     if (none) return { none }
     if (onlyPaired(port.engines.engineOf(id))) requirePaired(app.pairing, request.headers.cookie)
-    return { id, screens: port }
+    return { id, screens: port, kind: ownScreen(db.sqlite, id) }
   }
   const ofShared = (): Asked =>
     port.desks
@@ -134,11 +135,9 @@ export function registerWatchRoutes(
     async function status(request: FastifyRequest, reply: FastifyReply) {
       const it = asked(request)
       reply.header('cache-control', 'no-store')
-      return BotScreenStatusSchema.parse(
-        'none' in it
-          ? it.none
-          : await it.screens.botScreenStatus(it.id, sessionKey(request.headers.cookie)),
-      )
+      if ('none' in it) return BotScreenStatusSchema.parse(it.none)
+      const status = await it.screens.botScreenStatus(it.id, sessionKey(request.headers.cookie))
+      return BotScreenStatusSchema.parse({ ...status, ...(it.kind ? { kind: it.kind } : {}) })
     }
   const frameOf = (asked: (request: FastifyRequest) => Asked) =>
     async function picture(request: FastifyRequest, reply: FastifyReply) {

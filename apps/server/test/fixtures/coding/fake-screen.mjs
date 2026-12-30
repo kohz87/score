@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 const NAME = 'score_screen'
+/** So long a turn keeps its screen on when a test wants to watch it. */
+const WATCHED_MS = 60_000
 
 /** How this launch starts the server, or null: the turn has no screen. */
 export function screenServer(args) {
@@ -70,12 +72,24 @@ export async function openScreen(args) {
 }
 
 /** Looks at the made-up app in a goal: notes one thing in the first round and finds it repaired in the next. */
-export async function lookAtApp(args, round) {
+export async function lookAtApp(args, round, watched = false) {
   const screen = await openScreen(args)
   if (!screen) return ''
-  await screen.use('open', { path: '/orders/new' })
-  await screen.use('size', { width: 390, height: 844 })
-  await screen.use('look', { picture: true })
+  const { result: has } = await screen.request('tools/list')
+  if (has?.tools.some(({ name }) => name === 'open_app')) {
+    // A Linux desktop (decision 263).
+    await screen.use('open_app', { path: '/orders/new' })
+    await screen.use('look')
+    await screen.use('click', { x: 110, y: 105 })
+    await screen.use('look')
+  } else {
+    await screen.use('open', { path: '/orders/new' })
+    await screen.use('size', { width: 390, height: 844 })
+    await screen.use('look', { picture: true })
+  }
+  if (watched && round === 1) await new Promise((resolve) => setTimeout(resolve, WATCHED_MS))
+  // A person may have used it meanwhile, and what they left has to be seen first.
+  if (watched) await screen.use('look')
   const { result } =
     round === 1
       ? await screen.use('report', {

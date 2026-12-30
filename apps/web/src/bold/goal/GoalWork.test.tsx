@@ -288,3 +288,12 @@ test('what an agent only tells Score isn’t shown, whole or while it is written
   const other = 'Look:\n```ts\nconst a = 1\n```\n'
   expect(withoutGoalBlocks(other)).toBe(other)
 })
+
+test('Results has the screen of who looks at the app, and of nobody else (decision 263)', async () => {
+  const more = <GoalPanel roomId="direct-builder" jobId={null} />
+  const [one] = madeUpGoal().agents
+  const looks = { ...one!, agentId: 'reviewer', name: 'reviewer', starts: false }
+  openChat(atWork({ agents: [one!, { ...looks, screen: 'desktop' }] }), undefined, { more })
+  const cards = await screen.findAllByRole('link', { name: /Open screen$/ })
+  expect(cards.map((card) => card.getAttribute('href'))).toEqual(['/b/screen/reviewer'])
+})
