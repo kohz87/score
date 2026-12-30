@@ -39,11 +39,11 @@ export function createScreenTurn(deps: HeldDeps): ScreenTurn {
   let size = DESK_SIZE
   let sized = false
   let pictures = 0
-  /** A person had it, and no look has said so yet. */
+  /** A person had it, and nothing has said so yet. */
   let used = false
-  const forget = () => {
+  const forget = (told: boolean) => {
     elements = new Map()
-    used = true
+    used = !told
   }
 
   const pathOf = ({ address }: PageState): string => URL.parse(address)?.pathname ?? '/'
@@ -73,12 +73,19 @@ export function createScreenTurn(deps: HeldDeps): ScreenTurn {
     return png.length > PICTURE_BYTES ? TOO_LARGE : { type: 'image/png', bytes: png }
   }
 
-  async function act({ browser, signal, personWas }: DeskStep, call: ScreenCall): Promise<Done> {
+  async function act(
+    { browser, signal, personWas, told }: DeskStep,
+    call: ScreenCall,
+  ): Promise<Done> {
     if (personWas) {
-      forget()
+      forget(told)
       browser.forget()
       // What it wants to do was meant for the page it knew.
-      if (!FRESH.has(call.do)) return () => failed(PERSON_USED)
+      if (!FRESH.has(call.do))
+        return () => {
+          used = false
+          return failed(PERSON_USED)
+        }
     }
     const before = browser.state()
     if (call.do !== 'open' && call.do !== 'errors' && before.site === null)

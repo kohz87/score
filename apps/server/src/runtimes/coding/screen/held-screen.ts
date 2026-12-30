@@ -36,7 +36,7 @@ export interface Finding {
 
 export interface HeldDeps {
   user: DeskUser
-  part: Pick<DeskPart, 'open' | 'act' | 'operate' | 'waitForAgent' | 'personDrives'>
+  part: Pick<DeskPart, 'open' | 'act' | 'operate' | 'waitForAgent' | 'personDrives' | 'told'>
   desk: { lend(way: AppWay): void; end(): Promise<void> }
   app: TurnApp
   /** Null: this turn has the agent's screen from now on; else the sentence why not. */
@@ -80,8 +80,8 @@ export interface HeldKind<Call extends { do: string }, Step> {
     work: (step: Step) => Promise<Done>,
   ): Promise<{ whole: true; answer: Done } | { whole: false } | null>
   work(step: Step, call: Call): Promise<Done>
-  /** What was seen before counts no more. */
-  forget(): void
+  /** A person had it: what was seen before counts no more. `told`: the agent hears of it, so no look has to say it. */
+  forget(told: boolean): void
   /** One that needs no desk; null: it does. */
   beside?(call: Call, signal: AbortSignal): Promise<ScreenAnswer> | null
   /** A person used it in between, or takes it just now. */
@@ -111,6 +111,12 @@ export function holdScreen<Call extends { do: string }, Step>(
   /** One call after another. */
   let turn: Promise<unknown> = Promise.resolve()
 
+  function hears(words: string): ScreenAnswer {
+    kind.forget(true)
+    part.told(id, user)
+    return failed(words)
+  }
+
   async function waitForPerson(signal: AbortSignal): Promise<ScreenAnswer> {
     const enough = new AbortController()
     const ends = AbortSignal.any([signal, enough.signal])
@@ -118,8 +124,10 @@ export function holdScreen<Call extends { do: string }, Step>(
       .catch(() => undefined)
       .finally(() => enough.abort())
     if (signal.aborted) return failed(gone)
-    kind.forget()
-    return failed(part.personDrives(id) ? STILL_USED : kind.words.used)
+    if (!part.personDrives(id)) return hears(kind.words.used)
+    // How it is after that person, the next look says.
+    kind.forget(false)
+    return failed(STILL_USED)
   }
 
   async function run(call: Call, signal: AbortSignal): Promise<ScreenAnswer> {
@@ -146,8 +154,7 @@ export function holdScreen<Call extends { do: string }, Step>(
     if (done === null) return waitForPerson(signal)
     // Nothing of what a person does there is kept: no text, no title, no picture.
     if (!done.whole) {
-      kind.forget()
-      return failed(kind.words.taken)
+      return hears(kind.words.taken)
     }
     return done.answer()
   }

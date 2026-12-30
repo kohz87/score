@@ -28,19 +28,23 @@ export function createDesktopTurn(
   let pictures = 0
   /** The desktop whose last picture still holds. Another one was started since when it isn't this. */
   let seen: Desktop | null = null
-  /** A person had it, and no look has said so yet. */
+  /** A person had it, and nothing has said so yet. */
   let used = false
   /** Why it must look first. */
   let lookFirst = LOOK_FIRST
 
-  const forget = () => {
+  const forget = (told: boolean) => {
     seen = null
-    used = true
+    used = !told
+  }
+  const mustLook = () => {
+    if (lookFirst === PERSON_USED) used = false
+    return failed(lookFirst)
   }
   async function work(step: OnDesk, call: Exclude<Call, { do: 'wait' }>): Promise<Done> {
     const { desktop } = step
     lookFirst = step.personWas && seen !== null ? PERSON_USED : LOOK_FIRST
-    if (step.personWas) forget()
+    if (step.personWas) forget(step.told)
     try {
       return await act(step, call)
     } catch (error) {
@@ -73,7 +77,7 @@ export function createDesktopTurn(
       }
       case 'report': {
         if (page === null) return () => failed(APP_FIRST)
-        if (!wasSeen) return () => failed(lookFirst)
+        if (!wasSeen) return mustLook
         const picture = await photo()
         if (typeof picture === 'string') return () => failed(picture)
         const { title, severity, steps, should_be: shouldBe } = call
@@ -87,7 +91,7 @@ export function createDesktopTurn(
       }
       case 'seen_again': {
         if (page === null) return () => failed(APP_FIRST)
-        if (!wasSeen) return () => failed(lookFirst)
+        if (!wasSeen) return mustLook
         const picture = await photo()
         if (typeof picture === 'string') return () => failed(picture)
         const look = { number: call.finding, fixed: call.fixed, page, width: SCREEN.width }
@@ -100,7 +104,7 @@ export function createDesktopTurn(
         }
       }
       default: {
-        if (needsLook(call.do) && !wasSeen) return () => failed(lookFirst)
+        if (needsLook(call.do) && !wasSeen) return mustLook
         if (call.do === 'look' && ++pictures > PICTURES_A_TURN) return () => failed(NO_MORE)
         const { text, picture } = await doThere(desktop, call, step)
         if (!picture) return kept(stepWords(call), text)

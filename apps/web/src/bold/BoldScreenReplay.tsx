@@ -3,14 +3,14 @@ import type { KeyboardEvent } from 'react'
 import { clockSeconds, markerLabels } from '../routes/watch/watch-model.ts'
 
 /**
- * Under the desktop (prototype `.replay`): ● Live, the slider through the recorded steps, and where it stands. Of a screen that is off
- * the end is only the last step (DT-30), in words as wide as those, so that nothing moves.
+ * Under the desktop (prototype `.replay`): ● Live, the slider through the recorded steps, and where it stands. When its screen
+ * is off and the agent doesn't work, the end is only the last step (DT-30, DT-31), in words as wide as those, so that nothing moves.
  */
 export function BoldScreenReplay({
   markers,
   cursor,
   locked,
-  off = false,
+  ended = false,
   desktop = false,
   onSelect,
   onLive,
@@ -20,8 +20,8 @@ export function BoldScreenReplay({
   cursor: number | null
   /** In control: the past would take the picture away from under the person's keys. */
   locked: boolean
-  /** The screen is off, so nothing on this page is live. */
-  off?: boolean
+  /** The screen is off and the agent doesn't work, so nothing on this page is live. */
+  ended?: boolean
   /** The replayed step was on a Linux desktop. */
   desktop?: boolean
   onSelect: (index: number) => void
@@ -45,11 +45,11 @@ export function BoldScreenReplay({
       <button
         type="button"
         className={`bold-screen-live${live ? ' on' : ''}`}
-        aria-label={off ? 'Back to the last step' : 'Back to live'}
+        aria-label={ended ? 'Back to the last step' : 'Back to live'}
         aria-pressed={live}
         onClick={onLive}
       >
-        <span aria-hidden="true">●</span> {off ? 'Last' : 'Live'}
+        <span aria-hidden="true">●</span> {ended ? 'Last' : 'Live'}
       </button>
       <input
         type="range"
@@ -61,7 +61,7 @@ export function BoldScreenReplay({
         aria-valuetext={
           marker
             ? `Step ${step} of ${count}: ${what} at ${clockSeconds(marker.at)}`
-            : off
+            : ended
               ? 'Last step'
               : 'Live'
         }
@@ -72,7 +72,7 @@ export function BoldScreenReplay({
         className="bold-screen-where"
         title={marker ? `${what} at ${clockSeconds(marker.at)}` : undefined}
       >
-        {live ? (off ? 'last' : 'live') : `replay · step ${step} of ${count}`}
+        {live ? (ended ? 'last' : 'live') : `replay · step ${step} of ${count}`}
       </span>
     </div>
   )

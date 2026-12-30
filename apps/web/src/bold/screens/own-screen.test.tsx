@@ -38,11 +38,12 @@ const control = {
   idleExpiresAt: '2026-12-24T09:13:00.000Z',
   expiresAt: '2026-12-24T09:38:00.000Z',
 }
-const open = (agent: AgentSummary, live: LiveScreen) =>
+const open = (agent: AgentSummary, live: LiveScreen, working = false) =>
   render(
     <ScreenRoot>
       <BoldScreenView
         agent={agent}
+        working={working}
         frames={frames}
         markers={markers}
         approvals={[]}
@@ -231,6 +232,27 @@ test.each([
     expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe(
       isOff ? 'Last step' : 'Live',
     )
+  },
+)
+
+// DT-31: its steps still came in, from a terminal, say, and the page called them the last ones.
+test.each([
+  ['Hermes', builder, { status: { state: 'off' } }],
+  ['Hermes, it starts', builder, { status: { state: 'off', starting: true } }],
+  ['Score', score, { status: { state: 'off' } }],
+  ['Score, it ended', score, { status: { state: 'unavailable', why: 'failed', reason: 'x' } }],
+  ['coding', { ...builder, engine: 'codex' }, { status: { state: 'off' } }],
+] as [string, AgentSummary, Partial<LiveScreen>][])(
+  'the steps of an agent that works are live, though its screen is off: %s',
+  (_name, agent, live) => {
+    const page = open(agent, desktop(live), true)
+    expect(page.querySelector('.bold-sc-chip--off')!.textContent).toMatch(/^(off|starting)$/)
+    expect(screen.getByRole('button', { name: 'Back to live' }).textContent).toBe('● Live')
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('Live')
+    expect(page.querySelector('.bold-screen-where')!.textContent).toBe('live')
+    expect(screen.getByText('Live', { selector: '.sr-only' })).toBeDefined()
+    expect(page.textContent).toContain('This is its newest recorded step.')
+    expect(page.textContent).not.toMatch(/last recorded|last step|Nobody works/i)
   },
 )
 

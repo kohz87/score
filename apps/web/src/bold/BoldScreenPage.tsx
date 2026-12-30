@@ -115,6 +115,7 @@ function BoldScreenAgent({ agentId }: { agentId: string }) {
       <BoldScreenView
         desktop={desktop}
         agent={data.agent}
+        working={data.live}
         frames={data.frames}
         markers={data.markers}
         approvals={approvals}

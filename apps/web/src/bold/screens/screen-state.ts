@@ -51,10 +51,10 @@ export type ScreenWords = {
 
 const COMPUTER = { to: boldSettingsSectionLink('computer'), label: 'Open Settings › Computer' }
 
-/** `agent`: whose screen it is, `works` when it only shows the app of long work; null for the shared browser. Null while there is a picture, or while nobody knows yet. */
+/** `agent`: whose screen it is, `works` when it only shows the app of long work, `working` while it has a run under way; null for the shared browser. Null while there is a picture, or while nobody knows yet. */
 export function screenWords(
   { status, failed, hidden }: Pick<LiveScreen, 'status' | 'failed' | 'hidden'>,
-  agent: { id: string; name: string; works?: boolean } | null,
+  agent: { id: string; name: string; works?: boolean; working?: boolean } | null,
 ): ScreenWords | null {
   if (hidden) return { text: 'The live picture is hidden.', act: 'show' }
   if (!status) return failed ? { text: 'Score can’t read this screen now. It keeps trying.' } : null
@@ -62,7 +62,7 @@ export function screenWords(
     if (status.starting) return { text: status.reason ?? 'It is starting…' }
     if (agent?.works)
       return {
-        text: `Nobody works here now. The app comes when ${agent.name} looks at it in long work.`,
+        text: `${agent.working ? 'Off' : 'Nobody works here now'}. The app comes when ${agent.name} looks at it in long work.`,
       }
     return {
       text: agent

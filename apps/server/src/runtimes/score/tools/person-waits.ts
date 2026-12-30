@@ -1,4 +1,4 @@
-import type { DeskPart } from '../browser-desks.ts'
+import type { DeskPart, DeskUser } from '../browser-desks.ts'
 import type { WaitHooks } from '../turn-tools.ts'
 import type { Clock } from '../types.ts'
 import { LostPlace } from './lost-place.ts'
@@ -14,15 +14,20 @@ export const STOPPED = 'Stopped.'
 const error = (text: string): ToolResult => ({ state: 'error', text })
 
 export interface PersonWaitParts extends WaitHooks {
-  part: Pick<DeskPart, 'waitForAgent' | 'personDrives'>
+  part: Pick<DeskPart, 'waitForAgent' | 'personDrives' | 'told'>
   clock: Pick<Clock, 'sleep'>
 }
 
-/** The turn gives its place back meanwhile, as for a card. `used`: what was seen before doesn't count any more. */
+/** The turn gives its place back meanwhile, as for a card. `used`: what was seen before doesn't count any more, and whether the session hears of the person now. */
 export const personWait =
-  (parts: PersonWaitParts, words: string, used: (id: string) => void) =>
-  async (id: string, runId: string, signal: AbortSignal): Promise<ToolResult> => {
+  (
+    parts: PersonWaitParts,
+    words: string,
+    used: (id: string, user: DeskUser, told: boolean) => void,
+  ) =>
+  async (id: string, user: DeskUser, signal: AbortSignal): Promise<ToolResult> => {
     const { part } = parts
+    const { runId } = user
     const over = new AbortController()
     parts.paused(runId)
     try {
@@ -42,6 +47,9 @@ export const personWait =
       if (signal.aborted) return error(STOPPED)
       throw new LostPlace(failed)
     }
-    used(id)
-    return error(part.personDrives(id) ? STILL_USED : words)
+    const told = !part.personDrives(id)
+    used(id, user, told)
+    if (!told) return error(STILL_USED)
+    part.told(id, user)
+    return error(words)
   }

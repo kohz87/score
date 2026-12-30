@@ -26,10 +26,12 @@ export interface DeskStep {
   signal: AbortSignal
   /** A person had this desk since the session's last action there. */
   personWas: boolean
+  /** It heard of that already (`DeskPart.told`), and nobody had the desk again since. */
+  told: boolean
 }
 
 /** One action of an agent on its Linux desktop. */
-export interface OnDesk extends DesktopStep, Pick<DeskStep, 'personWas'> {
+export interface OnDesk extends DesktopStep, Pick<DeskStep, 'personWas' | 'told'> {
   desktop: Desktop
 }
 
@@ -62,6 +64,8 @@ export interface DeskPart {
   waitForAgent(desk: DeskId, signal: AbortSignal): Promise<void>
   /** Whether a person drives it now. */
   personDrives(desk: DeskId): boolean
+  /** The session hears now, without a step of its own, that a person had the desk or takes it: that is said once. */
+  told(desk: DeskId, user: DeskUser): void
   /** The agent is done with its own desk: it goes off, but never while a person drives. */
   done(desk: DeskId, signal: AbortSignal): Promise<unknown>
   /** Now, whoever uses it. */

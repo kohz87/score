@@ -27,6 +27,8 @@ import type { BotScreenOptions } from './view/types.ts'
 // Joins the parts of a desk: the box, the way out of it, Score's line to its browser, who drives it, and what a page shows
 // of it. Live mode and fake mode differ in what is handed in here, and in nothing else.
 
+type Since = Pick<DeskStep, 'personWas' | 'told'>
+
 const CLOSE_MS = 10_000
 const WENT_OFF = 'The screen went off. Open the page again.'
 const DESKTOP_OFF = 'The desktop went off. Look at it again.'
@@ -69,8 +71,8 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
   const askedHosts = createAskedHosts(() => clock.now())
   /** Without a gate nobody may go anywhere. */
   let questions: DeskQuestions = { mayLeave: () => Promise.resolve(false), allowPort: () => false }
-  /** The change of hands each session saw last at a desk. */
-  const seen = new Map<DeskId, Map<string, number>>()
+  /** The change of hands each session saw last at a desk, and the one that it was told of. */
+  const seen = new Map<DeskId, Map<string, { saw: number; told: number | null }>>()
 
   const lines = createBrowserLines({
     ...{ clock, waits: deps.waits },
@@ -151,26 +153,37 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
   }
   /** Only inside `lease.act`. */
   const lineOf = (id: DeskId) => lines.of(id, controlOf(id, 'browser'))
-  function personWas(id: DeskId, { agentId, sessionId }: DeskUser, epoch: number): boolean {
+  function sessionsAt(id: DeskId) {
     let desk = seen.get(id)
     if (!desk) seen.set(id, (desk = new Map()))
-    const who = JSON.stringify([agentId, sessionId])
-    const before = desk.get(who)
-    desk.set(who, epoch)
-    return before !== undefined && before !== epoch
+    return desk
+  }
+  const sessionOf = ({ agentId, sessionId }: DeskUser) => JSON.stringify([agentId, sessionId])
+  function since(id: DeskId, user: DeskUser, epoch: number): Since {
+    const before = sessionsAt(id).get(sessionOf(user))
+    sessionsAt(id).set(sessionOf(user), { saw: epoch, told: null })
+    const personWas = before !== undefined && before.saw !== epoch
+    return { personWas, told: personWas && before.told === epoch }
+  }
+  function told(id: DeskId, user: DeskUser): void {
+    const { viewerId, epoch } = lease.lease(id)
+    // Up to the end of the take-over that goes on: getting the desk is one change of hands, giving it back another.
+    const upTo = epoch + (viewerId !== null ? 1 : lease.driving(id) ? 2 : 0)
+    const saw = sessionsAt(id).get(sessionOf(user))?.saw ?? upTo
+    sessionsAt(id).set(sessionOf(user), { saw, told: upTo })
   }
 
   async function hold<T>(
     id: DeskId,
     user: DeskUser,
     signal: AbortSignal,
-    work: (turn: Turn, personWas: boolean) => Promise<T>,
+    work: (turn: Turn, since: Since) => Promise<T>,
   ): Promise<{ whole: true; answer: T } | { whole: false } | null> {
     if (lease.driving(id)) return null
     return lease.act(id, signal, async (turn) => {
       const taken = () => turn.signal.aborted && !signal.aborted
       try {
-        const answer = await work(turn, personWas(id, user, turn.epoch))
+        const answer = await work(turn, since(id, user, turn.epoch))
         return taken() ? { whole: false } : { whole: true, answer }
       } catch (error) {
         if (taken()) return { whole: false }
@@ -187,20 +200,20 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
     },
     running: (id) => (running(id) ? lines.known(id) : null),
     act: <T>(id: DeskId, user: DeskUser, signal: AbortSignal, work: (step: DeskStep) => Promise<T>) =>
-      hold(id, user, signal, (turn, personWas) => work({ browser: lineOf(id), signal: turn.signal, personWas })), // prettier-ignore
+      hold(id, user, signal, (turn, since) => work({ browser: lineOf(id), signal: turn.signal, ...since })), // prettier-ignore
     operate: <T>(
       id: DeskId,
       user: DeskUser,
       signal: AbortSignal,
       work: (step: OnDesk) => Promise<T>,
     ) =>
-      hold(id, user, signal, (turn, personWas) => {
+      hold(id, user, signal, (turn, since) => {
         const desktop = desktops.of(id, controlOf(id, 'desktop'))
         const step = {
           desktop,
           signal: turn.signal,
           personWaits: () => lease.driving(id),
-          personWas,
+          ...since,
         }
         return work(step).catch(async (error: unknown) => {
           const gone = error instanceof DesktopError && error.why === 'gone'
@@ -210,6 +223,7 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
       }),
     waitForAgent: (id, signal) => lease.waitForAgent(id, signal),
     personDrives: (id) => lease.driving(id),
+    told,
     async done(id, signal) {
       if (lease.driving(id) || !running(id)) return
       await lease.act(id, signal, () => keeper.stop(id))

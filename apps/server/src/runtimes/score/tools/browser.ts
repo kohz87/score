@@ -40,23 +40,30 @@ type BrowserCall = Extract<CheckedCall, { tool: 'browser' }>
 export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
   const { part, desks } = parts
 
-  /** The sessions at a desk that a person came before, and no look or reading has told them yet. */
+  /** The sessions at a desk that a person came before, and nothing has told them yet. */
   const used = new Set<string>()
-  const keyOf = (user: DeskUser, desk: BrowserCall['desk']) =>
-    JSON.stringify([user.sessionId, deskIdOf(user, desk)])
-  const waitForPerson = personWait(parts, PERSON_USED, (id) => desks.personUsed(id))
+  const keyAt = (user: DeskUser, id: string) => JSON.stringify([user.sessionId, id])
+  const keyOf = (user: DeskUser, desk: BrowserCall['desk']) => keyAt(user, deskIdOf(user, desk))
+  const waitForPerson = personWait(parts, PERSON_USED, (id, user, told) => {
+    desks.personUsed(id)
+    if (told) used.delete(keyAt(user, id))
+  })
 
   /** The answer is made when it is known that the agent had the desk all the time. */
   async function act(
-    { browser, signal, personWas }: DeskStep,
+    { browser, signal, personWas, told }: DeskStep,
     { action, desk, site }: BrowserCall,
     user: DeskUser,
   ): Promise<() => ToolResult> {
     if (personWas) {
       desks.personUsed(deskIdOf(user, desk))
-      used.add(keyOf(user, desk))
+      if (!told) used.add(keyOf(user, desk))
       // What it wants to do was meant for the page it knew.
-      if (!FRESH.has(action.do)) return () => error(PERSON_USED)
+      if (!FRESH.has(action.do))
+        return () => {
+          used.delete(keyOf(user, desk))
+          return error(PERSON_USED)
+        }
     }
     const before = browser.state()
     // The gate asked this too. The page can have gone on since.
@@ -134,17 +141,19 @@ export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
         return { state: 'ok', text: 'The browser is closed.' }
       }
       try {
-        if (part.personDrives(id)) return await waitForPerson(id, runId, signal)
+        if (part.personDrives(id)) return await waitForPerson(id, user, signal)
         await part.open(id, user, signal)
         signal.throwIfAborted()
         const done = await part.act(id, user, signal, (step) => {
           desks.begins(user, call.desk)
           return act(step, call, user)
         })
-        if (done === null) return await waitForPerson(id, runId, signal)
+        if (done === null) return await waitForPerson(id, user, signal)
         // Nothing of what a person does there is kept: no text, no title, no picture.
         if (!done.whole) {
           desks.personUsed(id)
+          used.delete(keyAt(user, id))
+          part.told(id, user)
           return { state: 'unknown', text: TAKEN }
         }
         return cleaned(done.answer())

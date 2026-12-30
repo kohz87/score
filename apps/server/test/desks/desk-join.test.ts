@@ -1,4 +1,5 @@
 import type { Socket } from 'node:net'
+import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
 import type { DeskProxyDeps } from '../../src/desks/proxy/desk-proxy.ts'
 import { joinDesks, type JoinedDesks } from '../../src/desks/desk-join.ts'
@@ -158,6 +159,54 @@ test('after a take-over the line is made anew at once, and each session is told 
   expect([await personWas(), await personWas()]).toEqual([true, false])
   await part.done('builder', never)
   expect(made.joined.keeper.pathsOf('builder')).toBeNull()
+})
+
+// DT-32
+test('a session that was told of a person isn’t told again, but of every one since, in any order', async () => {
+  const made = world()
+  const { part, user, open } = made
+  const me = user('builder', 'r1')
+  await part.open('builder', me, never)
+  await open(me)
+  const step = async () => {
+    const done = await part.act('builder', me, never, ({ personWas, told }) =>
+      Promise.resolve([personWas, told]),
+    )
+    return done?.whole ? done.answer : null
+  }
+  const tell = () => part.told('builder', me)
+  const does = {
+    person: async () => (await taken(made, 'builder'))(),
+    told: () => Promise.resolve(tell()),
+    async 'told while a person has it'() {
+      const back = await taken(made, 'builder')
+      tell()
+      await back()
+    },
+    async 'told while a person waits for the step'() {
+      let end!: () => void
+      const under = part.act('builder', me, never, () => new Promise<void>((done) => (end = done)))
+      const back = taken(made, 'builder')
+      await expect.poll(() => part.personDrives('builder')).toBe(true)
+      tell()
+      end()
+      await under
+      await (
+        await back
+      )()
+    },
+  }
+  const what = fc.constantFrom(...(Object.keys(does) as (keyof typeof does)[]))
+  await fc.assert(
+    fc.asyncProperty(fc.array(what, { maxLength: 5 }), async (all) => {
+      await step()
+      for (const one of all) await does[one]()
+      const was = all.some((one) => one !== 'told')
+      expect(await step()).toEqual([was, was && all.at(-1) !== 'person'])
+      expect(await step()).toEqual([false, false])
+    }),
+    { numRuns: 40 },
+  )
 })
 
 test('the shared browser goes to the next agent when a turn is over or its agent is removed', async () => {

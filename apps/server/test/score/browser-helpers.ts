@@ -52,6 +52,8 @@ export function madeUpDesks(web?: FakeWeb) {
   const taken = new Map<string, number>()
   /** What `taken` said at a session's last action. */
   const seen = new Map<string, number | undefined>()
+  /** What it said when a session was told of a person. */
+  const heard = new Map<string, number | undefined>()
   const waiting = new Set<() => void>()
   const stopped: string[] = []
   let desks!: Pick<BrowserDesks, 'mayLeave'>
@@ -79,7 +81,8 @@ export function madeUpDesks(web?: FakeWeb) {
       const key = `${id} ${user.agentId} ${user.sessionId}`
       const personWas = seen.has(key) && seen.get(key) !== before
       seen.set(key, before)
-      const answer = await work({ browser: open.get(id)!.browser, signal, personWas })
+      const told = personWas && heard.get(key) === before
+      const answer = await work({ browser: open.get(id)!.browser, signal, personWas, told })
       return taken.get(id) === before ? { whole: true, answer } : { whole: false }
     },
     operate: () => Promise.reject(new Error('These desks are browsers')),
@@ -93,6 +96,7 @@ export function madeUpDesks(web?: FakeWeb) {
       }
     },
     personDrives: (id) => driving.has(id),
+    told: (id, user) => void heard.set(`${id} ${user.agentId} ${user.sessionId}`, taken.get(id)),
     done: (id) => (driving.has(id) ? Promise.resolve() : part.stop(id)),
     stop: (id) => {
       stopped.push(id)

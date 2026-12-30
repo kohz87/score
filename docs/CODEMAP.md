@@ -640,7 +640,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldScreens.tsx` — the Screens page: its cards (`screens/ScreenCards.tsx`) and who has none (`bold-screens.css`).
 - `apps/web/src/bold/BoldScreen.tsx` — an opened screen: replay position, the one desktop, its notes, and what the ⋯ menu does.
 - `apps/web/src/bold/BoldScreenPage.tsx` — the address `/b/screen/<agent>`: its reads, `?from=`, loading and missing agent.
-- `apps/web/src/bold/BoldScreenReplay.tsx` — ● Live (● Last of a screen that is off), the slider through the recorded steps and where it stands.
+- `apps/web/src/bold/BoldScreenReplay.tsx` — ● Live (● Last when the screen is off and the agent doesn’t work), the slider through the recorded steps and where it stands.
 - `apps/web/src/bold/BoldLiveScreen.tsx` — the live desktop’s chip, button, picture and the card beside it.
 - `apps/web/src/bold/BoldScreenApproval.tsx` — the request beside a screen (protected), and "Needs you — go live" in a replay.
 - `apps/web/src/bold/BoldScreenHeader.tsx` — the head of an opened screen: way back, title, chip, buttons and ⋯ menu.

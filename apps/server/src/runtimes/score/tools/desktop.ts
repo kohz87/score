@@ -21,7 +21,10 @@ const NO_ROOM = 'There is no room for this picture.'
 const error = (text: string): ToolResult => ({ state: 'error', text })
 
 export interface DesktopToolParts extends PersonWaitParts {
-  part: Pick<DeskPart, 'open' | 'operate' | 'done' | 'unready' | 'waitForAgent' | 'personDrives'>
+  part: Pick<
+    DeskPart,
+    'open' | 'operate' | 'done' | 'unready' | 'waitForAgent' | 'personDrives' | 'told'
+  >
   /** The session of a run; null when there is no such run. */
   sessionOf(runId: string): string | null
   /** Keeps a picture and gives its id; null when there is no room for it. */
@@ -34,9 +37,12 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
   const { part } = parts
   /** Whose last picture of which desktop still holds: one that was started since is another one. */
   const seen = new Map<string, { by: string; desktop: Desktop }>()
-  /** The sessions that a person came before, and no look has told them yet. */
+  /** The sessions that a person came before, and nothing has told them yet. */
   const used = new Set<string>()
-  const waitForPerson = personWait(parts, PERSON_USED, (id) => void seen.delete(id))
+  const waitForPerson = personWait(parts, PERSON_USED, (id, { sessionId }, told) => {
+    seen.delete(id)
+    if (told) used.delete(sessionId)
+  })
 
   async function act(
     step: OnDesk,
@@ -47,11 +53,14 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
     const lookFirst = step.personWas && seen.get(id)?.by === by ? PERSON_USED : LOOK_FIRST
     if (step.personWas) {
       seen.delete(id)
-      used.add(by)
+      if (!step.told) used.add(by)
     }
     const last = seen.get(id)
     if (needsLook(action.do) && (last?.by !== by || last.desktop !== desktop))
-      return () => error(lookFirst)
+      return () => {
+        if (lookFirst === PERSON_USED) used.delete(by)
+        return error(lookFirst)
+      }
     try {
       const { text, picture } = await doThere(desktop, action, step)
       if (!picture) return () => ({ state: 'ok', text })
@@ -88,16 +97,18 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
       }
       const user = { agentId, sessionId, runId }
       try {
-        if (part.personDrives(agentId)) return await waitForPerson(agentId, runId, signal)
+        if (part.personDrives(agentId)) return await waitForPerson(agentId, user, signal)
         await part.open(agentId, user, signal)
         signal.throwIfAborted()
         const done = await part.operate(agentId, user, signal, (step) =>
           act(step, action, { id: agentId, by: sessionId }),
         )
-        if (done === null) return await waitForPerson(agentId, runId, signal)
+        if (done === null) return await waitForPerson(agentId, user, signal)
         // Nothing of what a person does there is kept.
         if (!done.whole) {
           seen.delete(agentId)
+          used.delete(sessionId)
+          part.told(agentId, user)
           return { state: 'unknown', text: TAKEN }
         }
         return cleaned(done.answer())

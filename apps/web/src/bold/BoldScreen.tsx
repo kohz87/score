@@ -65,6 +65,7 @@ export function bySlider(markers: WatchMarker[], items: ActivityItem[]): Activit
 
 export function BoldScreenView({
   agent,
+  working = false,
   frames,
   markers,
   approvals,
@@ -82,6 +83,8 @@ export function BoldScreenView({
   /** The agent's live desktop (the page supplies it); without one the page shows recorded steps only. */
   desktop?: LiveScreen
   agent: AgentSummary
+  /** It has a run under way, so new steps arrive. */
+  working?: boolean
   frames: WatchFrame[]
   markers: WatchMarker[]
   approvals: Approval[]
@@ -266,12 +269,14 @@ export function BoldScreenView({
   // A coding agent sees only the app of the work it is on.
   const works = own && isCodingProgram(agent)
   const kind = screenKind(agent, desktop?.status)
-  const words = own && live && desktop ? screenWords(desktop, { id: agent.id, name, works }) : null
+  const words =
+    own && live && desktop ? screenWords(desktop, { id: agent.id, name, works, working }) : null
   const about = own && !words ? pictureNote(kind, works) : null
   const note = !own && live && desktop ? liveNote(desktop) : null
   const gone = offWord(desktop, own)
-  const isOff = gone === 'off' || gone === 'starting'
-  const last = step ? ' This is its last recorded step.' : ''
+  // Its steps come in live while it works, also without a screen: in a terminal, say (DT-31).
+  const isLast = !working && (gone === 'off' || gone === 'starting')
+  const last = step ? ` This is its ${working ? 'newest' : 'last'} recorded step.` : ''
 
   return (
     <section className="page bold-screen" aria-labelledby="bold-screen-title">
@@ -364,7 +369,7 @@ export function BoldScreenView({
           </Desk>
           {/* Said once when replay starts or ends, not on every step of the slider. */}
           <span className="sr-only" role="status">
-            {!live ? 'Replaying' : isOff ? 'Last step' : 'Live'}
+            {!live ? 'Replaying' : isLast ? 'Last step' : 'Live'}
           </span>
           <span className="sr-only" role="status">
             {swapped}
@@ -373,7 +378,7 @@ export function BoldScreenView({
             markers={markers}
             cursor={cursor}
             locked={inControl}
-            off={isOff}
+            ended={isLast}
             desktop={step?.front.browser?.desktop}
             onSelect={select}
             onLive={goLive}

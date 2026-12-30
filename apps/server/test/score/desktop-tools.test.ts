@@ -82,6 +82,36 @@ test('a look after a person had it says so itself, once (DT-27)', async () => {
   expect((await call(run, 'desktop_look')).text).not.toContain(WAS_USED)
 })
 
+// DT-32
+test.each(['before', 'during'])(
+  'a person who gave it back %s the call is told of once, and a second one again',
+  async (when) => {
+    const { call, run, joined } = world()
+    const person = async () => {
+      const taken = await joined.screens.botScreenTake('builder', 'me')
+      if (!taken.ok) throw new Error('It wasn’t taken')
+      return () => joined.screens.botScreenHandBack('builder', 'me', taken.takeoverId)
+    }
+    const isTold = async () => {
+      const back = await person()
+      if (when === 'before') await back()
+      const typed = call(run, 'desktop_type', { text: 'made up' })
+      await tick(20)
+      if (when === 'during') await back()
+      expect(await typed).toEqual({ state: 'error', text: PERSON_USED })
+    }
+    const says = async () => (await call(run, 'desktop_look')).text.startsWith(WAS_USED)
+    expect(await says()).toBe(false)
+    await isTold()
+    expect(await says()).toBe(false)
+    await isTold()
+    await (
+      await person()
+    )()
+    expect([await says(), await says()]).toEqual([true, false])
+  },
+)
+
 test('without its switch, or where no desktop can start, the gate refuses with the reason', async () => {
   const { call, run, state, patch, db } = world()
   state.unready = 'Install “xfwm4” first.'

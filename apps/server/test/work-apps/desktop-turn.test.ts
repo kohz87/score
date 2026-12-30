@@ -102,6 +102,44 @@ test.each([
     await turn.end()
   },
 )
+// DT-32: the call after the person was refused with it, and the next look said it again.
+test.each([
+  ['desktop', 'comes back before the call', 'type', { text: 'a' }],
+  ['desktop', 'comes back during the call', 'type', { text: 'a' }],
+  ['browser', 'comes back before the call', 'click', { ref: 'e1' }],
+  ['browser', 'comes back during the call', 'click', { ref: 'e1' }],
+] as const)(
+  'that a person had the %s is said once, and a second time after a second one: it %s',
+  async (kind, when, step, input) => {
+    s = await screens(kind === 'desktop' ? { desktop: ['atlas'] } : {})
+    const turn = s.begin()!
+    await use(turn, kind === 'desktop' ? 'open_app' : 'open', { path: '/' })
+    const says = async () => {
+      let look = await use(turn, 'look')
+      // Score’s line to the browser is a new one, and knows its page a moment later.
+      await expect.poll(async () => (look.failed ? (look = await use(turn, 'look')) : look).failed).toBeUndefined() // prettier-ignore
+      return look.text.startsWith('A person used this ')
+    }
+    const isTold = async () => {
+      const taken = await s.desks.screens.botScreenTake('atlas', 'me')
+      if (!taken.ok) throw new Error('It wasn’t taken')
+      const back = () => s.desks.screens.botScreenHandBack('atlas', 'me', taken.takeoverId)
+      if (when === 'comes back before the call') await back()
+      const call = use(turn, step, input)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      if (when === 'comes back during the call') await back()
+      expect((await call).text).toMatch(/^A person used this \w+ in between/)
+    }
+    expect(await says()).toBe(false)
+    await isTold()
+    expect(await says()).toBe(false)
+    await isTold()
+    await personHasIt()
+    expect([await says(), await says()]).toEqual([true, false])
+    await turn.end()
+  },
+)
+
 test('what a look says of it stands before what the desktop itself says', async () => {
   s = await screens({ desktop: ['atlas'] })
   const turn = s.begin()!
