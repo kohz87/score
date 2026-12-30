@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
 import { failMessageRun } from '../../src/domain/message-runs-failure.ts'
 import { retryReply } from '../../src/domain/message-runs.ts'
+import { storeMessage } from '../../src/domain/rooms.ts'
 import { folderKey } from '../../src/workspace/agent-workspace.ts'
 import { withChangeWorld, type ChangeWorld } from './engine-change-helpers.ts'
 import { scoreCan } from './score-can.ts'
@@ -82,26 +83,29 @@ test.each(CASES)(
       roomWorksIn(world, home)
       const where = join(places.get(home ?? 'own')!, PATH)
       writeFileSync(where, 'made up')
+      // Somebody naming the same path in the chat isn't the message telling of it.
+      world.db.tx((sqlite) => {
+        const parts = [{ kind: 'text' as const, text: `Is ${PATH} the last one?` }]
+        const said = {
+          id: 'said',
+          roomId: 'chat',
+          author: { kind: 'you' as const },
+          to: [],
+          refs: [],
+        }
+        storeMessage(sqlite, { ...said, parts, createdAt: now(), streaming: false }, now())
+      })
       await world.ask('chat', ID, 'Read')
       const key = home === null ? {} : { folder: folderKey(places.get(home)!) }
       attach(world, { saved: [{ agentId: ID, path: PATH, ...key }] })
       let turnId = await refused(world)
-      // Somebody naming the same path in the chat isn't the message telling of it.
-      const { message_id: refusal } = world.db.sqlite
-        .prepare('SELECT message_id FROM message_runs WHERE turn_id = ?')
-        .get(turnId) as { message_id: string }
-      world.db.sqlite
-        .prepare(
-          'UPDATE messages SET parts = ? WHERE id != ? AND rowid < (SELECT max(rowid) FROM messages) - 1',
-        )
-        .run(JSON.stringify([{ kind: 'text', text: `Is ${PATH} the last one?` }]), refusal)
       world.change(ID, 'score')
       roomWorksIn(world, later)
       for (const nonce of ['one', 'two']) {
         again(world, turnId, nonce)
         const turn = await started(world)
         expect(lines(turn.input)).toEqual([`Attached: ${where}`])
-        if (spoke) expect(turn.input).toContain(`Is ${PATH} the last one?`)
+        expect(turn.input).toContain(`Is ${PATH} the last one?`)
         turnId = turn.turnId
       }
       // It is gone: said, and not named as if it were there. (A plain retry repeats what the first try was told.)
