@@ -142,6 +142,8 @@ export const CodingAgentSchema = z.object({
   maySchedule: z.boolean().default(false),
   /** "Browser" (decision 249): in long work it may look at the app it works on. */
   browser: z.boolean().default(false),
+  /** "Linux desktop" (decision 263), instead of the browser: at most one of the two is on. */
+  desktop: z.boolean().default(false),
   cli: z.object({
     state: CliStateSchema,
     version: z.string().nullable(),
@@ -236,8 +238,9 @@ export const CodingAgentPatchSchema = z
     quotaFloorPercent: QuotaFloorSchema.optional(),
     /** Only for a personal program (`isPersonalRuntime`); else `400`. */
     maySchedule: z.boolean().optional(),
-    /** Only at a computer; else `403`. */
+    /** Only at a computer; else `403`. Turning one on turns the other off; `desktop`: `422` while it can't start here. */
     browser: z.boolean().optional(),
+    desktop: z.boolean().optional(),
     password: z.string().max(1024).optional(),
   })
   .strict()
@@ -248,6 +251,7 @@ export const CodingAgentPatchSchema = z
     message: 'instructionsEtag is required with instructions',
     path: ['instructionsEtag'],
   })
+  .refine((value) => !(value.browser && value.desktop), { path: ['desktop'] })
 export type CodingAgentPatch = z.infer<typeof CodingAgentPatchSchema>
 
 /**

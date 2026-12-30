@@ -19,7 +19,7 @@ const start: AgentProfile = {
   persona: { text: '', revision: 0 },
   instructions: { text: '', revision: 0 },
   model: { providerId: 'demo', model: 'small' },
-  ...{ sandbox: 'docker', network: false, workspace: null, screen: false },
+  ...{ sandbox: 'docker', network: false, workspace: null, screen: false, desktop: false },
   webSearch: true,
 }
 const agent = { ...agents[1]!, engine: 'score' } as AgentDetail

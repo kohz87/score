@@ -75,6 +75,7 @@ export const coder: CodingAgent = {
   quota: 'Uses your ChatGPT plan quota.',
   maySchedule: false,
   browser: false,
+  desktop: false,
   quotaFloorPercent: 10,
   cli: { state: 'ready', version: '0.160.1', testedVersions: ['0.160.1'], problem: null },
   heldGroups: [],

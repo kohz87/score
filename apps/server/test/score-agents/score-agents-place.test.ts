@@ -18,6 +18,7 @@ import {
 scoreAgentsSuite()
 afterEach(() => {
   offers.on = offers.off = { ready: true, note: null }
+  offers.desktop = null
 })
 const URL = '/api/agents/writer/profile'
 const patch = (body: object, key?: string) => world.request('PATCH', URL, body, key)
@@ -228,4 +229,19 @@ test('the switch “Screen and browser” off stops the desk, and any other chan
   expect(world.ended).toEqual([])
   expect((await patch({ screen: false })).json()).toMatchObject({ screen: false })
   expect(world.ended).toEqual(['writer'])
+})
+
+test('no screen, a browser or a Linux desktop: one turned on turns the other off, and what it had ends', async () => {
+  expect(await made()).toMatchObject({ screen: false, desktop: false })
+  expect((await patch({ desktop: true })).json()).toMatchObject({ screen: false, desktop: true })
+  const before = world.ended.length
+  expect((await patch({ role: 'Edits' })).json()).toMatchObject({ desktop: true })
+  expect(world.ended).toHaveLength(before)
+  expect((await patch({ screen: true })).json()).toMatchObject({ screen: true, desktop: false })
+  expect(world.ended).toHaveLength(before + 1)
+  expect((await patch({ screen: true, desktop: true })).statusCode).toBe(400)
+  offers.desktop = 'Install “xfwm4” first.'
+  const refused = await patch({ desktop: true })
+  expect([refused.statusCode, refused.body]).toEqual([422, expect.stringContaining('Install “xfwm4” first.')]) // prettier-ignore
+  expect(await profile()).toMatchObject({ screen: true, desktop: false })
 })

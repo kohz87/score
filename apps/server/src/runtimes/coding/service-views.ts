@@ -99,6 +99,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       quotaFloorPercent: agent.quotaFloorPercent,
       maySchedule: agent.maySchedule,
       browser: agent.browser,
+      desktop: agent.desktop,
       cli: {
         state: cli.state,
         version: cli.version,

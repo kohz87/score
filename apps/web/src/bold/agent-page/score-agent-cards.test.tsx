@@ -27,6 +27,7 @@ const profile = (over: Partial<AgentProfile> = {}): AgentProfile => ({
   network: false,
   workspace: null,
   screen: false,
+  desktop: false,
   webSearch: true,
   ...over,
 })

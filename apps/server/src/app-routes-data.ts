@@ -109,6 +109,7 @@ export function registerDataRoutes({
       policy: rootPolicyFor(config, db),
       workspaceBase: () => workspaceBase(config, db).base,
       localOffer: sandboxes.localOffer,
+      noDesktop: sandboxes.noDesktop,
     })
     const engineDeps = {
       ...{ db, ingest, port, clock, endScreen, security: getSecurityPassword },

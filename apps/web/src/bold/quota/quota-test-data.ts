@@ -44,6 +44,7 @@ export function codingRecord(overrides: Partial<CodingAgent> = {}): CodingAgent 
     quota: 'Claude Code · uses your Claude plan quota',
     maySchedule: false,
     browser: false,
+    desktop: false,
     quotaFloorPercent: 10,
     cli: { state: 'ready', version: '1.0.0', testedVersions: ['1.0.0'], problem: null },
     heldGroups: [],

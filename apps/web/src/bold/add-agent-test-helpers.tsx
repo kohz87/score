@@ -43,7 +43,7 @@ export const scoreAgent = (id: string, over: object = {}) => ({
   instructions: { text: '', revision: 0 },
   model: { providerId: 'demo', model: 'small' },
   ...{ sandbox: 'docker', network: false, workspace: `/data/${id}`, folderProblem: null },
-  ...{ screen: false, webSearch: true, ...over },
+  ...{ screen: false, desktop: false, webSearch: true, ...over },
 })
 
 type Answers = Parameters<typeof serve>[0]

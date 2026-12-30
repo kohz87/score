@@ -56,9 +56,10 @@ export interface World {
   ) => Promise<LightMyRequestResponse>
 }
 /** What the test of this computer said, for each network setting. */
-export const offers: Record<'on' | 'off', LocalOffer> = {
+export const offers: Record<'on' | 'off', LocalOffer> & { desktop: string | null } = {
   on: { ready: true, note: null },
   off: { ready: true, note: null },
+  desktop: null,
 }
 export const PASSWORD = 'made-up password'
 export let world: World
@@ -142,6 +143,7 @@ export function scoreAgentsSuite({ knowledge = false } = {}): void {
       workspaceBase: () => join(workspace, 'agents'),
       localOffer: (network) => offers[network ? 'on' : 'off'],
       endScreen,
+      noDesktop: () => offers.desktop,
     })
     registerAgentEngineRoutes(app, {
       ...{ db: env.db, ingest: env.ingest, port, endScreen },

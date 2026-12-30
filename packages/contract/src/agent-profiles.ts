@@ -37,6 +37,8 @@ export const AgentProfileSchema = z.object({
   workspace: z.string().nullable(),
   /** "Screen and browser": the agent may use a browser on a screen of its own. */
   screen: z.boolean(),
+  /** "Linux desktop" (decision 263), instead of the browser: at most one of the two is on. */
+  desktop: z.boolean().default(false),
   /** "Web search": the agent may search the web while a connection for that is chosen in Settings. */
   webSearch: z.boolean(),
 })
@@ -70,6 +72,8 @@ export const PatchAgentProfileRequestSchema = z
     workspace: z.string().min(1).max(4096).nullable().optional(),
     /** Needs no password: nothing is opened without a card. */
     screen: z.boolean().optional(),
+    /** The same. Turning one on turns the other off; `422` while it can't start here. */
+    desktop: z.boolean().optional(),
     webSearch: z.boolean().optional(),
     /** The security password: for the two settings that let commands reach more, and for another folder of a `local` agent. */
     password: z.string().min(1).max(1024).optional(),
@@ -83,6 +87,7 @@ export const PatchAgentProfileRequestSchema = z
       (changes.sandbox !== 'local' && changes.network !== true) || changes.password !== undefined,
     { path: ['password'] },
   )
+  .refine((changes) => !(changes.screen && changes.desktop), { path: ['desktop'] })
 export type PatchAgentProfileRequest = z.infer<typeof PatchAgentProfileRequestSchema>
 /** "Make a folder". The security password is needed when the agent's sandbox is `local`. */
 export const MakeAgentFolderRequestSchema = z.strictObject({

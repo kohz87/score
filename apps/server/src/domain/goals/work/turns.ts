@@ -49,7 +49,7 @@ export function giveTurn(
     return []
   // Such as the answer to its question, written while the goal was paused.
   const words = takeWords(sqlite, goalId, now)
-  const looks = newestOrders(sqlite, goalId).orders.screens[step.agent_id] === 'browser'
+  const looks = newestOrders(sqlite, goalId).orders.screens[step.agent_id] ?? null
   const heard = withWords(step.input, words, work.word)
   const engine = engineOf(sqlite, step.agent_id)
   const above = work.brought.map(({ place }) => place).filter(isAbsolute)

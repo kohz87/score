@@ -35,6 +35,7 @@ const profile: AgentProfile = {
   network: false,
   workspace: null,
   screen: false,
+  desktop: false,
   webSearch: true,
 }
 function openScoreAgent(profileReply = () => Response.json(profile)) {

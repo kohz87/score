@@ -28,6 +28,8 @@ export const SandboxStatusSchema = z.object({
   local: ReadySchema.extend({ note: z.string().nullable() }),
   /** Screens with a browser for Score's own agents. */
   desk: ReadySchema,
+  /** The same with a Linux desktop (decision 263), for these and for coding agents. Absent: an older server. */
+  desktop: ReadySchema.optional(),
 })
 export type SandboxStatus = z.infer<typeof SandboxStatusSchema>
 

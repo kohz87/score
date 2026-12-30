@@ -35,12 +35,18 @@ import { driverFor } from '../runtimes/coding/drivers.ts'
 import { instructionsEtag } from '../runtimes/coding/instructions.ts'
 import { forgetPastAgentsNews, pastAgentsNews, removeFromTeam } from '../runtimes/coding/removal.ts'
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
-import { getCodingAgent, insertCodingAgent, updateCodingAgent } from '../runtimes/coding/store.ts'
+import {
+  codingScreen,
+  getCodingAgent,
+  insertCodingAgent,
+  updateCodingAgent,
+} from '../runtimes/coding/store.ts'
 import { makeAgentWorkspace } from '../workspace/base.ts'
 import { noteNewFolder } from '../workspace/made-folders.ts'
 import { expandHome, checkRoot } from '../workspace/policy.ts'
 import { sessionKey } from './session.ts'
 
+const NO_SCREENS = 'Score can’t give its agents a Linux desktop here.'
 const Params = z.object({ agentId: z.string().min(1).max(64) })
 
 /**
@@ -201,8 +207,13 @@ export function registerCodingAgentRoutes(
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
     if (body.maySchedule !== undefined && !isPersonalRuntime(agent.runtime))
       throw new HttpError(400, 'bad_request', 'This runtime has no setting for schedules.')
-    if (body.browser !== undefined && isPhone(request.headers['user-agent']))
+    const switches = body.browser !== undefined || body.desktop !== undefined
+    if (switches && isPhone(request.headers['user-agent']))
       throw new HttpError(403, 'forbidden', 'You can change this on a computer.')
+    if (body.desktop && !agent.desktop) {
+      const reason = coding.screens ? coding.screens.noDesktop() : NO_SCREENS
+      if (reason !== null) throw new HttpError(422, 'not_ready', reason)
+    }
     if (body.effort) {
       const allowed = CODING_EFFORTS[agent.runtime]
       if (!allowed) throw new HttpError(400, 'bad_request', 'This runtime has no effort setting.')
@@ -235,6 +246,7 @@ export function registerCodingAgentRoutes(
       body.permission === 'full' && order.indexOf(body.permission) > order.indexOf(agent.permission)
     if (raising) await requirePassword(request, body.password)
     const workspace = body.workspace ? await workspaceFor(agentId, body.workspace) : undefined
+    const had = codingScreen(db.sqlite, agentId)
     const moved = db.tx((sqlite) => {
       // The agent may have changed while we awaited; never write a permission decided from a stale read.
       const current = getCodingAgent(sqlite, agentId)
@@ -271,14 +283,16 @@ export function registerCodingAgentRoutes(
           : {}),
         ...(body.maySchedule !== undefined ? { maySchedule: body.maySchedule } : {}),
         ...(body.browser !== undefined ? { browser: body.browser } : {}),
+        ...(body.desktop !== undefined ? { desktop: body.desktop } : {}),
       })
       const { permission = current.permission } = body
       return (
         permission !== current.permission || (workspace ?? current.workspace) !== current.workspace
       )
     })
-    // Off is off: it doesn't wait for the turn that has it.
-    if (body.browser === false) await coding.screens?.stop(agentId)
+    // Off is off, also when it is the other kind now: it doesn't wait for the turn that has it.
+    if (had !== null && codingScreen(db.sqlite, agentId) !== had)
+      await coding.screens?.stop(agentId)
     // What it asks was asked for the old level or folder (RT.CC-11). An answer in between counts for nothing: it is held
     // against the settings of now.
     if (moved)

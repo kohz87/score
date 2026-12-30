@@ -22,6 +22,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { readAgent, reconcileAgents, writeAgentStyle } from '../domain/agents.ts'
 import { closeAgentApprovals, closeBrowserApprovals } from '../domain/approval-runs.ts'
+import { oneScreen } from '../domain/one-screen.ts'
 import { providerRef } from '../domain/model-provider-ref.ts'
 import { scoreAgentDetails } from '../domain/score-agents/detail.ts'
 import { noSuchAgent, removeAgent } from '../domain/score-agents/lifecycle.ts'
@@ -120,6 +121,8 @@ export interface ScoreAgentRouteDeps {
   workspaceBase: () => string
   /** Whether commands can be confined on this computer, by the last test. */
   localOffer: (network: boolean) => LocalOffer
+  /** Why no Linux desktop can start here, as a sentence; null: one can. */
+  noDesktop: () => string | null
 }
 
 /** A change of the model from elsewhere than the page (decision 235). `guard` is asked in the transaction that writes. */
@@ -288,6 +291,7 @@ export function registerScoreAgentRoutes(
     guard?: PauseGuard,
   ): Promise<AgentProfile> {
     let profile: AgentProfile | undefined
+    let switched = false
     await ingest.submit({
       source: 'score-agents',
       identity: `profile:${randomUUID()}`,
@@ -297,7 +301,8 @@ export function registerScoreAgentRoutes(
         assertProviders(sqlite, [...(patch.model ? [patch.model] : []), ...(patch.fallbacks ?? [])])
         if (patch.model || patch.fallbacks)
           assertChain([patch.model ?? current.model, ...(patch.fallbacks ?? current.fallbacks)])
-        const next = { ...current, ...patch }
+        const next = { ...current, ...patch, ...oneScreen('screen', patch) }
+        switched = (current.screen && !next.screen) || (current.desktop && !next.desktop)
         const moved = (['sandbox', 'network', 'workspace'] as const).some(
           (field) => next[field] !== current[field],
         )
@@ -322,7 +327,8 @@ export function registerScoreAgentRoutes(
         return next.screen ? [] : closeBrowserApprovals(sqlite, agentId, now())
       },
     })
-    if (patch.screen === false) deps.endScreen(agentId)
+    const turnedOff = patch.screen === false || patch.desktop === false
+    if (turnedOff || switched) deps.endScreen(agentId)
     await publish(agentId)
     return profile!
   }
@@ -340,9 +346,14 @@ export function registerScoreAgentRoutes(
       ...(body.network === undefined ? {} : { network: body.network }),
       ...(body.workspace === null ? { workspace: null } : {}),
       ...(body.screen === undefined ? {} : { screen: body.screen }),
+      ...(body.desktop === undefined ? {} : { desktop: body.desktop }),
       ...(body.webSearch === undefined ? {} : { webSearch: body.webSearch }),
     }
-    db.read((sqlite) => scoreAgent(sqlite, agentId))
+    const now = db.read((sqlite) => scoreAgent(sqlite, agentId))
+    if (body.desktop && !now.desktop) {
+      const reason = deps.noDesktop()
+      if (reason !== null) throw new HttpError(422, 'not_ready', reason)
+    }
     assertEffort(body.effort)
     if (typeof body.workspace === 'string') patch.workspace = await folderAt(body.workspace)
     // The contract refuses `local` and the network without it.

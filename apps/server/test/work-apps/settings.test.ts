@@ -33,7 +33,9 @@ const SCRIPTS = JSON.stringify({
   },
 })
 
+let noDesktop: string | null = null
 async function setUp() {
+  noDesktop = null
   await new SecurityPassword(home).set(PASSWORD, undefined)
   const seals = appSeals(() => homeSealer(home))
   const stopped: string[] = []
@@ -42,7 +44,7 @@ async function setUp() {
       begin: () => null,
       appRuns: () => false,
       unready: () => null,
-      noDesktop: () => null,
+      noDesktop: () => noDesktop,
       needsPostgres: () => null,
       hasRoom: () => Promise.resolve(true),
       seals,
@@ -167,6 +169,30 @@ test('the switch is a person’s, not on a phone; off ends the screen at once', 
   expect(stopped).toEqual([])
   expect((await set(false)).json()).toMatchObject({ browser: false })
   expect(stopped).toEqual(['coder'])
+})
+
+test('a coding agent has no screen, a browser or a desktop: one turned on turns the other off, and what it had ends', async () => {
+  const { stopped } = await setUp()
+  const set = (payload: object) => request('PATCH', '/api/coding-agents/coder', payload)
+  expect((await set({ browser: true })).json()).toMatchObject({ browser: true, desktop: false })
+  expect((await set({ desktop: true })).json()).toMatchObject({ browser: false, desktop: true })
+  expect(stopped).toEqual(['coder'])
+  // An older page, or the phone, that knows only the browser changes nothing it doesn’t name.
+  expect((await set({ effort: null })).json()).toMatchObject({ browser: false, desktop: true })
+  expect((await set({ browser: true })).json()).toMatchObject({ browser: true, desktop: false })
+  expect((await set({ browser: true, desktop: true })).statusCode).toBe(400)
+  expect((await set({ browser: false })).json()).toMatchObject({ browser: false, desktop: false })
+  expect(stopped).toHaveLength(3)
+})
+
+test('a desktop that can’t start here isn’t turned on, and the answer says why; off always goes', async () => {
+  await setUp()
+  const set = (desktop: boolean) => request('PATCH', '/api/coding-agents/coder', { desktop })
+  expect((await set(true)).statusCode).toBe(200)
+  noDesktop = 'Install “xfwm4” first.'
+  expect((await set(false)).statusCode).toBe(200)
+  const refused = await set(true)
+  expect([refused.statusCode, refused.body]).toEqual([422, expect.stringContaining('Install “xfwm4” first.')]) // prettier-ignore
 })
 
 async function pairedCookie() {
