@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
@@ -15,11 +16,12 @@ import { localPrograms } from '../../src/runtimes/confine/open-bound.ts'
 import { realProcesses } from '../../src/runtimes/score/sandbox/local-ending.ts'
 import { startHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
 import { migrated } from '../engines/engines-helpers.ts'
-import { INSTALLATION } from '../score/docker-made-up.ts'
 
 // For the tests that start the real bwrap, Xvnc and Chrome. Only the lead runs those, with the owner's OK:
 // SCORE_TEST_DESK=1 (docs/briefs/RT.R6-8-live-checks.md).
 
+/** Another one for each run: whoever cleans up ends every unit with its own, also those of a run beside it (NEW DT-21). */
+export const INSTALLATION = randomBytes(8).toString('hex')
 export const DESK_ASKED = process.env.SCORE_TEST_DESK === '1'
 /** Where these tests make their folders: scripts/screen-check.ts gives one that it takes away again. */
 export const DESK_TOP = process.env.SCORE_TEST_DESK_TOP
@@ -57,8 +59,10 @@ export function ask(path: string) {
   return { say, inPage, close: () => socket.destroy() }
 }
 
-/** The names of all programs in a box, and those of them that the filter for the keyring doesn't hold (LD-20). */
-export function filtered(outer: number) {
+const told = (text: string, name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'm').exec(text)?.[1]
+
+/** All programs in a box, by what the kernel says of them. */
+export function inBox(outer: number) {
   const all = readdirSync('/proc')
     .filter((name) => /^\d+$/.test(name))
     .flatMap((pid) => {
@@ -68,15 +72,19 @@ export function filtered(outer: number) {
         return []
       }
     })
-  const told = (text: string, name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'm').exec(text)?.[1]
   const under = (parent: number): typeof all =>
     all
       .filter(({ text }) => Number(told(text, 'PPid')) === parent)
       .flatMap((one) => [one, ...under(one.pid)])
-  const inside = under(outer)
+  return under(outer).map(({ pid, text }) => ({ pid, text, name: told(text, 'Name')! }))
+}
+
+/** The names of all programs in a box, and those of them that the filter for the keyring doesn't hold (LD-20). */
+export function filtered(outer: number) {
+  const inside = inBox(outer)
   return {
-    names: inside.map(({ text }) => told(text, 'Name')!),
-    open: inside.filter(({ text }) => told(text, 'Seccomp') !== '2').map(({ text }) => told(text, 'Name')!), // prettier-ignore
+    names: inside.map(({ name }) => name),
+    open: inside.filter(({ text }) => told(text, 'Seccomp') !== '2').map(({ name }) => name),
   }
 }
 

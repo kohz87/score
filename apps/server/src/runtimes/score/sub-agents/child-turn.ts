@@ -55,6 +55,7 @@ export const helperFacts = (facts: ToolFacts): ToolFacts => ({
   own: facts.own.filter(({ name }) => OWN_TOOLS.has(name)),
   // One desk, and one who drives it. The gate refuses a helper too.
   browser: false,
+  desktop: false,
 })
 
 /** The parent's system text without who the parent is: its Persona, its memory, and the first line, which says who reads it. */

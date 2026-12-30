@@ -29,8 +29,8 @@ export function writeMovedProfile(sqlite: DatabaseSync, next: MovedProfile, now:
          created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role, engine = excluded.engine,
-         workspace = excluded.workspace, sandbox = 'docker', network = 0, screen = 0, imported_from = excluded.imported_from,
-         updated_at = excluded.updated_at, removed_at = NULL,
+         workspace = excluded.workspace, sandbox = 'docker', network = 0, screen = 0, desktop = 0,
+         imported_from = excluded.imported_from, updated_at = excluded.updated_at, removed_at = NULL,
          fallbacks = CASE WHEN excluded.model IS NULL THEN fallbacks ELSE excluded.fallbacks END,
          effort = CASE WHEN excluded.model IS NULL
            OR (excluded.model = model AND excluded.provider_id = provider_id) THEN effort END,

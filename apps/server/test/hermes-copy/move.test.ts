@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { readAgent } from '../../src/domain/agents.ts'
 import { moveFromHermes } from '../../src/domain/hermes-copy/apply.ts'
-import { openMove } from '../../src/domain/hermes-copy/moved-rows.ts'
+import { openMove, writeMovedProfile } from '../../src/domain/hermes-copy/moved-rows.ts'
 import { jobsOf } from '../../src/domain/repeating/store.ts'
 import { rowsOf } from '../../src/domain/score-agents/memory-rows.ts'
 import {
@@ -18,7 +18,7 @@ import { getCodingAgent, updateCodingAgent } from '../../src/runtimes/coding/sto
 import '../db-helpers.ts'
 import { insertRow } from '../db-helpers.ts'
 import { MODEL } from '../engines/engine-change-helpers.ts'
-import { NOW, storeAgent } from '../engines/engines-helpers.ts'
+import { migrated, NOW, storeAgent, storeProfile } from '../engines/engines-helpers.ts'
 import { jobOf, skillOf, taskOf } from './copy-helpers.ts'
 import { everything, scoreHasWork, withMoveWorld, type Values } from './move-helpers.ts'
 
@@ -323,3 +323,15 @@ test('60 notes, 20 skills and 20 jobs move in one go', async () => {
     expect(jobsOf(db.sqlite, 'lead')).toHaveLength(20)
   })
 })
+
+test.each(['screen', 'desktop'])(
+  'NEW DT-20: who comes back from Hermes has no %s, whatever it had before',
+  (kind) => {
+    const { sqlite } = migrated()
+    storeProfile({ sqlite } as never, 'lead', 'score')
+    sqlite.exec(`UPDATE agent_profiles SET ${kind} = 1`)
+    const next = { id: 'lead', engine: 'score', name: 'Lead', role: '', workspace: null, model: { choice: MODEL, fallbacks: [] } } as const // prettier-ignore
+    writeMovedProfile(sqlite, { ...next, copyId: 'copy-1' }, NOW)
+    expect(sqlite.prepare('SELECT screen, desktop FROM agent_profiles').get()).toEqual({ screen: 0, desktop: 0 }) // prettier-ignore
+  },
+)

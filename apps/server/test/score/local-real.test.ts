@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs' // prettier-ignore
 import { createServer } from 'node:net'
 import { join } from 'node:path'
@@ -26,7 +27,11 @@ if (!found.ok) console.info(`local-real.test.ts: not run (${found.reason})`)
 
 describe.runIf(found.ok)('the real bwrap', () => {
   const CANARY = 'made-up-canary-of-the-sealing-key'
-  const units = createLocalUnits(realRunTool, '7e577e577e577e57', process.env.XDG_RUNTIME_DIR)
+  const units = createLocalUnits(
+    realRunTool,
+    randomBytes(8).toString('hex'),
+    process.env.XDG_RUNTIME_DIR,
+  )
   const rows = new Map<string, LocalSandboxRow & { bootId: string }>()
   let home: string
   let work: string

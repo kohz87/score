@@ -39,6 +39,14 @@ const call = fc.oneof(
 )
 const NO_TOOL = 'There is no tool with this name.'
 
+test('NEW DT-19: a helper is offered neither the browser nor the Linux desktop of its parent', () => {
+  const names = (facts: typeof FACTS) => toolSpecs(facts).specs.map(({ name }) => name)
+  const has = { ...FACTS, browser: true, desktop: true, pictures: true } as typeof FACTS
+  const screen = names(has).filter((name) => /^(browser|desktop)_/.test(name))
+  expect(screen.some((name) => name.startsWith('desktop_'))).toBe(true)
+  expect(names(helperFacts(has)).filter((name) => screen.includes(name))).toEqual([])
+})
+
 test('R4-7a: with the tools that each is really given, a helper has none its parent lacks, and the gate says the same to both', async () => {
   const said = new Map<string, number>()
   let onlyParent = 0
