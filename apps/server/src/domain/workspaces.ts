@@ -41,9 +41,9 @@ export function projectFolder(
 }
 
 /**
- * The folder a room has chosen for `agentId`: the room's workspace path when the room has one AND the agent is assigned
- * to it, else null (the caller then uses the agent's own folder). The path is stored as it was when added; the caller
- * must run it through `checkRoot` before using it.
+ * The folder a room has chosen for `agentId`, or null (the caller then uses the agent's own folder). In a room the choice counts
+ * for every agent that works there (decision 265); in a one-to-one chat only for one that is assigned to the workspace. The path
+ * is stored as it was when added; the caller must run it through `checkRoot` before using it.
  */
 export function roomWorkspacePathFor(
   sqlite: DatabaseSync,
@@ -54,8 +54,8 @@ export function roomWorkspacePathFor(
     .prepare(
       `SELECT w.path FROM rooms r
          JOIN workspaces w ON w.id = r.workspace_id
-         JOIN workspace_agents a ON a.workspace_id = w.id AND a.agent_id = ?
-       WHERE r.id = ?`,
+         LEFT JOIN workspace_agents a ON a.workspace_id = w.id AND a.agent_id = ?
+       WHERE r.id = ? AND (r.kind != 'direct' OR a.agent_id IS NOT NULL)`,
     )
     .get(agentId, roomId)
   return row === undefined ? null : z.object({ path: z.string() }).parse(row).path
@@ -83,12 +83,15 @@ export function goalProjectId(
   return row?.['id'] == null ? null : String(row['id'])
 }
 
-/** The folders of the projects an agent is in, as they were given. */
+/** The folders of the projects an agent is in, itself or as a member of a room that works there, as they were given. */
 export const projectFoldersOf = (sqlite: DatabaseSync, agentId: string): string[] =>
   sqlite
     .prepare(
-      `SELECT w.path FROM workspaces w JOIN workspace_agents a ON a.workspace_id = w.id
-       WHERE a.agent_id = ? ORDER BY w.path`,
+      `SELECT w.path FROM workspaces w
+       WHERE EXISTS (SELECT 1 FROM workspace_agents a WHERE a.workspace_id = w.id AND a.agent_id = ?1)
+          OR EXISTS (SELECT 1 FROM rooms r, json_each(r.members) m
+                     WHERE r.workspace_id = w.id AND r.kind != 'direct' AND m.value = ?1)
+       ORDER BY w.path`,
     )
     .all(agentId)
     .map((row) => String(row['path']))

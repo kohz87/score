@@ -6,6 +6,7 @@ import { folderOfRun } from '../../src/code/run-folder.ts'
 import { createCodeScreen } from '../../src/code/screen.ts'
 import { activityParts } from '../../src/domain/message-runs.ts'
 import { readWatch } from '../../src/domain/watch-frames.ts'
+import { projectFoldersOf, roomWorkspacePathFor } from '../../src/domain/workspaces.ts'
 import { LEFT_FOLDER } from '../../src/runtimes/coding/service-types.ts'
 import { folderKey } from '../../src/workspace/agent-workspace.ts'
 import {
@@ -135,7 +136,8 @@ async function sharedWorkspace(
 const setRoomWorkspace = (workspaceId: string | null) =>
   request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId })
 
-test('3.20.0: a coding agent runs in the room’s workspace when assigned to it, else in its own folder', async () => {
+// docs/bugs/v2.md, NEW RF-1: without a tick in Settings › Workspaces it worked in its own folder, and nothing said so.
+test('a coding agent works in the room’s workspace whether it is ticked for it or not; without one in its own folder', async () => {
   await addAgent()
   await makeRoom()
   const shared = await sharedWorkspace('shared', ['coder'])
@@ -144,11 +146,18 @@ test('3.20.0: a coding agent runs in the room’s workspace when assigned to it,
   await say('@coder please add a greeting')
   await finished(1)
   expect(calls().at(-1)!.cwd).toBe(shared.path)
-  // A room set to a workspace the agent is not assigned to: its own folder.
+  // Not ticked for this one: the room's choice is enough, and its folder can then have allowed commands and an app too.
   await setRoomWorkspace(other.id)
   await say('@coder please add another greeting')
   await finished(2)
-  expect(calls().at(-1)!.cwd).toBe(workspace)
+  expect(calls().at(-1)!.cwd).toBe(other.path)
+  expect(projectFoldersOf(db.sqlite, 'coder')).toEqual([other.path, shared.path])
+  // In a one-to-one chat it counts only for an agent that is ticked.
+  const one = "SELECT id FROM rooms WHERE kind = 'direct' AND id = ?"
+  const { roomId: direct } = (await request('POST', '/api/agents/coder/chats', {})).json()
+  expect(db.sqlite.prepare(one).get(direct)).toBeDefined()
+  db.sqlite.prepare('UPDATE rooms SET workspace_id = ? WHERE id = ?').run(other.id, direct)
+  expect(roomWorkspacePathFor(db.sqlite, direct, 'coder')).toBeNull()
   // No workspace on the room: its own folder.
   await setRoomWorkspace(null)
   await say('@coder and one more')

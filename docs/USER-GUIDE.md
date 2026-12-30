@@ -718,6 +718,9 @@ your own Gemini API key.
 An agent of a program that this version no longer starts keeps its
 page, its history and its spend, says **Turned off**, takes no new work, and can be removed.
 
+**A folder for a room.** Add the folder under **Settings › Workspaces**, then choose it for the room in the room's menu. The room's Codex and
+Claude Code agents then work there, also those you add later, and only in that room. A tick for an agent in **Settings › Workspaces** is for work outside such a room, for example in **Code**.
+
 **What it can read.** The level limits what an agent can **change**, not what it can **read**. Codex can read every file
 your user can, including secrets outside its workspace; Score can't block that. Claude Code can read outside its workspace too, only
 not your Hermes, Score and SSH folders and `.env` files. You tick an acknowledgement before the

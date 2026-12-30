@@ -59,7 +59,7 @@ export function eventObservation(
           break
         }
         case 'text':
-          drafts.push(...appendRunMessage(sqlite, runId, event.text, now))
+          drafts.push(...appendRunMessage(sqlite, runId, event.text, now, { whole: true }))
           break
         case 'thinking':
           // An orchestration's coding run charges what it keeps to the run's allowance and drops the row when none is

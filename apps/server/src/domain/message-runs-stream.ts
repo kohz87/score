@@ -103,6 +103,8 @@ export function appendRunMessage(
   runId: string,
   append: string,
   now: string,
+  /** `whole`: a finished block of text, and whatever follows begins with a new line, as the parsers of coding programs make it. */
+  { whole = false }: { whole?: boolean } = {},
 ): DomainEventDraft[] {
   // The first reply text is the run's first output (time to first token), whether or not a message shows it.
   if (append.trim().length > 0) markFirstOutput(sqlite, runId, now)
@@ -119,7 +121,9 @@ export function appendRunMessage(
     return []
   }
   const text = held.text + append
-  const cut = settledLength(text)
+  // A finished block shows its last word at once: what follows settles that much, a new line being the first thing it adds.
+  const sure = settledLength(text)
+  const cut = whole ? Math.max(sure, Math.min(text.length, settledLength(`${text}\n\n`))) : sure
   // Too much unsettled text (an unterminated key block, a label whose value never ends): publishing it would lose the
   // context that marks it secret, and later chunks would follow unredacted. Fail closed: publish the settled part,
   // then nothing more until the run's final output arrives and is redacted whole (the "lost" path).
