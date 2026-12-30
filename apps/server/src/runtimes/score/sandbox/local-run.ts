@@ -10,6 +10,7 @@ import {
   type Confinement,
 } from '../../confine/args.ts'
 import type { FoundBwrap } from '../../confine/find-bwrap.ts'
+import { keyFiles, noKeysFilter } from '../../confine/no-keys.ts'
 import { closeBound, openBound } from '../../confine/open-bound.ts'
 import type { ConfinementState } from '../../confine/state.ts'
 import type { FolderWatch } from '../made-files/watch.ts'
@@ -98,6 +99,8 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
         resolvConf: place.network ? realResolvConf() : null,
         home: '/tmp',
         env: { PATH: DEFAULT_PATH, LANG: 'C.UTF-8' },
+        // No command uses the keys of the person's session (LD-23).
+        noKeys: keyFiles(),
       },
       ...(files
         ? { stdin: encodeRequest(asked.request, answerWord(requestId), place.folder) }
@@ -113,15 +116,18 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
     request: SandboxRequest,
     hooks: boolean,
   ) {
+    const filter = noKeysFilter()
+    if (!filter) return null
     const { confinement, stdin } = confinementOf(request, hooks)
     const open = openBound(confinement)
     try {
       if (confinementProblem(confinement, deps.forbidden) !== null) return null
       const bare: Command = confinedCommand(bwrap, confinement, HELD)
       const { file, args, env } = deps.units.ready() ? deps.units.wrap(id, bare) : bare
-      return deps.start(python, [...heldHelper(open), file, ...args], {
+      return deps.start(python, [...heldHelper(open, filter), file, ...args], {
         env,
         open,
+        filter,
         ...(stdin ? { stdin } : {}),
       })
     } finally {

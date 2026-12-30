@@ -13,9 +13,10 @@ import { ask, DESK_ASKED, realDesks } from './real-desk.ts'
 // Live check 5 of RT.R6-8: a person takes over a real browser, types a password into a page and hands back. The page has it, and
 // nothing of Score's does. The real bwrap, Xvnc and Chrome, a page of the test's own, no internet: SCORE_TEST_DESK=1.
 
+// One word after the other: sent beside each other they arrive in any order (NEW DT-12).
 const FIELD =
   '<title>Sign in</title><input id="f" type="password" autofocus style="position:fixed;inset:0;width:100%;height:100%">' +
-  '<script>f.oninput = () => fetch("/typed?" + encodeURIComponent(f.value))</script>'
+  '<script>let sent = Promise.resolve(); f.oninput = () => { const now = encodeURIComponent(f.value); sent = sent.then(() => fetch("/typed?" + now)) }</script>'
 const AGENT = 'builder'
 
 /** All files under a folder that hold the text. */
@@ -72,7 +73,9 @@ test.skipIf(!DESK_ASKED)(
       for (const letter of password)
         for (const down of [true, false])
           expect(await send([{ k: 'key', keysym: letter.charCodeAt(0), down }])).toBe('sent')
-      await expect.poll(() => typed.at(-1), { timeout: 10_000 }).toBe(password)
+      // The field after every letter: none is lost, and none comes before another.
+      const all = [...password].map((_, at) => password.slice(0, at + 1))
+      await expect.poll(() => typed, { timeout: 10_000 }).toEqual(all)
 
       expect(lease.lease(AGENT).holder).toBe('human')
       expect(await takeovers.handBack(AGENT, 'me', id)).toBe(true)

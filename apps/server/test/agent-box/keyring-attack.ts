@@ -58,3 +58,28 @@ export const NAMES = [
   'cipher',
   'ring',
 ].concat(process.arch === 'x64' ? ['int80', 'socket32', 'socketcall'] : [])
+
+/** In the place of Python for the start of a box: takes the made-up key along, writes its number down and becomes it. */
+export const starter = (python: string, key: string): string => `#!${python} -I
+${LIB}
+call(keyctl, 1, 0)
+key, _ = call(add, b'user', b'${NAME}', b'${SECRET}', ${SECRET.length}, -3)
+open('${key}', 'w').write(str(key))
+os.execv('${python}', ['${python}', *sys.argv[1:]])
+`
+/** The attack with the key whose number `starter` wrote down, and what the kernel tells of keys. */
+export const attackWith = (
+  key: string,
+): string => `${ATTACK.replace('@KEY@', `int(open('${key}').read())`)}
+for path in ('/proc/keys', '/proc/key-users'):
+    try:
+        print('file', len(open(path).read()))
+    except OSError:
+        print('file', 0)
+`
+/** What got through, by what `attackWith` said. */
+export const reachedIn = (said: string): string[] => [
+  ...NAMES.filter((name) => !said.includes(`${name} EPERM`)),
+  ...(said.match(new RegExp(`reached|${SECRET}|${NAME}|^file [^0].*$`, 'gm')) ?? []),
+  ...((said.match(/^file 0$/gm) ?? []).length === 2 ? [] : ['the files were not looked at']),
+]

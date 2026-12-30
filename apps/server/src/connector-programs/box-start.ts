@@ -9,6 +9,7 @@ import {
   type Confinement,
 } from '../runtimes/confine/args.ts'
 import type { FoundBwrap } from '../runtimes/confine/find-bwrap.ts'
+import { keyFiles, noKeysFilter } from '../runtimes/confine/no-keys.ts'
 import { closeBound, openBound } from '../runtimes/confine/open-bound.ts'
 import type { LocalProcess, Processes } from '../runtimes/score/sandbox/local-ending.ts'
 import { readStatus } from '../runtimes/score/sandbox/local-run.ts'
@@ -180,9 +181,14 @@ function hold(
   id: string,
   bwrap: string,
   python: string,
-  confinement: Confinement,
+  shown: Confinement,
   deps: BoxDeps,
 ): HeldChild {
+  // Neither a connector's program nor an app may use the keys of the person's session (LD-23).
+  const confinement = { ...shown, noKeys: keyFiles() }
+  const filter = noKeysFilter()
+  if (!filter)
+    throw new ProgramError('Score can’t close the box for programs on this kind of processor.')
   const refused = () => confinementProblem(confinement, deps.forbidden)
   let open: number[]
   try {
@@ -194,7 +200,9 @@ function hold(
     const problem = refused()
     if (problem !== null) throw new ProgramError(problem)
     const { file, args, env } = deps.units.wrap(id, confinedCommand(bwrap, confinement, HELD))
-    return deps.start(python, [...heldHelper(open), file, ...args], { env, open, talk: true })
+    return deps.start(python, [...heldHelper(open, filter), file, ...args], {
+      ...{ env, open, filter, talk: true },
+    })
   } finally {
     closeBound(open)
   }

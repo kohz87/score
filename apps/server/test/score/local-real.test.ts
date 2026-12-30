@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs' // prettier-ignore
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs' // prettier-ignore
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
@@ -223,6 +223,54 @@ describe.runIf(found.ok)('the real bwrap', () => {
     other.kill()
     await other.ended
   })
+
+  test('what agents use every day still works with the keyring shut (LD-23)', async () => {
+    // Node isn't among the programs of every computer: the one that runs this lies in the workspace here.
+    copyFileSync(process.execPath, join(work, 'node'))
+    writeFileSync(
+      join(work, 'all.mjs'),
+      `import { createServer } from 'node:http'
+import { createHash, webcrypto } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { readFile, writeFile } from 'node:fs/promises'
+import { Worker } from 'node:worker_threads'
+await Promise.all(Array.from({ length: 50 }, (_, n) => writeFile('f' + n, String(n))))
+const read = await Promise.all(Array.from({ length: 50 }, (_, n) => readFile('f' + n, 'utf8')))
+const server = createServer((_, answer) => answer.end('served')).listen(0, '127.0.0.1')
+await new Promise((resolve) => server.on('listening', resolve))
+const page = await (await fetch('http://127.0.0.1:' + server.address().port)).text()
+server.close()
+const said = await new Promise((resolve) =>
+  new Worker('require("worker_threads").parentPort.postMessage("worked")', { eval: true }).on('message', resolve))
+await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt'])
+console.log(read.length, page, said, createHash('sha256').update('x').digest('hex').length, execFileSync('/usr/bin/echo', ['ran']) + '')`,
+    )
+    writeFileSync(
+      join(work, 'all.py'),
+      `import asyncio, hashlib, multiprocessing, secrets, sqlite3, ssl, subprocess, tempfile
+def twice(n): return 2 * n
+async def served():
+    async def answer(reader, writer):
+        writer.write(b'served'); await writer.drain(); writer.close()
+    server = await asyncio.start_server(answer, '127.0.0.1', 0)
+    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+    said = await reader.read(); writer.close(); server.close()
+    return said.decode()
+if __name__ == '__main__':
+    ssl.create_default_context(); secrets.token_bytes(8)
+    with multiprocessing.Pool(2) as pool: numbers = pool.map(twice, [1, 2])
+    with tempfile.NamedTemporaryFile() as kept: sqlite3.connect(kept.name).execute('create table t (a)')
+    print(numbers, asyncio.run(served()), len(hashlib.sha256(b'x').hexdigest()), subprocess.check_output(['/usr/bin/echo', 'ran']).decode())`,
+    )
+    const git =
+      'mkdir -p repo && cd repo && git init -q . && echo a > a && git add a && git -c user.name=x -c user.email=x@example.com commit -qm one && git clone -q . ../copy && git -C ../copy log --format=%s && git status --short && git gc -q && git fsck'
+    for (const change of units.ready() ? [{}, withoutUnits] : [withoutUnits]) {
+      expect(await said('./node all.mjs', change)).toEqual({ code: 0, out: '50 served worked 64 ran\n\n', err: '' }) // prettier-ignore
+      expect(await said('python3 all.py', change)).toEqual({ code: 0, out: '[2, 4] served 64 ran\n\n', err: '' }) // prettier-ignore
+      expect(await said(git, change)).toMatchObject({ code: 0, out: 'one\n' })
+      expect(await said('rm -rf repo copy; echo x | gzip | gunzip; echo b | sha256sum | wc -c', change)).toMatchObject({ code: 0, out: 'x\n68\n' }) // prettier-ignore
+    }
+  }, 120_000)
 
   test('the time per command', async () => {
     for (const [name, change] of [

@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs' // prettier-ignore
 import { createServer } from 'node:http'
@@ -9,16 +8,18 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { sealer } from '../../src/auth/sealing.ts'
 import { loadConfig } from '../../src/config.ts'
-import { boxConfinement, type BoxPlan } from '../../src/connector-programs/box-start.ts'
+import { startProgram, type BoxPlan } from '../../src/connector-programs/box-start.ts'
 import { fetchPlan } from '../../src/connector-programs/maker.ts'
 import { preparePlace, programPlace } from '../../src/connector-programs/place.ts'
-import { confinedCommand } from '../../src/runtimes/confine/args.ts'
+import { pdeathsigSupport } from '../../src/runtimes/coding/pdeathsig-exec.ts'
 import { localPrograms } from '../../src/runtimes/confine/open-bound.ts'
 import type { ConnectorPrograms } from '../../src/connector-programs/programs.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { mcpToolsOf } from '../../src/domain/mcp-servers/tools.ts'
 import { findBwrap } from '../../src/runtimes/confine/find-bwrap.ts'
 import { buildConnectorPrograms } from '../../src/start-server-connector-programs.ts'
+import { realProcesses } from '../../src/runtimes/score/sandbox/local-ending.ts'
+import { startHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
 import { migrationDir } from '../db-helpers.ts'
 import { realClock } from '../score/engine-helpers.ts'
 
@@ -31,6 +32,29 @@ const VALUE = 'made-up value of a program'
 const CANARY = 'made-up canary of the sealing key'
 const never = new AbortController().signal
 
+/** A made-up MCP server of the plain kind: one JSON message a line. */
+const PYTHON_SERVER = `import asyncio, json, os, subprocess, sys, threading
+async def loop():
+    async def answer(reader, writer):
+        writer.write(b'served'); await writer.drain(); writer.close()
+    server = await asyncio.start_server(answer, '127.0.0.1', 0)
+    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+    said = await reader.read(); writer.close(); server.close()
+    return said.decode()
+def work():
+    found = []
+    one = threading.Thread(target=lambda: found.append(42)); one.start(); one.join()
+    ran = subprocess.check_output(['/usr/bin/echo', 'ran']).decode().strip()
+    return {'thread': found[0], 'loop': asyncio.run(loop()), 'ran': ran, 'value': os.environ['EXAMPLE_TOKEN']}
+for line in sys.stdin:
+    asked = json.loads(line)
+    result = {
+        'initialize': lambda: {'protocolVersion': asked['params']['protocolVersion'], 'capabilities': {}},
+        'tools/list': lambda: {'tools': [{'name': 'work', 'description': 'Works', 'inputSchema': {'type': 'object'}}]},
+        'tools/call': lambda: {'content': [{'type': 'text', 'text': json.dumps(work())}]},
+    }.get(asked.get('method'))
+    if result: print(json.dumps({'jsonrpc': '2.0', 'id': asked['id'], 'result': result()}), flush=True)
+`
 /** The numbers of all processes that were started with these words. */
 const processesWith = (words: string): string[] =>
   readdirSync('/proc').filter((pid) => {
@@ -231,40 +255,63 @@ describe.runIf(found.ok)('the real box', () => {
     await expect(list('third')).rejects.toThrow('ended before it answered')
   }, 60_000)
 
-  test('npm and Python start in the box with what they are shown', () => {
+  test('npm and Python start in the box with what they are shown', async () => {
     const { node } = localPrograms()
     const base = join(top, 'work', 'desks')
     const place = programPlace(base, 'fetches')
     preparePlace(base, place)
-    const run = (plan: Pick<BoxPlan, 'starts' | 'args' | 'shown' | 'env'>) => {
+    // As Score starts them, with the filter for the keyring (LD-23).
+    const run = async (plan: Pick<BoxPlan, 'starts' | 'args' | 'shown' | 'env'>) => {
       const whole = { id: 'fetches', place, own: place.own, code: null, internet: false }
-      const box = boxConfinement({ ...whole, folders: [], values: {}, ...plan }, node)
-      const { file, args } = confinedCommand((found as { path: string }).path, box)
-      const { stdout, stderr } = spawnSync(file, args, { input: '00000002{}', env: {}, encoding: 'utf8' }) // prettier-ignore
-      return stdout || stderr
+      const box = startProgram(
+        { ...whole, folders: [], values: {}, ...plan },
+        {
+          ...{
+            start: startHeld,
+            bwrap: () => findBwrap(),
+            python: () => pdeathsigSupport().python,
+          },
+          ...{ forbidden: [], node, runs: { made: () => undefined }, processes: realProcesses },
+          units: { ready: () => true, wrap: (_id, command) => command, nameOf: () => 'made-up' },
+        },
+      )
+      const said = { out: '', err: '' }
+      box.onOutput((stream, piece) => (said[stream] += piece.toString()))
+      box.say(null)
+      await box.ended
+      return said.out || said.err
     }
     const into = join(place.own, 'code')
     const npm = fetchPlan({ from: 'npm', name: 'x', version: '1.2.3' }, { node, own: place.own, into }) // prettier-ignore
-    expect(run({ ...npm, args: ['--version'] })).toMatch(/^\d+\.\d+\.\d+\n$/)
+    expect(await run({ ...npm, args: ['--version'] })).toMatch(/^\d+\.\d+\.\d+\n$/)
     const python = { starts: { with: 'python', file: null }, args: ['-c', 'print(6 * 7)'] } as const
-    expect(run(python)).toBe('42\n')
+    expect(await run(python)).toBe('42\n')
     // NEW R3-11i: what an earlier version left in HOME is loaded by neither, whatever starts them.
     const plant = (path: string, text: string) => {
       mkdirSync(dirname(join(place.own, path)), { recursive: true })
       writeFileSync(join(place.own, path), text)
     }
-    const version = run({ ...python, args: ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])'] }) // prettier-ignore
+    const version = await run({ ...python, args: ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])'] }) // prettier-ignore
     plant(`.local/lib/python${version.trim()}/site-packages/usercustomize.py`, 'print("PLANTED")')
     plant('colorsys.py', 'print("PLANTED")')
     plant('.node_modules/planted/index.js', 'console.log("PLANTED")')
     const code = 'try { require("planted") } catch { console.log("none") }'
     const inNode = { starts: { with: 'node', file: null }, args: ['-e', code] } as const
     const sh = (words: string) => ({ starts: { with: 'itself', file: '/usr/bin/env' }, args: words.split(' ') }) as const // prettier-ignore
-    expect(run(python)).toBe('42\n')
-    expect(run({ ...python, args: ['-m', 'colorsys'] })).toBe('')
-    expect(run(sh('/usr/bin/python3 -m colorsys'))).toBe('')
-    expect(run(inNode)).toBe('none\n')
-    expect(run({ ...sh('node -e'), args: ['node', '-e', code] })).toBe('none\n')
+    expect(await run(python)).toBe('42\n')
+    expect(await run({ ...python, args: ['-m', 'colorsys'] })).toBe('')
+    expect(await run(sh('/usr/bin/python3 -m colorsys'))).toBe('')
+    expect(await run(inNode)).toBe('none\n')
+    expect(await run({ ...sh('node -e'), args: ['node', '-e', code] })).toBe('none\n')
+  }, 60_000)
+
+  test('a server in Python answers, with threads, a loop and a program of its own', async () => {
+    writeFileSync(join(source, 'server.py'), PYTHON_SERVER)
+    await add('snake', { command: 'python3', args: ['server.py'] })
+    programs.approve('snake', digest('snake'))
+    await list('snake')
+    expect(mcpToolsOf(db.sqlite, 'snake').map(({ name }) => name)).toEqual(['work'])
+    expect(await call('snake', 'work')).toEqual({ thread: 42, loop: 'served', ran: 'ran', value: VALUE }) // prettier-ignore
   }, 60_000)
 
   test('the end of Score ends them all', async () => {

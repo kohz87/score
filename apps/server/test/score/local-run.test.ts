@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { keyReaders } from '../../src/domain/key-readers.ts'
 import type { RunTool } from '../../src/runtimes/coding/unit-systemd-types.ts'
 import { confinedCommand } from '../../src/runtimes/confine/args.ts'
+import { keyFiles } from '../../src/runtimes/confine/no-keys.ts'
 import { localPrograms } from '../../src/runtimes/confine/open-bound.ts'
 import {
   createLocalSandbox,
@@ -75,13 +76,14 @@ test('the command is one argument of the fixed line, and nothing of the server i
           resolvConf: null,
           home: '/tmp',
           env: { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' },
+          noKeys: keyFiles(),
         },
         { folders: 5, status: 4 },
       )
       expect([file, env]).toEqual(['/usr/bin/python3', {}])
       expect(args.slice(0, 1)).toEqual(['-I'])
-      // Open for the command: its folders alone. The first number after the last of them is closed, and all above it.
-      const named = line.args.flatMap((arg, at) => (/-fd$/.test(line.args[at - 1] ?? '') ? [Number(arg)] : [])) // prettier-ignore
+      // Open for the command: its folders and the filter for the keyring alone. The first number after the last of them is closed, and all above it.
+      const named = line.args.flatMap((arg, at) => (/-fd$|^--seccomp$/.test(line.args[at - 1] ?? '') ? [Number(arg)] : [])) // prettier-ignore
       const fds = String(Math.max(...named) + 1)
       expect(args.slice(2, 7)).toEqual([String(process.pid), '3', '--fds', fds, '--'])
       expect(args.slice(7)).toEqual([line.file, ...line.args])
