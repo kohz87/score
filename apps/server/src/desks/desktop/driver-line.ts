@@ -3,13 +3,17 @@ import type { Duplex } from 'node:stream'
 import { z } from 'zod'
 import type { DriverTool } from '../box/switches.ts'
 import { MessageCutter } from '../browser/wire.ts'
+import { tooMany } from './json-size.ts'
 import { DESKTOP_LIMITS, DesktopError } from './types.ts'
 
 // Score's end of the line to the program that operates a desktop: MCP, one message a line, over `control.sock`. The box has said
 // hello to it already (`desk.mjs`). It does one thing at a time and can't be stopped at it, so Score asks one thing at a time, and
 // asks nothing new while an answer is owed: else an action could still run when a person drives.
 
-export type LineLimits = Pick<typeof DESKTOP_LIMITS, 'messageBytes' | 'requestMs'>
+export type LineLimits = Pick<
+  typeof DESKTOP_LIMITS,
+  'messageBytes' | 'wordsBytes' | 'entries' | 'depth' | 'junkMessages' | 'junkBytes' | 'requestMs'
+>
 
 export interface DriverAnswer {
   text: string
@@ -53,7 +57,9 @@ const Result = z.object({
 
 /** Words of a program: on one line, without signs that steer a terminal, and short. */
 export function plainWords(text: string, most: number): string {
+  // The rest of a very long one would only cost time.
   const words = text
+    .slice(0, most * 10)
     .toWellFormed()
     .replace(/\p{Cc}+/gu, ' ')
     .trim()
@@ -79,6 +85,8 @@ function read(message: z.infer<typeof Message>): DriverAnswer {
 /** What was asked and isn't answered. */
 interface Owed {
   id: number
+  /** The most bytes that its answer may have. */
+  most: number
   /** Null once nobody waits for it any more. */
   settle: ((answer: () => DriverAnswer) => void) | null
 }
@@ -94,9 +102,12 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
   const next = () => {
     if (owed === null) queue.shift()?.()
   }
+  /** Since the last answer. */
+  const junk = { messages: 0, bytes: 0 }
   const over = (answer: () => DriverAnswer) => {
     const settle = owed?.settle
     owed = null
+    Object.assign(junk, { messages: 0, bytes: 0 })
     settle?.(answer)
     next()
   }
@@ -104,9 +115,20 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
     throw error
   }
 
+  const tooLarge = (start: Buffer) => {
+    const whose = /^\{"jsonrpc":"2\.0","id":(\d{1,15}),/.exec(
+      start.subarray(0, 64).toString('latin1'),
+    )?.[1]
+    if (whose !== undefined && Number(whose) === owed?.id)
+      over(problem(new DesktopError('too-large', TOO_LARGE)))
+  }
   const cutter = new MessageCutter(
     limits.messageBytes,
     (bytes) => {
+      junk.messages += 1
+      if (junk.messages > limits.junkMessages) return
+      if (bytes.length > (owed?.most ?? limits.wordsBytes) || tooMany(bytes, limits))
+        return tooLarge(bytes)
       let message: z.infer<typeof Message>
       try {
         const known = Message.safeParse(JSON.parse(bytes.toString('utf8')))
@@ -118,9 +140,8 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
       if (message.id === owed?.id) over(() => read(message))
     },
     (start) => {
-      const whose = /^\{"jsonrpc":"2\.0","id":(\d{1,15}),/.exec(start.toString('latin1'))?.[1]
-      if (whose !== undefined && Number(whose) === owed?.id)
-        over(problem(new DesktopError('too-large', TOO_LARGE)))
+      junk.messages += 1
+      tooLarge(start)
     },
     '\n'.charCodeAt(0),
   )
@@ -134,7 +155,10 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
     socket.destroy()
   }
   socket.on('data', (chunk: Buffer) => {
-    if (!ended) cutter.push(chunk)
+    if (ended) return
+    junk.bytes += chunk.length
+    cutter.push(chunk)
+    if (junk.messages > limits.junkMessages || junk.bytes > limits.junkBytes) end()
   })
   for (const event of ['error', 'end', 'close']) socket.on(event, end)
 
@@ -173,7 +197,8 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
       }
       return new Promise((resolve, reject) => {
         id += 1
-        const mine: Owed = { id, settle }
+        const most = tool === 'get_desktop_state' ? limits.messageBytes : limits.wordsBytes
+        const mine: Owed = { id, most, settle }
         const timer = setTimeout(() => {
           mine.settle = null
           reject(new DesktopError('late', LATE))

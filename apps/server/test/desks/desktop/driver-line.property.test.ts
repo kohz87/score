@@ -18,7 +18,15 @@ async function pass(ms: number) {
 }
 const HOPED: Record<Answers, string> = {
   ...{ good: 'did', noisy: 'did', broken: 'did', refuses: 'refused', error: 'refused' },
-  ...{ shapeless: 'unreadable', huge: 'too-large', late: 'late', missing: 'late', ends: 'gone' },
+  ...{
+    shapeless: 'unreadable',
+    huge: 'too-large',
+    countless: 'too-large',
+    nested: 'too-large',
+    late: 'late',
+    missing: 'late',
+    ends: 'gone',
+  },
 }
 
 test('LD-1: whatever the driver says, each call gets its own answer or a plain “no”, and one is asked at a time', async () => {
@@ -87,5 +95,74 @@ test('stopped while it waits, it is never sent; stopped after that, its end is s
   await pass(20)
   expect((await first).text).toMatch(/^did type_text/)
   expect(driver.asked.map(({ tool }) => tool)).toEqual(['type_text'])
+  line.close()
+})
+
+test('NEW DT-5: an answer of millions of tiny entries is refused before it is read, and at once', async () => {
+  vi.useRealTimers()
+  const driver = madeUpDriver(['missing'])
+  const line = createDriverLine(driver.socket)
+  const call = line.call('get_desktop_state', {}, never).catch((error: unknown) => error)
+  await vi.waitUntil(() => driver.asked.length === 1)
+  const parse = vi.spyOn(JSON, 'parse')
+  const id = driver.idOf()
+  const many = '{},'.repeat(2_500_000)
+  driver.driver.write(
+    `{"jsonrpc":"2.0","id":${id},"result":{"content":[],"structuredContent":[${many}0]}}\n`,
+  )
+  expect(await call).toMatchObject({ why: 'too-large' })
+  expect(parse).not.toHaveBeenCalled()
+  parse.mockRestore()
+  line.close()
+})
+
+test('NEW DT-5: only an answer with a picture may be long', async () => {
+  vi.useRealTimers()
+  const long = JSON.stringify([{ type: 'text', text: 'x'.repeat(2_000_000) }])
+  for (const [tool, why] of [
+    ['click', 'too-large'],
+    ['get_desktop_state', undefined],
+  ] as const) {
+    const driver = madeUpDriver(['missing'])
+    const line = createDriverLine(driver.socket)
+    const call = line.call(tool, {}, never).catch((error: unknown) => error)
+    await vi.waitUntil(() => driver.asked.length === 1)
+    driver.driver.write(`{"jsonrpc":"2.0","id":${driver.idOf()},"result":{"content":${long}}}\n`)
+    expect((await call) as { why?: string }).toHaveProperty(
+      why ? 'why' : 'text',
+      why ?? expect.any(String),
+    )
+    line.close()
+  }
+})
+
+test.each([
+  ['lines that nobody asked for', '{"jsonrpc":"2.0","method":"notifications/message"}\n'],
+  ['lines that are none', 'x\n'],
+  ['empty lines', '\n'.repeat(1000)],
+  ['one line without an end', 'x'.repeat(1000)],
+])('NEW DT-6: endless junk ends the line: %s', async (_what, junk) => {
+  vi.useRealTimers()
+  const driver = madeUpDriver(['missing'])
+  const line = createDriverLine(driver.socket)
+  const call = line.call('click', {}, never).catch((error: unknown) => error)
+  let ended = false
+  driver.socket.on('close', () => (ended = true))
+  let bytes = 0
+  const chunk = junk.repeat(Math.ceil(50_000 / junk.length))
+  while (!ended && bytes < 40_000_000) {
+    driver.driver.write(chunk)
+    bytes += chunk.length
+    await soon()
+  }
+  expect(bytes).toBeLessThan(40_000_000)
+  expect(await call).toMatchObject({ why: 'gone' })
+})
+
+test('a little that nobody asked for between two answers changes nothing, however many answers there are', async () => {
+  const driver = madeUpDriver(Array.from({ length: 300 }, () => 'noisy' as const))
+  const line = createDriverLine(driver.socket, LIMITS)
+  for (let n = 0; n < 300; n += 1)
+    expect((await line.call('click', { n }, never)).text).toMatch(/^did click/)
   line.close()
 })

@@ -2310,7 +2310,7 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/box/desk.mjs` — the program inside: screen, browser or desktop, the way to the proxy, the control line. Its exit codes are read in `start.ts`.
 - `apps/server/src/desks/box/switches.ts` — the only place for Xvnc's and Chrome's switches, with reasons; `rules-agent.json` and `rules-shared.json` are Chrome's policy files.
 - `apps/server/src/desks/box/desktop.ts` — a Linux desktop in the box (decision 261): its programs, bus and plan; the only file that starts the driver.
-- `apps/server/src/desks/desktop/` — Score operates a desktop (decision 262): `types.ts` (`Desktop`, limits, `DesktopError`), `desktop.ts` (each action as one call), `driver-line.ts` (MCP on `control.sock`, one at a time), `typing.ts` (parts), `picture.ts` with `read-png.ts` and `jpeg.ts`.
+- `apps/server/src/desks/desktop/` — Score operates a desktop (decision 262): `types.ts` (`Desktop`, limits, `DesktopError`), `desktop.ts` (each action as one call), `driver-line.ts` (MCP on `control.sock`, one at a time; bounds on what comes) with `json-size.ts` (entries counted before anything reads them), `typing.ts` (parts), `picture.ts` with `read-png.ts` and `jpeg.ts`.
 - `apps/server/src/desks/box/desk-units.ts` — the systemd scope with a desk's, an app's or a connector's limits, and the slice with the common limit of desks and apps (decision 254).
 - `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).
 - `apps/server/src/desks/view/types.ts` — states, takeover, lease, `ScreenSource`, limits.

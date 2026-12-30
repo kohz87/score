@@ -7,6 +7,14 @@ import { PICTURE_BYTES } from '../browser/types.ts'
 export const DESKTOP_LIMITS = {
   /** One message. A picture of noise in base64 has 5.2 MB. */
   messageBytes: 8 * 1024 * 1024,
+  /** One without a picture. */
+  wordsBytes: 1024 * 1024,
+  /** Of one message, before it is read. A window has about 20. */
+  entries: 20_000,
+  depth: 20,
+  /** Between two answers: messages that nobody asked for, and bytes of whatever kind. Then the line is cut off. */
+  junkMessages: 200,
+  junkBytes: 16 * 1024 * 1024,
   /** The driver itself waits 8 seconds for a program's first window. */
   requestMs: 12_000,
   /** Up to this a picture stays a PNG. */

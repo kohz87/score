@@ -4,6 +4,8 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -95,4 +97,71 @@ test('links that a box left in the place of its sockets, or as its profile, are 
   prepareDesk(base, place)
   expect(lstatSync(place.profile).isDirectory()).toBe(true)
   expect(existsSync(join(other, 'kept'))).toBe(true)
+})
+
+/** Folders that nobody may open, one in the other, a name that isn't text, and links out of the box. */
+function lockUp(folder: string, other: string) {
+  let deep = folder
+  for (const [n, mode] of [0o000, 0o500, 0o100, 0o000].entries()) {
+    const next = join(deep, `locked-${n}`)
+    mkdirSync(next)
+    writeFileSync(join(next, 'file'), 'made up', { mode: 0o000 })
+    symlinkSync(other, join(next, 'link'))
+    writeFileSync(Buffer.concat([Buffer.from(`${next}/`), Buffer.of(0xff, 0xfe)]), '')
+    if (n > 0) chmodSync(deep, mode)
+    deep = next
+  }
+  chmodSync(join(folder, 'locked-0'), 0o000)
+}
+
+test.each(['desktop', 'browser'] as const)(
+  'NEW DT-4: locked folders that a %s’s box left are cleared at the next start, and nothing behind a link is touched',
+  (kind) => {
+    const [base, other] = [shortFolder(), shortFolder()]
+    writeFileSync(join(other, 'kept'), 'made up')
+    chmodSync(other, 0o500)
+    const place = deskPlace(base, 'lead', [], kind)
+    prepareDesk(base, place)
+    // In the place of a socket, which is removed at each start; a desktop's whole folder is.
+    mkdirSync(place.inside.control)
+    lockUp(place.inside.control, other)
+    if (kind === 'desktop') lockUp(place.box, other)
+    chmodSync(place.box, 0o000)
+    prepareDesk(base, place)
+    expect(mode(place.box)).toBe(0o700)
+    expect(existsSync(place.inside.control)).toBe(false)
+    if (kind === 'desktop') expect(readdirSync(place.box)).toEqual([])
+    else {
+      lockUp(place.profile, other)
+      chmodSync(place.profile, 0o000)
+      // A locked profile can be used again, and forgotten.
+      prepareDesk(base, place)
+      expect(mode(place.profile)).toBe(0o700)
+      forgetProfile(place)
+      expect(existsSync(place.profile)).toBe(false)
+    }
+    expect(mode(other)).toBe(0o500)
+    expect(existsSync(join(other, 'kept'))).toBe(true)
+    chmodSync(other, 0o700)
+  },
+)
+
+test('NEW DT-4: folders nested deeper than a path can be long are cleared too, also locked ones', () => {
+  const base = shortFolder()
+  const place = deskPlace(base, 'lead', [], 'desktop')
+  prepareDesk(base, place)
+  // Built from the inside out, as a path to the innermost could not be said.
+  const name = 'n'.repeat(200)
+  let inner = join(place.box, 'a')
+  mkdirSync(inner)
+  chmodSync(join(inner), 0o700)
+  for (let n = 0; n < 40; n += 1) {
+    const around = join(place.box, n % 2 ? 'a' : 'b')
+    mkdirSync(around)
+    renameSync(inner, join(around, name))
+    if (n === 1) chmodSync(join(around, name), 0o500)
+    inner = around
+  }
+  prepareDesk(base, place)
+  expect(readdirSync(place.box)).toEqual([])
 })

@@ -1,4 +1,14 @@
-import { chmodSync, linkSync, lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import {
+  chmodSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isInside } from '../workspace/policy.ts'
 import { DeskError, type DeskId, type DeskPaths, type ScreenKind } from './types.ts'
@@ -31,7 +41,35 @@ function own(path: string, narrow = true): void {
   const found = lstatSync(path)
   if (!found.isDirectory() || found.uid !== process.getuid?.())
     throw new DeskError(`${path} isn’t a folder of Score’s own, so no screen is started in it.`)
-  if (narrow && (found.mode & 0o077) !== 0) chmodSync(path, 0o700)
+  // A box may have taken the rights from Score itself.
+  if (narrow && (found.mode & 0o777) !== 0o700) chmodSync(path, 0o700)
+}
+
+/**
+ * Removes what a box wrote, while nothing of the box runs. It can have locked its folders, or put one in the other until no path
+ * reaches them: so each is unlocked and brought up to the top before its own are looked at. No link is followed, and a name is
+ * bytes, for it needn't be text.
+ */
+function clear(path: string): void {
+  try {
+    return rmSync(path, { recursive: true, force: true })
+  } catch {
+    if (!lstatSync(path).isDirectory()) throw new DeskError(`${path} can’t be removed.`)
+  }
+  chmodSync(path, 0o700)
+  const top = `${path}/.clear-${randomUUID()}-`
+  const folders: (string | Buffer)[] = [path]
+  let n = 0
+  for (let folder = folders.pop(); folder !== undefined; folder = folders.pop())
+    for (const entry of readdirSync(folder, { withFileTypes: true, encoding: 'buffer' })) {
+      if (!entry.isDirectory()) continue
+      const from = Buffer.concat([Buffer.from(folder), Buffer.from('/'), entry.name])
+      const to = `${top}${(n += 1)}`
+      chmodSync(from, 0o700)
+      renameSync(from, to)
+      folders.push(to)
+    }
+  rmSync(path, { recursive: true, force: true })
 }
 
 /** Where the desk's things are. Makes nothing. */
@@ -81,10 +119,10 @@ export function prepareDesk(base: string, place: DeskPlace): void {
   own(resolve(place.box, '..'))
   // Nothing in here is worth keeping, and a link is removed as a link.
   rmSync(place.paths.folder, { recursive: true, force: true })
-  for (const path of Object.values(place.inside)) rmSync(path, { recursive: true, force: true })
   // Programs and pages wrote in there: a desktop starts empty.
-  if (place.kind === 'desktop') rmSync(place.box, { recursive: true, force: true })
+  if (place.kind === 'desktop') clear(place.box)
   for (const path of [place.paths.folder, place.box]) own(path)
+  for (const path of Object.values(place.inside)) clear(path)
   if (place.kind === 'browser') own(place.profile)
 }
 
@@ -109,5 +147,4 @@ export function takeSockets(place: DeskPlace): void {
 }
 
 /** "Forget this browser": only while the desk is off. */
-export const forgetProfile = (place: DeskPlace): void =>
-  rmSync(place.profile, { recursive: true, force: true })
+export const forgetProfile = (place: DeskPlace): void => clear(place.profile)

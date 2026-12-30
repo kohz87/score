@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import { terminalLaunch } from '../src/terminal/env.ts'
 import {
@@ -300,4 +300,32 @@ test('NEW DT-2: a job that has ended and wasn’t cleared away yet is no part of
   )
   await expect.poll(() => readFileSync(`/proc/${job}/stat`, 'utf8')).toMatch(/\) Z /)
   expect(sessionMembers(pid)).toEqual([{ pid, pgid: pid }])
+})
+
+test('NEW DT-3: a job whose first thread has ended while another one goes on is still part of the session', async () => {
+  // The system call `exit` ends only the thread that asks for it.
+  const child = spawn(
+    'python3',
+    [
+      '-c',
+      [
+        'import ctypes, platform, threading, time',
+        'threading.Thread(target=time.sleep, args=(30,)).start()',
+        'ctypes.CDLL(None).syscall(60 if platform.machine() == "x86_64" else 93, 0)',
+      ].join('\n'),
+    ],
+    { stdio: 'ignore' },
+  )
+  const pid = child.pid!
+  stop.push(() => Promise.resolve(child.kill('SIGKILL')))
+  const stat = () => readFileSync(`/proc/${pid}/stat`, 'utf8')
+  await expect.poll(stat, { timeout: 20_000 }).toMatch(/\) Z /)
+  expect(readdirSync(`/proc/${pid}/task`)).toHaveLength(2)
+  // It has the session of these tests.
+  const session = Number(
+    stat()
+      .slice(stat().lastIndexOf(')') + 2)
+      .split(' ')[3],
+  )
+  expect(sessionMembers(session).map((one) => one.pid)).toContain(pid)
 })

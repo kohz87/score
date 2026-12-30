@@ -1,5 +1,6 @@
 import { duplexPair, type Duplex } from 'node:stream'
 import { SIZE } from '../../../src/desks/box/switches.ts'
+import { DESKTOP_LIMITS } from '../../../src/desks/desktop/types.ts'
 import { encodePng } from '../../../src/desks/view/png.ts'
 
 // The program that operates a desktop, made up: it answers on one end of a line as the real one does, or as it never should.
@@ -16,6 +17,10 @@ export type Answers =
   | 'shapeless'
   /** Longer than Score reads. */
   | 'huge'
+  /** Short enough, but of countless tiny entries. */
+  | 'countless'
+  /** One in the other, without end. */
+  | 'nested'
   /** After the time that Score waits. */
   | 'late'
   | 'missing'
@@ -32,7 +37,7 @@ export interface Asked {
 const wait = (ms: number) => new Promise<void>((resolve) => void setTimeout(resolve, ms))
 
 /** Shorter than the real ones. */
-export const LIMITS = { messageBytes: 300_000, requestMs: 40 }
+export const LIMITS = { ...DESKTOP_LIMITS, messageBytes: 300_000, requestMs: 40 }
 export const LATE_MS = 90
 
 export const plainPng = encodePng(
@@ -47,6 +52,7 @@ export function madeUpDriver(
 ) {
   const [score, driver] = duplexPair()
   const asked: Asked[] = []
+  let lastId = 0
   /** Requests without an answer yet. More than one at a time is Score's mistake. */
   let open = 0
   let most = 0
@@ -68,6 +74,7 @@ export function madeUpDriver(
     }
     const { name: tool, arguments: args } = params
     asked.push({ tool, args })
+    lastId = id
     open += 1
     most = Math.max(most, open)
     onAsked({ tool, args })
@@ -79,7 +86,12 @@ export function madeUpDriver(
     if (plan === 'ends') driver.end()
     else if (plan === 'huge')
       say(id, { result: { content: [{ type: 'text', text: 'x'.repeat(LIMITS.messageBytes) }] } })
-    else if (plan === 'error') say(id, { error: { code: -32000, message: 'made up' } })
+    else if (plan === 'countless' || plan === 'nested') {
+      const [open, close] = plan === 'nested' ? ['[', ']'] : ['0,', '']
+      const many = open.repeat(40_000) + (plan === 'nested' ? close.repeat(40_000) : '0')
+      const good = '"result":{"content":[{"type":"text","text":"did it"}]'
+      driver.write(`{"jsonrpc":"2.0","id":${id},${good},"structuredContent":[${many}]}}\n`)
+    } else if (plan === 'error') say(id, { error: { code: -32000, message: 'made up' } })
     else if (plan === 'shapeless') say(id, { result: { content: 'words' } })
     else {
       if (plan === 'broken') driver.write('{"jsonrpc":"2.0","id":\n')
@@ -97,5 +109,12 @@ export function madeUpDriver(
     text = lines.pop()!
     for (const line of lines) void answer(line)
   })
-  return { socket: score as Duplex, asked, state, mostAtOnce: () => most }
+  return {
+    socket: score as Duplex,
+    driver,
+    idOf: () => lastId,
+    asked,
+    state,
+    mostAtOnce: () => most,
+  }
 }
