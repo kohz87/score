@@ -270,6 +270,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
           costKind,
         }))
       const frame = frameOf(agent)
+      const pictures = this.picturesOf(entry)
       const delivery = deliver({
         ...{ home: this.deps.home, agentId: agent.id, launch: `${entry.runId}-${attempt}` },
         ...{ byFile: driver.instructions === 'file', frame },
@@ -277,7 +278,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         steps: keepsSteps && driver.stepsAs ? OWN_STEPS[driver.stepsAs] : '',
         memory: this.deps.memory?.(agent.id) ?? '',
         ...(resume && job ? cliSessionTold(db.sqlite, job, agent.id) : NOTHING_TOLD),
-        ...{ resumed: resume !== null, message: input, temporary },
+        ...{ resumed: resume !== null, message: input + pictures.note, temporary },
       })
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
       const advisorModel = driver.runtime === 'claude-code' ? agent.advisorModel : null
@@ -301,6 +302,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         ...(askConfig ? { askConfig } : {}),
         ...(screen ? { screen } : {}),
         ...(long ? { long: { asks: long.asks } } : {}),
+        pictures: pictures.files,
       })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
       // fallback keeps the run going but cannot call it complete either.
@@ -315,7 +317,6 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         if (event.kind !== 'session' && event.kind !== 'result') worked = true
         await ingest.submit(eventObservation(translation, event, index++))
       }
-
       const unit = this.deps.unit?.usable() ? this.deps.unit : undefined
       // Owned runs and long work never take the process-group engine (checked above and at admission).
       if ((owner || long) && !unit)
@@ -388,7 +389,6 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         lost !== null && result?.verdict
           ? { eligible: false, reply: null, reason: lost }
           : result?.verdict
-      const ran = outcome.refusal === null
       const info: TerminalInfo = outcome.stopped
         ? stopped(outcome.stopped)
         : infoOf({
@@ -396,7 +396,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
             ...{ text: text.value, label: driver.label },
           })
       // Plans and hand-offs read only an eligible authoritative reply (design v3 §5).
-      if (ran && info.reply === undefined) info.reply = null
+      if (outcome.refusal === null && info.reply === undefined) info.reply = null
       if (outcome.launchId)
         unit?.noteEligibility(
           outcome.launchId,

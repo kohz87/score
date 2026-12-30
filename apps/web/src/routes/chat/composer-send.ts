@@ -3,7 +3,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
-import { attachmentKey, toPart, toRequest, type Attachment } from './attachments.ts'
+import { attachmentKey, isPicture, toPart, toRequest, type Attachment } from './attachments.ts'
 import {
   loadDraft,
   loadGiven,
@@ -130,7 +130,9 @@ export function useComposerSend({
     const body = (reached?.text ?? written).trim()
     // Reopen resends through the closure captured before the failed send; only that retry may bypass its stale
     // `pending` flag (the request it belonged to has already failed).
-    if (!body || hold || (pending && !force) || uploading) return
+    // A picture says enough by itself. Its words sent from elsewhere (`words`) take no attachments along.
+    const pictures = words === undefined && attachments.some(isPicture)
+    if ((!body && !pictures) || hold || (pending && !force) || uploading) return
     if (!other && topicCommands?.holdBack?.(body)) return
     // Now, before anything is waited for: the person may look at another file meanwhile.
     const along = force ? (sendKey.current?.along ?? null) : (goesAlong?.() ?? null)

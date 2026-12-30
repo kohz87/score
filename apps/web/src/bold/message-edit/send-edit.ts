@@ -2,7 +2,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { apiFetch, ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { roomHasLiveShare } from '../../data/shares.ts'
-import { toRequest } from '../../routes/chat/attachments.ts'
+import { isPicture, toRequest } from '../../routes/chat/attachments.ts'
 import { parseSendResult, withMessage, withoutMessage } from '../../routes/chat/composer-model.ts'
 import type { Snapshot } from '../../routes/chat/composer-types.ts'
 import { fetchRewindPlan, postRewind } from '../../routes/chat/rewind.ts'
@@ -26,7 +26,8 @@ const hasFocus = (id: string) =>
  */
 export async function sendEdit(id: string, place: EditPlace): Promise<void> {
   const edit = editOf(id)
-  if (!edit || edit.phase !== 'open' || !edit.text.trim()) return
+  if (!edit || edit.phase !== 'open') return
+  if (!edit.text.trim() && !edit.attachments.some(isPicture)) return
   if (edit.rewound || (await rewind(id, place))) await post(id, place)
 }
 

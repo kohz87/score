@@ -203,7 +203,10 @@ test('work handed on brings the picture of the message it goes back to, and a ro
   )
   const input = jobRunInput(db.sqlite, turn, { coding: false, inProcess: true })
   expect(input).toContain('you: Build this (came with a picture, not shown in this list)')
-  expect(jobRunInput(db.sqlite, turn, { coding: true })).not.toContain('came with')
+  // A coding agent gets it as a file, if there is one (decision 271).
+  expect(jobRunInput(db.sqlite, turn, { coding: true })).toContain(
+    'you: Build this (came with a picture that you don’t have',
+  )
   const ask = { agentId: 'designer', input }
   await ended(db, (await world.engine.startRun({ ...ask, turnId })).runId)
   expect(world.provider.requests.map(imagesOf)).toEqual([['m1']])

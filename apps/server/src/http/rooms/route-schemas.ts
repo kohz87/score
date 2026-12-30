@@ -40,7 +40,6 @@ export const MessageBodySchema = z
   .object({
     text: z
       .string()
-      .min(1)
       .max(16384)
       .refine((text) => Buffer.byteLength(text, 'utf8') <= 16384),
     to: z.array(AgentIdSchema).optional(),
@@ -62,6 +61,8 @@ export const MessageBodySchema = z
     given: z.string().max(65536).optional(),
   })
   .strict()
+  // A picture says enough by itself (decision 271).
+  .refine(({ text, attachments }) => text !== '' || attachments?.some((one) => 'mediaId' in one))
 export type MessageBody = z.infer<typeof MessageBodySchema>
 export const ParamsSchema = z.object({ roomId: z.string().min(1).max(256) })
 export const StepParamsSchema = ParamsSchema.extend({

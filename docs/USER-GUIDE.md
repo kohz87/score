@@ -101,7 +101,8 @@ You write to the team in the box at the bottom. **To:** says who gets the messag
 team lead. `@name` hands it to an agent. The **+** menu attaches files (upload or from a workspace), dictates by voice
 and lists commands. A PDF, Word or Excel file is saved where the agent works, under `attachments` and the day. In a folder with
 Git it is left out of Git, so it is in no commit and Code doesn't list it as a change. The folder of a day that was there before Git was, or
-before this version of Score, isn't left out: look at it before you commit. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
+before this version of Score, isn't left out: look at it before you commit. For Claude Code and Codex a picture is saved the same way and they open it; a message may be
+a picture alone. If an agent didn't get one, its reply says which and why. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
 sends.
 
 ### Start a job

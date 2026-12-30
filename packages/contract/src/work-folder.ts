@@ -20,3 +20,15 @@ export const SavedFileSchema = z.object({
   path: z.string().min(1),
   folder: WorkFolderSchema.optional(),
 })
+
+/** A picture of the person's message. For coding agents it is a file too (decision 271): where, or why there is none. */
+export const ImagePartSchema = z.object({
+  kind: z.literal('image'),
+  mediaId: z.string().min(1),
+  saved: z.array(SavedFileSchema.extend({ agentId: z.string().min(1) })).optional(),
+  missed: z
+    .array(
+      z.object({ agentId: z.string().min(1), name: z.string().max(200), why: z.string().max(300) }),
+    )
+    .optional(),
+})

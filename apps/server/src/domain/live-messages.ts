@@ -6,7 +6,7 @@ import { emitBriefChange } from './brief-status.ts'
 import { jobEvent } from './exchanges/store.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
 import { giveAgain, placeOf } from './turn-messages.ts'
-import { picturesSaidTo } from './turn-pictures.ts'
+import { onlyMissed } from './turn-pictures.ts'
 
 // Messages that the person writes to an agent while it works (LW-2). Each stays in the turn that waits for it until the program
 // has read it, and only then moves to the turn at work: so it is answered once, whatever becomes of the program.
@@ -68,7 +68,7 @@ export function liveMessages(sqlite: DatabaseSync, turnId: string): LiveMessage[
       turn.model === at.model &&
       turn.provider === at.provider &&
       place(turn) === place(at) &&
-      picturesSaidTo(sqlite, turn.turn_id) !== 'only'
+      onlyMissed(sqlite, turn.turn_id) === null
     // The one that can't join is a turn of its own, and what was written after it is read after it.
     if (!joins) break
     found.push(...rows)

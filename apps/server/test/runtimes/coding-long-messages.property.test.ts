@@ -1,10 +1,13 @@
 import fc from 'fast-check'
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, test } from 'vitest'
 import { liveMessages, messageRead, stillWaits } from '../../src/domain/live-messages.ts'
+import { turnPictures } from '../../src/domain/turn-pictures.ts'
 import type { CliRun } from '../../src/runtimes/coding/process-types.ts'
 import { allEnded } from './coding-asks-helpers.ts'
 import {
   addAgent,
+  app,
   db,
   ingest,
   makeRoom,
@@ -129,4 +132,18 @@ test('one for another folder or model isn’t read here, and nothing that was wr
   db.sqlite.prepare("UPDATE message_runs SET model = 'another' WHERE state = 'pending'").run()
   await say('@coder third')
   expect(inputs()).toEqual([])
+})
+
+test('AP-1: a picture written meanwhile goes in with the path of its file, also one without words', async () => {
+  await begin()
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
+  const attachments = [{ mediaId: app.media!.store(bytes).mediaId, name: 'screen.png' }]
+  const sent = await request('POST', `/api/rooms/${roomId}/messages`, { text: '', to: ['coder'], attachments }) // prettier-ignore
+  expect(sent.statusCode, sent.body).toBe(200)
+  const [one] = live()
+  const path = /^Attached picture: (.+)$/m.exec(one!.input)![1]!
+  expect(readFileSync(path)).toEqual(bytes)
+  await read(0)
+  const turn = db.read((sqlite) => turnPictures(sqlite, active()))
+  expect(turn.map((picture) => picture.path)).toEqual([path])
 })

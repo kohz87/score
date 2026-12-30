@@ -1,10 +1,11 @@
 import { subagentRule } from '../subagents.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import { XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
+import { XTC_CAPABILITY_PLACEHOLDER, type Message } from '@score/contract'
 import { redact, redactBounded } from '../../redact.ts'
 import type { MessageRun } from '../message-runs.ts'
 import { ANSWERS, instructionOf, messagesOf } from '../turn-messages.ts'
 import { agentText, picturesSaid } from '../message-text.ts'
+import { earlierPictures } from '../turn-pictures.ts'
 import { HAS_GOAL, HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
@@ -105,10 +106,11 @@ const leftOut = (kept: string[], dropped: number, more = false) =>
     ? [`(${more ? 'more than ' : ''}${dropped} earlier messages left out)`, ...kept]
     : kept
 
-const lineOf = (message: ReturnType<typeof messageFromRow>, pictures: boolean) =>
-  `${speaker(message)}: ${textOf(message)}${pictures ? picturesSaid(message.parts) : ''}`
+type SaysPictures = (parts: Message['parts']) => string
+const lineOf = (message: Message, pictures: SaysPictures) =>
+  `${speaker(message)}: ${textOf(message)}${pictures(message.parts)}`
 
-function* lines(rows: Iterable<unknown>, pictures: boolean): Generator<string> {
+function* lines(rows: Iterable<unknown>, pictures: SaysPictures): Generator<string> {
   for (const row of rows) yield lineOf(messageFromRow(row), pictures)
 }
 
@@ -133,13 +135,13 @@ export function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string)
 
 /**
  * The job's messages since this agent's last turn in the job, or a fresh session's view of it: the newest that fit.
- * Only those are read, not the whole conversation. `pictures`: a message with pictures says so.
+ * Only those are read, not the whole conversation. `pictures`: what is said of a message with pictures.
  */
 function jobMessages(
   sqlite: DatabaseSync,
   turn: MessageRun,
   jobId: string,
-  { pictures, fresh }: { pictures: boolean; fresh: boolean },
+  { pictures, fresh }: { pictures: SaysPictures; fresh: boolean },
 ): string[] {
   const last = fresh ? undefined : lastReply(sqlite, turn, jobId)
   const guest = guestOf(sqlite, turn)
@@ -232,7 +234,8 @@ export function jobRunInput(
   ]
     .filter(Boolean)
     .join('\n')
-  const messages = jobMessages(sqlite, turn, job.id, { pictures: inProcess, fresh })
+  const pictures = coding ? earlierPictures(sqlite, turn) : inProcess ? picturesSaid : () => ''
+  const messages = jobMessages(sqlite, turn, job.id, { pictures, fresh })
   // Nor what was pinned there, which is of any goal.
   const cross =
     guestOf(sqlite, turn) === null

@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs'
 import { turnFolder } from '../../domain/turn-folder.ts'
+import { notGiven, sortOut, turnPictures } from '../../domain/turn-pictures.ts'
 import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
 import { spawnCli, SpawnRecordError, type CliRun, type StopReason } from './process.ts'
 import { oneLine, type ActiveRun, type Attempt } from './service-types.ts'
@@ -47,6 +48,21 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
       ...{ agentId: agent.id, roomId: turn.room_id, messageId: turn.parent_message_id },
     })
     return 'left' in folder ? null : (folder.path ?? agent.workspace)
+  }
+
+  /**
+   * The person's pictures of this turn as their files are now (decision 271), and what the agent is told of one whose file went
+   * while the turn waited. The person reads that under the reply; what never was a file is told from the message.
+   */
+  protected picturesOf(entry: ActiveRun): { files: string[]; note: string } {
+    const { sqlite } = this.deps.db
+    const given = turnPictures(sqlite, entry.turnId).filter(({ path }) => path !== null)
+    const { files, missed } = sortOut(given)
+    entry.goneNote = notGiven(missed)
+    const names = missed.map(({ name }) => `“${name}”`).join(', ')
+    const note =
+      names === '' ? '' : `\n\n[Score: no longer there: ${names}. Don’t guess what it shows.]`
+    return { files, note }
   }
 
   protected jobOf(turnId: string): string | null {

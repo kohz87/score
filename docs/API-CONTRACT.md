@@ -226,7 +226,12 @@ type MessagePart =
     } // one tool call (5.25); 8.7: see below
   | { kind: 'thinking'; text: string } // reasoning text, collapsed in the UI (5.25)
   | { kind: 'file'; path: string; added: number; removed: number }
-  | { kind: 'image'; mediaId: string } // an uploaded image, served by GET /api/media/:mediaId
+  | {
+      kind: 'image'
+      mediaId: string
+      saved?: { agentId: AgentId; path: string; folder?: WorkFolder }[] // for coding agents: where its file is
+      missed?: { agentId: AgentId; name: string; why: string }[] // coding agents that didn't get it
+    } // an uploaded image, served by GET /api/media/:mediaId
   | {
       kind: 'document'
       mediaId: string
@@ -1107,7 +1112,9 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   day's folder inside a Git repository, it puts a `.gitignore` with `*` in it, so nothing there is a change or gets into a commit; a folder that is
   there already stays as it is. A coding agent
   is told every path in full, for its room can get another folder while the message waits. When its turn works in another folder (a room's workspace, decision 265), it is saved there and `saved[].folder` says which;
-  workspace references are named by path. Images as below. Images on a person's message are sent to each addressed agent's run (the person's
+  workspace references are named by path. **Images for a coding agent** (decision 271) are saved the same way and named in the order of the message; `saved` says where,
+  `missed` which ones it didn't get and why, which the reply says too. `text` may be empty when an upload is attached. Trying a reply again
+  saves those that the agent has no file of where it works now. Images for any other agent are sent to its run (the person's
   own message only, never hand-offs between agents): total raw size up to 6 MB per message; images that do not fit
   or are no longer stored are skipped and the run's text gets a short note saying so.
 

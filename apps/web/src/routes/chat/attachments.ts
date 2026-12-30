@@ -58,6 +58,9 @@ export const toRequest = (item: Attachment) =>
         },
       }
 
+export const isPicture = (item: Attachment): boolean =>
+  item.kind === 'upload' && isImage(item.contentType)
+
 /** The part the message shows while its send is still in flight. */
 export function toPart(item: Attachment): MessagePart {
   if (item.kind === 'workspace')

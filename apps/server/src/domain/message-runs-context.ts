@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type { Message } from '@score/contract'
 import { redact, redactBounded } from '../redact.ts'
 import { crossContext } from './exchanges/sharing.ts'
 import { defaultJobId } from './job-sessions.ts'
@@ -15,6 +16,8 @@ export function roomRunInput(
   jobId?: string | null,
   /** 2.4.0: a version of an earlier reply; the group's other versions stay out of the window (the agent has them). */
   alternativeOf?: string | null,
+  /** What is said behind a message with pictures. */
+  pictures: (parts: Message['parts']) => string = () => '',
 ): string {
   // Only the turn's own job is context (PLAN 11.1b): a room's other threads are not this conversation.
   const job = jobId ?? defaultJobId(sqlite, roomId) ?? ''
@@ -45,7 +48,7 @@ export function roomRunInput(
     messages
       .map(
         (message) =>
-          `${message.author.kind === 'you' ? 'you' : message.author.agentId}: ${redact(agentText(message.parts))}`,
+          `${message.author.kind === 'you' ? 'you' : message.author.agentId}: ${redact(agentText(message.parts))}${pictures(message.parts)}`,
       )
       .join('\n'),
     8192,

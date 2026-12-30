@@ -32,6 +32,14 @@ function screenArgs(screen: ScreenLaunch | null | undefined): string[] {
   ])
 }
 
+/**
+ * `-i, --image <FILE>...` of `exec` and `exec resume` (help of 0.170.0) takes every word up to the next option, also the `-` of the
+ * prompt. Written with `=` it takes one, and more options follow it. It may cut its value at a comma, so such a path is only named in
+ * the prompt.
+ */
+export const imageArgs = ({ pictures = [], worker }: DriverRunOptions): string[] =>
+  worker ? [] : pictures.filter((path) => !path.includes(',')).map((path) => `--image=${path}`)
+
 export const codexDriver: CodingDriver = {
   runtime: 'codex',
   stepsAs: 'items',
@@ -61,6 +69,7 @@ export const codexDriver: CodingDriver = {
         'resume',
         options.sessionId,
         '--json',
+        ...imageArgs(options),
         '--skip-git-repo-check',
         '-c',
         `sandbox_mode="${sandbox}"`,
@@ -77,6 +86,7 @@ export const codexDriver: CodingDriver = {
     const args = [
       'exec',
       '--json',
+      ...imageArgs(options),
       '--skip-git-repo-check',
       // A worker reads neither the person's own config.toml nor their execution rules (7.7b §3).
       ...(options.worker ? ['--ignore-user-config', '--ignore-rules'] : []),

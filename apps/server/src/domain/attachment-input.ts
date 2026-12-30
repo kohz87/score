@@ -11,6 +11,8 @@ export interface AttachedDocument {
   name: string
   contentType: string
   size: number
+  /** One for an agent that opens it as a file (decision 271). */
+  picture?: true
   /** Reads the stored bytes; called once, when that file is handled, so ten big files are never in memory together. */
   load(): Buffer
 }
@@ -40,6 +42,22 @@ export function safeFileName(raw: string): string {
   return cleaned || 'file'
 }
 
+const PICTURE_ENDINGS: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+}
+/** The `n`th picture of a message: its ending says what it really is, for a program goes by that; a pasted one may have no name. */
+export function pictureName(raw: string | undefined, contentType: string, n: number): string {
+  const stem = raw?.trim() ? safeFileName(raw).replace(/\.(?:png|jpe?g|gif|webp|bmp|heic|tiff?|avif|svg)$/i, '') : '' // prettier-ignore
+  return `${stem.slice(0, 90) || `picture-${n}`}${PICTURE_ENDINGS[contentType] ?? '.png'}`
+}
+const LOOK =
+  'The person attached the pictures named above to this message. Open each of these files and look at it before you answer, unless you see it already.'
+const DONT_GUESS =
+  'Don’t guess what a picture shows that you didn’t get; say that you don’t have it.'
+
 const FENCE_LANGUAGE: Record<string, string> = {
   'text/markdown': 'markdown',
   'text/csv': 'csv',
@@ -62,6 +80,14 @@ function textOf(bytes: Buffer, limit: number): { text: string; truncated: boolea
   return { text, truncated }
 }
 
+export interface AttachedNote {
+  note: string
+  notices: string[]
+  saved: { mediaId: string; path: string }[]
+  /** The pictures that couldn't be put there. */
+  missed: { mediaId: string; name: string; why: string }[]
+}
+
 /**
  * The run-input text for one addressed agent (PLAN 5.30): text files inline (fenced, redacted, bounded), binary
  * documents saved under `attachments/<day>/` in that agent's workspace, workspace references named by path.
@@ -75,18 +101,33 @@ export async function attachmentNote(input: {
   workspace: () => Promise<AttachmentWorkspace>
   /** Of an agent that can work in another folder than its own, so that a path is told in full: `root` is where it works, `own` its own. */
   inFull?: { root: string; own: string | null } | null
-}): Promise<{ note: string; notices: string[]; saved: { mediaId: string; path: string }[] }> {
+}): Promise<AttachedNote> {
   const { inFull } = input
   const full = (root: string | null | undefined, path: string) => (root ? `${root}/${path}` : path)
   const blocks: string[] = []
   const notices: string[] = []
-  const saved: { mediaId: string; path: string }[] = []
+  const saved: AttachedNote['saved'] = []
+  const missed: AttachedNote['missed'] = []
   let budget = INLINE_MESSAGE_BYTES
   let workspace: AttachmentWorkspace | null | undefined
   let unavailable = ''
   const used = new Set<string>()
   for (const document of input.documents) {
-    const file = { ...document, bytes: document.load() }
+    const { mediaId, name, picture } = document
+    const lost = (why: string) => {
+      const what = picture ? 'Attached picture' : 'Attached'
+      blocks.push(`${what} (could not be saved to your workspace): ${name}`)
+      notices.push(`${name} was not saved for @${input.agentId}: ${why}`)
+      if (picture) missed.push({ mediaId, name, why: why.slice(0, 300) })
+    }
+    let bytes: Buffer
+    try {
+      bytes = document.load()
+    } catch (error) {
+      lost(error instanceof Error ? error.message : 'it could not be read')
+      continue
+    }
+    const file = { ...document, bytes }
     if (isTextType(file.contentType)) {
       const head = `Attached file: ${file.name} (${file.contentType}, ${kb(file.size)})`
       if (budget <= 0) {
@@ -118,27 +159,27 @@ export async function attachmentNote(input: {
       }
     }
     if (!workspace) {
-      blocks.push(`Attached (could not be saved to your workspace): ${file.name}`)
-      notices.push(`${file.name} was not saved for @${input.agentId}: ${unavailable}`)
+      lost(unavailable)
       continue
     }
     try {
       const path = await saveDocument(workspace, input.day, file, used)
       saved.push({ mediaId: file.mediaId, path })
-      blocks.push(`Attached: ${full(inFull?.root, path)}`)
+      blocks.push(`${picture ? 'Attached picture' : 'Attached'}: ${full(inFull?.root, path)}`)
     } catch (error) {
-      const reason = error instanceof Error ? error.message : 'it could not be written'
-      blocks.push(`Attached (could not be saved to your workspace): ${file.name}`)
-      notices.push(`${file.name} was not saved for @${input.agentId}: ${reason}`)
+      lost(error instanceof Error ? error.message : 'it could not be written')
     }
   }
+  const pictures = input.documents.filter((document) => document.picture).length
+  if (pictures > missed.length) blocks.push(LOOK)
+  if (missed.length > 0) blocks.push(DONT_GUESS)
   for (const ref of input.references)
     blocks.push(
       ref.agentId === input.agentId
         ? `Workspace file: ${full(inFull?.own, ref.path)}`
         : `Workspace file in @${ref.agentId}'s workspace: ${ref.path}`,
     )
-  return { note: blocks.length ? `\n\n${blocks.join('\n\n')}` : '', notices, saved }
+  return { note: blocks.length ? `\n\n${blocks.join('\n\n')}` : '', notices, saved, missed }
 }
 
 const unlessThere = (error: unknown): false => {

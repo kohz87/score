@@ -10,7 +10,7 @@ import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { NoticeCodeSchema, NotInRoomSchema } from './not-in-room.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
-import { SavedFileSchema } from './work-folder.ts'
+import { ImagePartSchema, SavedFileSchema } from './work-folder.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 import { TaskStartSchema } from './task-start.ts'
 
@@ -360,7 +360,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     removed: z.int().nonnegative(),
   }),
   // An uploaded image (`/api/media/:mediaId`) attached to a human message.
-  z.object({ kind: z.literal('image'), mediaId: z.string().min(1) }),
+  ImagePartSchema,
   // An uploaded document (PLAN 5.30; `kind: 'file'` already means a changed file): PDF, DOCX, XLSX or text.
   z.object({
     kind: z.literal('document'),
