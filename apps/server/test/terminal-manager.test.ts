@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import { terminalLaunch } from '../src/terminal/env.ts'
 import {
@@ -8,19 +9,15 @@ import {
   type SpawnPty,
   type TerminalSocket,
 } from '../src/terminal/manager.ts'
+import { sessionMembers } from '../src/terminal/session-members.ts'
 
 const launch = terminalLaunch(
   { HOME: '/tmp' },
   { username: 'u', homedir: '/tmp', shell: '/bin/sh' },
 )
-const lines: { fields: Record<string, unknown>; message: string }[] = []
-const audit = {
-  info: (fields: Record<string, unknown>, message: string) => lines.push({ fields, message }),
-}
 const stop: (() => Promise<unknown>)[] = []
 afterEach(async () => {
   vi.useRealTimers()
-  lines.length = 0
   for (const close of stop.splice(0)) await close()
 })
 
@@ -80,6 +77,11 @@ class FakePty implements PtyProcess {
 function setup(limits = {}, spawnPty?: SpawnPty, stillPaired?: (session: string) => boolean) {
   let now = 1_000_000
   const ptys: FakePty[] = []
+  // Its own: a terminal that an earlier test left can end, and say so, while the next test runs.
+  const lines: { fields: Record<string, unknown>; message: string }[] = []
+  const audit = {
+    info: (fields: Record<string, unknown>, message: string) => lines.push({ fields, message }),
+  }
   const manager = new TerminalManager(
     spawnPty ??
       (() => {
@@ -100,7 +102,7 @@ function setup(limits = {}, spawnPty?: SpawnPty, stillPaired?: (session: string)
     for (const pty of ptys) pty.emitExit()
     await closing
   })
-  return { manager, ptys, advance: (ms: number) => (now += ms) }
+  return { manager, ptys, lines, advance: (ms: number) => (now += ms) }
 }
 
 const frames = (socket: FakeSocket) =>
@@ -168,7 +170,7 @@ test('idle for 15 minutes and 8 hours absolute end a terminal; activity defers i
 
 test('output backpressure: pause above 1 MiB, resume once drained, drop after 60 s', () => {
   vi.useFakeTimers()
-  const { manager, ptys, advance } = setup()
+  const { manager, ptys, lines, advance } = setup()
   const socket = new FakeSocket()
   manager.open(socket as unknown as TerminalSocket, 's', 'a')
   const pty = ptys[0]!
@@ -250,11 +252,24 @@ test('SIGHUP first, SIGKILL for the whole group after the grace period', async (
   expect(child.exitCode).toBeNull()
   expect(await exited).toBe('SIGKILL')
   expect(Date.now() - started).toBeGreaterThanOrEqual(350)
-  expect(manager.count).toBe(0)
+  // Its slot is free once nothing of its session runs. Its `sleep` can take a moment longer to die than the shell.
+  await expect.poll(() => manager.count).toBe(0)
+})
+
+test('NEW DT-1: a terminal of another test that ends late says nothing in this test’s audit log', () => {
+  const earlier = setup()
+  earlier.manager.open(new FakeSocket() as unknown as TerminalSocket, 's', 'a')
+  const { lines } = setup()
+  earlier.ptys[0]!.emitExit(0)
+  expect(earlier.lines.map((line) => line.fields.event)).toEqual([
+    'terminal.open',
+    'terminal.close',
+  ])
+  expect(lines).toEqual([])
 })
 
 test('the audit log names open, close and kill but carries no input or output', () => {
-  const { manager, ptys } = setup()
+  const { manager, ptys, lines } = setup()
   const socket = new FakeSocket()
   manager.open(socket as unknown as TerminalSocket, 'session-hash-1234', '10.0.0.5')
   socket.emit('message', Buffer.from('hunter2-typed'), true)
@@ -272,4 +287,17 @@ test('the audit log names open, close and kill but carries no input or output', 
     'terminal.open',
     'terminal.kill',
   ])
+})
+
+test('NEW DT-2: a job that has ended and wasn’t cleared away yet is no part of the session any more', async () => {
+  // The first `sleep` ends at once, and the second one, which takes the shell's place, never asks after it.
+  const child = spawn('sh', ['-c', 'sleep 0 & exec sleep 30'], { detached: true, stdio: 'ignore' })
+  const pid = child.pid!
+  stop.push(() => Promise.resolve(child.kill('SIGKILL')))
+  const job = await vi.waitUntil(
+    () => readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8').trim(),
+    { interval: 5, timeout: 20_000 },
+  )
+  await expect.poll(() => readFileSync(`/proc/${job}/stat`, 'utf8')).toMatch(/\) Z /)
+  expect(sessionMembers(pid)).toEqual([{ pid, pgid: pid }])
 })
