@@ -87,8 +87,8 @@ const isForCommands = (rule: string): boolean => partsOf(rule)?.isFor(RUN) ?? tr
 
 /** Without what a shell takes away before it reads the words. */
 const plain = (text: string): string => text.replaceAll('\\\n', '').replace(/["'\\]/g, '')
-/** `$'\x67it'` is `git`. */
-const isWrittenOddly = (command: string): boolean => /\$'[^']*\\/.test(command)
+/** `$'\x67it'` is `git`, and so may be `$X`: Claude Code fills in what the command itself sets before it compares (AB-16). */
+const isWrittenOddly = (command: string): boolean => /\$'[^']*\\|\$[\w{@*]/.test(command)
 
 /**
  * Whether the words of the rule stand in the command, in their order. Claude Code leaves things out before it compares (variables in front,

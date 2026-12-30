@@ -101,6 +101,7 @@ const rules = (...ask: string[]) =>
 
 test('in an ordinary turn a project without such rules has no card, and one with a rule that may match has', () => {
   expect(silent('git push')).toBeUndefined()
+  expect(silent('X=push; git $X')).toBeUndefined()
   rules('WebFetch', 'mcp__made__up', 'Bash(git push:*)', 'Read(./private/**)')
   expect(silent('npm test && echo x')).toBeUndefined()
   expect(silent('git status')).toBeUndefined()
@@ -114,6 +115,9 @@ test('in an ordinary turn a project without such rules has no card, and one with
     'cat private/letter.txt',
     'cat *.txt',
     "$'g\\x69t' push",
+    'X=push; git $X',
+    'T=push && git "$T" origin',
+    'A=pu; B=sh; git $A${B}',
   ])
     expect(silent(command), command).toBe('rule')
   put('project/.claude/settings.json', 'not to be read')
