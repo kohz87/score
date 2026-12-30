@@ -63,13 +63,13 @@ export function ScreenKinds({
   const elsewhere = phone || small || isPhone(navigator.userAgent)
   const [setsUp, setSetsUp] = useState(false)
   const line = useRef<HTMLDivElement>(null)
-  const wasOpen = useRef(false)
+  const returns = useRef(false)
   useEffect(() => {
-    // The button that opened the window may be a switch by now.
-    if (wasOpen.current && !setsUp)
+    if (setsUp) returns.current = true
+    // The button that opened the window may be a switch by now, and one that is changing can't have the focus.
+    else if (returns.current && !busy && document.activeElement === document.body)
       line.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true })
-    wasOpen.current = setsUp
-  }, [setsUp])
+  }, [setsUp, busy])
   const close = () => setAsked(null)
   const press = (kind: Kind) => {
     onAsk()
@@ -113,7 +113,10 @@ export function ScreenKinds({
               checked={on === kind}
               disabled={disabled || busy || (cannot !== null && on !== kind)}
               aria-describedby={`${id}-${kind}`}
-              onChange={() => press(kind)}
+              onChange={() => {
+                returns.current = false
+                press(kind)
+              }}
             />
           </label>
         )}
