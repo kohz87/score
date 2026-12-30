@@ -212,7 +212,13 @@ export interface LongDeclaration {
   /** Instead of `runEnv`. */
   readonly env: Readonly<Record<string, string>>
   /** The settings of one turn. `hook` looks at each command before it runs. */
-  settings(denyPaths: readonly string[], denyFiles: readonly string[], hook: object): string
+  settings(
+    denyPaths: readonly string[],
+    denyFiles: readonly string[],
+    hook: object,
+    /** Its commands run in the box, where the settings of the project can't be changed. */
+    boxed?: boolean,
+  ): string
   /** What it has to know, under the owner's instructions. `background`: whether commands may run beside its work. */
   note(background: boolean): string
   createParser(options: { cwd: string }, listener: LongListener): LineParser
@@ -264,6 +270,8 @@ export interface CodingDriver {
   readonly worker?: WorkerDeclaration
   /** Present when it can ask the person through Score; absent: what it may not do alone is refused. */
   readonly asks?: AskDeclaration
+  /** Present when its commands can run in Score's box: since the version whose shell Score replaced in a real try (decision 266). */
+  readonly box?: { readonly since: string }
   /** Present when it can work long. */
   readonly long?: LongDeclaration
   /**

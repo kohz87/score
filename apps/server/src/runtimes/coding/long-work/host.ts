@@ -234,6 +234,8 @@ export class ClaudeHost {
     const why = {
       kind: data.decision_reason_type ?? 'unknown',
       words: data.decision_reason ?? null,
+      // Named only when a single check asks (tried with 2.1.358).
+      ...(data.decision_reason_hook_source ? { alone: true } : {}),
     }
     const question = { tool, toolUseId, input, why, ...(from ? { from } : {}) }
     void (async () => asker(question, ended.signal))()
@@ -250,7 +252,10 @@ export class ClaudeHost {
   }
 
   private answer(id: string, answer: AskAnswer, input: object): void {
-    const response = answer.behavior === 'allow' ? { ...answer, updatedInput: input } : answer
+    const response =
+      answer.behavior === 'allow'
+        ? { behavior: 'allow', updatedInput: answer.input ?? input }
+        : answer
     this.reply({ subtype: 'success', request_id: id, response })
   }
 

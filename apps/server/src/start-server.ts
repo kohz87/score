@@ -36,6 +36,7 @@ import { enginePort } from './engines/registry.ts'
 import { buildServerApps } from './start-server-apps.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
 import { codeOf } from './start-server-code.ts'
+import { backendLine, buildAgentBoxes } from './start-server-coding.ts'
 import { buildDesks } from './start-server-desks.ts'
 import { memoryForProgram } from './knowledge/memory/agent-memory.ts'
 import { startKnowledge } from './start-server-knowledge.ts'
@@ -187,23 +188,16 @@ export async function startServer(
           })
         : undefined
     if (unit) {
-      const status = await unit.start()
-      process.stderr.write(
-        `Coding runs: ${
-          status.kind === 'unit' && status.checks.some((c) => !c.ok)
-            ? `paused (${status.note})`
-            : status.kind === 'unit'
-              ? 'supervised system services'
-              : `process-group fallback (${status.checks
-                  .filter((c) => !c.ok)
-                  .map((c) => c.detail)
-                  .join('; ')})`
-        }\n`,
-      )
+      process.stderr.write(backendLine(await unit.start()))
     }
+    const installationId = installationBlock === null ? (resolved?.id ?? null) : null
     // Known once the vault is open; no program starts before.
     const codingMemory: { of?: (agentId: string) => string } = {}
     const coding = new CodingRuntime({
+      boxes: buildAgentBoxes({
+        ...{ config, db: database, installationId },
+        onError: (error) => app?.log.error({ err: error }, 'A closed box for commands failed'),
+      }),
       memory: (agentId) => codingMemory.of?.(agentId) ?? '',
       db: database,
       ingest,
@@ -242,7 +236,7 @@ export async function startServer(
       ...{ config, db: database, clock: madeUp?.clock, madeUp: madeUp?.programs !== undefined },
       onError: (error: unknown) => app?.log.error({ err: error }, 'Score agent run failed'),
       onNote: (text: string) => app?.log.warn(text),
-      installationId: installationBlock === null ? (resolved?.id ?? null) : null,
+      installationId,
     }
     const desks = buildDesks(common)
     lifecycle.desks = desks

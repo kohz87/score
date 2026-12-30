@@ -264,6 +264,7 @@ export const claudeDriver: CodingDriver = {
             beyondWorkspace: false,
           },
   },
+  box: { since: '2.1.358' },
   long: claudeLong,
   createParser: (options) => createClaudeParser(options.cwd),
   settingsFile(denyPaths, denyFiles) {

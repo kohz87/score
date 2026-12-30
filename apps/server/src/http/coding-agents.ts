@@ -201,7 +201,9 @@ export function registerCodingAgentRoutes(
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
     if (body.maySchedule !== undefined && !isPersonalRuntime(agent.runtime))
       throw new HttpError(400, 'bad_request', 'This runtime has no setting for schedules.')
-    if (body.browser !== undefined && isPhone(request.headers['user-agent']))
+    if (body.box !== undefined && !driverFor(agent.runtime).box)
+      throw new HttpError(400, 'bad_request', 'This runtime has no closed box for its commands.')
+    if ((body.browser ?? body.box) !== undefined && isPhone(request.headers['user-agent']))
       throw new HttpError(403, 'forbidden', 'You can change this on a computer.')
     if (body.effort) {
       const allowed = CODING_EFFORTS[agent.runtime]
@@ -271,6 +273,7 @@ export function registerCodingAgentRoutes(
           : {}),
         ...(body.maySchedule !== undefined ? { maySchedule: body.maySchedule } : {}),
         ...(body.browser !== undefined ? { browser: body.browser } : {}),
+        ...(body.box !== undefined ? { boxCommands: body.box } : {}),
       })
       const { permission = current.permission } = body
       return (

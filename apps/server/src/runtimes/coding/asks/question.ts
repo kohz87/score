@@ -65,6 +65,7 @@ export function judgeQuestion({ tool, input: given }: AskedQuestion, at: Asking)
     key: (value, real = null) => keyOf('exact', { tool, input: value, folder, real }),
     digest: (real) => keyOf('digest', { tool, input, folder, real }),
     site: (host) => keyOf('site', { host, folder }),
+    reads: (place) => keyOf('reads', { place, folder }),
   }
   const judged =
     // Whatever the tool is called: what has a command runs it.

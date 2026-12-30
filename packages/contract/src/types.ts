@@ -341,12 +341,12 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('tool'),
     tool: z.string().min(1).max(200),
-    args: z.string().max(2048),
-    result: z.string().max(2048).nullable(),
+    ...{ args: z.string().max(2048), result: z.string().max(2048).nullable() },
     status: z.enum(['running', 'ok', 'error']),
     callId: z.string().min(1).max(200).optional(),
     parentCallId: z.string().min(1).max(200).optional(),
     subagent: SubagentSummarySchema.optional(),
+    inBox: z.literal(true).optional(), // decision 266: this command ran in the closed box of its turn
     more: z.int().nonnegative().optional(),
     image: z.string().min(1).optional(), // RT.R6-9: the picture this step took (`/api/media/:mediaId`), a Score agent's only
     sources: z.array(WebSourceSchema).min(1).max(WEB_SOURCES_MAX).optional(), // RT.R3-13: the pages a web search rests on

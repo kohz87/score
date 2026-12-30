@@ -14,7 +14,7 @@ import type { LocalUnits } from '../../runtimes/score/sandbox/local-unit.ts'
 
 export interface UnitKind {
   /** In its name. */
-  mark: 'd' | 'c' | 'a'
+  mark: 'd' | 'c' | 'a' | 'b'
   says: string
   memoryGb: number
   tasks: number
@@ -45,6 +45,12 @@ export const APP: UnitKind = {
   shared: { ...TOGETHER, endsEarly: 900 },
   // Its first program outlives the one that the kernel ended, so that Score can read why (`work-apps/memory.ts`) and end the rest.
   more: ['OOMPolicy=continue'],
+}
+/** One command of a coding agent in its closed box (decision 266): tests and builds take as much as an app. */
+export const AGENT_BOX: UnitKind = {
+  ...{ mark: 'b', says: 'A command of a coding agent of Score', tasks: 1024 },
+  memoryGb: appMemoryGb(totalmem()),
+  shared: { ...TOGETHER, endsEarly: 900 },
 }
 const limitsOf = ({ memoryGb, tasks, more = [] }: UnitKind) => [
   ...[`MemoryMax=${memoryGb}G`, 'MemorySwapMax=0', `TasksMax=${tasks}`, 'CPUQuota=200%'],

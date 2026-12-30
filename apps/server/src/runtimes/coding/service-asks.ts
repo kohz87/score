@@ -6,16 +6,17 @@ import type { ApprovalChoice } from '@score/contract'
 import { onlyLooks } from '../../domain/goals/work/gate.ts'
 import { originOfTurn } from '../../domain/work/origin.ts'
 import { AskSocket } from './asks/ask-socket.ts'
-import { CodingAsks, type LongAsks } from './asks/asks.ts'
+import type { TurnBox } from './agent-box/agent-box.ts'
+import { CodingAsks, type AskTurn } from './asks/asks.ts'
 import { contentOf, realOf } from './asks/files.ts'
 import type { Asker } from './asks/ask-session.ts'
-import { TurnClock, type AskClock } from './asks/turn-clock.ts'
+import { TurnClock } from './asks/turn-clock.ts'
 import type { driverFor } from './drivers.ts'
 import { helpMismatch } from './help-check.ts'
 import type { StopReason } from './process.ts'
 import { McpSession } from './screen/mcp-session.ts'
 import { SCREEN_SERVER, type CodingScreens, type ScreenLaunch } from './screen/types.ts'
-import { CodingRuntimeLaunch } from './service-launch.ts'
+import { CodingRuntimeBox } from './service-box.ts'
 import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
 import type { StoredCodingAgent } from './store.ts'
 import type { TerminalInfo } from './translate-types.ts'
@@ -38,7 +39,7 @@ export interface TurnAsks {
 }
 
 /** The program's questions to the person: which turns may ask, over what, and what ends it. */
-export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
+export abstract class CodingRuntimeAsks extends CodingRuntimeBox {
   private readonly line: AskSocket
   /** Set once, before the first turn. */
   screens: CodingScreens | null = null
@@ -169,7 +170,7 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
   protected askerOf(
     entry: ActiveRun,
     agent: StoredCodingAgent,
-    turn: { jobId: string; label: string; folder: string; clock: AskClock; long?: LongAsks },
+    turn: Pick<AskTurn, 'jobId' | 'label' | 'folder' | 'clock' | 'long' | 'box'>,
   ): Asker | null {
     const { runId } = entry
     return (
@@ -197,6 +198,7 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     driver: Driver,
     folder: string,
     turnMs: number,
+    box: TurnBox | null,
   ): Promise<TurnAsks | null> {
     if (!driver.asks || agent.permission !== 'workspace-write') return null
     if (!this.asking()) return null
@@ -212,7 +214,9 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
       this.deps.askTimes?.turnWaitMs,
     )
     const { runId } = entry
-    const asker = this.askerOf(entry, agent, { jobId, label: driver.label, folder, clock })
+    const asker = this.askerOf(entry, agent, {
+      ...{ jobId, label: driver.label, folder, clock, box: box?.questions },
+    })
     const tokens: string[] = []
     const end = () => {
       clock.stop()

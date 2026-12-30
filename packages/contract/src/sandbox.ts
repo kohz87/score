@@ -77,9 +77,13 @@ export const SCORE_AGENT_APPROVAL_FIELDS = {
   /**
    * Only where a coding program asks (RT.CC-11): it runs on this computer as the person, outside any sandbox. `name` is the
    * program, `words` how the agent described the call, `hides` whether a key was taken out of `command`.
+   * `box` (decision 266): it asks to run outside the closed box of its commands, or to download packages into it.
    */
   program: z
-    .object({ name: z.string().min(1), words: z.string().nullable(), hides: z.boolean() })
+    .object({
+      ...{ name: z.string().min(1), words: z.string().nullable(), hides: z.boolean() },
+      box: z.enum(['leaves', 'downloads']).optional(),
+    })
     .optional(),
   /** Only in long work: "always for this agent" would put exactly this on its list (decision 245), with the password. */
   forAgent: ForAgentSchema.optional(),

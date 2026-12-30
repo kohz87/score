@@ -105,6 +105,7 @@ export function judgeTool(input: Given, at: Asking, whole: Whole): Judged {
   )
   if (!leads || leads.hides) return no(NOT_SHOWN_TEXT.hidden_text)
   const real = reals.map((one) => one.real).join('\n') || null
+  const place = known?.reads && reals.length === 1 ? (at.folderOf?.(reals[0]!.real) ?? null) : null
   return {
     ...{ ok: true, title: `Use its tool ${tool}`, words: null, warnings: [] },
     text: [shown.text, leads.text].filter(Boolean).join('\n\n'),
@@ -112,8 +113,12 @@ export function judgeTool(input: Given, at: Asking, whole: Whole): Judged {
     reason: known
       ? ['Claude Code asks before it uses this tool.', known.says].filter(Boolean).join(' ')
       : 'Score doesn’t know this tool and can’t say what it does. Above is all it was given.',
-    grant: known?.once ? null : 'Exactly this tool with exactly this',
-    grantKey: whole.key(input, real),
+    grant: known?.once
+      ? null
+      : place
+        ? `Reading files that lie in ${place}, not those in folders below it`
+        : 'Exactly this tool with exactly this',
+    grantKey: place ? whole.reads(place) : whole.key(input, real),
     digest: whole.digest(real),
   }
 }

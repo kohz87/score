@@ -4,6 +4,7 @@ import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import { redactBounded } from '../../redact.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
+import type { AgentBoxes } from './agent-box/agent-box.ts'
 import type { CliLocator } from './cli.ts'
 import type { driverFor } from './drivers.ts'
 import type { spawnCli, StopReason } from './process.ts'
@@ -63,6 +64,8 @@ export interface CodingRuntimeDeps {
    * sentence the person reads, or null. While non-null nothing is admitted and recovery signals nothing.
    */
   frozen?: () => string | null
+  /** Closed boxes for the commands of Claude Code (decision 266); absent: every command asks. */
+  boxes?: AgentBoxes | undefined
   /** What the agent remembers for every chat (RT.U2-13), as it is now; `''` for nothing. */
   memory?: (agentId: string) => string
   /** Units carrying this installation's prefix that no journal launch owns: the caller fences and raises a review item. */
@@ -115,6 +118,8 @@ export interface ActiveRun {
   process?: { stop(reason?: StopReason, afterMs?: number): void }
   /** The screen of the turn goes off (decision 249). */
   endScreen?: () => Promise<void>
+  /** What the box of the turn left is cleared away (decision 266). */
+  endBox?: () => Promise<void>
   /** Long work (LW-2): how it is asked to stop, and what is cleared away when it is over. */
   long?: { stop(): void; end(): void }
   /** Stop asked while the turn was still waiting for the agent's previous turn. */

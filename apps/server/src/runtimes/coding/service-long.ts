@@ -30,7 +30,9 @@ import { driverFor } from './drivers.ts'
 import { StepKeeper } from './step-lists/keeper.ts'
 import { writeSettings } from './run-files.ts'
 import { CodingRuntimeAsks, type Driver } from './service-asks.ts'
+import type { TurnBox } from './agent-box/agent-box.ts'
 import type { StopReason } from './process.ts'
+import { boxSettings } from './service-box.ts'
 import type { ActiveRun } from './service-types.ts'
 import type { StoredCodingAgent } from './store.ts'
 import type { LineParser } from './types.ts'
@@ -197,6 +199,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
     driver: Driver,
     folder: string,
     temporary: string[],
+    box: TurnBox | null,
   ): LongTurn | null {
     const { long } = driver
     const { db, home, ingest, onError } = this.deps
@@ -208,10 +211,10 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       join(home, 'coding', agent.id, `places-${runId}`),
       agent.longBackground ? MOST_AT_ONCE : 0,
     )
-    const settingsPath = writeSettings(home, agent.id, {
-      name: `claude-settings-${runId}.json`,
-      content: long.settings(this.denyPaths(), this.denyFiles(), places.hook()),
-    })
+    const content = long.settings(this.denyPaths(), this.denyFiles(), places.hook(), box !== null)
+    const settingsPath = box
+      ? boxSettings(box, content)
+      : writeSettings(home, agent.id, { name: `claude-settings-${runId}.json`, content })
     if (settingsPath) temporary.push(settingsPath)
 
     let number = 0
@@ -228,7 +231,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
     const asker =
       agent.permission === 'workspace-write'
         ? this.askerOf(entry, agent, {
-            ...{ jobId, label: driver.label, folder, clock },
+            ...{ jobId, label: driver.label, folder, clock, box: box?.questions },
             long: {
               tell: (text) => void host?.say(text),
               open: (open) => host?.cardsOpen(open),

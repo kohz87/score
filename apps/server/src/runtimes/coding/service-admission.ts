@@ -306,6 +306,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     if (getCodingAgent(this.deps.db.sqlite, agentId) || this.hasUnresolvedRuns(agentId)) return
     try {
       forgetAgentFolder(this.deps.home, agentId)
+      this.deps.boxes?.forget(agentId).catch((error: unknown) => this.deps.onError?.(error))
     } catch (error) {
       this.deps.onError?.(error)
     }

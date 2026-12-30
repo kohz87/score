@@ -9,7 +9,7 @@ import {
 } from '../../../domain/engine/command-check/plain-programs.ts'
 import { AGENTS, ELSEWHERE, formOf, HARMS, KEEPERS, readInBox } from './list-forms.ts'
 
-// What may stand on the list "Commands without asking" (decision 245). A command there runs with nobody looking, so only plain
+// What may stand on the list "Allowed outside the box" (decision 245). A command there runs with nobody looking, so only plain
 // words are taken: what a shell would read in another way than a person does isn't, and then nothing can hide in it.
 
 const PLAIN = /^[A-Za-z0-9_@+:,./=-]+(?: [A-Za-z0-9_@+:,./=-]+)*$/

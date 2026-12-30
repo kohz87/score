@@ -24,6 +24,7 @@ import {
   goOn,
   goOnMeanwhile,
   look,
+  noteLeaving,
   putCard,
   requestIdOf,
   setAsking,
@@ -34,7 +35,10 @@ import {
   type Seen,
 } from './store.ts'
 import type { AskClock } from './turn-clock.ts'
-import { nameOf, withReason, withSender } from './reason.ts'
+import { withReason, withSender } from './reason.ts'
+import { CHANGED, deny, NO_TIME, NOT_NOW, NOT_NOW_OWN, SAID, STOPPED, toldTo } from './said.ts'
+import { judgeInBox, judgeWithBox } from '../agent-box/judge.ts'
+import type { QuestionBox } from '../agent-box/turn-box.ts'
 
 // From a question of a coding program to its answer (RT.CC-11): judge it, put the card there, wait, read the answer again from
 // the database, write the "allow" down, and only then let it go out. Every other way through here ends in a "deny".
@@ -61,6 +65,8 @@ export interface AskTurn extends AskRun {
   waits?: ((waits: boolean) => void) | undefined
   /** Long work: a card stays after its time, and the program goes on with other work meanwhile. */
   long?: LongAsks | undefined
+  /** Its commands run in Score's box, so most of them ask nobody (decision 266). */
+  box?: QuestionBox | undefined
 }
 export interface LongAsks {
   /** Something for the program to read when it has a moment. */
@@ -95,35 +101,6 @@ interface Waiting {
   wake(): void
 }
 
-const deny = (message: string): AskAnswer => ({ behavior: 'deny', message })
-const STOPPED = 'This turn was stopped, so this wasn’t allowed.'
-const SAID: Record<Exclude<Seen, 'yes'>, string> = {
-  no: "The person didn't allow this.",
-  expired: "Nobody answered in time, so this wasn't allowed.",
-  changed: "The agent's settings changed, so this wasn't allowed.",
-  stopped: STOPPED,
-  pending: UNCHECKED,
-}
-const CHANGED =
-  'What this would do has changed since the person was asked, like the file it runs, so it wasn’t allowed. Ask again.'
-const NO_TIME =
-  'This turn has waited for the person as long as it may, so nobody was asked. Say in your reply what is left to do.'
-const NOT_NOW =
-  'Nobody has answered yet, so not now. Go on with other work that doesn’t need this. The question stays open, and you are told of the answer. Don’t look for another way to do it.'
-/** The same for one of the program's own agents: Score can't write to it. */
-const NOT_NOW_OWN =
-  'Nobody has answered yet, so not now. Go on with other work that doesn’t need this. The question stays open, and the agent that started you is told of the answer. Say in your answer what is left. Don’t look for another way to do it.'
-const GONE = 'What you asked before can’t be allowed any more. Ask again if you still need it:'
-const ANSWERED: Record<Exclude<Seen, 'pending'>, string> = {
-  yes: 'The person has now allowed what you asked before. If you still need it, do exactly the same again, and it runs:',
-  no: 'The person said no to what you asked before. Don’t do it, and don’t look for another way:',
-  ...{ expired: GONE, changed: GONE, stopped: GONE },
-}
-/** Whose question it was: the turn itself hears the answer, and only it can reach its own agents. */
-const toldTo = (from: Sender | undefined, seen: Exclude<Seen, 'pending'>): string =>
-  from
-    ? `This is about a question of your own agent ${nameOf(from)} (${from.id}), not about one of yours. It works in ${from.folder}, and the answer is only for that folder. Pass it on to that agent. ${ANSWERED[seen]}`
-    : ANSWERED[seen]
 const folderOf = (turn: AskTurn, { from }: AskedQuestion) => from?.folder ?? turn.folder
 /** So much of a question as the program needs to know which one is meant. */
 const NAMED_CHARS = 500
@@ -203,9 +180,8 @@ export class CodingAsks {
     const folder = folderOf(turn, question)
     // The turn itself merges and tidies the copies of its own agents.
     const own = question.from?.own ? { copy: folder } : { copies: turn.long !== undefined }
-    const judged = judgeQuestion(question, {
-      ...{ folder, kept: { ...kept(), ...own }, never, contentOf },
-    })
+    const at = { folder, kept: { ...kept(), ...own }, never, contentOf }
+    const judged = turn.box ? judgeWithBox(turn.box, question, at) : judgeQuestion(question, at)
     return judged.ok ? withSender(withReason(judged, question.why), question.from) : judged
   }
 
@@ -220,11 +196,8 @@ export class CodingAsks {
     })
   }
 
-  private async ask(
-    turn: OpenTurn,
-    question: AskedQuestion,
-    signal: AbortSignal,
-  ): Promise<AskAnswer> {
+  private async ask(turn: OpenTurn, given: AskedQuestion, signal: AbortSignal): Promise<AskAnswer> {
+    const question = turn.box?.read(given) ?? given
     const { db } = this.deps
     const { toolUseId } = question
     const over = () => this.closed || turn.over || signal.aborted
@@ -235,11 +208,13 @@ export class CodingAsks {
     if (settingsOf(db.sqlite, turn.agentId) !== turn.settings) return deny(SAID.changed)
     const judged = db.read((sqlite) => this.judge(sqlite, turn, question))
     if (!judged.ok) return deny(judged.message)
-    const { runId, agentId, jobId } = turn
+    const { runId, agentId, jobId, box } = turn
+    if (question.leaves) noteLeaving(db, runId, toolUseId)
+    if (box && judgeInBox(box, question, judged)) return box.allow(question)
     const asked: Asked = { runId, agentId, jobId, toolUseId, question: judged }
     const entry = turn.long ? entryOf(question, turn.folder) : null
     if (allowedAtOnce(db, asked, entry, () => turn.long?.rulesHold() === true))
-      return { behavior: 'allow' }
+      return this.yes(turn, question)
     const kept = this.keptFor(turn, judged.digest)
     if (kept) return this.waitAt(turn, question, kept, over, signal)
     if (turn.clock.mayWait === 0) return deny(NO_TIME)
@@ -386,7 +361,13 @@ export class CodingAsks {
       const said = allowByCard(sqlite, asked, { approvalId, settings, mayGrant, long }, now)
       return said === 'yes' ? null : SAID[said]
     })
-    return last === null ? { behavior: 'allow' } : deny(last)
+    return last === null ? this.yes(turn, question) : deny(last)
+  }
+
+  private async yes({ box }: OpenTurn, question: AskedQuestion): Promise<AskAnswer> {
+    if (!box) return { behavior: 'allow' }
+    if (box.wantsDoor(question)) await box.openDoor()
+    return box.allow(question)
   }
 
   /** A card that stayed keeps no long turn from being at work: only a question somebody waits at does. */

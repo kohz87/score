@@ -13,6 +13,7 @@ import {
 import { z } from 'zod'
 import { sessionOwner } from '../../domain/job-sessions.ts'
 import { checkRoot } from '../../workspace/policy.ts'
+import { boxView } from './agent-box/availability.ts'
 import { driverFor } from './drivers.ts'
 import { instructionsEtag } from './instructions.ts'
 import { aliasModels, readCodexModels } from './models.ts'
@@ -99,6 +100,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
       quotaFloorPercent: agent.quotaFloorPercent,
       maySchedule: agent.maySchedule,
       browser: agent.browser,
+      box: boxView(this.deps.boxes, agent, driver, cli.version),
       cli: {
         state: cli.state,
         version: cli.version,

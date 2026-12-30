@@ -18,6 +18,10 @@ export interface Confinement {
   workspaceWritable: boolean
   /** More folders it can write in, each added by a person. */
   writableFolders?: readonly string[]
+  /** What is kept from the program inside the workspace (decision 266), each folder before what is in it. */
+  keptInside?: readonly KeptInside[]
+  /** A real folder that is seen as /tmp, for commands that go on with what the one before left there. */
+  tmp?: string
   /** Real folders inside the workspace that are covered by an empty read-only one. Nothing of this computer is shown there. */
   emptyInside?: readonly string[]
   /** Folders shown in the workspace with every change kept in memory: the folder itself is never written to. */
@@ -31,6 +35,16 @@ export interface Confinement {
   home: string
   /** What `buildChildEnv` returned. */
   env: Readonly<Record<string, string>>
+}
+
+/**
+ * `pin`: writable as before, but it can't be renamed or removed, for what it holds is kept. `read-only`: it can't be changed.
+ * `hidden`: it is there, and can't be read.
+ */
+export interface KeptInside {
+  path: string
+  how: 'pin' | 'read-only' | 'hidden'
+  folder: boolean
 }
 
 /**
@@ -76,9 +90,11 @@ export interface Handles {
 
 /** Everything bound that somebody else than the system could swap for a link, in the order of `Handles.folders`. */
 export const boundPaths = (c: Confinement): string[] => [
+  ...(c.tmp === undefined ? [] : [c.tmp]),
   ...(c.network && c.resolvConf !== null ? [c.resolvConf] : []),
   c.workspace,
   ...(c.writableFolders ?? []),
+  ...(c.keptInside ?? []).filter(({ how }) => how !== 'hidden').map(({ path }) => path),
   ...c.programFolders,
   ...(c.browserRules ? [RULES_FILE[c.browserRules]] : []),
 ]
@@ -117,11 +133,18 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...bind('--ro-bind', '/etc'),
       ...['--proc', '/proc'],
       ...['--dev', '/dev'],
-      ...['--tmpfs', '/tmp'],
+      ...(c.tmp === undefined ? ['--tmpfs', '/tmp'] : bindOpen('--bind', c.tmp, '/tmp')),
       ...['--tmpfs', '/home'],
       ...(c.network && c.resolvConf !== null ? bindOpen('--ro-bind', c.resolvConf) : []),
       ...bindOpen(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
       ...(c.writableFolders ?? []).flatMap((path) => bindOpen('--bind', path)),
+      ...(c.keptInside ?? []).flatMap(({ path, how, folder }) =>
+        how !== 'hidden'
+          ? bindOpen(how === 'pin' ? '--bind' : '--ro-bind', path)
+          : folder
+            ? ['--tmpfs', path, '--remount-ro', path]
+            : ['--ro-bind', '/dev/null', path],
+      ),
       ...(c.layers ?? []).flatMap(({ from, at }) => ['--overlay-src', from, '--tmp-overlay', at]),
       ...(c.emptyInside ?? []).flatMap((path) => ['--tmpfs', path, '--remount-ro', path]),
       // Last, so a program that lives in the workspace stays read-only.
@@ -182,6 +205,7 @@ export function confinementProblem(
   const layers = c.layers ?? []
   for (const path of [
     c.workspace,
+    ...(c.tmp === undefined ? [] : [c.tmp]),
     ...writable,
     ...c.programFolders,
     ...layers.map(({ from }) => from),
@@ -201,6 +225,17 @@ export function confinementProblem(
     if (path === c.workspace || !isInside(c.workspace, path))
       return `${path} isn’t in the workspace.`
   }
+  for (const [index, { path }] of (c.keptInside ?? []).entries()) {
+    const bad = badPath(path)
+    if (bad) return bad
+    if (path === c.workspace || !isInside(c.workspace, path))
+      return `${path} isn’t in the workspace.`
+    // Bound later, the folder would cover what was kept in it before.
+    if (c.keptInside!.slice(0, index).some((before) => isInside(path, before.path)))
+      return `${path} would uncover what is kept in it.`
+  }
+  if (c.tmp !== undefined && [c.workspace, ...writable].some((other) => overlaps(c.tmp!, other)))
+    return `${c.tmp} is, holds or lies in another folder that is shown.`
   for (const { from, at } of layers) {
     // It may not be there yet; what leads to it has to be.
     const bad = badPath(dirname(at)) ?? (realPath(at) === null ? null : badPath(at))

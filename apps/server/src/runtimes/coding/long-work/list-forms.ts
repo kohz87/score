@@ -1,4 +1,4 @@
-// The programs that the list "Commands without asking" knows (decision 245), each with the forms it takes. Of these programs
+// The programs that the list "Allowed outside the box" knows (decision 245), each with the forms it takes. Of these programs
 // anything else is refused, however it is shortened or spelled. Programs that aren't here may be approved; the window says that
 // Score doesn't know them.
 

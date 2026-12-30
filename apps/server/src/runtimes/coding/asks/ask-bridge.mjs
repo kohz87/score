@@ -86,7 +86,8 @@ try {
       const id = open.get(frame.n)
       open.delete(frame.n)
       // Exactly the one word, or it is a "no".
-      if (frame.behavior === 'allow') say(id, { behavior: 'allow' })
+      if (frame.behavior === 'allow')
+        say(id, { behavior: 'allow', ...(frame.input ? { updatedInput: frame.input } : {}) })
       else deny(id, typeof frame.message === 'string' ? frame.message : GONE)
     }
   })

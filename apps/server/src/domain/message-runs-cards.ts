@@ -82,6 +82,7 @@ const ActivityRowSchema = z.object({
   more: z.int(),
   image: z.string().nullable(),
   sources: z.string().nullable(),
+  in_box: z.int(),
 })
 
 /** The stored sub-agent summary; anything unreadable is absent (PLAN 8.7). */
@@ -122,9 +123,12 @@ export function activityParts(
            -- The picture of a Score agent's step in a browser stands in its replay (runtimes/score/tool-views.ts).
            CASE WHEN tool = 'browser' THEN (SELECT json_extract(w.payload, '$.imageUrl') FROM watch_frames w
              WHERE w.run_id = c.run_id AND w.call_key = c.run_id || ':' || c.call_id) END AS image,
-           sources
+           sources,
+           -- Decision 266: every command of such a turn, but those that asked to leave.
+           tool IN ('Bash', 'Monitor') AND EXISTS (SELECT 1 FROM coding_box_runs b WHERE b.run_id = c.run_id)
+             AND NOT EXISTS (SELECT 1 FROM coding_box_left l WHERE l.run_id = c.run_id AND l.tool_use_id = c.call_id) AS in_box
          FROM tool_calls c WHERE run_id = ?1
-         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
+         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0 FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
       )
       .all(runId),
   )
@@ -153,6 +157,7 @@ export function activityParts(
         ...(row.call_id ? { callId: row.call_id.slice(0, 200) } : {}),
         ...(row.parent_call_id ? { parentCallId: row.parent_call_id.slice(0, 200) } : {}),
         ...(readSubagent(row.subagent) ? { subagent: readSubagent(row.subagent)! } : {}),
+        ...(row.in_box ? { inBox: true as const } : {}),
         ...(row.more ? { more: row.seq } : {}),
         ...(image ? { image } : {}),
         ...(sources.length ? { sources } : {}),

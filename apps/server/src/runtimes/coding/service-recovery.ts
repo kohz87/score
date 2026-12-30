@@ -21,6 +21,7 @@ export class CodingRuntime extends CodingRuntimeStops {
   async recover(): Promise<number> {
     const { db } = this.deps
     this.search.recover()
+    await this.deps.boxes?.cleanUp().catch((error: unknown) => this.deps.onError?.(error))
     await this.commitPendingTerminals()
     // Children can outlive a crashed Score: stop what is left of each recorded group before admitting anything. A
     // record goes only when the group is proven gone; otherwise it stays (the agent takes no new turn), the run says

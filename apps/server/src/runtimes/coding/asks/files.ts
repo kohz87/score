@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto'
-import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs'
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 
 // What judging a question reads from the disk (RT.CC-11): where a path leads, and whether a script is still the same.
@@ -17,6 +25,15 @@ export function realOf(path: string): string {
       below.unshift(above.slice(parent.length).replace(/^\//, ''))
       above = parent
     }
+}
+
+/** The folder itself, or the one a file lies in. */
+export function folderOf(path: string): string {
+  try {
+    return statSync(path).isDirectory() ? path : dirname(path)
+  } catch {
+    return dirname(path)
+  }
 }
 
 /** Read twice for each question, while nothing else runs in Score. */
