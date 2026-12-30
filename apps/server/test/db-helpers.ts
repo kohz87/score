@@ -18,7 +18,9 @@ beforeEach(() => {
 afterEach(() => {
   for (const connection of connections.splice(0)) connection.close()
   rmSync(dir, { recursive: true, force: true })
-})
+  // A property test leaves a database for each of its runs, up to 400: closing one writes it to the disk, and a slow
+  // computer needs more than the usual 10 seconds for all of them.
+}, 60_000)
 
 export function open(): ScoreDb {
   const db = openDatabase(join(dir, 'home', 'score.db'))
