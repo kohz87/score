@@ -109,7 +109,8 @@ const QUOTED = 80
 /** One line of our own, whatever the words are. */
 function sentWith(words: string | null): string {
   if (words === null) return '[Score] The person sent these files with the message you answer:'
-  const line = words.replace(/\s+/g, ' ').trim()
+  // As in what is told of the chat before (AP-13).
+  const line = redact(words).replace(/\s+/g, ' ').trim()
   if (line === '') return '[Score] The person sent these files with a message without words:'
   let kept = ''
   for (const { segment } of signs.segment(line.slice(0, 1000))) {
@@ -133,6 +134,9 @@ export function filesNote(files: readonly FileOfMessage[]): string {
   }
   return [...blocks, ...picturesNote(files)].join('\n\n')
 }
+/** Whether a stored text names this file already, by its place in whichever folder. Only decides whether it is named once more. */
+export const tellsOf = (input: string, file: ToldFile): boolean =>
+  input.includes(file.path === null ? lineOf(file) : file.path.split('/').slice(-3).join('/'))
 export const withFiles = (input: string, files: readonly FileOfMessage[]): string =>
   [input, filesNote(files)].filter(Boolean).join('\n\n')
 

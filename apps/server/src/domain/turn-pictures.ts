@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MessagePart } from '@score/contract'
 import { z } from 'zod'
 import { codingFolderOf } from '../engines/engine-of.ts'
-import { withFiles, type FileOfMessage } from './attachment-input.ts'
+import { tellsOf, withFiles, type FileOfMessage } from './attachment-input.ts'
 import { isTextType } from '../media/sniff.ts'
 import { realOf } from '../runtimes/coding/asks/files.ts'
 import { folderKey } from '../workspace/agent-workspace.ts'
@@ -122,18 +122,21 @@ export function turnFiles(sqlite: DatabaseSync, turnId: string): TurnFile[] {
 
 /**
  * For an agent that is no coding agent any more: with the documents that it had as one, for which its message was stored without a
- * word about them (AP-9). Its pictures go to its run.
+ * word about them (AP-9), also when none of its turns then ever began (AP-12). Its pictures go to its run.
  */
 export function withEarlierFiles(sqlite: DatabaseSync, turn: Turn, input: string): string {
+  if (codingFolderOf(sqlite, turn.agent_id) === null) return input
   const row = sqlite
     .prepare(
-      `SELECT turn_id FROM message_runs WHERE parent_message_id = ? AND agent_id = ? AND work_copy IS NOT NULL
-       ORDER BY rowid DESC LIMIT 1`,
+      `SELECT turn_id, work_copy FROM message_runs WHERE parent_message_id = ? AND agent_id = ?
+       ORDER BY work_copy IS NULL, rowid DESC LIMIT 1`,
     )
     .get(turn.parent_message_id, turn.agent_id)
   if (row === undefined) return input
-  const files = turnFiles(sqlite, String(row['turn_id']))
-  return withFiles(input, files.filter(({ picture }) => !picture)) // prettier-ignore
+  const documents = turnFiles(sqlite, String(row['turn_id'])).filter(({ picture }) => !picture)
+  // Without a turn that began it can also be a message from after the change, whose words tell of its files already.
+  const files = row['work_copy'] === null ? documents.filter((file) => !tellsOf(input, file)) : documents // prettier-ignore
+  return withFiles(input, files)
 }
 
 /** As it was put there: no link that somebody laid in its place since. */

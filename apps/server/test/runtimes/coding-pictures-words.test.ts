@@ -93,6 +93,31 @@ test('AP-9: an agent that is no coding agent any more is still told of the docum
   expect(db.read((sqlite) => withEarlierFiles(sqlite, others, 'Read'))).toBe('Read')
 })
 
+test('AP-12: also when none of its turns began while it was a coding agent, and never twice', async () => {
+  await roomIn('project')
+  await request('POST', '/api/agents/coder/pause', {})
+  const { message } = await send('Read', [pdf('a')])
+  const turn = { agent_id: 'coder', room_id: roomId, parent_message_id: message.id }
+  const again = (input: string) => db.read((sqlite) => withEarlierFiles(sqlite, turn, input))
+  expect(db.sqlite.prepare('SELECT work_copy FROM message_runs').all()).toEqual([{ work_copy: null }]) // prettier-ignore
+  const path = /^Attached: (.+)$/m.exec(again('Read'))![1]!
+  expect(readFileSync(path, 'utf8')).toBe('%PDF-1.4 a %%EOF')
+  // Its message was stored with the line: one from after the change, or from an older Score.
+  for (const told of [path, path.split('/').slice(-3).join('/')])
+    expect(again(`Read\n\nAttached: ${told}`)).toBe(`Read\n\nAttached: ${told}`)
+})
+
+test('AP-13: the start of a message that is quoted beside its file shows no key', async () => {
+  await roomIn('project')
+  await request('POST', '/api/agents/coder/pause', {})
+  const key = `ghp_${'a1B2'.repeat(9)}`
+  await send('First', [])
+  await send(`Key ${key}`, [pdf('a')])
+  await request('POST', '/api/agents/coder/resume', {})
+  await finished()
+  expect(lastPrompt()).toContain('sent these files with “Key [redacted]”')
+})
+
 test('AP-10: a document that can’t be saved is named with the reason, as a picture is', async () => {
   await roomIn('project')
   mkdirSync(join(dir, 'outside'))
