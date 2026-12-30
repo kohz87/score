@@ -216,6 +216,8 @@ const TO_A_DESK = {
   createFakeDesks: ['desks/fake-desks.ts', 'start-server-desks.ts'],
   createDeskProxy: [
     'desks/proxy/desk-proxy.ts',
+    // Of its own, for the npm registry and no other place, once the person has said yes (decision 266): it leads to no browser.
+    'runtimes/coding/agent-box/package-door.ts',
     // Of its own, for connectors that are programs (RT.R3-11): it leads out of their boxes and to no browser.
     'start-server-connector-programs.ts',
     'start-server-desks.ts',

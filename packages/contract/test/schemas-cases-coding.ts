@@ -112,6 +112,7 @@ export const codingCases = [
       quotaFloorPercent: 10,
       maySchedule: false,
       browser: false,
+      box: { on: true, problem: null },
       cli: { state: 'ready', version: '0.160.1', testedVersions: ['0.160.1'], problem: null },
       heldGroups: [{ runId: 'cr_1', pgid: 4242, canRelease: true }],
       createdAt: '2026-10-09T10:00:00.000Z',
@@ -129,6 +130,7 @@ export const codingCases = [
   ['WorkAppDropSchema', { folder: '/work/shop' }, { folder: '' }],
   ['GoalFindingSchema', finding, { ...finding, state: 'gone' }],
   ['CodingAgentsResponseSchema', { items: [] }, { items: 'none' }],
+  ['CodingBoxSchema', { on: true, problem: 'The box can’t start.' }, { on: 'yes', problem: null }],
   [
     'CodingBackendSchema',
     {

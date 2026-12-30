@@ -94,7 +94,15 @@ export function namedBy(
 export function repositoriesIn(tree: string, git: string): string[] {
   const { status, stdout } = spawnSync(
     '/usr/bin/git',
-    [`--git-dir=${git}`, `--work-tree=${tree}`, 'ls-files', '--stage', '-z'],
+    [
+      '-c',
+      'core.fsmonitor=false',
+      `--git-dir=${git}`,
+      `--work-tree=${tree}`,
+      'ls-files',
+      '--stage',
+      '-z',
+    ],
     {
       cwd: tree,
       encoding: 'utf8',
