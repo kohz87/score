@@ -275,7 +275,7 @@ export function BoldScreenView({
   const note = !own && live && desktop ? liveNote(desktop) : null
   const gone = offWord(desktop, own)
   // Its steps come in live while it works, also without a screen: in a terminal, say (DT-31).
-  const isLast = !working && (gone === 'off' || gone === 'starting')
+  const isLast = !working && gone !== null
   const last = step ? ` This is its ${working ? 'newest' : 'last'} recorded step.` : ''
 
   return (

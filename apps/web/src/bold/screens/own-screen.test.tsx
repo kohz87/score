@@ -256,6 +256,14 @@ test.each([
   },
 )
 
+// DT-34: after "Remove" a coding agent has no screen of Score's any more, and the page said "Live" beside "not shown".
+test('nothing is “live” of a screen that the server doesn’t know any more', () => {
+  const page = open({ ...builder, engine: 'claude-code' }, desktop({ status: { state: 'unavailable' } })) // prettier-ignore
+  expect(page.querySelector('.bold-sc-chip--off')!.textContent).toBe('not shown')
+  expect(screen.getByRole('button', { name: 'Back to the last step' }).textContent).toBe('● Last')
+  expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('Last step')
+})
+
 test('NEW R6-9d: “Try again” asks the server once, and a refusal is said', async () => {
   const calls: string[] = []
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
