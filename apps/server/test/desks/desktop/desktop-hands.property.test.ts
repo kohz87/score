@@ -128,3 +128,19 @@ test('a desktop has no way to the web, not even while a person has it', async ()
   expect(await asked('builder')).toBe(false)
   await back()
 })
+
+test('NEW DT-7: when Score can’t reach what operates a desktop, the desktop goes off, so its state is true', async () => {
+  // As when a program of the box has taken the line before Score did.
+  const { part, joined, user, drivers } = world(['ends'])
+  await part.open('builder', user, never)
+  const look = part.operate('builder', user, never, ({ desktop, ...step }) => desktop.look(step))
+  await expect(look).rejects.toMatchObject({ why: 'gone' })
+  await expect.poll(() => joined.keeper.pathsOf('builder')).toBeNull()
+  expect(joined.keeper.state('builder')).toMatchObject({ state: 'off' })
+  // The next one is a new desktop with a line of its own.
+  await part.open('builder', user, never)
+  const again = await part.operate('builder', user, never, ({ desktop, ...step }) => desktop.look(step)) // prettier-ignore
+  expect([again?.whole, drivers.length]).toEqual([true, 2])
+  await part.stop('builder')
+  expect(joined.keeper.pathsOf('builder')).toBeNull()
+})

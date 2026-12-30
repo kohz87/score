@@ -79,7 +79,11 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
       apps?.isFor(id) ? Promise.resolve(apps.siteOf(id) === to) : questions.mayLeave(id, from, to),
     onRequest: (id, site) => askedHosts.note(id, site),
   })
-  const desktops = createDesktopLines({ connect: deps.connect, limits: deps.desktopLimits })
+  const desktops = createDesktopLines({
+    ...{ connect: deps.connect, limits: deps.desktopLimits },
+    // It would still say that it runs. A program in there may have taken the line, so nothing in there is kept.
+    onLost: (id) => void keeper.stop(id).catch(onError),
+  })
   const running = (id: DeskId): boolean => keeper.pathsOf(id) !== null
   const isDesktop = (id: DeskId): boolean => keeper.pathsOf(id)?.kind === 'desktop'
   const lease = createScoreLease({

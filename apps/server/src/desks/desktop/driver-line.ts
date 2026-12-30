@@ -93,7 +93,12 @@ interface Owed {
   settle: ((answer: () => DriverAnswer) => void) | null
 }
 
-export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LIMITS): DriverLine {
+/** `onEnd`: told once when the line has ended, whoever ended it. */
+export function createDriverLine(
+  socket: Duplex,
+  limits: LineLimits = DESKTOP_LIMITS,
+  onEnd: () => void = () => undefined,
+): DriverLine {
   let owed: Owed | null = null
   let ended = false
   /** Those that wait for their turn, in order. */
@@ -158,6 +163,7 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
     over(problem(new DesktopError('gone', GONE)))
     for (const go of queue.splice(0)) go()
     socket.destroy()
+    onEnd()
   }
   socket.on('data', (chunk: Buffer) => {
     if (ended) return
