@@ -2218,13 +2218,13 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/agent-box/passes.ts` — a word that lets one command out, once, and the line that ends a command without its box; `keys-probe.ts`: the test before the first box that the keyring is shut.
 - `apps/server/src/runtimes/coding/agent-box/names.ts` — names that a command may not read or change; `survey.ts`: which of them a project has, and whether a repository is harmless; `git-settings.ts`: the files that Git’s settings lead to.
 - `apps/server/src/runtimes/coding/agent-box/after.ts` — sets aside what a command left that a program outside would follow; `in-folder.ts`: does so without following a link; `holds.ts`: Score’s empty files in a project.
-- `apps/server/src/runtimes/coding/agent-box/leaving.ts` — which calls leave the box, read outside the folder or want packages; `judge.ts`: what is asked of them; `box-hook.mjs`: makes Claude Code ask.
+- `apps/server/src/runtimes/coding/agent-box/leaving.ts` — which calls leave the box, read outside the folder or want packages; `ask-rules.ts`: whether a rule of the person or the project may ask about a command of several parts; `judge.ts`: what is asked of them; `box-hook.mjs`: makes Claude Code ask.
 - `apps/server/src/runtimes/coding/agent-box/package-door.ts` — the way to the npm registry for one turn; `packages-way.mjs`: its end in the box.
 - `apps/server/src/runtimes/coding/service-box.ts` — which turns get a box, and the settings that go with it.
 - `apps/server/src/runtimes/coding/asks/said.ts` — the sentences that a program hears for an answer.
 - `apps/server/src/start-server-coding.ts` — `backendLine`, and `buildAgentBoxes`: the boxes with this computer’s parts.
 - `apps/server/migrations/0180_agent_box.sql` — the choice of an agent, which cards are about the box, which turns had one and which commands left it (decision 266).
-- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `judge.test.ts`, `keyring.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
+- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `judge.test.ts`, `keyring.test.ts`, `ask-rules.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
 - `apps/server/test/runtimes/coding-box-turns.test.ts` — whole turns with the box: what asks, what doesn’t, and what the page is told.
 - `apps/server/src/runtimes/coding/service-recovery.ts` — restart recovery, shutdown and the final `CodingRuntime` class.
 - `apps/server/src/runtimes/coding/claude.ts` — public Claude Code driver import path and re-export facade.

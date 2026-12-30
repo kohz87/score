@@ -90,6 +90,7 @@ export function buildAgentBoxes(deps: {
     run: realRunTool,
     door: createPackageDoor({ net: NODE_DEPS, ownHosts: ownHostsOf(config) }),
     personHome: homedir(),
+    configDir: process.env.CLAUDE_CONFIG_DIR,
   })
   return {
     ...boxes,

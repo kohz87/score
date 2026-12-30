@@ -10,6 +10,7 @@ import {
   runsCommand,
   wantsPackages,
 } from './leaving.ts'
+import { mayAskByRule } from './ask-rules.ts'
 import { guarded, withPass } from './passes.ts'
 
 // What the questions of a turn have to do with its box (decision 266). A command runs in the box by itself, so nobody is asked; one
@@ -35,11 +36,13 @@ export function questionBox(options: {
   /** What Score's hook says as its reason: only then the question is Score's own and no check of the project. */
   token: string
   passes: string
+  /** Where the person's own settings of the program are. */
+  configDir: string
   /** What only the box of this turn has in its environment. */
   mark: string
   door: { canOpen: boolean; isOpen(): boolean; open(): Promise<void> }
 }): QuestionBox {
-  const { folder, own, token, passes, mark, door } = options
+  const { folder, own, token, passes, configDir, mark, door } = options
   const commandOf = ({ tool, input }: AskedQuestion): string | null => {
     const command = runsCommand(tool) ? (input as { command?: unknown } | null)?.command : null
     return typeof command === 'string' ? command : null
@@ -56,8 +59,13 @@ export function questionBox(options: {
       const { why, tool } = question
       // With a second check that asks, the program leaves out where the reason is from, and that check wants a person.
       const isOurs = why?.kind === 'hook' && why.words === token && why.alone === true
-      const plain = isOurs ? { ...question, why: { kind: 'other', words: null } } : question
-      if (!asksToLeave(tool, question.input)) return plain
+      const ordinary = { ...question, why: { kind: 'other', words: null } }
+      const plain = isOurs ? ordinary : question
+      if (!asksToLeave(tool, question.input)) {
+        const ofParts = why?.kind === 'subcommandResults' && why.words === null
+        const folders = [folder, ...(question.from ? [question.from.folder] : [])]
+        return ofParts && !mayAskByRule(folders, configDir) ? ordinary : plain
+      }
       const input = { ...(question.input as Record<string, unknown>) }
       delete input[LEAVE]
       const stays = { ...plain, input }

@@ -74,6 +74,8 @@ export interface AgentBoxDeps {
   run: RunTool
   door: PackageDoor
   personHome?: string
+  /** Where the person's own settings of Claude Code are, if not in their home. */
+  configDir?: string | undefined
 }
 
 const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`
@@ -104,11 +106,7 @@ async function forget(path: string): Promise<void> {
 }
 
 /** Where Claude Code keeps what belongs to its work in this folder: long outputs, those of the background, its own notes. */
-export function ownPlaces(
-  folder: string,
-  home: string,
-  configDir = join(home, '.claude'),
-): string[] {
+export function ownPlaces(folder: string, configDir: string): string[] {
   const name = folder.replace(/[^A-Za-z0-9]/g, '-')
   return [
     join(configDir, 'projects', name),
@@ -119,6 +117,7 @@ export function ownPlaces(
 
 export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
   const { home, node, run, door, personHome = homedir() } = deps
+  const configDir = deps.configDir ?? join(personHome, '.claude')
   const top = (agentId: string) => join(deps.desks(), '.boxes', agentId)
 
   const tidy = async (dir: string) => {
@@ -190,7 +189,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
         { mode: 0o700 },
       )
       const token = `score-${randomBytes(16).toString('hex')}`
-      const own = ownPlaces(folder, personHome)
+      const own = ownPlaces(folder, configDir)
       const hook = [node, HOOK, token, folder, ...own].map(quoted).join(' ')
       let opened = false
       let over = false
@@ -204,7 +203,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
         })),
         note: boxNote(canOpen),
         questions: questionBox({
-          ...{ folder, own, token, passes: plan.passes, mark: plan.mark },
+          ...{ folder, own, token, passes: plan.passes, mark: plan.mark, configDir },
           door: {
             canOpen,
             isOpen: () => opened,

@@ -56,7 +56,7 @@ const read = (path: string): string | null | undefined => {
 }
 
 /** The main copy of a linked worktree; null: the folder is no such. */
-function mainOf(folder: string): string | null {
+export function mainOf(folder: string): string | null {
   const link = read(join(folder, '.git'))
   const to = link ? /^gitdir: (.+)$/m.exec(link)?.[1]?.trim() : undefined
   if (!to) return null

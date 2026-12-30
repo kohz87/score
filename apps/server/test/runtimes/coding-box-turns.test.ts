@@ -145,6 +145,14 @@ test('a check of the project that wants a person gets its card, also when it spe
   expect(left()).toEqual([])
 })
 
+test('a command of several parts asks nobody either, though the program doesn’t say why it asks', async () => {
+  await start()
+  await does({ ...bash('echo one && echo two'), kind: 'subcommandResults' })
+  await allEnded()
+  expect(text()).toContain('0:one\\ntwo')
+  expect(cards()).toEqual([])
+})
+
 test('packages: one card for the job, and then the door is open for this turn', async () => {
   await start()
   await does(bash('npm install --dry-run', { description: 'Sets it up' }), bash('npm ci --dry-run'))
