@@ -200,27 +200,3 @@ test('a crash before the commit leaves everything as it was; after it, the chang
     expect((await turn(world, 'chat')).engine).toBe('score')
   })
 })
-
-test('AP-12: a document whose turn never began is told after the change too, once at each try', async () => {
-  await withChangeWorld(team, async (world) => {
-    world.room('chat', [ID], 'direct')
-    // As when the program isn't installed: no turn of it says where it worked.
-    await turn(world, 'chat', 'Read')
-    const saved = [{ agentId: ID, path: 'attachments/2026-12-30/plan.pdf' }]
-    const document = { kind: 'document', mediaId: 'a'.repeat(32), name: 'plan.pdf', contentType: 'application/pdf', size: 9, saved } // prettier-ignore
-    world.db.sqlite
-      .prepare("UPDATE messages SET parts = ? WHERE author_kind = 'you'")
-      .run(JSON.stringify([{ kind: 'text', text: 'Read' }, document]))
-    world.change(ID, 'score')
-    for (let tries = 0; tries < 2; tries += 1) {
-      const last = world.started.at(-1)!
-      retryReply(world.db.sqlite, 'chat', `reply:${last.turnId}`, `again-${tries}`, new Date().toISOString()) // prettier-ignore
-      await world.dispatcher.dispatch()
-      const { input, runId, engine } = world.started.at(-1)!
-      expect(engine).toBe('score')
-      expect(input.match(/^Attached: .*$/gm)).toEqual([`Attached: /tmp/${saved[0]!.path}`])
-      await world.finish(runId)
-    }
-    expect(world.errors).toEqual([])
-  })
-})

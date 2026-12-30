@@ -84,20 +84,25 @@ export function folderNow(sqlite: DatabaseSync, turn: Turn): string | null {
   return path === null ? null : realOf(path)
 }
 
-/** The files of the messages that a turn answers, in their order. */
-export function turnFiles(sqlite: DatabaseSync, turnId: string): TurnFile[] {
-  const row = sqlite.prepare('SELECT * FROM message_runs WHERE turn_id = ?').get(turnId)
-  if (row === undefined) return []
-  const turn = TurnSchema.parse(row)
+/** The person's files in the messages that a turn answers, in their order. */
+function partsOf(sqlite: DatabaseSync, turnId: string) {
   const messages = sqlite
     .prepare(`SELECT m.id, m.parts ${ANSWERED} ORDER BY m.created_at, m.rowid`)
     .all(turnId)
-  const files = messages.flatMap((message) => {
+  return messages.flatMap((message) => {
     const parts = JSON.parse(String(message['parts'])) as MessagePart[]
     const said = parts.find((part) => part.kind === 'text')?.text ?? ''
     const words = messages.length > 1 ? said : null
     return parts.filter(isFile).map((part) => ({ messageId: String(message['id']), words, part }))
   })
+}
+
+/** The files of the messages that a turn answers, in their order. */
+export function turnFiles(sqlite: DatabaseSync, turnId: string): TurnFile[] {
+  const row = sqlite.prepare('SELECT * FROM message_runs WHERE turn_id = ?').get(turnId)
+  if (row === undefined) return []
+  const turn = TurnSchema.parse(row)
+  const files = partsOf(sqlite, turnId)
   if (files.length === 0) return []
   const folder = turn.work_copy ?? folderNow(sqlite, turn)
   return files.map(({ messageId, words, part }, at) => {
@@ -120,22 +125,43 @@ export function turnFiles(sqlite: DatabaseSync, turnId: string): TurnFile[] {
   })
 }
 
+/** Where a copy lies now, in whichever folder that Score knows; null: it is gone. */
+function placeOf(sqlite: DatabaseSync, copy: Copy): string | null {
+  const own = codingFolderOf(sqlite, copy.agentId)
+  const known = sqlite
+    .prepare('SELECT path FROM workspaces UNION SELECT root FROM work_copies')
+    .all()
+  for (const folder of [own, ...known.map((row) => String(row['path']))]) {
+    const real = folder === null ? null : realOf(folder)
+    const path = real === null ? null : fileIn(sqlite, copy, real)
+    if (path !== null && isStill(path)) return path
+  }
+  return null
+}
+
 /**
  * For an agent that is no coding agent any more: with the documents that it had as one, for which its message was stored without a
- * word about them (AP-9), also when none of its turns then ever began (AP-12). Its pictures go to its run.
+ * word about them (AP-9), wherever they lie and also when none of its turns then ever began (AP-12). What the stored message tells
+ * of already isn't told again: an engine of Score's own saves a document elsewhere and says so there. Pictures go to its run.
  */
 export function withEarlierFiles(sqlite: DatabaseSync, turn: Turn, input: string): string {
   if (codingFolderOf(sqlite, turn.agent_id) === null) return input
   const row = sqlite
     .prepare(
-      `SELECT turn_id, work_copy FROM message_runs WHERE parent_message_id = ? AND agent_id = ?
-       ORDER BY work_copy IS NULL, rowid DESC LIMIT 1`,
+      `SELECT turn_id FROM message_runs WHERE parent_message_id = ? AND agent_id = ?
+       ORDER BY rowid DESC LIMIT 1`,
     )
     .get(turn.parent_message_id, turn.agent_id)
   if (row === undefined) return input
-  const documents = turnFiles(sqlite, String(row['turn_id'])).filter(({ picture }) => !picture)
-  // Without a turn that began it can also be a message from after the change, whose words tell of its files already.
-  const files = row['work_copy'] === null ? documents.filter((file) => !tellsOf(input, file)) : documents // prettier-ignore
+  const files = partsOf(sqlite, String(row['turn_id'])).flatMap(({ messageId, words, part }) => {
+    if (part.kind === 'image') return []
+    const copies = (part.saved ?? []).filter(({ agentId }) => agentId === turn.agent_id)
+    const isMissed = part.missed?.some(({ agentId }) => agentId === turn.agent_id) === true
+    const paths = copies.map(({ path }) => path)
+    if (tellsOf(input, part.name, paths) || (copies.length === 0 && !isMissed)) return []
+    const path = copies.map((copy) => placeOf(sqlite, copy)).findLast((one) => one !== null) ?? null
+    return [{ messageId, words, picture: false, name: part.name, path }]
+  })
   return withFiles(input, files)
 }
 

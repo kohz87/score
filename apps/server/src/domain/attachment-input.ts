@@ -134,9 +134,10 @@ export function filesNote(files: readonly FileOfMessage[]): string {
   }
   return [...blocks, ...picturesNote(files)].join('\n\n')
 }
-/** Whether a stored text names this file already, by its place in whichever folder. Only decides whether it is named once more. */
-export const tellsOf = (input: string, file: ToldFile): boolean =>
-  input.includes(file.path === null ? lineOf(file) : file.path.split('/').slice(-3).join('/'))
+/** Whether a stored text names this document already, by one of its copies or as not saved. Only decides whether it is named again. */
+export const tellsOf = (input: string, name: string, copies: readonly string[]): boolean =>
+  copies.some((path) => input.includes(path)) ||
+  input.includes(lineOf({ picture: false, name, path: null }))
 export const withFiles = (input: string, files: readonly FileOfMessage[]): string =>
   [input, filesNote(files)].filter(Boolean).join('\n\n')
 
