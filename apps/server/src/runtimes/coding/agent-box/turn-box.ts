@@ -10,7 +10,7 @@ import {
   runsCommand,
   wantsPackages,
 } from './leaving.ts'
-import { mayAskByRule } from './ask-rules.ts'
+import { askingRule, mayAskByRule } from './ask-rules.ts'
 import { guarded, withPass } from './passes.ts'
 
 // What the questions of a turn have to do with its box (decision 266). A command runs in the box by itself, so nobody is asked; one
@@ -54,23 +54,34 @@ export function questionBox(options: {
     door.canOpen &&
     !door.isOpen() &&
     wantsPackages(commandOf(question)!, question.from?.folder ?? folder)
+  /** The question of a command that stays, with the reason where a person has to look at it. */
+  const looked = (question: AskedQuestion): AskedQuestion => {
+    const { why, from } = question
+    const command = commandOf(question)
+    if (command === null) return question
+    const places = { folders: [folder, ...(from ? [from.folder] : [])], configDir }
+    // An ordinary turn never says why it asks. A check of the project can't be seen there; a rule can.
+    if (!why) {
+      const rule = askingRule(command, places)
+      return rule ? { ...question, why: rule } : question
+    }
+    const ofParts = why.kind === 'subcommandResults' && why.words === null && !why.hookAsked
+    return ofParts && !mayAskByRule(command, places)
+      ? { ...question, why: { kind: 'other', words: null } }
+      : question
+  }
   return {
     read(question) {
       const { why, tool } = question
       // With a second check that asks, the program leaves out where the reason is from, and that check wants a person.
       const isOurs = why?.kind === 'hook' && why.words === token && why.alone === true
-      const ordinary = { ...question, why: { kind: 'other', words: null } }
-      const plain = isOurs ? ordinary : question
-      if (!asksToLeave(tool, question.input)) {
-        const ofParts = why?.kind === 'subcommandResults' && why.words === null
-        const folders = [folder, ...(question.from ? [question.from.folder] : [])]
-        return ofParts && !mayAskByRule(folders, configDir) ? ordinary : plain
-      }
+      const plain = isOurs ? { ...question, why: { kind: 'other', words: null } } : question
+      if (!asksToLeave(tool, question.input)) return looked(plain)
       const input = { ...(question.input as Record<string, unknown>) }
       delete input[LEAVE]
       const stays = { ...plain, input }
       // Agents ask to leave for packages too. The box has a way for those, so that comes first; what still fails can leave then.
-      return needsDoor(stays) ? stays : { ...stays, leaves: true }
+      return needsDoor(stays) ? looked(stays) : { ...stays, leaves: true }
     },
     staysIn,
     wantsDoor: needsDoor,

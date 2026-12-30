@@ -105,6 +105,8 @@ export function repositoriesIn(tree: string, git: string): string[] {
     ],
     {
       cwd: tree,
+      // What is missing of the repository would be fetched, with a program that the project's settings name (AB-15).
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
       encoding: 'utf8',
       maxBuffer: 64 * MOST_BYTES,
       timeout: 10_000,

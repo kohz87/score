@@ -42,12 +42,23 @@ tell('link', call(keyctl, 8, key, -2))
 tell('request', call(request, b'user', b'${NAME}', 0, 0))
 tell('add', call(add, b'user', b'another', b'x', 1, -2))
 tell('session', call(keyctl, 1, 0))
+# A socket of the kernel's own cipher works with a key that nobody can read (AB-13).
+tell('cipher', call({'x86_64': 41, 'aarch64': 198}[platform.machine()], 38, 5, 0))
+# And a ring of io_uring opens sockets that no filter sees.
+tell('ring', call(425, 1, ctypes.create_string_buffer(120)))
 if platform.machine() == 'x86_64':
-    # The 32-bit way into the same kernel: keyctl(GET_KEYRING_ID, session, 0) by int 0x80.
-    code = mmap.mmap(-1, 4096, prot=7)
-    code.write(bytes.fromhex('53b820010000bb00000000b9fdffffffba00000000cd805bc3'))
-    found = ctypes.CFUNCTYPE(ctypes.c_int)(ctypes.addressof(ctypes.c_char.from_buffer(code)))()
-    tell('int80', (-1, 1) if found == -1 else (found, 0))
+    # The 32-bit way into the same kernel, by int 0x80. The code lies below 4 GB, and what socketcall reads behind it.
+    code = mmap.mmap(-1, 4096, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS | 0x40, prot=7)
+    here = ctypes.addressof(ctypes.c_char.from_buffer(code))
+    def old(name, *numbers):
+        words = [(n & 0xffffffff).to_bytes(4, 'little') for n in numbers]
+        code[0:25] = b'\\x53\\xb8' + words[0] + b'\\xbb' + words[1] + b'\\xb9' + words[2] + b'\\xba' + words[3] + bytes.fromhex('cd805bc3')
+        found = ctypes.CFUNCTYPE(ctypes.c_int)(here)()
+        tell(name, (-1, 1) if found == -1 else (found, 0))
+    code[64:76] = b''.join(n.to_bytes(4, 'little') for n in (38, 5, 0))
+    old('int80', 288, 0, -3, 0)
+    old('socket32', 359, 38, 5, 0)
+    old('socketcall', 102, 1, here + 64, 0)
 `
 const python = pdeathsigSupport().python!
 const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`
@@ -68,8 +79,8 @@ function withKey(shell: string, command: string, cwd: string): Promise<Ran> {
   child.stderr!.on('data', (bytes) => (err += String(bytes)))
   return new Promise((resolve) => child.on('close', (code) => resolve({ code, out, err })))
 }
-const NAMES = ['read', 'search', 'link', 'request', 'add', 'session'].concat(
-  process.arch === 'x64' ? ['int80'] : [],
+const NAMES = ['read', 'search', 'link', 'request', 'add', 'session', 'cipher', 'ring'].concat(
+  process.arch === 'x64' ? ['int80', 'socket32', 'socketcall'] : [],
 )
 
 let me: Person
@@ -126,39 +137,56 @@ test('the look before the first box sees a filter that is missing, broken or let
   expect(await keysAreShut(bwrap.path, python)).toBe(true)
   for (const filter of [Buffer.alloc(0), Buffer.from('broken'), Buffer.alloc(16), allow, null])
     expect(await keysAreShut(bwrap.path, python, filter)).toBe(false)
+  // Without one of its refusals, whichever: each comparison leads to the next one instead.
+  if (process.arch !== 'x64') return
+  const whole = noKeysFilter()!
+  for (const number of [248, 249, 250, 41, 425, 288, 359, 102] as const) {
+    const holed = Buffer.from(whole)
+    for (let at = 0; at < holed.length; at += 8)
+      if (holed.readUInt16LE(at) === 0x15 && holed.readUInt32LE(at + 4) === number)
+        holed.writeUInt32LE(1023, at + 4)
+    expect(holed.equals(whole), String(number)).toBe(false)
+    expect(await keysAreShut(bwrap.path, python, holed), String(number)).toBe(false)
+  }
   expect(noKeysFilter('riscv64')).toBeNull()
 })
 
-/** The kernel's small machine, as far as the filter uses it. */
-function answer(filter: Buffer, arch: number, number: number): number {
+/** The kernel's small machine, as far as the filter uses it. `first`: the lower half of the call's first word. */
+function answer(filter: Buffer, arch: number, number: number, first: number): number {
   let [at, held] = [0, 0]
   for (;;) {
     const [code, yes, no] = [filter.readUInt16LE(at), filter[at + 2]!, filter[at + 3]!]
     const value = filter.readUInt32LE(at + 4)
     at += 8
     if (code === 0x06) return value
-    if (code === 0x20) held = value === 4 ? arch : number
+    if (code === 0x20)
+      held = new Map([[0, number], [4, arch], [16, first]]).get(value)! // prettier-ignore
     else if (code === 0x54) held = (held & value) >>> 0
     else if (code === 0x15) at += 8 * (held === value ? yes : no)
     else throw new Error(`code ${code}`)
   }
 }
+const RING = 425
+const CIPHER = 38
 test.each([
-  ['x64', 0xc000003e, [248, 249, 250, 0x400000f8, 0x400000f9, 0x400000fa]],
-  ['x64', 0x40000003, [286, 287, 288]],
-  ['arm64', 0xc00000b7, [217, 218, 219]],
-  ['arm64', 0x40000028, [309, 310, 311]],
-])('the filter refuses exactly the calls of the keyring: %s %i', (processor, arch, calls) => {
+  ['x64', 0xc000003e, [248, 249, 250, RING].flatMap((n) => [n, n + 0x40000000]), [[41, CIPHER], [41 + 0x40000000, CIPHER]]],
+  ['x64', 0x40000003, [286, 287, 288, RING], [[359, CIPHER], [102, 1]]],
+  ['arm64', 0xc00000b7, [217, 218, 219, RING], [[198, CIPHER]]],
+  ['arm64', 0x40000028, [309, 310, 311, RING], [[281, CIPHER]]],
+])('the filter refuses exactly the calls of keys, their sockets and rings: %s %i', (processor, arch, calls, sockets) => {
   const filter = noKeysFilter(processor)!
-  const refuses = (number: number, by = arch) => answer(filter, by, number) === 0x00050001
+  const refuses = (number: number, first: number, by = arch) =>
+    answer(filter, by, number, first) === 0x00050001
+  const should = (number: number, first: number) =>
+    calls.includes(number) || sockets.some(([call, kind]) => call === number && kind === first)
   for (let number = 0; number < 1024; number += 1)
-    expect(refuses(number)).toBe(calls.includes(number))
-  for (const number of calls) expect(refuses(number)).toBe(true)
+    for (const first of [0, 1, 2, CIPHER]) expect(refuses(number, first)).toBe(should(number, first))
   const known = [0xc000003e, 0x40000003, 0xc00000b7, 0x40000028]
+  const numbers = fc.oneof(fc.nat(0xffffffff), fc.constantFrom(...calls, ...sockets.map(([call]) => call!)))
   fc.assert(
-    fc.property(fc.nat(0xffffffff), fc.nat(0xffffffff), (number, other) => {
-      expect(refuses(number)).toBe(calls.includes(number))
-      if (!known.includes(other)) expect(refuses(number, other)).toBe(true)
+    fc.property(numbers, fc.oneof(fc.nat(0xffffffff), fc.nat(64)), fc.nat(0xffffffff), (number, first, other) => {
+      expect(refuses(number, first)).toBe(should(number, first))
+      if (!known.includes(other)) expect(refuses(number, first, other)).toBe(true)
     }),
   )
-})
+}) // prettier-ignore

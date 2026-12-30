@@ -231,9 +231,14 @@ export class ClaudeHost {
     const ended = new AbortController()
     this.questions.set(id, ended)
     const { tool_name: tool, tool_use_id: toolUseId, input } = data
+    const kind = data.decision_reason_type ?? 'unknown'
+    const hookAsked = data.hook_asked === true
     const why = {
-      kind: data.decision_reason_type ?? 'unknown',
-      words: data.decision_reason ?? null,
+      // An ordinary question that a hook asks about as well isn't one (AB-12).
+      ...(hookAsked && kind === 'other'
+        ? { kind: 'hook', words: null }
+        : { kind, words: data.decision_reason ?? null }),
+      ...(hookAsked ? { hookAsked } : {}),
       // Named only when a single check asks (tried with 2.1.358).
       ...(data.decision_reason_hook_source ? { alone: true } : {}),
     }

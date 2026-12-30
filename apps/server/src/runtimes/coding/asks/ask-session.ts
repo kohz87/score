@@ -50,6 +50,8 @@ export interface AskReason {
   words: string | null
   /** The one check that asks; absent: there may be more. */
   alone?: boolean
+  /** A check asks as well, whatever `kind` names. */
+  hookAsked?: boolean
 }
 /** Called once for each question. `signal` ends with the connection, or when the program no longer waits. */
 export type Asker = (question: AskedQuestion, signal: AbortSignal) => Promise<AskAnswer>

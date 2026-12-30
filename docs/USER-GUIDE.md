@@ -702,6 +702,8 @@ work of many agents, use an API key instead: add its endpoint and make agents wi
   reached. Two limits remain. After that yes, an install script of a package could send files of the project out, and Score can't see what is sent. And an agent can damage or delete everything in its own project folder, Git's history included,
   so keep a copy of it elsewhere. Look at scripts it wrote before you run them.
   Each command has its own localhost, and what it started ends with it.
+  If a rule under `permissions.ask` in Claude Code's settings may be about a command, you get a card for it, also in the box. A check (hook) of the project that says "ask" gets its card in long work and goals only: in an ordinary
+  chat Claude Code doesn't tell Score that it asked, so the command runs in the box without a card. A check that refuses a command still refuses it everywhere.
 - *Turning the box off:* on the agent's page, **Commands** › **On this computer, asks each time**. You can do that on a computer, not on a phone. If the box can't start, that card says why and commands ask as before.
 - *It asks you first.* Before a command outside the box, a web page, or reading or changing a file elsewhere it asks, unless
   Claude Code's own settings, yours or the folder's, allow it. Without the box it asks before every command that does more than read. A

@@ -1,7 +1,9 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import * as fc from 'fast-check'
+import { askingRule, mayAskByRule } from '../../src/runtimes/coding/agent-box/ask-rules.ts'
 import { questionBox } from '../../src/runtimes/coding/agent-box/turn-box.ts'
 
 // AB-10: Claude Code says of a command with several parts only that one of them asks. Nobody is asked in the box, unless a rule that a
@@ -22,7 +24,7 @@ const read = (kind: string, words: string | null = null, input: object = {}, fro
   }).read({
     ...{ tool: 'Bash', toolUseId: 't1', input: { command: 'npm test && echo x', ...input } },
     ...{ why: { kind, words }, ...from },
-  } as never).why!.kind
+  } as never).why?.kind
 
 const ASK = '{"permissions":{"ask":["Bash(git tag:*)"]}}'
 test('without any rule it is an ordinary question', () => {
@@ -53,4 +55,109 @@ test('every other reason stays, and so does this one with words or for a command
   expect(read('subcommandResults', null, { dangerouslyDisableSandbox: true })).toBe(
     'subcommandResults',
   )
+})
+
+// AB-12: what is set for the whole computer may also stand in files beside the one, and a second reason may hide that a hook asks.
+
+const PARTS = 'npm test && echo x'
+const managed = (command = PARTS) =>
+  mayAskByRule(command, {
+    ...{ folders: [join(top, 'project')], configDir: join(top, 'person') },
+    managed: join(top, 'managed'),
+  })
+test('a rule in managed-settings.d keeps the card', () => {
+  expect(managed()).toBe(false)
+  put('managed/managed-settings.json', '{}')
+  put('managed/managed-settings.d/10-other.json', '{"permissions":{"ask":["WebFetch"]}}')
+  put('managed/managed-settings.d/notes.txt', ASK)
+  expect(managed()).toBe(false)
+  put('managed/managed-settings.d/20-rules.json', ASK)
+  expect(managed()).toBe(true)
+})
+test('so does a managed-settings.d that can’t be read, or a file or link in it that can’t', () => {
+  put('managed/managed-settings.d', 'no folder')
+  expect(managed()).toBe(true)
+  rmSync(join(top, 'managed/managed-settings.d'))
+  symlinkSync(join(top, 'nowhere'), join(top, 'managed/managed-settings.d'))
+  expect(managed()).toBe(true)
+  rmSync(join(top, 'managed/managed-settings.d'))
+  put('managed/managed-settings.d/10.json', '{')
+  expect(managed()).toBe(true)
+  rmSync(join(top, 'managed/managed-settings.d/10.json'))
+  symlinkSync(join(top, 'nowhere'), join(top, 'managed/managed-settings.d/10.json'))
+  expect(managed()).toBe(true)
+})
+test('a hook that asked beside another reason keeps the card', () => {
+  const [named] = [{ why: { kind: 'subcommandResults', words: null, hookAsked: true } }]
+  expect(read('subcommandResults', null, {}, named)).toBe('subcommandResults')
+})
+
+// AB-14: an ordinary turn gives no reason with its questions, so a rule that may be behind one is looked up.
+
+const silent = (command: string) =>
+  read('', null, { command }, { why: undefined, ...{ tool: 'Bash' } })
+const rules = (...ask: string[]) =>
+  put('project/.claude/settings.json', JSON.stringify({ permissions: { ask } }))
+
+test('in an ordinary turn a project without such rules has no card, and one with a rule that may match has', () => {
+  expect(silent('git push')).toBeUndefined()
+  rules('WebFetch', 'mcp__made__up', 'Bash(git push:*)', 'Read(./private/**)')
+  expect(silent('npm test && echo x')).toBeUndefined()
+  expect(silent('git status')).toBeUndefined()
+  for (const command of [
+    'git push',
+    'cd a && git push origin main',
+    'A=1 timeout 5 git 2>/dev/null push',
+    '"git" pu\\sh',
+    'git \\\n push',
+    'sh -c "git push"',
+    'cat private/letter.txt',
+    'cat *.txt',
+    "$'g\\x69t' push",
+  ])
+    expect(silent(command), command).toBe('rule')
+  put('project/.claude/settings.json', 'not to be read')
+  expect(silent('git status')).toBe('unknown')
+})
+test.each(['Bash', '*', 'Bash(*)', 'Bash()', 'B*', 'Bash(run_in_background:true)', 'Bash(git', 'Read', 'Monitor'])(
+  'the rule %s may match any command',
+  (rule) => {
+    rules(rule)
+    expect(silent('npm test')).toBe('rule')
+  },
+) // prettier-ignore
+
+test('whatever stands around it, a command that a rule names is found', () => {
+  const word = fc.stringMatching(/^[a-z][a-z0-9-]{0,7}$/)
+  const other = fc.array(word, { minLength: 1, maxLength: 3 }).map((words) => words.join(' '))
+  const around = fc.constantFrom<(command: string) => string>(
+    (command) => command,
+    (command) => `A=1 ${command}`,
+    (command) => `nohup nice ${command}`,
+    (command) => `(${command}) > out`,
+    (command) => `echo "$(${command})"`,
+    (command) => command.replace(/ /g, '  '),
+    (command) => command.replace(/^(.)/, '"$1"'),
+  )
+  const form = fc.constantFrom<(words: string[]) => string>(
+    (words) => words.join(' '),
+    (words) => `${words.join(' ')}:*`,
+    (words) => `${words.join(' ')} *`,
+    (words) => `${words[0]} *`,
+    (words) => `* ${words.at(-1)}`,
+  )
+  const joined = fc.constantFrom(' && ', '; ', ' | ', '\n', ' & ')
+  fc.assert(
+    fc.property(fc.array(word, { minLength: 1, maxLength: 4 }), form, around, joined, other, other, fc.boolean(),
+      (words, asRule, wrap, by, before, after, more) => {
+        rules(`Bash(${asRule(words)})`)
+        const own = [...words, ...(more ? ['more'] : [])].join(' ')
+        expect(silent([before, wrap(own), after].join(by))).toBe('rule')
+      }), // prettier-ignore
+  )
+})
+test('the card says which rule', () => {
+  rules('Bash(git push:*)')
+  const at = { folders: [join(top, 'project')], configDir: join(top, 'person') }
+  expect(askingRule('git push', at)).toEqual({ kind: 'rule', words: 'Bash(git push:*)' })
 })

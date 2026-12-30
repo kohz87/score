@@ -153,6 +153,39 @@ test('a command of several parts asks nobody either, though the program doesn’
   expect(cards()).toEqual([])
 })
 
+test('it asks where a check of the project asked too, though another reason is named', async () => {
+  await start()
+  await does(
+    { ...bash('echo one && echo two'), kind: 'subcommandResults', frame: { hook_asked: true } },
+    { ...bash('echo three'), kind: 'other', frame: { hook_asked: true } },
+  )
+  for (let n = 0; n < 2; n += 1) {
+    const card = (await untilAsked())[0]!
+    expect(card).toMatchObject({ choices: ['once', 'deny'], program: { box: 'stays' } })
+    await answer(card.id, 'once')
+  }
+  await allEnded()
+  expect(text()).toContain('0:one\\ntwo | 0:three')
+})
+
+test('in an ordinary turn a rule of the project keeps its card; without one nobody is asked', async () => {
+  await start()
+  db.sqlite.prepare("UPDATE coding_agents SET long_work = 0 WHERE id = 'coder'").run()
+  await say('@coder [fixture:asks]')
+  await allEnded()
+  expect(cards()).toEqual([])
+  mkdirSync(join(workspace, '.claude'))
+  const rules = { permissions: { ask: ['Bash(npm run build:*)'] } }
+  writeFileSync(join(workspace, '.claude', 'settings.json'), JSON.stringify(rules))
+  await say('@coder [fixture:asks]')
+  const [card] = await untilAsked()
+  expect(card).toMatchObject({ choices: ['once', 'deny'], program: { box: 'stays' } })
+  expect(card!.description).toContain('It says: Bash(npm run build:*)')
+  await answer(card!.id, 'once')
+  await allEnded(2)
+  expect(cards()).toHaveLength(1)
+})
+
 test('packages: one card for the job, and then the door is open for this turn', async () => {
   await start()
   await does(bash('npm install --dry-run', { description: 'Sets it up' }), bash('npm ci --dry-run'))

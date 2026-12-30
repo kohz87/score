@@ -24,6 +24,9 @@ const commandOf = ({ input }: AskedQuestion): { command: string; description: st
     : null
 }
 
+/** Not an ordinary question: a check or a rule wants a person to see this very command. */
+const wantsPerson = ({ why }: AskedQuestion): boolean => why !== undefined && why.kind !== 'other'
+
 /** One card for the whole job, whichever command came first. */
 function judgeDownload(command: string, description: string): Judged {
   const shown = shownText(command)
@@ -54,6 +57,17 @@ function judgeInside(question: AskedQuestion, at: Asking): Judged {
   }
 }
 
+/** A download that a person is to see: its yes is for this command, never for the job or another one (AB-11). */
+function judgeSeenDownload(question: AskedQuestion, at: Asking): Judged {
+  const judged = judgeInside(question, at)
+  if (!judged.ok) return judged
+  return {
+    ...{ ...judged, title: DOWNLOADS, box: 'downloads', grant: null },
+    reason: `Until this turn ends. The command stays in the box. ${judged.reason}`.trim(),
+    digest: sha256(`coding-ask:seen-download:v1\n${judged.digest}`),
+  }
+}
+
 export function judgeWithBox(box: QuestionBox, question: AskedQuestion, at: Asking): Judged {
   if (!box.staysIn(question)) {
     const judged = judgeQuestion(question, { ...at, folderOf })
@@ -66,9 +80,10 @@ export function judgeWithBox(box: QuestionBox, question: AskedQuestion, at: Aski
   // What the person or Score never allows is refused in the box too.
   const { decision } = ruleOn(asked.command, at)
   if (decision.do === 'block') return no(decision.text)
-  if (box.wantsDoor(question)) return judgeDownload(asked.command, asked.description)
-  if (question.why && question.why.kind !== 'other') return judgeInside(question, at)
-  return IN_BOX
+  const seen = wantsPerson(question)
+  if (box.wantsDoor(question))
+    return seen ? judgeSeenDownload(question, at) : judgeDownload(asked.command, asked.description)
+  return seen ? judgeInside(question, at) : IN_BOX
 }
 
 const IN_BOX: Question = {

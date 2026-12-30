@@ -325,7 +325,7 @@ export async function playLong(args, begun) {
       const token = /'(score-[0-9a-f]+)'/.exec(hook ?? '')?.[1]
       const said = []
       for (const [n, line] of prompt.split('\n').slice(1).entries()) {
-        const { tool = 'Bash', input, reason, by, kind } = JSON.parse(line)
+        const { tool = 'Bash', input, reason, by, kind, frame } = JSON.parse(line)
         const call = `toolu_box${n}`
         blocks('assistant', [{ type: 'tool_use', id: call, name: tool, input }])
         const got = await askHost(call, {
@@ -335,6 +335,7 @@ export async function playLong(args, begun) {
             ...{ decision_reason_type: 'hook', decision_reason: reason === 'own' ? token : reason },
             ...(by && { decision_reason_hook_source: by }),
           }),
+          ...frame,
         })
         const { command } = got.updatedInput ?? {}
         const ran =
