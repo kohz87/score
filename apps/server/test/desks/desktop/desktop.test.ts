@@ -192,7 +192,8 @@ test('the driver’s “no” is passed on in its words, and the end of the line
   const { desktop } = world(['refuses', 'ends'])
   await expect(desktop.key('return', [], step)).rejects.toMatchObject({
     why: 'refused',
-    message: 'No window has the focus.',
+    message: 'The desktop couldn’t do this.',
+    said: 'No window has the focus.',
   })
   await expect(desktop.key('return', [], step)).rejects.toMatchObject({ why: 'gone' })
 })

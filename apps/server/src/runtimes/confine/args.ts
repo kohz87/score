@@ -31,6 +31,8 @@ export interface Confinement {
    * the last folder. Only with `handles`.
    */
   noKeys?: readonly string[]
+  /** The most that /tmp, /home and /dev/shm hold, each. They are in memory. Left out: as much as the kernel gives. */
+  roomBytes?: number
   /** The program is a desk's Chrome (RT.R6-3): it finds Score's rules for this kind of desk, and no others. */
   browserRules?: BrowserRules
   network: boolean
@@ -119,6 +121,10 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
   const setenv = variables.flatMap(([name, value]) => ['--setenv', name, value])
   const bind = (option: '--bind' | '--ro-bind', path: string) => [option, path, path]
   if (c.noKeys && !handles) throw new Error('The filter for the keyring needs an open file.')
+  const inMemory = (path: string) => [
+    ...(c.roomBytes === undefined ? [] : ['--size', String(c.roomBytes)]),
+    ...['--tmpfs', path],
+  ]
   let handle = handles?.folders
   const bindOpen = (option: '--bind' | '--ro-bind', path: string, place = path) =>
     handle === undefined ? [option, path, place] : [`${option}-fd`, String(handle++), place]
@@ -140,8 +146,9 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...['--proc', '/proc'],
       ...(c.noKeys ?? []).flatMap((path) => ['--ro-bind', '/dev/null', path]),
       ...['--dev', '/dev'],
-      ...(c.tmp === undefined ? ['--tmpfs', '/tmp'] : bindOpen('--bind', c.tmp, '/tmp')),
-      ...['--tmpfs', '/home'],
+      ...(c.roomBytes === undefined ? [] : inMemory('/dev/shm')),
+      ...(c.tmp === undefined ? inMemory('/tmp') : bindOpen('--bind', c.tmp, '/tmp')),
+      ...inMemory('/home'),
       ...(c.network && c.resolvConf !== null ? bindOpen('--ro-bind', c.resolvConf) : []),
       ...bindOpen(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
       ...(c.writableFolders ?? []).flatMap((path) => bindOpen('--bind', path)),

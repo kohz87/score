@@ -12,7 +12,14 @@ import { DESKTOP_LIMITS, DesktopError } from './types.ts'
 
 export type LineLimits = Pick<
   typeof DESKTOP_LIMITS,
-  'messageBytes' | 'wordsBytes' | 'entries' | 'depth' | 'junkMessages' | 'junkBytes' | 'requestMs'
+  | 'messageBytes'
+  | 'wordsBytes'
+  | 'entries'
+  | 'depth'
+  | 'junkMessages'
+  | 'junkBytes'
+  | 'requestMs'
+  | 'launchMs'
 >
 
 export interface DriverAnswer {
@@ -32,11 +39,16 @@ export interface DriverLine {
 }
 
 const GONE = 'The desktop isn’t running any more.'
+/** Whoever operates it does one thing at a time, so after this it would do nothing more for anybody. */
 const LATE =
-  'The desktop didn’t answer in time. What was asked may still happen: look again before you go on.'
+  'The desktop didn’t answer in time, so Score turned it off. What was open on it is lost.'
+const BROKE = 'The desktop ended by itself, or the program that operates it did.'
+const JUNK = 'The program that operates the desktop sent too much that nobody asked for.'
 const UNREADABLE = 'The desktop gave an answer that can’t be read. Look again before you go on.'
 const TOO_LARGE = 'The desktop’s answer is too large.'
 const STOPPED = 'This was stopped before it began.'
+const NOT_DONE = 'The desktop couldn’t do this.'
+const NOT_TAKEN = 'The program that operates the desktop refused this.'
 
 const Message = z.object({
   jsonrpc: z.literal('2.0'),
@@ -69,17 +81,14 @@ export function plainWords(text: string, most: number): string {
 }
 
 function read(message: z.infer<typeof Message>): DriverAnswer {
-  const refused = (words: string) =>
-    new DesktopError(
-      'refused',
-      plainWords(words, DESKTOP_LIMITS.wordsLetters) || 'The desktop couldn’t do this.',
-    )
-  if (message.error) throw refused(message.error.message)
+  const refused = (words: string, said: string) =>
+    new DesktopError('refused', words, plainWords(said, DESKTOP_LIMITS.wordsLetters) || null)
+  if (message.error) throw refused(NOT_TAKEN, message.error.message)
   const result = Result.safeParse(message.result)
   if (!result.success) throw new DesktopError('unreadable', UNREADABLE)
   const { content, isError, structuredContent } = result.data
   const text = content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
-  if (isError) throw refused(text)
+  if (isError) throw refused(NOT_DONE, text)
   const image = content.find((part) => part.type === 'image')
   return { text, png: image ? Buffer.from(image.data, 'base64') : null, data: structuredContent }
 }
@@ -93,11 +102,11 @@ interface Owed {
   settle: ((answer: () => DriverAnswer) => void) | null
 }
 
-/** `onEnd`: told once when the line has ended, whoever ended it. */
+/** `onEnd`: told once when the line has ended, whoever ended it, and why, as a sentence. */
 export function createDriverLine(
   socket: Duplex,
   limits: LineLimits = DESKTOP_LIMITS,
-  onEnd: () => void = () => undefined,
+  onEnd: (why: string) => void = () => undefined,
 ): DriverLine {
   let owed: Owed | null = null
   let ended = false
@@ -156,37 +165,32 @@ export function createDriverLine(
     '\n'.charCodeAt(0),
   )
 
-  const end = () => {
+  const end = (why: string) => {
     if (ended) return
     ended = true
     cutter.drop()
     over(problem(new DesktopError('gone', GONE)))
     for (const go of queue.splice(0)) go()
     socket.destroy()
-    onEnd()
+    onEnd(why)
   }
   socket.on('data', (chunk: Buffer) => {
     if (ended) return
     junk.bytes += chunk.length
     cutter.push(chunk)
-    if (junk.messages > limits.junkMessages || junk.bytes > limits.junkBytes) end()
+    if (junk.messages > limits.junkMessages || junk.bytes > limits.junkBytes) end(JUNK)
   })
-  for (const event of ['error', 'end', 'close']) socket.on(event, end)
+  for (const event of ['error', 'end', 'close']) socket.on(event, () => end(BROKE))
 
   /** Until nothing is owed. */
   function turn(signal: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
-      const leave = (error: DesktopError) => {
+      const stop = () => {
         off()
         queue.splice(queue.indexOf(go), 1)
-        reject(error)
+        reject(new DesktopError('stopped', STOPPED))
       }
-      const stop = () => leave(new DesktopError('stopped', STOPPED))
-      const timer = setTimeout(() => leave(new DesktopError('late', LATE)), limits.requestMs)
-      const off = () => {
-        clearTimeout(timer)
-        signal.removeEventListener('abort', stop)
-      }
+      const off = () => signal.removeEventListener('abort', stop)
       const go = () => {
         off()
         resolve()
@@ -197,7 +201,7 @@ export function createDriverLine(
   }
 
   return {
-    close: end,
+    close: () => end(BROKE),
     settled: () =>
       new Promise((resolve) => {
         if (owed === null) resolve()
@@ -215,10 +219,14 @@ export function createDriverLine(
         id += 1
         const most = tool === 'get_desktop_state' ? limits.messageBytes : limits.wordsBytes
         const mine: Owed = { id, most, settle }
-        const timer = setTimeout(() => {
-          mine.settle = null
-          reject(new DesktopError('late', LATE))
-        }, limits.requestMs)
+        const timer = setTimeout(
+          () => {
+            mine.settle = null
+            reject(new DesktopError('late', LATE))
+            end(LATE)
+          },
+          tool === 'launch_app' ? limits.launchMs : limits.requestMs,
+        )
         function settle(answer: () => DriverAnswer) {
           clearTimeout(timer)
           try {

@@ -1,6 +1,6 @@
 import { connect } from 'node:net'
 import { cleanUpLocal } from '../runtimes/score/sandbox/local-cleanup.ts'
-import { createEnder } from '../runtimes/score/sandbox/local-ending.ts'
+import { createEnder, type LocalProcess } from '../runtimes/score/sandbox/local-ending.ts'
 import { inTime, waited } from '../runtimes/score/sandbox/docker-client.ts'
 import type { Clock } from '../runtimes/score/types.ts'
 import { startBox, type Box, type BoxDeps } from './box/start.ts'
@@ -10,8 +10,10 @@ import {
   forgetProfile,
   prepareDesk,
   showProxy,
+  rootOf,
   takeSockets,
   type DeskPlace,
+  type HeldSockets,
 } from './desk-folder.ts'
 import type { DeskReady } from './desk-probe.ts'
 import type { DeskStore } from './desk-store.ts'
@@ -67,7 +69,12 @@ export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
   /** A person has control, or a tool call runs. */
   inUse(id: DeskId): boolean
   /** Score's web proxy: it listens before the browser is there, and ends after it. */
-  proxy: { listen(id: DeskId, socket: string): Promise<void>; close(id: DeskId): Promise<void> }
+  proxy: {
+    listen(id: DeskId, socket: string, kind: ScreenKind): Promise<void>
+    close(id: DeskId): Promise<void>
+  }
+  /** Tests: where the whole of a box is seen. Left out: as the kernel shows it. */
+  rootOf?(box: LocalProcess): string
   /** `askToEnd`. */
   askToEnd(socket: string): void
   clock: Clock
@@ -82,6 +89,10 @@ export interface DeskKeeper extends Desks {
   running(): DeskId[]
   /** What a person can do about one that can't start; null when waiting is all, or nothing is wrong. */
   whyNot(id: DeskId): DeskWhy | null
+  /** Its line broke, or it no longer answers: it goes off, and that counts as a crash. Nothing for one that is off or was stopped. */
+  lost(id: DeskId, why: string): Promise<void>
+  /** Why the last one ended, when nobody had stopped it; null while it is on, or when nothing went wrong. */
+  endedBecause(id: DeskId): string | null
   /** The person wants it once more, after three crashes. */
   tryAgain(id: DeskId): void
   /** "Forget this browser". Throws `DeskError` while it isn't off. */
@@ -101,10 +112,12 @@ interface Desk {
   start: { on: Promise<DeskPaths>; abort: AbortController; waiters: number } | null
   /** It waits for one of the others to go off. */
   waits: boolean
-  on: { box: Box; place: DeskPlace; off: AbortController } | null
+  on: { box: Box; place: DeskPlace; off: AbortController; sockets: HeldSockets } | null
   ending: Promise<void> | null
   lastUsed: number
   crashes: number[]
+  /** Of its last end, when it was a crash. */
+  why: string | null
   broken: string | null
 }
 
@@ -151,7 +164,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     placeOf(id)
     const desk: Desk = {
       ...{ id, start: null, waits: false, on: null, ending: null },
-      ...{ lastUsed: 0, crashes: [], broken: null },
+      ...{ lastUsed: 0, crashes: [], why: null, broken: null },
     }
     desks.set(id, desk)
     return desk
@@ -187,14 +200,16 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
   }
 
   /** Sees that nothing of it is left. When that takes too long the row stays open, and it goes on trying. */
-  async function finish({ id }: Desk, box: Box): Promise<void> {
+  async function finish({ id }: Desk, box: Box, sockets?: HeldSockets): Promise<void> {
     await ender.end(box.target)
     box.release()
+    sockets?.close()
     await deps.proxy.close(id).catch(() => undefined)
   }
 
   function crashed(desk: Desk, why: string): void {
     const now = clock.now()
+    desk.why = why
     desk.crashes = [...desk.crashes.filter((at) => now - at < CRASHES.within), now]
     if (desk.crashes.length >= CRASHES.max)
       desk.broken = `${why} That was the third time in ten minutes. Press “Try again” to start it once more.`
@@ -211,7 +226,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
       prepareDesk(deps.base(), place)
       let box: Box
       try {
-        await deps.proxy.listen(id, place.paths.proxy)
+        await deps.proxy.listen(id, place.paths.proxy, kind)
         showProxy(place)
         const { desktop, giveDriver } = deps
         const driver = kind === 'desktop' && giveDriver ? await giveDriver(place.program) : null
@@ -223,6 +238,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
         throw error
       }
       const timer = new AbortController()
+      let sockets: HeldSockets
       try {
         const why = Promise.race([
           box.ready.then(() => null),
@@ -231,7 +247,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
         ])
         const reason = await unless(signal, why)
         if (reason !== null) throw new DeskError(reason)
-        takeSockets(place)
+        sockets = takeSockets(place, (deps.rootOf ?? rootOf)(box.target))
       } catch (error) {
         if (!signal.aborted) crashed(desk, sentence(error))
         await finish(desk, box)
@@ -240,7 +256,8 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
         timer.abort()
       }
       desk.lastUsed = clock.now()
-      desk.on = { box, place, off: new AbortController() }
+      desk.why = null
+      desk.on = { box, place, off: new AbortController(), sockets }
       void attend(desk, desk.on)
       return place.paths
     } catch (error) {
@@ -277,7 +294,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
         deps.askToEnd(on.place.end)
         await inTime(clock, on.box.ended, QUIET_END_MS)
       }
-      await finish(desk, on.box)
+      await finish(desk, on.box, on.sockets)
     }
     desk.ending = end().finally(() => void (desk.ending = null))
     return desk.ending
@@ -291,7 +308,10 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
       desk.start.abort.abort()
       await desk.start.on.catch(() => undefined)
     }
-    if (desk) await turnOff(desk, true)
+    if (desk) {
+      desk.why = null
+      await turnOff(desk, true)
+    }
     return store.open().some((row) => started.has(row.id)) ? 'unconfirmed' : 'gone'
   }
 
@@ -347,6 +367,13 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
       return deps.probed(kindOf(id) ?? 'browser').ready ? null : 'not_ready'
     },
 
+    async lost(id, why) {
+      const desk = desks.get(id)
+      if (!desk?.on) return
+      crashed(desk, why)
+      await turnOff(desk, false)
+    },
+    endedBecause: (id) => desks.get(id)?.why ?? null,
     used(id) {
       const desk = desks.get(id)
       if (desk?.on) desk.lastUsed = clock.now()
@@ -373,7 +400,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     },
     tryAgain(id) {
       const desk = desks.get(id)
-      if (desk) Object.assign(desk, { broken: null, crashes: [] })
+      if (desk) Object.assign(desk, { broken: null, why: null, crashes: [] })
     },
     async forget(id) {
       const desk = deskOf(id)

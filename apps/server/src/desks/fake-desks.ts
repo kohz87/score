@@ -82,10 +82,12 @@ export function createFakeDesks({
     keeper({ proxy }) {
       const starting = new Map<DeskId, Promise<DeskPaths>>()
       let made = 0
+      const crashed = new Map<DeskId, string>()
       async function start(id: DeskId): Promise<DeskPaths> {
         if (folder === null)
           chmodSync((folder = mkdtempSync(join(tmpdir(), 'score-desks-'))), 0o700)
         const n = ++made
+        crashed.delete(id)
         const at = (name: string) => join(folder!, `${n}.${name}`)
         const kind = kindNow(id)
         if (kind === null) throw new DeskError(TURNED_OFF)
@@ -133,6 +135,12 @@ export function createFakeDesks({
         running: () => [...on.keys()],
         whyNot: (id) => (!closed && refusal(id) !== null ? 'switched_off' : null),
         used: () => undefined,
+        async lost(id, why) {
+          if (!on.has(id)) return
+          crashed.set(id, why)
+          await stop(id)
+        },
+        endedBecause: (id) => crashed.get(id) ?? null,
         stop,
         cleanUp: () => Promise.resolve(),
         tryAgain: () => undefined,

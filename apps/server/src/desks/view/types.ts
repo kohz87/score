@@ -58,6 +58,8 @@ export const UNREADABLE_LEASE: LeaseView = {
 export interface ScreenPlace {
   folder: string
   socket: string
+  /** The name in `folder` is a link that Score made there itself, to the socket of a desktop it has a handle on. */
+  held?: true
 }
 export interface ScreenSource {
   /** Where the screen of this id is, or why there is none. */

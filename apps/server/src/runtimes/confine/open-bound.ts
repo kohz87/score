@@ -2,7 +2,7 @@ import { closeSync, openSync, readlinkSync, realpathSync } from 'node:fs'
 import { boundPaths, type Confinement } from './args.ts'
 
 /** Only a handle on the place, without a right to read it. Node has no name for it. */
-const O_PATH = 0o10000000
+export const O_PATH = 0o10000000
 
 export const closeBound = (open: readonly number[]): void => open.forEach((fd) => closeSync(fd))
 

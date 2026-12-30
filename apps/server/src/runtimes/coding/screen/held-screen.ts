@@ -1,5 +1,6 @@
 import type { AppWay } from '../../../desks/app-ways.ts'
 import { BrowserError } from '../../../desks/browser/types.ts'
+import { errorWords } from '../../../desks/desktop/actions.ts'
 import { DesktopError } from '../../../desks/desktop/types.ts'
 import { DeskError } from '../../../desks/types.ts'
 import type { DeskPart, DeskUser } from '../../score/browser-desks.ts'
@@ -159,7 +160,8 @@ export function holdScreen<Call extends { do: string }, Step>(
           return await run(call, signal)
         } catch (error) {
           if (signal.aborted) return failed(GONE)
-          if ([BrowserError, DesktopError, DeskError, AppError].some((one) => error instanceof one))
+          if (error instanceof DesktopError) return failed(errorWords(error))
+          if ([BrowserError, DeskError, AppError].some((one) => error instanceof one))
             return failed((error as Error).message)
           throw error
         }

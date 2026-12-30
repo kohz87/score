@@ -41,12 +41,10 @@ test('LD-1: whatever the driver says, each call gets its own answer or a plain �
           ({ text }) => text.split(' ')[0]!,
           (error: unknown) => (error instanceof DesktopError ? error.why : String(error)),
         )
-        if (lost || HOPED[one] === 'late') await pass(LIMITS.requestMs)
-        const said = await call
-        // After one that never came nothing more is asked, and after the end nothing can be.
-        if (lost) expect(['late', 'gone']).toContain(said)
-        else expect([one, said]).toEqual([one, HOPED[one]])
-        lost ||= one === 'missing' || one === 'ends'
+        if (HOPED[one] === 'late') await pass(LIMITS.requestMs)
+        // After one that came too late, or the end, nothing more is asked.
+        expect([one, await call]).toEqual([one, lost ? 'gone' : HOPED[one]])
+        lost ||= HOPED[one] === 'late' || one === 'ends'
         if (one === 'late') await pass(LATE_MS)
       }
       expect(driver.mostAtOnce()).toBeLessThanOrEqual(1)
@@ -67,19 +65,38 @@ test('calls made together are asked one after the other', async () => {
   line.close()
 })
 
-test('a late answer is never taken for the next one’s, and until it has come nothing else is asked', async () => {
-  const driver = madeUpDriver(['late'])
-  const line = createDriverLine(driver.socket, LIMITS)
-  for (const n of [1, 2]) {
-    const call = line.call('click', { n }, never).catch((error: unknown) => error)
+test('NEW DT-17: after an answer that is too late the line ends, with its reason, and whoever waits for a turn hears it at once', async () => {
+  for (const plan of ['late', 'missing'] as const) {
+    const driver = madeUpDriver([plan])
+    const ends: string[] = []
+    const line = createDriverLine(driver.socket, LIMITS, (why) => ends.push(why))
+    const says = (n: number) => line.call('click', { n }, never).catch((error: unknown) => error)
+    const calls = [says(1), says(2)]
+    const settled = line.settled()
     await pass(LIMITS.requestMs)
-    expect(await call).toMatchObject({ why: 'late' })
+    expect(await Promise.all(calls)).toMatchObject([{ why: 'late' }, { why: 'gone' }])
+    await settled
+    // What comes now is nobody's.
+    await pass(LATE_MS)
+    expect(await says(3)).toMatchObject({ why: 'gone' })
+    expect(driver.asked).toHaveLength(1)
+    expect(ends).toEqual([expect.stringContaining('didn’t answer in time')])
   }
-  expect(driver.asked).toHaveLength(1)
-  await pass(LATE_MS)
-  expect((await line.call('click', { n: 3 }, never)).text).toMatch(/^did click/)
-  expect(driver.asked.map(({ args }) => args.n)).toEqual([1, 3])
-  line.close()
+})
+
+test('NEW DT-17: a program without a window makes the driver wait 20 seconds; that is no hung desktop', async () => {
+  const driver = madeUpDriver(['missing', 'missing'])
+  const line = createDriverLine(driver.socket)
+  const says = (tool: 'launch_app' | 'click') => line.call(tool, {}, never).then(({ text }) => text, (error: unknown) => error) // prettier-ignore
+  const start = says('launch_app')
+  await pass(21_000)
+  driver.driver.write(
+    `{"jsonrpc":"2.0","id":${driver.idOf()},"result":{"content":[{"type":"text","text":"started"}]}}\n`,
+  )
+  expect(await start).toBe('started')
+  const click = says('click')
+  await pass(12_000)
+  expect(await click).toMatchObject({ why: 'late' })
 })
 
 test('stopped while it waits, it is never sent; stopped after that, its end is still waited for', async () => {

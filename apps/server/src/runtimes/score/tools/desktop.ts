@@ -1,5 +1,6 @@
 import {
   doThere,
+  errorWords,
   LOOK_FIRST,
   needsLook,
   PERSON_USED,
@@ -94,8 +95,8 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
         return cleaned(done.answer())
       } catch (failed) {
         if (signal.aborted) return error(STOPPED)
-        if (failed instanceof DesktopError || failed instanceof DeskError)
-          return cleaned(error(failed.message))
+        if (failed instanceof DesktopError) return cleaned(error(errorWords(failed)))
+        if (failed instanceof DeskError) return cleaned(error(failed.message))
         throw failed
       }
     },

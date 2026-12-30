@@ -123,9 +123,11 @@ test.each(['desktop', 'browser'] as const)(
     const place = deskPlace(base, 'lead', [], kind)
     prepareDesk(base, place)
     // In the place of a socket, which is removed at each start; a desktop's whole folder is.
-    mkdirSync(place.inside.control)
-    lockUp(place.inside.control, other)
     if (kind === 'desktop') lockUp(place.box, other)
+    else {
+      mkdirSync(place.inside.control)
+      lockUp(place.inside.control, other)
+    }
     chmodSync(place.box, 0o000)
     prepareDesk(base, place)
     expect(mode(place.box)).toBe(0o700)

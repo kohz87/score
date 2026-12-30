@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { DESKTOP_PROGRAMS } from '../../src/desks/box/desktop.ts'
 import { startBox } from '../../src/desks/box/start.ts'
@@ -25,11 +25,12 @@ async function attacked(kind: ScreenKind): Promise<string> {
     prepareDesk(base, place)
     const tools = join(base, 'tools')
     mkdirSync(tools)
-    const [key, said] = [join(place.box, 'key'), join(place.box, 'said')]
+    const key = join(place.box, 'key')
+    let said = ''
     const starts = join(tools, 'starts')
     writeFileSync(starts, starter(python, key), { mode: 0o700 })
     const screen = join(tools, 'screen')
-    const text = `#!${python} -I\nimport sys\nsys.stdout = open('${said}', 'w')\n${attackWith(key)}`
+    const text = `#!${python} -I\nimport sys\nsys.stdout = sys.stderr\n${attackWith(key)}`
     writeFileSync(screen, text, { mode: 0o700 })
     const programs = { node: localPrograms().node, screen, browser: join(tools, 'browser') }
     const box = startBox(
@@ -41,14 +42,17 @@ async function attacked(kind: ScreenKind): Promise<string> {
           programs,
           desktop: { ...DESKTOP_PROGRAMS, ...programs, driver: join(tools, 'driver') },
         },
-        ...{ store: { made: () => undefined }, processes: realProcesses, log: () => undefined },
+        ...{
+          store: { made: () => undefined },
+          processes: realProcesses,
+          log: (text) => void (said = text),
+        },
         units: { ready: () => true, wrap: (_id, command) => command, nameOf: () => 'made-up' },
       },
       kind,
     )
     expect(await box.ended).toBe('The screen ended by itself.')
-    expect(dirname(said)).toBe(place.box)
-    return existsSync(said) ? readFileSync(said, 'utf8') : ''
+    return said
   } finally {
     rmSync(base, { recursive: true, force: true })
   }

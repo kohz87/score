@@ -82,12 +82,13 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
   const desktops = createDesktopLines({
     ...{ connect: deps.connect, limits: deps.desktopLimits },
     // It would still say that it runs. A program in there may have taken the line, so nothing in there is kept.
-    onLost: (id) => void keeper.stop(id).catch(onError),
+    onLost: (id, why) => void keeper.lost(id, why).catch(onError),
   })
   const running = (id: DeskId): boolean => keeper.pathsOf(id) !== null
   const isDesktop = (id: DeskId): boolean => keeper.pathsOf(id)?.kind === 'desktop'
   const lease = createScoreLease({
     ...{ clock, running },
+    why: (id) => keeper.endedBecause(id),
     used: (id) => keeper.used(id),
     letGo: (id) => (isDesktop(id) ? desktops : lines).letGo(id),
     // At once: the page goes on loading, and what it asks for is let out only when Score hears of it.
@@ -98,7 +99,7 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
   })
   const out = deps.proxy({
     // What a person looks at is theirs to choose; Score has no line to the page meanwhile.
-    // Any program of a desktop could wait for that moment, so a desktop has no way to the web at all, only to its app.
+    // A desktop has no way to the web at all: `DeskProxy.listen` sees to that, also when it is just going off.
     asked: (id, site) => !isDesktop(id) && (lease.driving(id) || askedHosts.asked(id, site)),
     allowPort: (id, site) => questions.allowPort(id, site),
     apps,
@@ -106,7 +107,7 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
   const keeper: DeskKeeper = deps.keeper({
     inUse: (id) => lease.inUse(id),
     proxy: {
-      listen: (id, socket) => out.listen(id, socket),
+      listen: (id, socket, kind) => out.listen(id, socket, kind),
       // Told by the desks whenever one has gone off, however it did.
       async close(id) {
         askedHosts.forget(id)

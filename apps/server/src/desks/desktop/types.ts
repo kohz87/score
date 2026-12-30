@@ -15,13 +15,15 @@ export const DESKTOP_LIMITS = {
   /** Between two answers: messages that nobody asked for, and bytes of whatever kind. Then the line is cut off. */
   junkMessages: 200,
   junkBytes: 16 * 1024 * 1024,
-  /** The driver itself waits 8 seconds for a program's first window. */
+  /** Then the driver counts as hung, and the desktop goes off. */
   requestMs: 12_000,
+  /** For the start of a program: the driver itself waits 20 seconds for its first window, and some never have one (measured). */
+  launchMs: 30_000,
   /** Up to this a picture stays a PNG. */
   pngBytes: 300_000,
   pictureBytes: PICTURE_BYTES,
-  /** Of what the driver says about an action. */
-  wordsLetters: 500,
+  /** Of what the driver says about an action that failed. */
+  wordsLetters: 200,
   titleLetters: 200,
   windows: 50,
 }
@@ -29,7 +31,7 @@ export const DESKTOP_LIMITS = {
 export type DesktopWhy =
   /** The desktop is off. */
   | 'gone'
-  /** No answer in time. It may still be at it, so nothing else is asked before it has answered. */
+  /** No answer in time: Score ended the line, and the desktop goes off. */
   | 'late'
   /** The driver says that it can't, or didn't. */
   | 'refused'
@@ -41,11 +43,13 @@ export type DesktopWhy =
   /** Asked for something that can't be. */
   | 'wrong'
 
-/** Its message is a sentence for the agent. */
+/** Its message is a sentence of Score's for the agent. */
 export class DesktopError extends Error {
   constructor(
     readonly why: DesktopWhy,
     message: string,
+    /** What the program that operates it said of it: content, never Score's word (`errorWords`). */
+    readonly said: string | null = null,
   ) {
     super(message)
   }

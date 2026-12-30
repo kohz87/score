@@ -197,7 +197,7 @@ test('a link in the place of a socket is refused, and no name for it is left', (
   unlinkSync(place.inside.control)
   // To a real socket, so that following it would look right.
   symlinkSync(socket.path, place.inside.control)
-  expect(() => takeSockets(place)).toThrow('something else than its sockets')
+  expect(() => takeSockets(place, '/')).toThrow('something else than its sockets')
   expect(existsSync(place.paths.control)).toBe(false)
 })
 

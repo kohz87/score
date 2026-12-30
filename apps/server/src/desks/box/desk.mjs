@@ -168,6 +168,9 @@ mkdirSync(plan.displays, { recursive: true })
 // X wants its folder open to all users. In the box there is only one.
 chmodSync(plan.displays, 0o1777)
 
+// Programs of a desktop begin where they can write.
+if (plan.driver) process.chdir(plan.home)
+
 for (const { path, text } of plan.files ?? []) writeFileSync(path, text, { mode: 0o600 })
 
 const SILENT = ['ignore', 'ignore', 'pipe']

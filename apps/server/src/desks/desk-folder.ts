@@ -1,25 +1,33 @@
 import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
+  constants,
   existsSync,
+  fstatSync,
   linkSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { closeBound, O_PATH } from '../runtimes/confine/open-bound.ts'
+import type { LocalProcess } from '../runtimes/score/sandbox/local-ending.ts'
 import { isInside } from '../workspace/policy.ts'
 import { DeskError, type DeskId, type DeskPaths, type ScreenKind } from './types.ts'
 
 // The folder of a desk: `<base>/desks/<id>/`. The box sees `box/` and can change everything in it, also swap a socket for a
 // link to another desk's. So Score never opens a name in there: once the sockets are made, each gets a second name in
 // `sockets/`, which the box can't see. A second name stays with the socket, whatever happens to the first.
+// A desktop runs any program, and one could fill the disk. So all it can write to is in the box's own memory (LD-25), its sockets too, and in
+// `sockets/` are links to handles that Score holds on them.
 
 export interface DeskPlace {
-  /** All that the box sees. A desktop has another one than the browser of the same agent, whose sign-ins it must not see. */
+  /** All that the box sees. A desktop has another one than the browser of the same agent, whose sign-ins it must not see, and only reads it. */
   box: string
   kind: ScreenKind
   /** The copy of the program that operates a desktop. The box sees it read-only. */
@@ -34,6 +42,8 @@ export interface DeskPlace {
   end: string
 }
 
+/** HOME in the box of a desk: in memory, and gone with the box. */
+export const DESK_HOME = '/home/desk'
 /** The kernel takes 107 bytes and a NUL. */
 const SOCKET_PATH_MAX = 107
 const ID = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/
@@ -87,6 +97,7 @@ export function deskPlace(
   if (forbidden.some((wall) => isInside(wall, top) || isInside(top, wall)))
     throw new DeskError('The folder for screens lies in one that programs must not see.')
   const box = join(top, kind === 'browser' ? 'box' : 'desktop')
+  const makes = kind === 'browser' ? box : DESK_HOME
   const folder = join(top, 'sockets')
   const paths = {
     folder,
@@ -103,10 +114,10 @@ export function deskPlace(
     ...{ box, kind },
     ...{ program: join(top, 'program'), profile: join(box, 'profile') },
     inside: {
-      rfb: join(box, 'rfb.sock'),
-      control: join(box, 'control.sock'),
+      rfb: join(makes, 'rfb.sock'),
+      control: join(makes, 'control.sock'),
       proxy: join(box, 'proxy.sock'),
-      end: join(box, 'end.sock'),
+      end: join(makes, 'end.sock'),
     },
     paths,
     end: join(folder, 'end.sock'),
@@ -130,26 +141,86 @@ export function prepareDesk(base: string, place: DeskPlace): void {
     own(place.program)
   }
   for (const path of [place.paths.folder, place.box]) own(path)
+  if (place.kind === 'desktop') return
   for (const path of Object.values(place.inside)) clearAway(path)
-  if (place.kind === 'browser') own(place.profile)
+  own(place.profile)
 }
 
 /** Score's proxy listens by its name in `sockets/`; the box gets a second one. */
 export const showProxy = (place: DeskPlace): void => linkSync(place.paths.proxy, place.inside.proxy)
 
-/** After the box has made its sockets, and before anybody is told where they are. */
-export function takeSockets(place: DeskPlace): void {
-  for (const [from, to] of [
-    [place.inside.rfb, place.paths.rfb],
-    [place.inside.control, place.paths.control],
-    [place.inside.end, place.end],
-  ] as const) {
+/** Score's hold on the sockets of a box. An open handle would keep the memory of a box that has ended. */
+export interface HeldSockets {
+  close(): void
+}
+
+/** The whole of a box as its own first program sees it, from outside. Only Score's own user may look. */
+export function rootOf({ processes }: LocalProcess): string {
+  const inside = processes[1]
+  if (!inside) throw new DeskError(NOT_ITS_SOCKETS)
+  return `/proc/${inside.pid}/root`
+}
+
+/** A handle on the socket with this path in the box, reached through no link: that would lead to a place of this computer. */
+function handleOn(root: string, path: string): number {
+  let at = openSync(root, O_PATH | constants.O_DIRECTORY)
+  for (const name of path.split('/').filter(Boolean)) {
+    const from = at
+    try {
+      at = openSync(`/proc/self/fd/${from}/${name}`, O_PATH | constants.O_NOFOLLOW)
+    } finally {
+      closeBound([from])
+    }
+  }
+  const found = fstatSync(at)
+  if (found.isSocket() && found.uid === process.getuid?.()) return at
+  closeBound([at])
+  throw new DeskError(NOT_ITS_SOCKETS)
+}
+
+/** After the box has made its sockets, and before anybody is told where they are. `root`: `rootOf`. */
+export function takeSockets(place: DeskPlace, root: string): HeldSockets {
+  if (place.kind === 'browser') {
+    linkSockets(place)
+    return { close: () => undefined }
+  }
+  const links: string[] = []
+  const open: number[] = []
+  const close = () => {
+    // The links first: a number that is closed can be another file's in a moment.
+    for (const path of links.splice(0)) rmSync(path, { force: true })
+    closeBound(open.splice(0))
+  }
+  try {
+    for (const [from, to] of socketsOf(place)) {
+      const handle = handleOn(root, from)
+      open.push(handle)
+      symlinkSync(`/proc/${process.pid}/fd/${handle}`, to)
+      links.push(to)
+    }
+  } catch (error) {
+    close()
+    throw error instanceof DeskError ? error : new DeskError(NOT_ITS_SOCKETS, { cause: error })
+  }
+  return { close }
+}
+
+const NOT_ITS_SOCKETS = 'The screen made something else than its sockets.'
+const socketsOf = ({ inside, paths, end }: DeskPlace) =>
+  [
+    [inside.rfb, paths.rfb],
+    [inside.control, paths.control],
+    [inside.end, end],
+  ] as const
+
+function linkSockets(place: DeskPlace): void {
+  for (const [from, to] of socketsOf(place)) {
     linkSync(from, to)
     // Looked at under the name that nobody can change any more. A link would have been linked as a link.
     const found = lstatSync(to)
     if (!found.isSocket() || found.uid !== process.getuid?.()) {
       rmSync(to, { force: true })
-      throw new DeskError('The screen made something else than its sockets.')
+      throw new DeskError(NOT_ITS_SOCKETS)
     }
   }
 }

@@ -1,4 +1,4 @@
-import { lstat } from 'node:fs/promises'
+import { lstat, stat } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import type { BotInputEvent } from '@score/contract'
@@ -195,7 +195,9 @@ export class BotScreens {
       return { status: place }
     }
     const dirInfo = await lstat(place.folder).catch(() => null)
-    const info = dirInfo ? await lstat(place.socket).catch(() => null) : null
+    // Of a desktop it is Score's own link, in a folder that no box sees, to a socket it holds.
+    const look = place.held ? stat : lstat
+    const info = dirInfo ? await look(place.socket).catch(() => null) : null
     if (!dirInfo || !info) {
       this.drop(agentId)
       return { status: { state: 'off' } }

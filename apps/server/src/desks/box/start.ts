@@ -18,7 +18,7 @@ import {
   type HeldChild,
   type StartHeld,
 } from '../../runtimes/score/sandbox/start-process.ts'
-import type { DeskPlace } from '../desk-folder.ts'
+import { DESK_HOME as HOME, type DeskPlace } from '../desk-folder.ts'
 import type { DeskStore } from '../desk-store.ts'
 import { DeskError, SHARED_DESK, type DeskId, type ScreenKind } from '../types.ts'
 import type { DeskUnits } from './desk-units.ts'
@@ -29,7 +29,6 @@ import { browserArgs, CHROME, desktopChromeArgs, PROXY_PORT, screenArgs } from '
 // row is stored. What can't be confined or limited isn't started at all.
 
 export { DESK_PROGRAM }
-const HOME = '/home/desk'
 const DISPLAY = ':1'
 const DISPLAYS = '/tmp/.X11-unix'
 

@@ -17,6 +17,7 @@ import {
   desktopConfinement,
   DESKTOP_PROGRAMS,
   NO_DRIVER,
+  ROOM_BYTES,
 } from '../../../src/desks/box/desktop.ts'
 import { DRIVER_TOOLS } from '../../../src/desks/box/switches.ts'
 import { deskPlace, prepareDesk } from '../../../src/desks/desk-folder.ts'
@@ -36,7 +37,7 @@ interface Plan {
   driver: { env: Record<string, string> }
 }
 
-test('LD-6: the command of any desktop: no network, a bus of its own, and only its own folder writable', () => {
+test('LD-6, LD-25: the command of any desktop: no network, a bus of its own, and no folder of this computer writable', () => {
   vi.stubEnv('DISPLAY', ':77')
   vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus')
   const part = fc.stringMatching(/^[A-Za-z0-9_][A-Za-z0-9._-]{0,20}$/)
@@ -49,8 +50,18 @@ test('LD-6: the command of any desktop: no network, a bus of its own, and only i
       const at = args.indexOf('--')
       const [options, program] = [args.slice(0, at), args.slice(at + 1)]
       expect(options).not.toContain('--share-net')
-      expect(options.filter((option) => option === '--bind')).toHaveLength(1)
-      expect(options.slice(options.indexOf('--bind')).slice(1, 3)).toEqual([place.box, place.box])
+      expect(options.filter((option) => /^--(dev-)?bind|overlay/.test(option))).toEqual([])
+      const rooms = options.flatMap((option, at) => (option === '--tmpfs' ? [options.slice(at - 2, at + 2)] : [])) // prettier-ignore
+      expect(rooms.slice(0, 3)).toEqual(
+        ['/dev/shm', '/tmp', '/home'].map((path) => [
+          '--size',
+          String(ROOM_BYTES),
+          '--tmpfs',
+          path,
+        ]),
+      )
+      // The last holds the browser's rules, and is closed again.
+      expect(rooms.slice(3).map(([, , , path]) => path)).toEqual(['/etc/opt'])
       const set = Object.fromEntries(options.flatMap((option, i) => (option === '--setenv' ? [options.slice(i + 1, i + 3)] : []))) as Record<string, string> // prettier-ignore
       expect(set).toEqual({ PATH: '/usr/bin:/bin', HOME: '/home/desk', LANG: 'C.UTF-8' })
       expect(BUS_ADDRESS).toMatch(/^unix:path=\/home\/desk\//)

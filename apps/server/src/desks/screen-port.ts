@@ -50,7 +50,11 @@ export function createDeskScreens(
     source: {
       place(id) {
         const paths = desks.pathsOf(id)
-        if (paths) return Promise.resolve({ folder: paths.folder, socket: paths.rfb })
+        if (paths)
+          return Promise.resolve({
+            ...{ folder: paths.folder, socket: paths.rfb },
+            ...(paths.kind === 'desktop' ? { held: true as const } : {}),
+          })
         const { state, reason } = desks.state(id)
         const why = state === 'unavailable' ? desks.whyNot?.(id) : null
         return Promise.resolve({

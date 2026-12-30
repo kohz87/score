@@ -2325,7 +2325,7 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/` — the screens of Score's own agents (RT.R6), each confined with one browser; `types.ts` says what a desk is (`Desks`), its states and which sockets lead out.
 - `apps/server/src/desks/types.ts` — a desk (the confined box with a screen and one browser): its sockets, states and `Desks`.
 - `apps/server/src/desks/desks.ts` — `createDesks`: open, wait for a free place, idle, stop, crashes, what an earlier start left.
-- `apps/server/src/desks/desk-folder.ts` — `<base>/desks/<id>/`: `box/` (all the box sees, with the profile) and `sockets/` (Score's names for its sockets).
+- `apps/server/src/desks/desk-folder.ts` — `<base>/desks/<id>/`: `box/` (all the box sees, with the profile) or `desktop/` (only Score’s proxy; the rest of a desktop is in its memory), and `sockets/` (Score's names for its sockets; for a desktop links to handles on them).
 - `apps/server/src/desks/desk-store.ts` — `score_desks`: one open row per started box.
 - `apps/server/src/desks/desk-probe.ts` — `probeDesk` and `probeDesktop`: may a desk start here, or the sentence why not.
 - `apps/server/src/desks/box/` — one box and what runs in it.
@@ -2532,13 +2532,14 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and two gaps that were closed later (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
-- `apps/server/test/desks/desktop/` — the Linux desktop: `made-up-driver.ts` answers well, broken, too long, late or never; `desktop-hands.property.test.ts` has a person take it at any moment; `read-pictures.ts` reads JPEG and writes PNG apart from Score’s own; `desktop-real.test.ts` needs `SCORE_TEST_DESKTOP_DRIVER=<path>` and never runs otherwise.
+- `apps/server/test/desks/desktop/` — the Linux desktop: `made-up-driver.ts` answers well, broken, too long, late or never; `desktop-hands.property.test.ts` has a person take it at any moment; `joined-desktop.ts` joins the real keeper, lease and proxy for `desktop-ends.property.test.ts` (its way out, its crashes); `desktop-room.test.ts` tries to write everywhere in the real box; `read-pictures.ts` reads JPEG and writes PNG apart from Score’s own; `desktop-real.test.ts` needs `SCORE_TEST_DESKTOP_DRIVER=<path>` and never runs otherwise.
 - `apps/server/test/desks/desktop/driver/` — the download from a made-up server (`made-up-release.ts`); the real release is compared only with `SCORE_TEST_DESKTOP_ARCHIVE=<path>`. `scripts/desktop-driver-static.test.mjs` — who may ask for it, and that the licence list stays.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests, `half.property` for the small picture; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.
 - `apps/server/test/desks/desk-join.test.ts`, `desk-join.property.test.ts` — the joined desks: examples, and random stories with Stop, crashes, restarts and take-overs; `start-server-desks.test.ts` — deleting folders, and starting nothing.
 - `apps/server/test/desks/desk-reach-real.test.ts`, `desk-line-real.test.ts` — live checks 1 to 3 of RT.R6-8, off without `SCORE_TEST_DESK=1`; `real-desk.ts` starts the real programs for them.
+- `apps/server/test/desks/real-ids.test.ts` — no test starts real units under an installation id that another run has too.
 - `apps/server/test/desks/keyring.test.ts` — the kernel’s keyring from inside the real box of a browser and a desktop; the attack is `test/agent-box/keyring-attack.ts`, which the box for commands has too.
 - `apps/server/test/score/r6-join.test.ts`, `r6-join-keys.property.test.ts` — an agent with a screen on the whole server in fake mode; `r6-helpers.ts`.
 - `apps/server/test/score/r6-screens.test.ts` — steps, address and reached sites of the screens, a picture in the chat, “Try again”.

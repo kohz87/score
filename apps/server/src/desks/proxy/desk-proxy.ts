@@ -10,7 +10,7 @@ import { parseAddress, type OwnAddress } from '../../net/address.ts'
 import { canonicalHost, checkedConnect, type ConnectDeps } from '../../net/checked-connect.ts'
 import { PinnedError } from '../../net/pinned-error.ts'
 import type { AppWays } from '../app-ways.ts'
-import type { DeskId } from '../types.ts'
+import type { DeskId, ScreenKind } from '../types.ts'
 import { Link } from './link.ts'
 import { refuse, type Refusal } from './refusals.ts'
 import {
@@ -51,7 +51,8 @@ export interface DeskProxyDeps {
 }
 
 export interface DeskProxy {
-  listen(desk: DeskId, socketPath: string): Promise<void>
+  /** What it may reach is fixed here, by what runs in it: nothing that changes later opens it (LD-24). */
+  listen(desk: DeskId, socketPath: string, kind?: ScreenKind): Promise<void>
   /** Every connection of the desk is closed, and none comes after. */
   close(desk: DeskId): Promise<void>
   /** Hosts that were reached; never those that were refused. */
@@ -60,6 +61,8 @@ export interface DeskProxy {
 
 interface Desk {
   id: DeskId
+  /** Any program of a desktop could ask, so it has no way to the web at all, only to its app. */
+  reaches: 'web' | 'app' | 'nothing'
   closed: boolean
   links: Map<Duplex, Link>
   http: Server
@@ -103,6 +106,9 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
     return movedToday(desk.id).bytes >= LIMITS.dayBytes ? 'day' : null
   }
 
+  /** A browser can be lent an app while it is on; it never gets the web instead of one. */
+  const onlyApp = (desk: Desk) => desk.reaches === 'app' || deps.apps?.isFor(desk.id) === true
+
   /** Told to nobody: it is no host that was reached. */
   async function reachApp(desk: Desk, link: Link, asked: Asked) {
     const far = await deps.apps!.connect(desk.id, asked).catch(() => null)
@@ -113,7 +119,8 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
 
   /** The connection to the web, or null when the browser got its answer already. */
   async function reach(desk: Desk, link: Link, asked: Asked, tunnel: boolean) {
-    if (deps.apps?.isFor(desk.id)) return reachApp(desk, link, asked)
+    if (desk.reaches === 'nothing') return void refuse(link.client, 'unasked', asked.host)
+    if (onlyApp(desk)) return reachApp(desk, link, asked)
     const why = await refusal(desk, asked, tunnel)
     if (link.signal.aborted) return
     if (why) return void refuse(link.client, why, asked.host)
@@ -202,9 +209,7 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
     const full = desk.links.size >= LIMITS.connections
     const link: Link = new Link(socket, {
       silenceMs: LIMITS.silenceMs,
-      mayMove: (bytes) =>
-        deps.apps?.isFor(desk.id) === true ||
-        (movedToday(desk.id).bytes += bytes) <= LIMITS.dayBytes,
+      mayMove: (bytes) => onlyApp(desk) || (movedToday(desk.id).bytes += bytes) <= LIMITS.dayBytes,
       gone: () => {
         desk.links.delete(socket)
         if (link.host !== null)
@@ -229,10 +234,11 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
   }
 
   return {
-    async listen(id, socketPath) {
+    async listen(id, socketPath, kind = 'browser') {
       await close(id)
       const desk: Desk = {
         id,
+        reaches: deps.apps?.isFor(id) ? 'app' : kind === 'desktop' ? 'nothing' : 'web',
         closed: false,
         links: new Map(),
         http: httpFor(() => desk),

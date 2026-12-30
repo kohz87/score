@@ -23,7 +23,7 @@ export function createDesktopLines(deps: {
   /** Tests: shorter ones. */
   limits?: LineLimits | undefined
   /** The line ended, and Score didn't end it: nobody can operate this desktop any more. */
-  onLost(this: void, id: DeskId): void
+  onLost(this: void, id: DeskId, why: string): void
 }): DesktopLines {
   const lines = new Map<DeskId, Desktop>()
   const drop = (id: DeskId) => {
@@ -37,10 +37,10 @@ export function createDesktopLines(deps: {
       if (!desktop) {
         const socket = (deps.connect ?? ((path) => connect(path)))(controlSocket)
         const made = createDesktop(
-          createDriverLine(socket, deps.limits, () => {
+          createDriverLine(socket, deps.limits, (why) => {
             if (lines.get(id) !== made) return
             lines.delete(id)
-            deps.onLost(id)
+            deps.onLost(id, why)
           }),
         )
         lines.set(id, (desktop = made))

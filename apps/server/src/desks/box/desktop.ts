@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_PATH, type Confinement } from '../../runtimes/confine/args.ts'
 import { isInside } from '../../workspace/policy.ts'
-import type { DeskPlace } from '../desk-folder.ts'
+import { DESK_HOME, type DeskPlace } from '../desk-folder.ts'
 import {
   busArgs,
   CHROME,
@@ -40,13 +40,16 @@ export const DESKTOP_PROGRAMS: Omit<DesktopPrograms, 'node'> = {
 export const NO_DRIVER = 'The Linux desktop isn’t set up: the program that operates it is missing.'
 
 export const DESK_PROGRAM = fileURLToPath(new URL('./desk.mjs', import.meta.url))
-/** In memory, and gone with the box. */
-export const DESKTOP_HOME = '/home/desk'
+/**
+ * What a desktop may keep in each of its three places to write: HOME, /tmp and /dev/shm. They are in memory, count in the 3 GB of its unit
+ * and are gone with it, so nothing of a desktop is ever on the disk. Full, a program gets "no space left", and the rest goes on.
+ */
+export const ROOM_BYTES = 512 * 1024 ** 2
 const DISPLAY = ':1'
 const DISPLAYS = '/tmp/.X11-unix'
-const BUS = join(DESKTOP_HOME, 'bus')
+const BUS = join(DESK_HOME, 'bus')
 export const BUS_ADDRESS = `unix:path=${BUS}`
-const POLICY = join(DESKTOP_HOME, 'policy.yaml')
+const POLICY = join(DESK_HOME, 'policy.yaml')
 const PROXY = `http://127.0.0.1:${PROXY_PORT}`
 
 const line = (message: object) => `${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`
@@ -67,7 +70,7 @@ export const shownToDesktops = ({
   browser,
   driver,
 }: Pick<DesktopPrograms, 'node' | 'browser' | 'driver'>): Required<
-  Pick<Confinement, 'programFolders' | 'browserRules'>
+  Pick<Confinement, 'programFolders' | 'browserRules' | 'roomBytes'>
 > => ({
   programFolders: [
     ...new Set(
@@ -79,6 +82,7 @@ export const shownToDesktops = ({
     ),
   ].filter((folder) => !isInside('/usr', folder)),
   browserRules: 'agent',
+  roomBytes: ROOM_BYTES,
 })
 
 export function desktopConfinement(
@@ -86,14 +90,14 @@ export function desktopConfinement(
   programs: DesktopPrograms & { driver: string },
 ): Confinement {
   const plan = {
-    home: DESKTOP_HOME,
+    home: DESK_HOME,
     display: DISPLAY,
     displays: DISPLAYS,
     // Set in the box by `desk.mjs`, for every part of it. No confinement takes the name of a bus from here.
     env: {
       // A program that finds none looks for one by itself.
       DBUS_SESSION_BUS_ADDRESS: BUS_ADDRESS,
-      XDG_RUNTIME_DIR: DESKTOP_HOME,
+      XDG_RUNTIME_DIR: DESK_HOME,
       // The way out for programs that ask. The others have no network at all.
       http_proxy: PROXY,
       https_proxy: PROXY,
@@ -119,10 +123,10 @@ export function desktopConfinement(
     args: [DESK_PROGRAM, JSON.stringify(plan)],
     ...shownToDesktops(programs),
     workspace: box,
-    workspaceWritable: true,
+    workspaceWritable: false,
     network: false,
     resolvConf: null,
-    home: DESKTOP_HOME,
+    home: DESK_HOME,
     env: { PATH: DEFAULT_PATH, LANG: 'C.UTF-8' },
   }
 }

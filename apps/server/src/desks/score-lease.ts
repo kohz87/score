@@ -28,6 +28,8 @@ const LONG = 'A person is still using this screen. Try again later.'
 export interface ScoreLeaseDeps {
   /** The desk is on. */
   running(id: DeskId): boolean
+  /** Why a desk that isn't on went off, when nobody had wanted that; else null. */
+  why?(id: DeskId): string | null
   /** Keeps the desk from going off by itself. */
   used(id: DeskId): void
   /**
@@ -110,6 +112,8 @@ export function createScoreLease(deps: ScoreLeaseDeps): ScoreLease {
       await hold.bell.heard(Math.min(left, LOOK_MS), signal)
     }
   }
+  const off = (id: DeskId) =>
+    ({ ok: false, why: 'unavailable', message: deps.why?.(id) ?? OFF }) as const
   const isAgents = (hold: Hold) => hold.viewerId === null && !hold.asking
 
   return {
@@ -118,7 +122,7 @@ export function createScoreLease(deps: ScoreLeaseDeps): ScoreLease {
 
     async take(id, viewerId) {
       const hold = holdOf(id)
-      if (!deps.running(id)) return { ok: false, why: 'unavailable', message: OFF }
+      if (!deps.running(id)) return off(id)
       if (!isAgents(hold)) return { ok: false, why: 'busy', message: BUSY }
       hold.asking = true
       try {
@@ -129,7 +133,7 @@ export function createScoreLease(deps: ScoreLeaseDeps): ScoreLease {
         const gone = deps.letGo(id).then(() => true, () => false) // prettier-ignore
         if ((await inTime(clock, gone, LET_GO_MS)) !== true)
           return { ok: false, why: 'failed', message: STUCK }
-        if (!deps.running(id)) return { ok: false, why: 'unavailable', message: OFF }
+        if (!deps.running(id)) return off(id)
         hold.viewerId = viewerId
         hold.epoch += 1
         deps.used(id)

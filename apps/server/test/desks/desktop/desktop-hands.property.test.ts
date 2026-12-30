@@ -47,7 +47,7 @@ function world(plans: Answers[] = [], onAsked?: (asked: Asked) => void, late = 6
   const user = openRun(db, 'r1', 'builder', 's-builder')
   const take = async () => {
     const result = await joined.screens.botScreenTake('builder', 'me')
-    if (!result.ok) throw new Error('It wasn’t taken')
+    if (!result.ok) throw new Error(result.message)
     return () => joined.screens.botScreenHandBack('builder', 'me', result.takeoverId)
   }
   return { joined, part, user, take, drivers, asked: (id: string) => way.asked(id, SITE) }
@@ -56,11 +56,12 @@ function world(plans: Answers[] = [], onAsked?: (asked: Asked) => void, late = 6
 const meanwhile = fc.record({ after: fc.nat(25), plan: fc.constantFrom<Answers>('good', 'late') })
 test('NEW LD-10: nothing of an agent happens on its desktop while a person has it, whenever they take it, also what came late', async () => {
   let taken = 0
+  let hung = 0
   await fc.assert(
     fc.asyncProperty(fc.array(meanwhile, { minLength: 1, maxLength: 3 }), async (turns) => {
       let person = false
       const wrong: string[] = []
-      const { part, user, take, drivers } = world(
+      const { joined, part, user, take, drivers } = world(
         turns.map(({ plan }) => plan),
         ({ tool }) => void (person && wrong.push(tool)),
       )
@@ -70,10 +71,20 @@ test('NEW LD-10: nothing of an agent happens on its desktop while a person has i
           .operate('builder', user, never, (step) => step.desktop.type('ä'.repeat(400), step))
           .catch((error: unknown) => error)
         await wait(after)
-        const back = await take()
+        const back = await take().catch((error: Error) => error.message)
+        if (typeof back === 'string') {
+          // It no longer answered, so it is off, and the person is told so (NEW DT-17).
+          expect(back).toMatch(/didn’t answer in time|isn’t running/)
+          expect(await long).toMatchObject({ why: 'late' })
+          await expect.poll(() => joined.keeper.pathsOf('builder')).toBeNull()
+          expect(joined.keeper.endedBecause('builder')).toContain('didn’t answer in time')
+          hung += 1
+          await part.open('builder', user, never)
+          continue
+        }
         person = true
         // Nothing that was asked still goes on.
-        expect(drivers.every((driver) => driver.openNow() === 0)).toBe(true)
+        expect(drivers.at(-1)?.openNow() ?? 0).toBe(0)
         expect(await part.operate('builder', user, never, () => Promise.resolve(1))).toBeNull()
         await long
         await wait(5)
@@ -90,8 +101,27 @@ test('NEW LD-10: nothing of an agent happens on its desktop while a person has i
     }),
     { numRuns: 25 },
   )
-  expect(taken).toBeGreaterThan(20)
+  expect(taken).toBeGreaterThan(12)
+  expect(hung).toBeGreaterThan(3)
 }, 60_000)
+
+test('NEW DT-17: a person who waits for a desktop that hangs is told why, as soon as it is off', async () => {
+  const { joined, part, user } = world(['missing'], undefined, 300)
+  await part.open('builder', user, never)
+  const step = part
+    .operate('builder', user, never, ({ desktop, ...step }) => desktop.look(step))
+    .catch((error: unknown) => error)
+  await wait(20)
+  const from = performance.now()
+  const answer = await joined.screens.botScreenTake('builder', 'me')
+  expect(answer).toMatchObject({
+    ...{ ok: false, code: 'unavailable' },
+    message: expect.stringContaining('didn’t answer in time') as string,
+  })
+  expect(performance.now() - from).toBeLessThan(2000)
+  expect(await step).toMatchObject({ why: 'late' })
+  expect(joined.keeper.pathsOf('builder')).toBeNull()
+})
 
 test('NEW LD-11: Stop, or a person, ends long typing within two seconds', async () => {
   const { part, user, take, drivers } = world([], undefined, 12_000)

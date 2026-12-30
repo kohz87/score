@@ -67,6 +67,7 @@ export function madeUpWorld(
     ...kernel,
   })
   const base = shortFolder()
+  const rootAt = (pid: number) => join(base, 'seen', String(pid))
   const rows = new LocalRows(computer)
   const started: Started[] = []
   const wrong: string[] = []
@@ -78,8 +79,8 @@ export function madeUpWorld(
   computer.start = (file, args, options) => {
     const plan = plans.shift() ?? GOOD
     Object.assign(computer.plan, { begins: plan.begins })
-    const inside = JSON.parse(args.at(-1)!) as { control: string; screen: { makes: string[] }; end: string } // prettier-ignore
-    const box = dirname(inside.control)
+    const inside = JSON.parse(args.at(-1)!) as { control: string; screen: { makes: string[] }; end: string; proxy: { socket: string } } // prettier-ignore
+    const box = dirname(inside.proxy.socket)
     let say: (stream: 'out' | 'err', piece: Buffer) => void = () => undefined
     let end: (code: number) => void = () => undefined
     const code = new Promise<number>((resolve) => (end = resolve))
@@ -98,8 +99,12 @@ export function madeUpWorld(
     begins.set(pid, () => {
       void clock.after(plan.readyMs).then(() => {
         if (!lives(me)) return
-        for (const path of [inside.screen.makes[0]!, inside.control, inside.end])
-          linkSync(socket, path)
+        // A desktop has them in its own memory, seen under the box.
+        const root = dirname(inside.control) === box ? '' : rootAt(pid)
+        for (const path of [inside.screen.makes[0]!, inside.control, inside.end]) {
+          if (root) mkdirSync(dirname(root + path), { recursive: true })
+          linkSync(socket, root + path)
+        }
         say('out', Buffer.from('ready\n'))
       })
       if (Number.isFinite(plan.ms)) void clock.after(plan.ms).then(() => me.end(plan.code))
@@ -166,6 +171,7 @@ export function madeUpWorld(
         if (Number.isFinite(box.plan.quietMs))
           void clock.after(box.plan.quietMs).then(() => box.end(0))
       },
+      rootOf: ({ processes }) => rootAt(processes[0]!.pid),
       log: (text) => void logged.push(text),
       ...change,
     })

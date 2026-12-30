@@ -56,11 +56,14 @@ export function madeUpDriver(
   /** Requests without an answer yet. More than one at a time is Score's mistake. */
   let open = 0
   let most = 0
-  const state = { png: plainPng, windows: [] as unknown, typingMs: 0 }
+  const state = {
+    ...{ png: plainPng, windows: [] as unknown, typingMs: 0 },
+    refusal: 'No window has the focus.',
+  }
   const say = (id: unknown, rest: object) =>
     void driver.write(JSON.stringify({ jsonrpc: '2.0', id, ...rest }) + '\n')
   const result = (tool: string, id: number, refuses = false) => {
-    const text = refuses ? 'No window has the focus.' : `did ${tool} ${id}`
+    const text = refuses ? state.refusal : `did ${tool} ${id}`
     const content: object[] = [{ type: 'text', text }]
     if (tool === 'get_desktop_state' && !refuses)
       content.push({ type: 'image', data: state.png.toString('base64'), mimeType: 'image/png' })
@@ -91,7 +94,7 @@ export function madeUpDriver(
       const many = open.repeat(40_000) + (plan === 'nested' ? close.repeat(40_000) : '0')
       const good = '"result":{"content":[{"type":"text","text":"did it"}]'
       driver.write(`{"jsonrpc":"2.0","id":${id},${good},"structuredContent":[${many}]}}\n`)
-    } else if (plan === 'error') say(id, { error: { code: -32000, message: 'made up' } })
+    } else if (plan === 'error') say(id, { error: { code: -32000, message: state.refusal } })
     else if (plan === 'shapeless') say(id, { result: { content: 'words' } })
     else {
       if (plan === 'broken') driver.write('{"jsonrpc":"2.0","id":\n')

@@ -1,11 +1,11 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs' // prettier-ignore
 import { createServer } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect, test } from 'vitest'
-import { DESKTOP_PROGRAMS } from '../../../src/desks/box/desktop.ts'
+import { DESKTOP_PROGRAMS, ROOM_BYTES } from '../../../src/desks/box/desktop.ts'
 import { chromeOnDesktop } from '../../../src/desks/box/start.ts'
 import { createAppWays } from '../../../src/desks/app-ways.ts'
 import { probeDesktop } from '../../../src/desks/desk-probe.ts'
@@ -19,7 +19,7 @@ import { createDeskProxy } from '../../../src/desks/proxy/desk-proxy.ts'
 import { NODE_DEPS } from '../../../src/net/pinned-deps.ts'
 import { localPrograms } from '../../../src/runtimes/confine/open-bound.ts'
 import { realProcesses } from '../../../src/runtimes/score/sandbox/local-ending.ts'
-import { filtered, realDesks } from '../real-desk.ts'
+import { filtered, inBox, realDesks } from '../real-desk.ts'
 
 // The real bwrap, Xvnc, window manager and driver, without the internet. Never in the normal run: only whoever has a driver names
 // it, SCORE_TEST_DESKTOP_DRIVER=/full/path pnpm --filter @score/server test test/desks/desktop/desktop-real.test.ts
@@ -56,7 +56,13 @@ test.skipIf(!driver)(
       let from = performance.now()
       const paths = await desks.open('builder', signal)
       took('a real desktop is on', from)
-      const box = join(base, 'desks', 'builder', 'desktop')
+      /** HOME of the desktop that is on, seen from outside: it is in the box's memory alone. */
+      const homeNow = () => {
+        const { pid } = inBox(store.open()[0]!.process.pid).find(({ name }) => name === 'Xvnc')!
+        return `/proc/${pid}/root/home/desk`
+      }
+      const onDisk = () => readdirSync(join(base, 'desks'), { recursive: true }).sort()
+      const files = onDisk()
       let line = createDriverLine(connect(paths.control))
       let desktop = createDesktop(line)
 
@@ -71,7 +77,7 @@ test.skipIf(!driver)(
       }
       await look()
       from = performance.now()
-      await desktop.open('/usr/bin/xfce4-terminal', ['--disable-server', '--working-directory=' + box], step) // prettier-ignore
+      await desktop.open('/usr/bin/xfce4-terminal', ['--disable-server', '--working-directory=/home/desk'], step) // prettier-ignore
       took('a program is opened', from)
       let windows: DesktopWindow[] = []
       await expect.poll(async () => (windows = await desktop.windows(step)).length).toBe(1)
@@ -82,7 +88,7 @@ test.skipIf(!driver)(
       await desktop.click(middle, {}, step)
       const file = (name: string) => {
         try {
-          return readFileSync(join(box, name), 'utf8')
+          return readFileSync(join(homeNow(), name), 'utf8')
         } catch {
           return null
         }
@@ -138,6 +144,19 @@ test.skipIf(!driver)(
       await expect.poll(async () => (await desktop.windows(step))[0]!.x).toBeGreaterThan(x + 100)
       await look()
       await expect(line.call('clipboard_read' as never, {}, signal)).rejects.toMatchObject({ why: 'refused' }) // prettier-ignore
+
+      // A program that never stops writing gets “no space left”, and the desktop goes on.
+      await desktop.type(
+        'clear; head -c 600M /dev/zero > big; s=$(stat -c %s big); rm big; echo $s > size\n',
+        step,
+      )
+      await expect.poll(() => file('size'), { timeout: 20_000 }).toMatch(/^\d+\n$/)
+      const size = Number(file('size'))
+      expect(size).toBeGreaterThan(400 * 1024 ** 2)
+      expect(size).toBeLessThanOrEqual(ROOM_BYTES)
+      console.info('a program could write ' + String(Math.round(size / 1024 ** 2)) + ' MB')
+      await look()
+      expect(onDisk()).toEqual(files)
 
       const [row] = store.open()
       const { names, open } = filtered(row!.process.pid)
