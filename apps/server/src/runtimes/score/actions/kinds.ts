@@ -103,6 +103,8 @@ export function sortCall(
   return { kinds: kindsOfTool(call, saysReadOnly), code: [] }
 }
 
+const DESKTOP_READS: ReadonlySet<string> = new Set(['look', 'windows', 'close'])
+
 function kindsOfTool(
   call: Exclude<CheckedCall, { tool: 'shell' }>,
   saysReadOnly: boolean | null,
@@ -119,6 +121,9 @@ function kindsOfTool(
       return ['draft']
     case 'browser':
       return kindsOfBrowser(call)
+    // Nothing there reaches further than its box: no network, no sign-in and none of the agent's files.
+    case 'desktop':
+      return DESKTOP_READS.has(call.action.do) ? ['read'] : ['read', 'draft']
     case 'own': {
       const kinds = OWN.get(call.name) ?? ['unknown']
       return call.name === 'boards.change' && deletes(call.args) ? [...kinds, 'delete'] : kinds

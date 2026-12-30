@@ -13,6 +13,8 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import type { ScreenKind } from '../../desks/types.ts'
+import { oneScreen } from '../../domain/one-screen.ts'
 import { hasLeftCoding, isReservedId } from '../../engines/engine-of.ts'
 
 const RowSchema = z.object({
@@ -32,6 +34,7 @@ const RowSchema = z.object({
   may_schedule: z.union([z.literal(0), z.literal(1)]),
   long_work: z.union([z.literal(0), z.literal(1)]),
   browser: z.union([z.literal(0), z.literal(1)]),
+  desktop: z.union([z.literal(0), z.literal(1)]),
   long_background: z.union([z.literal(0), z.literal(1)]),
   created_at: z.iso.datetime(),
   removed_at: z.string().nullable(),
@@ -58,6 +61,8 @@ export interface StoredCodingAgent {
   longWork: boolean
   /** A browser of its own in long work, for the app it works on (decision 249). */
   browser: boolean
+  /** A Linux desktop instead (decision 263): never both. */
+  desktop: boolean
   /** In long work, whether commands may run beside it. */
   longBackground: boolean
   createdAt: string
@@ -82,6 +87,7 @@ const toAgent = (value: unknown): StoredCodingAgent => {
     maySchedule: row.may_schedule === 1,
     longWork: row.long_work === 1,
     browser: row.browser === 1,
+    desktop: row.desktop === 1,
     longBackground: row.long_background === 1,
     createdAt: row.created_at,
     removedAt: row.removed_at,
@@ -114,9 +120,11 @@ export function isCodingAgent(sqlite: DatabaseSync, id: string): boolean {
       undefined && !hasLeftCoding(sqlite, id)
   )
 }
-/** Whether a person turned its "Browser" on. */
-export const hasBrowser = (sqlite: DatabaseSync, id: string): boolean =>
-  getCodingAgent(sqlite, id)?.browser === true
+/** What a person turned on for it; null: it has no screen. */
+export function codingScreen(sqlite: DatabaseSync, id: string): ScreenKind | null {
+  const agent = getCodingAgent(sqlite, id)
+  return agent?.desktop ? 'desktop' : agent?.browser ? 'browser' : null
+}
 export function insertCodingAgent(
   sqlite: DatabaseSync,
   agent: Omit<
@@ -125,6 +133,7 @@ export function insertCodingAgent(
     | 'maySchedule'
     | 'longWork'
     | 'browser'
+    | 'desktop'
     | 'longBackground'
     | 'quotaFloorPercent'
     | 'instructions'
@@ -175,6 +184,7 @@ export function updateCodingAgent(
       | 'quotaFloorPercent'
       | 'maySchedule'
       | 'browser'
+      | 'desktop'
     >
   >,
 ): void {
@@ -190,13 +200,18 @@ export function updateCodingAgent(
     quotaFloorPercent: 'quota_floor_percent',
     maySchedule: 'may_schedule',
     browser: 'browser',
+    desktop: 'desktop',
   }
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) continue
-    sqlite
-      .prepare(`UPDATE coding_agents SET ${columns[key]!} = ? WHERE id = ?`)
-      .run(typeof value === 'boolean' ? Number(value) : value, id)
-  }
+  const changes = Object.entries({ ...patch, ...oneScreen('browser', patch) }).filter(
+    (change): change is [string, string | number | boolean | null] => change[1] !== undefined,
+  )
+  if (changes.length === 0) return
+  // In one go: no moment has both screens on.
+  sqlite
+    .prepare(
+      `UPDATE coding_agents SET ${changes.map(([key]) => `${columns[key]!} = ?`).join(', ')} WHERE id = ?`,
+    )
+    .run(...changes.map(([, value]) => (typeof value === 'boolean' ? Number(value) : value)), id)
 }
 export function removeCodingAgent(sqlite: DatabaseSync, id: string, now: string): void {
   sqlite.prepare('UPDATE coding_agents SET removed_at = ? WHERE id = ?').run(now, id)

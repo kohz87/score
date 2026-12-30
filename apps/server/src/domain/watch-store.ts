@@ -64,6 +64,7 @@ function scrubPayload(frame: Pick<FrameDraft, 'surface' | 'payload' | 'caption'>
       title: browser.title === null ? null : redact(browser.title).slice(0, 300),
       imageUrl: browser.imageUrl,
       ...(browser.shared ? { shared: true as const } : {}),
+      ...(browser.desktop ? { desktop: true as const } : {}),
     }
   }
   return { payload, caption: redact(frame.caption).slice(0, 200) }
@@ -182,6 +183,15 @@ const MEDIA_URL = /^\/api\/media\/([0-9a-f-]{36})$/
 export function mediaIdOf(imageUrl: string | null | undefined): string | null {
   return imageUrl ? (MEDIA_URL.exec(imageUrl)?.[1] ?? null) : null
 }
+
+/** A step on a Linux desktop: a step of a screen without a page, so that whoever doesn't know it shows its picture and words. */
+export const onDesktop = (mediaId: string | null) => ({
+  surface: 'browser' as const,
+  payload: {
+    ...{ url: '', title: null, desktop: true as const },
+    imageUrl: mediaId === null ? null : `/api/media/${mediaId}`,
+  },
+})
 
 // A frame that shows an image holds one reference, so the media quota sweep keeps it; retention releases it.
 export function retainFrameImage(

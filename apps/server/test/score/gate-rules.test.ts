@@ -87,6 +87,7 @@ const CALLS: Record<CheckedCall['tool'], CheckedCall> = {
     ...{ tool: 'browser', desk: 'own', site: 'https://example.com:443' },
     action: { do: 'open', url: 'https://example.com/a' },
   },
+  desktop: { tool: 'desktop', action: { do: 'look' } },
 }
 const SHOWN: Shown[] = [
   { ok: true, text: 'run it' },
@@ -110,8 +111,8 @@ function expected(tool: CheckedCall['tool'], place: Place, facts: GateFacts, she
   }
   if (tool === 'mcp') return MCP[String(facts.mcp)]!
   if (tool === 'own') return OWN[String(facts.own)]!
-  // At a desk only: `browser-gate.test.ts` has its table.
-  if (tool === 'browser') return 'error'
+  // At a desk only: `browser-gate.test.ts` has its table, and the test below that of the Linux desktop.
+  if (tool === 'browser' || tool === 'desktop') return 'error'
   // Without what is known of the connection: `web-search-gate.test.ts` has its table.
   if (tool === 'web_search') return 'error'
   if (tool === 'web_fetch') return off ? 'off' : 'ask'
@@ -205,18 +206,30 @@ const facts = (more: Partial<GateFacts>): GateFacts => ({
 const docker = PLACES[0]!
 const shell = (command: string): CheckedCall => ({ tool: 'shell', command, timeoutMs: 1000 })
 
-test('at a desk nothing runs that isn’t a browser call, and a browser call runs at its own desk only (R6-1b)', () => {
+test('at a desk nothing runs that isn’t a call for the screen, and such a call runs at its own desk only (R6-1b)', () => {
   const browser: BrowserFacts = {
     ...{ unavailable: null, home: 'docker', site: null, opened: false, element: null },
   }
   const search = { unavailable: null, same: true, about: '' }
-  const open = { mode: 'off', mcp: 'run', own: 'allowed', browser, search } as const
+  const desktop = { unavailable: null }
+  const open = { mode: 'off', mcp: 'run', own: 'allowed', browser, desktop, search } as const
   for (const sandbox of ['docker', 'local', 'desk', 'shared-desk'] as const)
     for (const tool of names(CALLS)) {
-      const runs = tool === 'browser' ? sandbox === 'desk' : !sandbox.endsWith('desk')
+      const runs =
+        tool === 'browser' || tool === 'desktop' ? sandbox === 'desk' : !sandbox.endsWith('desk')
       const { do: what } = decide(CALLS[tool], { ...docker, sandbox }, facts(open))
       expect(what, `${tool} ${sandbox}`).toBe(runs ? 'run' : 'error')
     }
+})
+
+test('a call to the Linux desktop asks nobody, whatever the mode; without its facts, or with a reason against it, none runs', () => {
+  const at = { ...docker, sandbox: 'desk' as const }
+  const call = CALLS.desktop
+  for (const mode of MODES) {
+    expect(decide(call, at, facts({ mode, desktop: { unavailable: null } }))).toEqual({ do: 'run', by: 'table' }) // prettier-ignore
+    expect(decide(call, at, facts({ mode, desktop: { unavailable: 'It’s off.' } }))).toEqual({ do: 'error', text: 'It’s off.' }) // prettier-ignore
+    expect(decide(call, at, facts({ mode })).do).toBe('error')
+  }
 })
 
 test('a Never rule is a glob over the command and each of its parts', () => {

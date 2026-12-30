@@ -116,5 +116,6 @@ export function madeUpDriver(
     asked,
     state,
     mostAtOnce: () => most,
+    openNow: () => open,
   }
 }

@@ -12,6 +12,7 @@ import {
   SHELL_TIMEOUT_MS,
 } from './limits.ts'
 import type { NameTable } from './names.ts'
+import { DESKTOP_ARGUMENTS, desktopCall, isDesktopTool } from './desktop-call.ts'
 import type { BrowserNow, CheckedCall } from './types.ts'
 
 // The model's words become a checked call here or nowhere. An error names the field and the rule, never the value: the value
@@ -36,7 +37,7 @@ const whole = (min: number, max: number) => {
 }
 const path = text(1, PATH_MAX_BYTES)
 
-type BuiltIn = Exclude<CheckedCall, { tool: 'mcp' | 'own' | 'browser' | 'web_search' }>
+type BuiltIn = Exclude<CheckedCall, { tool: 'mcp' | 'own' | 'browser' | 'desktop' | 'web_search' }>
 type Arguments<K extends BuiltIn['tool']> = Omit<Extract<BuiltIn, { tool: K }>, 'tool'>
 
 /** The arguments of the built-in tools; the schemas a model is sent are made from these (RT.R3-8). */
@@ -125,6 +126,12 @@ export function checkCall(
     const checked = BROWSER_ARGUMENTS[tool].safeParse(args)
     return checked.success
       ? browserCall(tool, checked.data, browser)
+      : { ok: false, text: firstRule(checked.error) }
+  }
+  if (typeof tool === 'string' && isDesktopTool(tool)) {
+    const checked = DESKTOP_ARGUMENTS[tool].safeParse(args)
+    return checked.success
+      ? { ok: true, call: desktopCall(tool, checked.data) }
       : { ok: false, text: firstRule(checked.error) }
   }
   if (tool === 'web_search') {

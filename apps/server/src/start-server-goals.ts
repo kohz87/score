@@ -8,7 +8,7 @@ import type { EnginePort } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
 import { goalCommands, goalFolder, prepareCommands } from './runtimes/coding/long-work/goal-list.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
-import { hasBrowser } from './runtimes/coding/store.ts'
+import { codingScreen } from './runtimes/coding/store.ts'
 
 export interface ServerGoalsDeps {
   db: ScoreDb
@@ -38,7 +38,10 @@ export function buildServerGoals(deps: ServerGoalsDeps): RunningGoals {
   services.runner = runner
   services.drafter ??= createGoalDrafter({ db, ingest, stop, kick, onError })
   services.commands ??= goalCommands
-  services.screens ??= (sqlite, id) => (hasBrowser(sqlite, id) ? ['browser'] : [])
+  services.screens ??= (sqlite, id) => {
+    const screen = codingScreen(sqlite, id)
+    return screen === null ? [] : [screen]
+  }
   services.prepare ??= prepareCommands
   services.reportsLimit ??= reportsLimit
   services.commandsIn ??= goalFolder

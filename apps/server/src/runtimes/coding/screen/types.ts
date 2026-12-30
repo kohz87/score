@@ -11,7 +11,13 @@ export interface ScreenAnswer {
   text: string
   /** A picture for the model, as the program takes it: in the answer itself. */
   png?: Buffer
+  /** The same, when it would be too large as a PNG. */
+  jpeg?: Buffer
   failed?: true
+}
+export interface ScreenPicture {
+  type: 'image/png' | 'image/jpeg'
+  bytes: Buffer
 }
 export interface ScreenTool {
   name: string
@@ -32,6 +38,8 @@ export interface CodingScreens {
   begin(turn: { agentId: string; runId: string; turnId: string }): ScreenTurn | null
   /** Its switch was turned off: what it has of a screen ends now. */
   stop(agentId: string): Promise<void>
+  /** Why no Linux desktop can start here, as a sentence; null: one can. */
+  noDesktop(): string | null
   /** Whether the app of this goal runs now. */
   appRuns(goalId: string): boolean
   /** For the routes with what a person says of an app: why none can run now, and the seals of its values. */

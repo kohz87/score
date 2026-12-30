@@ -8,18 +8,20 @@ import type { ScoreDb } from './db/index.ts'
 import { createAppWays, type AppWay, type AppWays, type OpenAppWays } from './desks/app-ways.ts'
 import { fakeApp } from './desks/browser/fake-app.ts'
 import { createDeskUnits } from './desks/box/desk-units.ts'
+import { DESKTOP_PROGRAMS } from './desks/box/desktop.ts'
 import { DESK_PROGRAMS } from './desks/box/start.ts'
 import { joinDesks, type DeskJoinDeps, type JoinedDesks } from './desks/desk-join.ts'
-import { DESK_UNTESTED, probeDesk, type DeskReady } from './desks/desk-probe.ts'
+import { DESK_UNTESTED, probeDesk, probeDesktop, type DeskReady } from './desks/desk-probe.ts'
 import { createDeskStore } from './desks/desk-store.ts'
 import { askToEnd, createDesks, SHARED_OFF, type DeskKeeper } from './desks/desks.ts'
 import { createFakeDesks } from './desks/fake-desks.ts'
 import { createDeskProxy } from './desks/proxy/desk-proxy.ts'
 import { createSeenHosts, type SeenHost, type SeenHosts } from './desks/proxy/seen-hosts.ts'
 import type { DeskScreens } from './desks/screen-port.ts'
-import { DeskError, SHARED_DESK, type DeskId } from './desks/types.ts'
+import { DeskError, SHARED_DESK, type DeskId, type ScreenKind } from './desks/types.ts'
 import { removedAgents, sharedBrowserIsOn } from './domain/shared-browser.ts'
 import { isCodingId, ownAgentIds } from './engines/engine-of.ts'
+import { ownScreen } from './engines/own-screens.ts'
 import { isInstallationId } from './installation-identity.ts'
 import { canonicalHost } from './net/checked-connect.ts'
 import { NODE_DEPS } from './net/pinned-deps.ts'
@@ -96,7 +98,7 @@ const realClock: Clock = {
 }
 
 export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'viewer'> & {
-  unready(): string | null
+  unready(kind: ScreenKind): string | null
   /** Before the first desk. */
   begin(cleanUp: () => Promise<void>): Promise<void>
   look(): Promise<void>
@@ -107,14 +109,15 @@ export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'view
 export function buildDesks(deps: ServerDeskDeps): ServerDesks {
   const { config, db, installationId, onError, clock = realClock } = deps
   const sharedOn = () => sharedBrowserIsOn(db.sqlite)
+  const kindOf = (id: DeskId): ScreenKind => ownScreen(db.sqlite, id) ?? 'browser'
   const apps: OpenAppWays = createAppWays((id) => isCodingId(db.sqlite, id))
   const kind =
     deps.kind ??
     (config.mode === 'fake'
-      ? fakeKind(sharedOn, apps)
+      ? fakeKind(sharedOn, apps, kindOf)
       : deps.madeUp || !isInstallationId(installationId)
         ? noKind(deps.madeUp ? NOT_HERE : NOBODYS)
-        : liveKind({ ...deps, clock, sharedOn, installationId }))
+        : liveKind({ ...deps, clock, sharedOn, installationId, kindOf }))
   const nameOf = (id: string): string =>
     String(
       db.sqlite.prepare('SELECT name FROM agent_profiles WHERE id = ?').get(id)?.['name'] ?? id,
@@ -137,7 +140,7 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
   return {
     screens,
     apps: {
-      part: joined.appPart(() => kind.unready()),
+      part: joined.appPart((desk) => kind.unready(desk === 'desktop' ? desk : 'browser')),
       lend: (desk, app) => apps.lend(desk, app),
       async end(desk) {
         if (await stopped(desk)) forgetFolders(desk)
@@ -151,7 +154,9 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
     make: (questions) => {
       const part = joined.part(
         questions,
-        (desk) => kind.unready() ?? (desk === 'shared' && !sharedOn() ? SHARED_OFF : null),
+        (desk) =>
+          kind.unready(desk === 'desktop' ? desk : 'browser') ??
+          (desk === 'shared' && !sharedOn() ? SHARED_OFF : null),
       )
       return {
         ...part,
@@ -200,12 +205,16 @@ const NO_PROXY = { listen: () => Promise.resolve(), close: () => Promise.resolve
 const nothing = () => Promise.resolve()
 
 /** Fake mode: no process, no connection and no lookup. */
-function fakeKind(sharedOn: () => boolean, apps: AppWays): DeskKind {
+function fakeKind(
+  sharedOn: () => boolean,
+  apps: AppWays,
+  kindOf: (id: DeskId) => ScreenKind,
+): DeskKind {
   const webOf = (id: DeskId) => {
     const site = apps.siteOf(id)
     return site === null ? undefined : fakeApp(site)
   }
-  const { keeper, connect, screen, hosts } = createFakeDesks({ sharedOn, webOf })
+  const { keeper, connect, screen, hosts } = createFakeDesks({ sharedOn, webOf, kindOf })
   return {
     ...{ keeper, connect, hosts, proxy: () => NO_PROXY, viewer: { connect: screen } },
     ...{ unready: () => null, begin: (cleanUp) => cleanUp(), look: nothing },
@@ -237,30 +246,40 @@ export function ownHostsOf({ remote, host }: Config): string[] {
 }
 
 function liveKind(
-  deps: ServerDeskDeps & { clock: Clock; installationId: string; sharedOn: () => boolean },
+  deps: ServerDeskDeps & {
+    clock: Clock
+    installationId: string
+    sharedOn: () => boolean
+    kindOf: (id: DeskId) => ScreenKind
+  },
 ): DeskKind {
   const { config, db, clock, onError, onNote } = deps
   const runtimeDir = process.env.XDG_RUNTIME_DIR
   const units = createDeskUnits(realRunTool, deps.installationId, runtimeDir)
-  const programs = { node: localPrograms().node, ...DESK_PROGRAMS }
+  const { node } = localPrograms()
+  const programs = { node, ...DESK_PROGRAMS }
+  const desktop = { node, ...DESKTOP_PROGRAMS }
   const bwrap = () => findBwrap()
   const python = () => pdeathsigSupport().python
   /** Filled before the first desk; until then `probed` says no. */
   const forbidden: string[] = []
-  let probed: DeskReady = DESK_UNTESTED
+  let probed: Record<ScreenKind, DeskReady> = { browser: DESK_UNTESTED, desktop: DESK_UNTESTED }
   let probedAt = -Infinity
   let probing: Promise<void> | null = null
 
   const probe = (): Promise<void> => {
     probing ??= units
       .test()
-      .then(() =>
-        probeDesk({
-          ...{ home: config.home, runtimeDir, forbidden, programs, bwrap, python },
-          limited: units.ready,
-        }),
-      )
-      .then((result) => void (probed = result), onError)
+      .then(async () => {
+        const { ready: limited } = units
+        const common = { home: config.home, runtimeDir, forbidden, bwrap, python, limited }
+        const [browser, linux] = await Promise.all([
+          probeDesk({ ...common, programs }),
+          probeDesktop({ ...common, programs: desktop }),
+        ])
+        probed = { browser, desktop: linux }
+      })
+      .catch(onError)
       .finally(() => {
         probedAt = clock.now()
         probing = null
@@ -281,7 +300,8 @@ function liveKind(
           noteDeskBase(db, base)
           return base
         },
-        probed: () => probed,
+        ...{ desktop, kindOf: deps.kindOf },
+        probed: (kind) => probed[kind],
         // The owner's word of 2026-12-23: also without Chrome's own sandbox. The person still turns it on.
         ...{ sharedAllowed: () => true, sharedOn: deps.sharedOn },
       }),
@@ -290,7 +310,7 @@ function liveKind(
       proxy.onHost((event) => seenHosts.note(event))
       return proxy
     },
-    unready: () => (probed.ready ? null : probed.reason),
+    unready: (kind) => probed[kind].reason,
     async begin(cleanUp) {
       forbidden.push(...(await forbiddenForms(rootPolicyFor(config))))
       const waits =
@@ -302,7 +322,7 @@ function liveKind(
       if (waits) await cleaned
     },
     async look() {
-      if (probed.ready || forbidden.length === 0) return
+      if ((probed.browser.ready && probed.desktop.ready) || forbidden.length === 0) return
       if (probing || clock.now() - probedAt > AGAIN_MS) await inTime(clock, probe(), LOOK_MS)
     },
   }

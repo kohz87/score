@@ -94,7 +94,7 @@ export async function asksWorld({
     run: { ...run, place: DOCKER, table },
     runners: {
       ...{ shell: none, read_file: none, search_files: none, write_file: none, edit_file: none },
-      ...{ web_fetch: none, web_search: none, own: none, browser: none, mcp },
+      ...{ web_fetch: none, web_search: none, own: none, browser: none, desktop: none, mcp },
     },
     results: {
       started: () => Promise.resolve(),

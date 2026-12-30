@@ -66,8 +66,10 @@ export function callDigest(call: CheckedCall, place: Place): string {
   return sha256(`score-tool:v1\n${canonicalJson({ call, place: placeFields(place) })}`)
 }
 
-/** Where a call runs that an agent asked for at `place`: a browser call at the desk it is for, everything else there. */
+/** Where a call runs that an agent asked for at `place`: a call for a screen at the desk it is for, everything else there. */
 export const placeOfCall = (call: CheckedCall, place: Place): Place =>
   call.tool === 'browser'
     ? { ...placeFields(place), sandbox: call.desk === 'own' ? 'desk' : 'shared-desk' }
-    : placeFields(place)
+    : call.tool === 'desktop'
+      ? { ...placeFields(place), sandbox: 'desk' }
+      : placeFields(place)

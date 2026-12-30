@@ -25,6 +25,8 @@ export interface GateFacts {
   browser?: BrowserFacts | null
   /** For a web search only. Without it none runs. */
   search?: SearchFacts | null
+  /** For a call to the Linux desktop only: why this agent has none now, or null. Without it none runs. */
+  desktop?: { unavailable: string | null } | null
   shown: Shown
 }
 
@@ -79,13 +81,14 @@ const NOT_AVAILABLE = "This tool isn't available to you."
 const SIGN_IN_AGAIN =
   'Sign in again: a person does that on the Connectors page. Until then this tool does nothing.'
 const NO_FOLDER = 'This agent has no folder, so it can run no commands and open no files.'
-/** Places only a browser call has, and it has no other. */
+/** Places only a call for a screen has, and it has no other. */
 const DESKS: readonly Place['sandbox'][] = ['desk', 'shared-desk']
 export const TYPES_PASSWORD =
   'Only a person can type a password. Ask them to take over this screen.'
 export const SEARCH_MOVED = 'The connection for web search was changed. Search again.'
 export const OPEN_FIRST = 'Open this page first.'
 export const PAGE_CHANGED = 'The page has changed. Read it again.'
+const ON_SCREEN: readonly CheckedCall['tool'][] = ['browser', 'desktop']
 const IN_FOLDER: readonly CheckedCall['tool'][] = [
   'shell',
   'read_file',
@@ -176,6 +179,7 @@ export function grantKey(
     case 'write_file':
     case 'edit_file':
     case 'own':
+    case 'desktop':
       return key('digest', callDigest(call, place))
     case 'browser': {
       const { action, desk, site } = call
@@ -309,7 +313,7 @@ function decideBrowser(
 /** The first row that fits decides. `smart` is `manual`: Score has no judge of its own. */
 export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateDecision {
   // A command at a desk would otherwise be judged as one on this computer.
-  if (DESKS.includes(place.sandbox) !== (call.tool === 'browser')) return error(UNCHECKED)
+  if (DESKS.includes(place.sandbox) !== ON_SCREEN.includes(call.tool)) return error(UNCHECKED)
   if (place.folder === '' && IN_FOLDER.includes(call.tool)) return error(NO_FOLDER)
   switch (call.tool) {
     case 'shell':
@@ -323,6 +327,12 @@ export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateD
       return facts.own === 'allowed' ? run('table') : error(NOT_AVAILABLE)
     case 'browser':
       return decideBrowser(call, place, facts)
+    // It asks nobody: its box has no network, no sign-in and none of the agent's files, so what is done there stays there.
+    case 'desktop': {
+      if (!facts.desktop || place.sandbox !== 'desk') return error(UNCHECKED)
+      const { unavailable } = facts.desktop
+      return unavailable === null ? run('table') : error(unavailable)
+    }
     case 'web_fetch':
       if (hostKeyOf(call.url) === null) return error(UNCHECKED)
       if (facts.mode === 'off') return run('off')

@@ -38,6 +38,7 @@ import type { Helpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { McpTool } from './runtimes/score/tool-specs.ts'
 import { ASK_PERSON, createAskPerson } from './runtimes/score/tools/ask-person.ts'
 import { take } from './runtimes/score/tools/allowed.ts'
+import { createDesktopTool } from './runtimes/score/tools/desktop.ts'
 import { createBrowserTool } from './runtimes/score/tools/browser.ts'
 import { createFileTools } from './runtimes/score/tools/file-tools.ts'
 import { createKnownItems } from './runtimes/score/tools/known-items.ts'
@@ -86,7 +87,10 @@ export interface ScoreTools {
   /** Before the first turn. In more than one go, as the parts are made. */
   connect(this: void, parts: Partial<LaterParts>): void
   /** Only what a route may ask. */
-  sandboxes: Pick<ScoreSandboxes, 'status' | 'localOffer'>
+  sandboxes: Pick<ScoreSandboxes, 'status' | 'localOffer'> & {
+    /** Why no Linux desktop can start here, as a sentence; null: one can. */
+    noDesktop(this: void): string | null
+  }
   /** For Code alone (RT.U4-9): what a person starts, in Docker, without network and under the row of its command. */
   person: PersonBox
   /** For the routes of MCP servers. `net` is undefined in live mode: the real network. */
@@ -137,8 +141,9 @@ const fakeAnswer = (text: string): ToolRunner => ({
   },
 })
 
+const NO_DESKTOPS = 'Score can’t give its agents a Linux desktop here.'
 /** Without screens. The gate refuses these calls before it, so this is only for the case that it doesn't. */
-const NO_BROWSER: ToolRunner = {
+const NO_SCREEN: ToolRunner = {
   run(allowed) {
     take(allowed)
     return Promise.resolve({ state: 'error', text: "This tool isn't available to you." })
@@ -195,9 +200,9 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     screens = { part, desks: createBrowserDesks({ db, part, placeOf, ownRight }) }
     return screens
   }
-  const keepPicture = (png: Buffer): string | null => {
+  const keepPicture = (bytes: Buffer, type = 'image/png'): string | null => {
     try {
-      return deps.media?.store(png, 'image/png').mediaId ?? null
+      return deps.media?.store(bytes, type).mediaId ?? null
     } catch (error) {
       // Too large, or the store is full.
       if (error instanceof HttpError) return null
@@ -247,7 +252,13 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
               ...{ ...screen, ...hooks, clock, keepPicture, toolText: text },
               sessionOf: (runId) => sessionOf(db.sqlite, runId),
             })
-          : NO_BROWSER,
+          : NO_SCREEN,
+        desktop: screen
+          ? createDesktopTool({
+              ...{ part: screen.part, ...hooks, clock, keepPicture, toolText: text },
+              sessionOf: (runId) => sessionOf(db.sqlite, runId),
+            })
+          : NO_SCREEN,
         own: createOwnTools({ handlers, askPerson, toolText: text, onError }),
       },
       webSearch:
@@ -273,6 +284,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
           sandboxReady: hasWorkspace && sandboxes.ready(place),
           webFetch: true,
           browser: screen?.part.unready() === null && agent?.screen === true,
+          desktop: screen?.part.unready('desktop') === null && agent?.desktop === true,
           webSearch: agent?.webSearch === true && search?.now(db.sqlite).on === true,
           own: team.ownSpecs(db.sqlite, { agentId, runId }).filter(({ name }) => served.has(name)),
           mcp: listed.get(runId) ?? [],
@@ -314,6 +326,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     }
     return deps.helpers.join(parts, makeGate)
   }
+  const noDesktop = () => (screens ? screens.part.unready('desktop') : NO_DESKTOPS)
   return {
     engineTools,
     memory: (sqlite, agentId) => memoryForPrompt(handlers.vault, sqlite, agentId),
@@ -321,12 +334,14 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     sandboxes: {
       async status() {
         await screens?.part.look?.()
-        const reason = screens?.part.unready()
         const status = await sandboxes.status()
-        return reason === undefined
-          ? status
-          : { ...status, desk: { ready: reason === null, reason } }
+        const desktop = noDesktop()
+        const all = { ...status, desktop: { ready: desktop === null, reason: desktop } }
+        if (!screens) return all
+        const reason = screens.part.unready()
+        return { ...all, desk: { ready: reason === null, reason } }
       },
+      noDesktop,
       localOffer: (on) => sandboxes.localOffer(on),
     },
     person: personBox(sandboxes),

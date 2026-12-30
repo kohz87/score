@@ -60,7 +60,7 @@ export function dropRights(
   removed('DELETE FROM mcp_access WHERE agent_id = ?')
   if (removed('DELETE FROM mcp_server_agents WHERE agent_id = ?') || switched)
     reset.push('mcp_servers')
-  return { reset, ...(profile?.screen ? { screenOff: true } : {}) }
+  return { reset, ...(profile?.screen || profile?.desktop ? { screenOff: true } : {}) }
 }
 
 /** Chats that went on with a session of Hermes stop doing so: neither engine has such sessions. */

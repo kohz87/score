@@ -92,6 +92,7 @@ test('a helper can’t replace a file that only its turn has read, and the turn 
         runners: {
           ...{ shell: files, read_file: files, search_files: files, write_file: files },
           ...{ edit_file: files, web_fetch: files, mcp: files, own: files, browser: files },
+          desktop: files,
         },
       },
     },

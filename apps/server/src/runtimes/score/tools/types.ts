@@ -1,4 +1,5 @@
 import type { WebSearchServiceId, WebSource } from '@score/contract'
+import type { DesktopAction } from '../../../desks/desktop/actions.ts'
 import type { Allowed } from './allowed.ts'
 import type { ServerQuestion, ServerSaid } from './server-question.ts'
 
@@ -6,7 +7,7 @@ import type { ServerQuestion, ServerSaid } from './server-question.ts'
 
 /** Where a call runs. A change of any field makes an earlier permission void. */
 export interface Place {
-  /** `desk`: in the browser on the agent's own screen; `shared-desk`: in the one with the person's sign-ins. */
+  /** `desk`: on the agent's own screen, in its browser or on its Linux desktop; `shared-desk`: in the one with the person's sign-ins. */
   sandbox: 'docker' | 'local' | 'desk' | 'shared-desk'
   network: boolean
   /** The workspace, as a real path. */
@@ -47,6 +48,8 @@ export type CheckedCall =
   | { tool: 'own'; name: string; args: Record<string, unknown> }
   /** `site`: `hostKeyOf` of the page it acts on, or opens. */
   | { tool: 'browser'; desk: 'own' | 'shared'; action: BrowserAction; site: string }
+  /** On the agent's own Linux desktop. `close`: it may go off. */
+  | { tool: 'desktop'; action: DesktopAction | { do: 'close' } }
 
 /**
  * The words go to what was chosen when it was asked, a connection or a search service; through another one it is another call.

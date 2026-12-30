@@ -68,6 +68,7 @@ test('a command runs, a dangerous one waits for the person and runs once, and no
     local: { ready: true, reason: null, note: null },
     // With the made-up desks of RT.R6-8.
     desk: { ready: true, reason: null },
+    desktop: { ready: true, reason: null },
   })
   await stop(joined)
   expect(started.list.filter((name) => /docker|bwrap|systemd|prlimit/.test(name))).toEqual([])

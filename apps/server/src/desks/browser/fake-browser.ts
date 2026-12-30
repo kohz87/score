@@ -61,7 +61,7 @@ export interface FakeBrowser {
 
 const EMPTY: FakePage = { title: '', children: [] }
 
-export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
+export function createFakeBrowser(web: FakeWeb = FAKE_WEB, screen = SIZE): FakeBrowser {
   let [socket, line] = duplexPair()
   let lastId = 100
   let visits: Visit[] = [{ id: 1, url: 'about:blank', page: EMPTY }]
@@ -72,7 +72,7 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
   let pressed: MadeUpNode | null = null
   let marked: MadeUpNode | null = null
   let scrollY = 0
-  let { width, height } = SIZE
+  let { width, height } = screen
   let alive = true
   let gated = false
   let attached = false
@@ -341,7 +341,7 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
   function letGo() {
     attached = false
     gated = false
-    ;({ width, height } = SIZE)
+    ;({ width, height } = screen)
     for (const requestId of [...held.keys()]) decide(requestId, true)
   }
   const drawn = () => ({

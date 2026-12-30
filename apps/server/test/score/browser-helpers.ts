@@ -14,6 +14,8 @@ import {
   type DeskQuestions,
 } from '../../src/runtimes/score/browser-desks.ts'
 import { createBrowserTool } from '../../src/runtimes/score/tools/browser.ts'
+import { createDesktopTool } from '../../src/runtimes/score/tools/desktop.ts'
+import { DESKTOP_DESCRIPTIONS } from '../../src/runtimes/score/tools/desktop-call.ts'
 import { nameTable } from '../../src/runtimes/score/tools/names.ts'
 import { toolText } from '../../src/runtimes/score/tools/tool-text.ts'
 import type { Place, ToolResult } from '../../src/runtimes/score/tools/types.ts'
@@ -31,7 +33,11 @@ export const BROWSER_TOOLS = [
   'browser_act',
   'browser_close',
 ] as const
-const NAMES = nameTable([...BROWSER_TOOLS, 'web_fetch'])
+const NAMES = nameTable([
+  ...BROWSER_TOOLS,
+  'web_fetch',
+  ...DESKTOP_DESCRIPTIONS.map(([name]) => name),
+])
 
 const wires: Wire[] = []
 afterEach(() => {
@@ -76,6 +82,7 @@ export function madeUpDesks(web?: FakeWeb) {
       const answer = await work({ browser: open.get(id)!.browser, signal, personWas })
       return taken.get(id) === before ? { whole: true, answer } : { whole: false }
     },
+    operate: () => Promise.reject(new Error('These desks are browsers')),
     async waitForAgent(id, signal) {
       while (driving.has(id)) {
         signal.throwIfAborted()
@@ -144,19 +151,20 @@ export function browserWorld({
   const pictures: Buffer[] = []
   const store = { full: false }
   const paused: string[] = []
-  const runner = createBrowserTool({
-    ...{ part, desks: memory },
-    sessionOf: (runId) =>
+  const common = {
+    sessionOf: (runId: string) =>
       String(rows(made.db, 'SELECT session_id FROM runs WHERE id = ?', runId)[0]!['session_id']),
-    keepPicture: (png) => (store.full ? null : `media-${pictures.push(png)}`),
-    toolText: (bytes) => toolText(bytes, redactKeys),
+    keepPicture: (png: Buffer) => (store.full ? null : `media-${pictures.push(png)}`),
+    toolText: (bytes: Buffer) => toolText(bytes, redactKeys),
     clock: world.clock,
-    paused: (runId) => void paused.push(`paused ${runId}`),
-    resume: (runId) => {
+    paused: (runId: string) => void paused.push(`paused ${runId}`),
+    resume: (runId: string) => {
       paused.push(`resumed ${runId}`)
       return Promise.resolve()
     },
-  })
+  }
+  const runner = createBrowserTool({ ...{ part, desks: memory }, ...common })
+  const desktop = createDesktopTool({ part, ...common })
   let step = 0
   /** One call, as the loop makes it. `between` runs after the gate said yes, before the tool. */
   async function call(
@@ -176,8 +184,9 @@ export function browserWorld({
     if (answer.do !== 'run')
       return { state: 'error', text: 'text' in answer ? answer.text : answer.do, refused: true }
     more.between?.()
-    const result = await (answer.allowed.call.tool === 'browser'
-      ? runner.run(answer.allowed, signal)
+    const { tool } = answer.allowed.call
+    const result = await (tool === 'browser' || tool === 'desktop'
+      ? (tool === 'browser' ? runner : desktop).run(answer.allowed, signal)
       : { state: 'ok' as const, text: 'A page as text.' })
     world.gate.ended(requestId, result.state)
     return result

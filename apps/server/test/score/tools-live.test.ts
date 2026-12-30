@@ -167,6 +167,7 @@ test('what a page and a turn are told of Docker is what the last look said, with
     docker: { ready: false, reason: 'Docker isn’t running.' },
     local: { ready: false, reason: expect.stringContaining('confine'), note: null },
     desk: { ready: false, reason: expect.stringContaining('screen with a browser') },
+    desktop: { ready: false, reason: expect.stringContaining('Linux desktop') },
   })
   expect(JSON.stringify(status)).not.toContain(home)
   expect(tools.sandboxes.localOffer(true).ready).toBe(false)

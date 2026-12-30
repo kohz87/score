@@ -21,7 +21,7 @@ export type OwnRight = (sqlite: DatabaseSync, agentId: string, tool: string) => 
 /** What Score knows of the desks (`browser-desks.ts`). It only answers: asking starts nothing. */
 export interface BrowserSource {
   /** Why no browser can be used on this computer now, or not the shared one; null: one can. */
-  unready(desk?: BrowserNow['desk']): string | null
+  unready(desk?: BrowserNow['desk'] | 'desktop'): string | null
   /** The browser this session uses, or the one that is named. */
   now(who: { agentId: string; sessionId: string }, desk?: BrowserNow['desk']): BrowserNow
 }
@@ -67,6 +67,13 @@ function browserFacts(
     ...{ home: home.sandbox, site, opened, unavailable: source.unready(call.desk) },
     element: !same ? null : seen.password ? 'password' : 'other',
   }
+}
+
+const DESKTOP_OFF = 'This agent’s “Linux desktop” is off. A person can turn it on.'
+/** Why it has no Linux desktop now, or null. */
+function noDesktop(sqlite: DatabaseSync, who: Asker, source: BrowserSource | undefined) {
+  if (!source || who.helperId !== undefined) return NO_BROWSER
+  return getScoreAgent(sqlite, who.agentId)?.desktop ? source.unready('desktop') : DESKTOP_OFF
 }
 
 export const SEARCH_OFF_HERE =
@@ -130,6 +137,7 @@ export function readFacts(
     mcp: call.tool === 'mcp' ? mcpLevel(sqlite, who.agentId, call) : null,
     own: call.tool === 'own' ? ownRight(sqlite, who.agentId, call.name) : null,
     browser: call.tool === 'browser' && desk ? browserFacts(sqlite, call, who, desk) : null,
+    desktop: call.tool === 'desktop' ? { unavailable: noDesktop(sqlite, who, desk?.source) } : null,
     search: call.tool === 'web_search' ? searchFacts(sqlite, call, who, search) : null,
     shown: shownOn(call, command),
   }

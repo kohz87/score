@@ -60,6 +60,8 @@ export function callText(call: CheckedCall): string {
       return JSON.stringify(call, null, 2)
     case 'browser':
       return browserText(call)
+    case 'desktop':
+      return JSON.stringify(call.action, null, 2)
   }
 }
 
@@ -129,6 +131,8 @@ function titleOf(call: CheckedCall, place: Place): string {
       return 'Change a file'
     case 'own':
       return "Use one of Score's tools"
+    case 'desktop':
+      return 'Use its Linux desktop'
     case 'browser': {
       const where =
         call.desk === 'own' ? 'in its browser' : 'in the shared browser, with your sign-ins'
@@ -178,6 +182,7 @@ function covered(
     case 'write_file':
     case 'edit_file':
     case 'own':
+    case 'desktop':
       return 'Exactly this call'
     case 'browser': {
       const site = siteWords(call.site)

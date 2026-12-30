@@ -22,7 +22,7 @@ import type { DeskStore } from '../desk-store.ts'
 import { DeskError, SHARED_DESK, type DeskId, type ScreenKind } from '../types.ts'
 import type { DeskUnits } from './desk-units.ts'
 import { DESK_PROGRAM, desktopConfinement, NO_DRIVER, type DesktopPrograms } from './desktop.ts'
-import { browserArgs, PROXY_PORT, screenArgs } from './switches.ts'
+import { browserArgs, CHROME, desktopChromeArgs, PROXY_PORT, screenArgs } from './switches.ts'
 
 // One box: bwrap without a network, in a unit with limits, and in it `desk.mjs` with one plan. It is held back until its
 // row is stored. What can't be confined or limited isn't started at all.
@@ -40,8 +40,14 @@ export interface DeskPrograms {
 }
 export const DESK_PROGRAMS: Omit<DeskPrograms, 'node'> = {
   screen: '/usr/bin/Xvnc',
-  browser: '/opt/google/chrome/chrome',
+  browser: CHROME,
 }
+
+/** Shows a page of an app in Chrome on a Linux desktop, whose own programs reach nothing else either. */
+export const chromeOnDesktop = (address: string): { program: string; args: string[] } => ({
+  program: DESK_PROGRAMS.browser,
+  args: desktopChromeArgs(join(HOME, 'chrome'), address),
+})
 
 export interface BoxDeps {
   start: StartHeld

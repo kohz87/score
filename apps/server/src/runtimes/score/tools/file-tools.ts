@@ -256,6 +256,7 @@ export function createFileTools(deps: {
         case 'mcp':
         case 'own':
         case 'browser':
+        case 'desktop':
           return error("This isn't a file tool.")
         case 'read_file':
         case 'search_files':

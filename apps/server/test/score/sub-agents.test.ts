@@ -186,6 +186,7 @@ test('two helpers change the same text: one of them gets an error', async () => 
         runners: {
           ...{ shell: files, read_file: files, search_files: files, write_file: files },
           ...{ edit_file: files, web_fetch: files, mcp: files, own: files, browser: files },
+          desktop: files,
         },
       },
     },

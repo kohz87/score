@@ -208,6 +208,7 @@ export function toolsWorld(options: WorldOptions) {
       runners: {
         ...{ shell: runner, read_file: runner, search_files: runner, write_file: runner },
         ...{ edit_file: runner, web_fetch: runner, mcp: runner, own: runner, browser: runner },
+        desktop: runner,
       },
       placeOf: () => DOCKER,
       facts: () => options.facts ?? (options.askPerson ? { ...FACTS, own: [ASK_SPEC] } : FACTS),

@@ -46,6 +46,24 @@ export const browserArgs = (profile: string): string[] => [
   'about:blank',
 ]
 
+/** Its full real path. */
+export const CHROME = '/opt/google/chrome/chrome'
+
+/** Of a browser that is Score's alone: a desktop has a window manager, and nobody holds its Chrome. */
+const FOR_SCORE = ['--remote-debugging-pipe', '--window-position', '--window-size']
+/**
+ * A page in the Chrome of a Linux desktop; the same one again when it runs already. In a window of its own: the driver waits
+ * for one, and calls a new tab a program that didn't start.
+ */
+export const desktopChromeArgs = (profile: string, address: string): string[] => [
+  `--user-data-dir=${profile}`,
+  ...BROWSER_SWITCHES.map(([name]) => name).filter(
+    (name) => !FOR_SCORE.includes(name.split('=')[0]!),
+  ),
+  ...['--start-maximized', '--new-window'],
+  address,
+]
+
 /** Only a socket as a file, for its owner. It needs no password: the folder it is reached through is Score's alone. */
 export const screenArgs = (display: string, socket: string): string[] => [
   display,

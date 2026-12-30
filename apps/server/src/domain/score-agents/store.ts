@@ -8,6 +8,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isReservedId } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
+import { oneScreen } from '../one-screen.ts'
 import { endGrants } from '../../runtimes/score/grants.ts'
 
 // Score's own agents as stored (RT-runtime.md 9): the only SQL on `agent_profiles` and `agent_profile_texts` apart from
@@ -25,6 +26,8 @@ export interface ScoreAgentRow {
   workspace: string | null
   /** "Screen and browser". Turning it off ends what was allowed for a browser. */
   screen: boolean
+  /** A Linux desktop instead of the browser (decision 263): never both. */
+  desktop: boolean
   /** "Web search". It counts while a connection for it is chosen. */
   webSearch: boolean
   createdAt: string
@@ -36,7 +39,7 @@ export type NewScoreAgent = Pick<
 >
 export type ScoreAgentPatch = Partial<
   Omit<NewScoreAgent, 'id'> &
-    Pick<ScoreAgentRow, 'sandbox' | 'network' | 'workspace' | 'screen' | 'webSearch'>
+    Pick<ScoreAgentRow, 'sandbox' | 'network' | 'workspace' | 'screen' | 'desktop' | 'webSearch'>
 >
 
 const RowSchema = z
@@ -52,6 +55,7 @@ const RowSchema = z
     network: z.literal([0, 1]),
     workspace: z.string().nullable(),
     screen: z.literal([0, 1]),
+    desktop: z.literal([0, 1]),
     web_search: z.literal([0, 1]),
     created_at: z.string(),
     updated_at: z.string(),
@@ -67,6 +71,7 @@ const RowSchema = z
     network: row.network === 1,
     workspace: row.workspace,
     screen: row.screen === 1,
+    desktop: row.desktop === 1,
     webSearch: row.web_search === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -113,11 +118,11 @@ export function patchScoreAgent(
 ): void {
   const current = getScoreAgent(sqlite, id)
   if (!current) return
-  const next = { ...current, ...patch }
+  const next = { ...current, ...patch, ...oneScreen('screen', patch) }
   sqlite
     .prepare(
       `UPDATE agent_profiles SET name = ?, role = ?, provider_id = ?, model = ?, effort = ?, fallbacks = ?, sandbox = ?,
-         network = ?, workspace = ?, screen = ?, web_search = ?, updated_at = ?
+         network = ?, workspace = ?, screen = ?, desktop = ?, web_search = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -131,6 +136,7 @@ export function patchScoreAgent(
       Number(next.network),
       next.workspace,
       Number(next.screen),
+      Number(next.desktop),
       Number(next.webSearch),
       now,
       id,
@@ -205,7 +211,7 @@ export function saveProfileText(
 export function removeScoreAgent(sqlite: DatabaseSync, id: string, now: string): void {
   sqlite
     .prepare(
-      `UPDATE agent_profiles SET removed_at = ?, updated_at = ?, screen = 0
+      `UPDATE agent_profiles SET removed_at = ?, updated_at = ?, screen = 0, desktop = 0
        WHERE id = ? AND engine = 'score' AND removed_at IS NULL`,
     )
     .run(now, now, id)

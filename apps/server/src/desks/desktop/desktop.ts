@@ -116,6 +116,7 @@ export function createDesktop(line: DriverLine): Desktop {
       const [start, end] = [onScreen(from), onScreen(to)]
       await act('drag', { from_x: start.x, from_y: start.y, to_x: end.x, to_y: end.y }, step)
     },
+    settled: () => line.settled(),
     close: () => line.close(),
   }
 }

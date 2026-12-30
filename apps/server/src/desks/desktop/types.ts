@@ -98,5 +98,7 @@ export interface Desktop {
   key(key: string, modifiers: readonly Modifier[], step: DesktopStep): Promise<void>
   scroll(at: Point, direction: Direction, amount: number, step: DesktopStep): Promise<void>
   drag(from: Point, to: Point, step: DesktopStep): Promise<void>
+  /** Resolves when nothing that was asked still goes on, also what nobody waits for any more. */
+  settled(): Promise<void>
   close(): void
 }

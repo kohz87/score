@@ -7,27 +7,21 @@ import {
   type DeskStep,
   type DeskUser,
 } from '../browser-desks.ts'
-import type { WaitHooks } from '../turn-tools.ts'
-import type { Clock } from '../types.ts'
 import { take } from './allowed.ts'
 import { pageAnswer } from './browser-answer.ts'
 import { OPEN_FIRST } from './gate-rules.ts'
-import { LostPlace } from './lost-place.ts'
+import { personWait, STOPPED, type PersonWaitParts } from './person-waits.ts'
 import type { CheckedCall, ToolResult, ToolRunner } from './types.ts'
 import { readWebAddress } from './web-address.ts'
 
-/** A person has the desk for 30 minutes at most (3.17.0). */
-export const PERSON_WAIT_MS = 35 * 60_000
 const PERSON_USED = 'A person used this screen in between. Read the page again.'
-const STILL_USED = 'A person is still using this screen. Go on without it, or try again later.'
 const TAKEN = 'A person took over this screen meanwhile. Read the page again to see how it is now.'
 const NO_ROOM = 'There is no room for this picture. Use browser_read instead.'
-const STOPPED = 'Stopped.'
 /** These look at the page anew. */
 const FRESH = new Set<BrowserCall['action']['do']>(['open', 'read', 'look'])
 const error = (text: string): ToolResult => ({ state: 'error', text })
 
-export interface BrowserToolParts extends WaitHooks {
+export interface BrowserToolParts extends PersonWaitParts {
   part: Omit<DeskPart, 'unready' | 'running'>
   desks: BrowserDesks
   /** The session of a run; null when there is no such run. */
@@ -36,7 +30,6 @@ export interface BrowserToolParts extends WaitHooks {
   keepPicture(png: Buffer): string | null
   /** Every word of a page goes through it. */
   toolText(bytes: Buffer): string
-  clock: Pick<Clock, 'sleep'>
 }
 
 type BrowserCall = Extract<CheckedCall, { tool: 'browser' }>
@@ -45,34 +38,7 @@ type BrowserCall = Extract<CheckedCall, { tool: 'browser' }>
 export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
   const { part, desks } = parts
 
-  /** The turn gives its place back meanwhile, as for a card. */
-  async function waitForPerson(
-    id: string,
-    runId: string,
-    signal: AbortSignal,
-  ): Promise<ToolResult> {
-    const over = new AbortController()
-    parts.paused(runId)
-    try {
-      await Promise.race([
-        part.waitForAgent(id, AbortSignal.any([signal, over.signal])),
-        parts.clock.sleep(PERSON_WAIT_MS, AbortSignal.any([signal, over.signal])),
-      ])
-    } catch {
-      // Whatever ended the wait: the look at who drives, below, decides.
-    } finally {
-      over.abort()
-    }
-    if (signal.aborted) return error(STOPPED)
-    try {
-      await parts.resume(runId, signal)
-    } catch (failed) {
-      if (signal.aborted) return error(STOPPED)
-      throw new LostPlace(failed)
-    }
-    desks.personUsed(id)
-    return error(part.personDrives(id) ? STILL_USED : PERSON_USED)
-  }
+  const waitForPerson = personWait(parts, PERSON_USED, (id) => desks.personUsed(id))
 
   /** The answer is made when it is known that the agent had the desk all the time. */
   async function act(

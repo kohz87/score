@@ -5,8 +5,9 @@ import type { ScreenTool } from './types.ts'
 // The tools as the models read them (decision 249). Short: they stand in every turn that has a screen.
 
 export const PICTURES_A_TURN = 60
+export const NO_MORE = `This turn has taken its ${PICTURES_A_TURN} pictures. Look without one.`
 export const LARGEST = { width: 1920, height: 1200 } as const
-const WAIT_SECONDS = 30
+export const WAIT_SECONDS = 30
 
 const Ref = z.string().regex(/^e[0-9]{1,9}$/)
 const One = z.string().trim().min(1).max(500)
@@ -65,7 +66,7 @@ export type ScreenCall = {
   [K in keyof ScreenInputs]: { do: K } & ScreenInputs[K]
 }[keyof ScreenInputs]
 
-const WORDS: Record<keyof typeof INPUTS, string> = {
+export const WORDS: Record<keyof typeof INPUTS, string> = {
   open: 'Opens a page of the app you work on, in a browser of your own. Score starts the app from the files as they are now, if it doesn’t run. Only this app can be reached.',
   look: `Reads the open page: its text, and what can be clicked or filled, each with a ref. With "picture" you also see it; at most ${PICTURES_A_TURN} pictures a turn, so look without one where words are enough.`,
   click: 'Clicks an element of the last look.',

@@ -103,7 +103,14 @@ describe.skipIf(!findBwrap().ok)('with the real bwrap and made-up programs', () 
   test('the same for a desktop, whose driver lies in a folder of its own', async () => {
     const { programs, ...rest } = computer()
     const env = '/usr/bin/env'
-    const made = { node, screen: env, bus: env, windows: env, driver: programs.browser }
+    const made = {
+      node,
+      screen: env,
+      bus: env,
+      windows: env,
+      browser: env,
+      driver: programs.browser,
+    }
     const of = { ...deps(rest), programs: made }
     expect(await probeDesktop(of)).toEqual({ ready: true, reason: null })
     const walls = [...rest.forbidden, join(programs.browser, '..')]

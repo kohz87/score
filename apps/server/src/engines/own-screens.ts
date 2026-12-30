@@ -1,9 +1,9 @@
 import { ENGINE_CAPABILITIES, type Engine } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScreenPort } from '../desks/screen-port.ts'
-import { SHARED_DESK, type DeskWhy } from '../desks/types.ts'
+import { SHARED_DESK, type DeskWhy, type ScreenKind } from '../desks/types.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
-import { hasBrowser } from '../runtimes/coding/store.ts'
+import { codingScreen } from '../runtimes/coding/store.ts'
 import { isCodingRuntime } from './engine-of.ts'
 import type { HermesPort } from '../hermes/index.ts'
 
@@ -20,6 +20,13 @@ const onDesk = (engine: Engine | null): boolean => engine === 'score' || isCodin
 /** Score's own desk can show what the agent is signed in to, so only a paired browser sees it (R6-8h). */
 export const onlyPaired = onDesk
 
+/** The one that a person turned on for an agent of Score's or a coding one; null: none. */
+export function ownScreen(sqlite: DatabaseSync, agentId: string): ScreenKind | null {
+  const own = getScoreAgent(sqlite, agentId)
+  if (!own) return codingScreen(sqlite, agentId)
+  return own.desktop ? 'desktop' : own.screen ? 'browser' : null
+}
+
 /** Why an agent has no screen to look at, or null. `why`: a person can turn it on. */
 export function whyNoScreen(
   sqlite: DatabaseSync,
@@ -27,10 +34,10 @@ export function whyNoScreen(
   engine: Engine | null,
 ): { reason: string; why?: DeskWhy } | null {
   // Beside the table of the engines, for only its own switch gives it one.
-  if (isCodingRuntime(engine) && hasBrowser(sqlite, agentId)) return null
+  if (isCodingRuntime(engine) && codingScreen(sqlite, agentId)) return null
   if (engine === null || !ENGINE_CAPABILITIES[engine].screen)
     return { reason: 'This agent has no desktop to show.' }
-  return engine !== 'score' || getScoreAgent(sqlite, agentId)?.screen
+  return engine !== 'score' || ownScreen(sqlite, agentId)
     ? null
     : { reason: 'Turn on “Screen and browser” for this agent first.', why: 'switched_off' }
 }

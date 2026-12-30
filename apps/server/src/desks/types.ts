@@ -19,6 +19,8 @@ export interface DeskPaths {
   control: string
   /** Score's own web proxy listens here; the desk's browser has no other way out. */
   proxy: string
+  /** What runs in it, whatever the agent's setting says by now. Left out: a browser. */
+  kind?: ScreenKind
 }
 
 export type DeskState = 'off' | 'starting' | 'running' | 'unavailable'

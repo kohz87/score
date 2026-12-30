@@ -94,7 +94,7 @@ export function judge(
   const desk = { home: now, source: sources.browser }
   const facts = readFacts(sqlite, checked, wanted, sources.ownRight, desk, sources.search)
   const { approvalOf, shown, mode, never, goAhead, mcp } = facts
-  const screen = facts.browser && facts.browser.unavailable
+  const screen = (facts.browser ?? facts.desktop)?.unavailable ?? null
   // What the person said the main agent may do by itself. The workspace's rules belong to its prompt, not to what it does.
   const rules = checked === RULES_CALL ? null : rulesFor(sqlite, wanted.agentId)
   const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen, facts.search, rules])

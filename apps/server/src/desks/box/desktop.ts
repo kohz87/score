@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_PATH, type Confinement } from '../../runtimes/confine/args.ts'
@@ -5,6 +6,7 @@ import { isInside } from '../../workspace/policy.ts'
 import type { DeskPlace } from '../desk-folder.ts'
 import {
   busArgs,
+  CHROME,
   desktopScreenArgs,
   driverArgs,
   driverEnv,
@@ -23,6 +25,8 @@ export interface DesktopPrograms {
   screen: string
   bus: string
   windows: string
+  /** Chrome, to open the app of a goal in. A desktop without it is one too: it is shown when it is there. */
+  browser: string
   /** Given by whoever sets the desktop up. Score has none of its own, so without it there is no desktop. */
   driver: string | null
 }
@@ -30,6 +34,7 @@ export const DESKTOP_PROGRAMS: Omit<DesktopPrograms, 'node'> = {
   screen: '/usr/bin/Xvnc',
   bus: '/usr/bin/dbus-daemon',
   windows: '/usr/bin/xfwm4',
+  browser: CHROME,
   driver: null,
 }
 export const NO_DRIVER = 'The Linux desktop isn’t set up: the program that operates it is missing.'
@@ -59,16 +64,20 @@ const HELLO = line({
 /** What of this computer a desktop sees beside its folder. The probe shows the same. */
 export const shownToDesktops = ({
   node,
+  browser,
   driver,
-}: Pick<DesktopPrograms, 'node' | 'driver'>): Required<
+}: Pick<DesktopPrograms, 'node' | 'browser' | 'driver'>): Required<
   Pick<Confinement, 'programFolders' | 'browserRules'>
 > => ({
   programFolders: [
     ...new Set(
-      [node, DESK_PROGRAM, ...(driver === null ? [] : [driver])].map((path) => dirname(path)),
+      [
+        ...[node, DESK_PROGRAM],
+        ...(existsSync(browser) ? [browser] : []),
+        ...(driver === null ? [] : [driver]),
+      ].map((path) => dirname(path)),
     ),
   ].filter((folder) => !isInside('/usr', folder)),
-  // For a Chrome that the agent opens there.
   browserRules: 'agent',
 })
 

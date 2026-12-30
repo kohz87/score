@@ -2,6 +2,7 @@ import type { JSONSchema7 } from 'json-schema'
 import { z } from 'zod'
 import { foreignSchema } from './tool-schema.ts'
 import { BROWSER_ARGUMENTS, type BrowserTool } from './tools/browser-call.ts'
+import { DESKTOP_ARGUMENTS, DESKTOP_DESCRIPTIONS, type DesktopTool } from './tools/desktop-call.ts'
 import { BUILT_IN_ARGUMENTS, WEB_SEARCH_ARGUMENTS } from './tools/check-call.ts'
 import { plain } from './tools/plain.ts'
 import { nameTable, type McpToolName, type NameTable, type ToolName } from './tools/names.ts'
@@ -40,6 +41,8 @@ export interface ToolFacts {
   webSearch?: boolean
   /** The agent's switch is on and a desk is ready. Never for a helper. */
   browser?: boolean
+  /** The same for its Linux desktop. It is only for models that take pictures. */
+  desktop?: boolean
   /** The model that is asked takes pictures. Left out: it isn't known, so it gets none. */
   pictures?: boolean
   own: readonly OwnTool[]
@@ -122,6 +125,9 @@ export function toolSpecs(facts: ToolFacts): {
     for (const [name, description] of BROWSER)
       if (name !== 'browser_look' || facts.pictures)
         tools.push({ name, description, parameters: BROWSER_SCHEMAS[name] })
+  if (facts.desktop && facts.pictures)
+    for (const [name, description] of DESKTOP_DESCRIPTIONS)
+      tools.push({ name, description, parameters: DESKTOP_SCHEMAS[name] })
   tools.push(...facts.own)
   // Score's own tools come first: `nameTable` then lets no server take the name of one.
   const notMcp = tools.length
@@ -181,6 +187,10 @@ const SCHEMAS = Object.fromEntries(
 ) as Record<BuiltIn, JSONSchema7>
 
 const SEARCH_SCHEMA = toJsonSchema(WEB_SEARCH_ARGUMENTS)
+
+const DESKTOP_SCHEMAS = Object.fromEntries(
+  Object.entries(DESKTOP_ARGUMENTS).map(([name, schema]) => [name, toJsonSchema(schema)]),
+) as Record<DesktopTool, JSONSchema7>
 
 const BROWSER_SCHEMAS = Object.fromEntries(
   Object.entries(BROWSER_ARGUMENTS).map(([name, schema]) => [name, toJsonSchema(schema)]),

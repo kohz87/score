@@ -107,6 +107,7 @@ export function teamEngine(
           runners: {
             ...{ shell, read_file: never, search_files: never, write_file: never },
             ...{ edit_file: never, web_fetch: never, mcp: never, own, browser: never },
+            desktop: never,
           },
           ownRunners: team.ownRunners,
           leadBegan(turn) {

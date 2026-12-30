@@ -205,6 +205,7 @@ test('a home that nobody can name runs and removes nothing', async () => {
     docker: { ready: false, reason: expect.stringContaining('which installation') },
     local: { ready: false, reason: expect.stringContaining('which installation'), note: null },
     desk: { ready: false, reason: expect.stringContaining('screen with a browser') },
+    desktop: { ready: false, reason: expect.stringContaining('Linux desktop') },
   })
   expect([live.docker.calls, live.computer.commands]).toEqual([[], []])
   await engine.close()

@@ -23,10 +23,12 @@ const CallSchema = z.looseObject({ name: z.string(), arguments: z.unknown().opti
 const VersionSchema = z.looseObject({ protocolVersion: z.string().max(40) })
 const CancelledSchema = z.looseObject({ requestId: z.union([z.string(), z.number()]) })
 
-const contentOf = ({ text, png, failed }: ScreenAnswer) => ({
+/** Only `content`: Codex shows its model no picture that comes beside `structuredContent` (decision 262). */
+const contentOf = ({ text, png, jpeg, failed }: ScreenAnswer) => ({
   content: [
     { type: 'text', text },
     ...(png ? [{ type: 'image', data: png.toString('base64'), mimeType: 'image/png' }] : []),
+    ...(jpeg ? [{ type: 'image', data: jpeg.toString('base64'), mimeType: 'image/jpeg' }] : []),
   ],
   ...(failed ? { isError: true } : {}),
 })

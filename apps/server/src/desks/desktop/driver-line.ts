@@ -26,6 +26,8 @@ export interface DriverAnswer {
 export interface DriverLine {
   /** Throws `DesktopError`. The signal ends the wait for its turn; what is asked already is waited for. */
   call(tool: DriverTool, args: object, signal: AbortSignal): Promise<DriverAnswer>
+  /** Resolves when nothing is owed: the program does nothing of Score's any more. */
+  settled(): Promise<void>
   close(): void
 }
 
@@ -96,6 +98,8 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
   let ended = false
   /** Those that wait for their turn, in order. */
   const queue: (() => void)[] = []
+  /** Those that wait until nothing is owed. */
+  const quiet: (() => void)[] = []
   // Another start for each line: an answer owed to the line before can't be taken for one of this.
   let id = randomInt(2 ** 40)
 
@@ -109,6 +113,7 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
     owed = null
     Object.assign(junk, { messages: 0, bytes: 0 })
     settle?.(answer)
+    for (const tell of quiet.splice(0)) tell()
     next()
   }
   const problem = (error: DesktopError) => () => {
@@ -187,6 +192,11 @@ export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LI
 
   return {
     close: end,
+    settled: () =>
+      new Promise((resolve) => {
+        if (owed === null) resolve()
+        else quiet.push(resolve)
+      }),
     async call(tool, args, signal) {
       while (!ended && !signal.aborted && owed !== null) await turn(signal)
       if (ended) throw new DesktopError('gone', GONE)

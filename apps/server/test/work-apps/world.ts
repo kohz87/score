@@ -23,18 +23,21 @@ export const seals: AppSeals = { seal: (_f, _n, value) => `sealed:${value}`, ope
 export const never = new AbortController().signal
 
 export async function screens(
-  over: { command?: string; apps?: WorkApps; browser?: string[] } = {},
+  over: { command?: string; apps?: WorkApps; browser?: string[]; desktop?: string[] } = {},
 ) {
-  const { command = 'node server.mjs', browser = ['atlas', 'birch'] } = over
-  const w: World = await world({ screens: { atlas: 'browser' } })
+  const { command = 'node server.mjs', desktop = [] } = over
+  const { browser = desktop.length ? [] : ['atlas', 'birch'] } = over
+  const kindOf = (id: string) => (desktop.includes(id) ? 'desktop' : 'browser')
+  const w: World = await world({ screens: { atlas: kindOf('atlas') } })
   const { sqlite, ingest } = w
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
   sqlite.exec(
-    'UPDATE coding_agents SET browser = 0; DELETE FROM work_apps; DELETE FROM watch_frames',
+    'UPDATE coding_agents SET browser = 0, desktop = 0; DELETE FROM work_apps; DELETE FROM watch_frames',
   )
   for (const id of browser) sqlite.prepare('UPDATE coding_agents SET browser = 1 WHERE id = ?').run(id) // prettier-ignore
+  for (const id of desktop) sqlite.prepare('UPDATE coding_agents SET desktop = 1 WHERE id = ?').run(id) // prettier-ignore
   const screensOf = (ids: string[]): GoalOrders['screens'] =>
-    Object.fromEntries(ids.map((id) => [id, 'browser']))
+    Object.fromEntries(ids.map((id) => [id, kindOf(id)]))
   /** As when the person changes the card. */
   const wants = (ids: string[]) => {
     const { orders } = newestOrders(sqlite, w.id)

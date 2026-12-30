@@ -108,6 +108,7 @@ test('a switch over the kind of tool needs no default', () => {
       case 'mcp':
       case 'own':
       case 'browser':
+      case 'desktop':
         return call.tool
     }
   }

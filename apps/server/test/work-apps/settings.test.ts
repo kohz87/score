@@ -42,6 +42,7 @@ async function setUp() {
       begin: () => null,
       appRuns: () => false,
       unready: () => null,
+      noDesktop: () => null,
       needsPostgres: () => null,
       hasRoom: () => Promise.resolve(true),
       seals,

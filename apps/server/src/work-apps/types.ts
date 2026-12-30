@@ -1,4 +1,4 @@
-import { AppError } from '../runtimes/coding/screen/screen-turn.ts'
+import { AppError } from '../runtimes/coding/screen/held-screen.ts'
 import type { AppWay } from '../desks/app-ways.ts'
 
 // The app that agents work on in a goal (decision 250): Score starts it from the goal's own copy, in a box without a network.

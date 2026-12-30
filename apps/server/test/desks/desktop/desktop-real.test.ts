@@ -1,13 +1,19 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { connect } from 'node:net'
+import { createServer } from 'node:http'
+import { connect, type AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect, test } from 'vitest'
 import { DESKTOP_PROGRAMS } from '../../../src/desks/box/desktop.ts'
+import { chromeOnDesktop } from '../../../src/desks/box/start.ts'
+import { createAppWays } from '../../../src/desks/app-ways.ts'
 import { probeDesktop } from '../../../src/desks/desk-probe.ts'
+import { openThere } from '../../../src/desks/desktop/actions.ts'
 import { createDesktop } from '../../../src/desks/desktop/desktop.ts'
 import { createDriverLine } from '../../../src/desks/desktop/driver-line.ts'
 import type { DesktopWindow } from '../../../src/desks/desktop/types.ts'
+import { createDeskProxy } from '../../../src/desks/proxy/desk-proxy.ts'
+import { NODE_DEPS } from '../../../src/net/pinned-deps.ts'
 import { localPrograms } from '../../../src/runtimes/confine/open-bound.ts'
 import { realProcesses } from '../../../src/runtimes/score/sandbox/local-ending.ts'
 import { realDesks } from '../real-desk.ts'
@@ -142,6 +148,64 @@ test.skipIf(!driver)(
     } finally {
       console.info(said)
       await close()
+    }
+  },
+  120_000,
+)
+
+test.skipIf(!driver)(
+  'a real desktop shows the app it was lent in Chrome, and reaches nothing else',
+  async () => {
+    const asked: string[] = []
+    const app = createServer((request, response) => {
+      asked.push(request.url ?? '')
+      response.setHeader('content-type', 'text/html')
+      response.end('<title>Made-up app</title><h1>Orders</h1><button style="position:fixed;inset:200px" onclick="fetch(\'/pressed\')">Send</button>') // prettier-ignore
+    })
+    await new Promise<void>((resolve) => app.listen(0, '127.0.0.1', resolve))
+    const { port } = app.address() as AddressInfo
+    const apps = createAppWays(() => true)
+    const site = 'http://localhost:3000'
+    apps.lend('builder', { site, connect: () => Promise.resolve(connect(port, '127.0.0.1')) })
+    const proxy = createDeskProxy({
+      ...{ net: NODE_DEPS, ownHosts: [], apps },
+      ...{ asked: () => false, allowPort: () => false },
+    })
+    const programs = { ...DESKTOP_PROGRAMS, node: localPrograms().node, driver: driver! }
+    const kind = { desktop: programs, kindOf: () => 'desktop' as const }
+    const { desks, close } = await realDesks(proxy, kind)
+    try {
+      const paths = await desks.open('builder', signal)
+      const desktop = createDesktop(createDriverLine(connect(paths.control)))
+      const { program, args } = chromeOnDesktop(`${site}/orders`)
+      await openThere(desktop, { program, args }, step)
+      let windows: DesktopWindow[] = []
+      await expect
+        .poll(async () => (windows = await desktop.windows(step)).map(({ title }) => title), {
+          timeout: 20_000,
+        }) // prettier-ignore
+        .toContainEqual(expect.stringContaining('Made-up app'))
+      // Its title is there before it is drawn.
+      await wait(500)
+      expect(asked).toContain('/orders')
+      const picture = await desktop.look(step)
+      if (keep) writeFileSync(join(keep, 'desktop-app.' + picture.type.slice(6)), picture.bytes)
+      const { x, y, width, height } = windows[0]!
+      await desktop.click(
+        { x: x + Math.round(width / 2), y: y + Math.round(height / 2) + 30 },
+        {},
+        step,
+      )
+      await expect.poll(() => asked).toContain('/pressed')
+      const before = asked.length
+      const other = chromeOnDesktop(`http://127.0.0.1:${port}/direct`)
+      await openThere(desktop, other, step)
+      await wait(3000)
+      expect(asked.slice(before)).not.toContain('/direct')
+      if (keep) writeFileSync(join(keep, 'desktop-other.png'), (await desktop.look(step)).bytes)
+    } finally {
+      await close()
+      app.close()
     }
   },
   120_000,

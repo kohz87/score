@@ -90,6 +90,7 @@ export function deskPlace(
     rfb: join(folder, 'rfb.sock'),
     control: join(folder, 'control.sock'),
     proxy: join(folder, 'proxy.sock'),
+    kind,
   }
   if (Buffer.byteLength(paths.control) > SOCKET_PATH_MAX)
     throw new DeskError(

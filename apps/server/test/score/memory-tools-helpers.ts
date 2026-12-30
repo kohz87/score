@@ -131,6 +131,7 @@ export function memoryEngine(
               mcp: never,
               own: never,
               browser: never,
+              desktop: never,
             },
           },
           ownRunners: new Map(MEMORY_TOOL_NAMES.map((name) => [name, memory])),

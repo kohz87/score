@@ -4,10 +4,11 @@ import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
 import { endOpenTools } from '../../domain/open-tools.ts'
 import { keepResult, resultPreview } from '../../domain/step-results.ts'
 import { framesForTool, recordFrame } from '../../domain/watch-frames.ts'
-import { retainFrameImage } from '../../domain/watch-store.ts'
+import { onDesktop, retainFrameImage } from '../../domain/watch-store.ts'
 import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-output.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { jsonWithoutKeys } from '../../redact-keys.ts'
+import { stepWords as desktopWords } from '../../desks/desktop/actions.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { setRun } from './run-row.ts'
 import { siteWords } from './tools/card.ts'
@@ -70,8 +71,13 @@ function previewOf(call: CheckedCall): string {
       return call.action.do === 'open'
         ? call.action.url
         : `${call.action.do} on ${siteWords(call.site)}`
+    case 'desktop':
+      return desktopStep(call)
   }
 }
+
+const desktopStep = ({ action }: Extract<CheckedCall, { tool: 'desktop' }>): string =>
+  action.do === 'close' ? 'Turns the desktop off' : desktopWords(action)
 
 /** The replay is best effort: a frame that can't be made must not stop the tool. */
 function frames(
@@ -85,13 +91,17 @@ function frames(
   const said = result === null ? '' : tailBytes(redact(result.text), OUTPUT_BYTES - 40).text
   const asked = askedFor(call)
   // Without a page there is nothing to show: it was refused, or a person took over meanwhile.
-  if (asked === null || (call.tool === 'browser' && !result?.page)) return []
+  if ((asked === null && call.tool !== 'desktop') || (call.tool === 'browser' && !result?.page))
+    return []
+  if (call.tool === 'desktop' && !ok) return []
   const page = result?.page && {
     url: redact(result.page.address),
     title: redact(result.page.title),
   }
   const mediaId = result?.picture?.mediaId ?? null
   try {
+    if (call.tool === 'desktop') return [desktopFrame(sqlite, view, call, at, mediaId)]
+    if (asked === null) return []
     return framesForTool({
       hook: result === null ? 'pre' : 'post',
       ...asked,
@@ -120,6 +130,24 @@ function frames(
   }
 }
 
+function desktopFrame(
+  sqlite: DatabaseSync,
+  view: ToolView,
+  call: Extract<CheckedCall, { tool: 'desktop' }>,
+  at: string,
+  mediaId: string | null,
+): DomainEventDraft {
+  const { agentId, runId } = view
+  const draft = { ...onDesktop(mediaId), caption: desktopStep(call), suffix: '' }
+  const key = { agentId, at, sessionId: runId, toolCallId: callIdOf(view) }
+  retainFrameImage(sqlite, draft, key, mediaId)
+  const callKey = `${runId}:${callIdOf(view)}`
+  return {
+    type: 'watch.frame',
+    data: recordFrame(sqlite, { agentId, runId, at, callKey, ...draft }),
+  }
+}
+
 /** The call in the words of the frame builders; null for a tool that has no picture. */
 function askedFor(call: CheckedCall): { tool: string; args: Record<string, unknown> } | null {
   switch (call.tool) {
@@ -138,6 +166,7 @@ function askedFor(call: CheckedCall): { tool: string; args: Record<string, unkno
     case 'web_search':
     case 'mcp':
     case 'own':
+    case 'desktop':
       return null
     case 'browser':
       return call.action.do === 'close' ? null : { tool: FRAME_OF[call.action.do], args: {} }

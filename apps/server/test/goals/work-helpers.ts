@@ -211,7 +211,7 @@ export async function world(
   const services: GoalServices = {
     commands: () => [...listed],
     prepare: () => [...ready.prepare],
-    screens: () => ['browser'],
+    screens: () => ['browser', 'desktop'],
   }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */

@@ -99,7 +99,7 @@ export async function openStage(
     ...{ values: [], database: null, prepare: [] },
   }
   const turn = createScreenTurn({
-    ...{ part: desks.apps.part, clock, take: () => true, step: () => Promise.resolve() },
+    ...{ part: desks.apps.part, clock, take: () => null, step: () => Promise.resolve() },
     user: { agentId, runId: 'check', sessionId: 'check' },
     desk: { lend: (way) => desks.apps.lend(agentId, way), end: () => desks.apps.end(agentId) },
     app: {

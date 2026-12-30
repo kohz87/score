@@ -156,3 +156,33 @@ test('LW-s4: whatever a program sends, only a tool of the turn with fitting inpu
   )
   expect(readFileSync(BRIDGE, 'utf8')).not.toMatch(/console\./)
 })
+
+test('NEW LD-12: whatever a tool answers, the program gets content alone: words, and at most one picture', () => {
+  const answer = fc.record(
+    {
+      text: fc.string(),
+      png: fc.uint8Array({ minLength: 1 }).map((bytes) => Buffer.from(bytes)),
+      failed: fc.constant(true as const),
+      structuredContent: fc.object(),
+    },
+    { requiredKeys: ['text'] },
+  )
+  return fc.assert(
+    fc.asyncProperty(answer, fc.boolean(), async ({ png, ...rest }, small) => {
+      const said: { m?: { result?: { content?: { type: string }[] } } }[] = []
+      const picture = png && (small ? { jpeg: png } : { png })
+      const session = new McpSession(
+        (frame) => said.push(frame as (typeof said)[number]),
+        { tools: SCREEN_TOOLS, call: () => Promise.resolve({ ...rest, ...picture }) },
+        undefined,
+      )
+      session.heard({ t: 'm', m: { id: 1, method: 'tools/call', params: { name: 'wait', arguments: {} } } }) // prettier-ignore
+      await expect.poll(() => said.length, { interval: 1 }).toBeGreaterThan(0)
+      const result = said.at(-1)!.m!.result!
+      expect(Object.keys(result).filter((key) => key !== 'isError')).toEqual(['content'])
+      expect(result.content!.map(({ type }) => type)).toEqual(png ? ['text', 'image'] : ['text'])
+      session.end()
+    }),
+    { numRuns: 50 },
+  )
+})

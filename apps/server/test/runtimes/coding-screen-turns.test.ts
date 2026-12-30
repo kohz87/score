@@ -20,6 +20,7 @@ function lend() {
     ...{
       appRuns: () => false,
       unready: () => null,
+      noDesktop: () => null,
       needsPostgres: () => null,
       hasRoom: () => Promise.resolve(true),
     },

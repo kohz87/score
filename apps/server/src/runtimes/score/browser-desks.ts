@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Browser, PageReading } from '../../desks/browser/types.ts'
 import { targetOf } from '../../desks/browser/page-text.ts'
+import type { Desktop, DesktopStep } from '../../desks/desktop/types.ts'
 import { SHARED_DESK, type DeskId, type DeskState } from '../../desks/types.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { BrowserSource } from './gate-facts.ts'
@@ -27,10 +28,15 @@ export interface DeskStep {
   personWas: boolean
 }
 
+/** One action of an agent on its Linux desktop. */
+export interface OnDesk extends DesktopStep, Pick<DeskStep, 'personWas'> {
+  desktop: Desktop
+}
+
 /** The desks of this computer as the tools need them. `desks/desk-part.ts` makes it, from the desks, the browser client and the lease. */
 export interface DeskPart {
-  /** Why no browser can be used here now, or not the shared one, as a sentence; null: one can. */
-  unready(desk?: BrowserNow['desk']): string | null
+  /** Why no browser can be used here now, or not the shared one, or no Linux desktop, as a sentence; null: one can. */
+  unready(desk?: BrowserNow['desk'] | 'desktop'): string | null
   /** Starts the desk when it is off, and may wait for its turn. Throws `DeskError`. */
   open(desk: DeskId, user: DeskUser, signal: AbortSignal): Promise<unknown>
   /** The browser of a desk that runs, or null. Starts nothing. */
@@ -44,6 +50,13 @@ export interface DeskPart {
     user: DeskUser,
     signal: AbortSignal,
     work: (step: DeskStep) => Promise<T>,
+  ): Promise<{ whole: true; answer: T } | { whole: false } | null>
+  /** The same for a Linux desktop, and the only way to one. */
+  operate<T>(
+    desk: DeskId,
+    user: DeskUser,
+    signal: AbortSignal,
+    work: (step: OnDesk) => Promise<T>,
   ): Promise<{ whole: true; answer: T } | { whole: false } | null>
   /** Resolves when no person drives the desk any more. */
   waitForAgent(desk: DeskId, signal: AbortSignal): Promise<void>
