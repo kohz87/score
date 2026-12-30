@@ -59,7 +59,7 @@ function turnInput(
           job.alternative_of,
           isCodingId(sqlite, job.agent_id) ? earlierPictures(sqlite, job) : undefined,
         )
-  if (!isCodingId(sqlite, job.agent_id)) input = withEarlierFiles(sqlite, job, input)
+  if (!isCodingId(sqlite, job.agent_id)) input = withEarlierFiles(sqlite, job, input, job.input)
   const told = toldOfOutsiders(sqlite, job)
   if (told) input = `${input}\n\n${told}`
   // An imported room whose Hermes session could not be continued: the first turn carries a recap (PLAN 5.26).

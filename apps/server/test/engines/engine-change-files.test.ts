@@ -86,12 +86,22 @@ test.each(CASES)(
       const key = home === null ? {} : { folder: folderKey(places.get(home)!) }
       attach(world, { saved: [{ agentId: ID, path: PATH, ...key }] })
       let turnId = await refused(world)
+      // Somebody naming the same path in the chat isn't the message telling of it.
+      const { message_id: refusal } = world.db.sqlite
+        .prepare('SELECT message_id FROM message_runs WHERE turn_id = ?')
+        .get(turnId) as { message_id: string }
+      world.db.sqlite
+        .prepare(
+          'UPDATE messages SET parts = ? WHERE id != ? AND rowid < (SELECT max(rowid) FROM messages) - 1',
+        )
+        .run(JSON.stringify([{ kind: 'text', text: `Is ${PATH} the last one?` }]), refusal)
       world.change(ID, 'score')
       roomWorksIn(world, later)
       for (const nonce of ['one', 'two']) {
         again(world, turnId, nonce)
         const turn = await started(world)
         expect(lines(turn.input)).toEqual([`Attached: ${where}`])
+        if (spoke) expect(turn.input).toContain(`Is ${PATH} the last one?`)
         turnId = turn.turnId
       }
       // It is gone: said, and not named as if it were there. (A plain retry repeats what the first try was told.)

@@ -142,9 +142,15 @@ function placeOf(sqlite: DatabaseSync, copy: Copy): string | null {
 /**
  * For an agent that is no coding agent any more: with the documents that it had as one, for which its message was stored without a
  * word about them (AP-9), wherever they lie and also when none of its turns then ever began (AP-12). What the stored message tells
- * of already isn't told again: an engine of Score's own saves a document elsewhere and says so there. Pictures go to its run.
+ * of already (`stored`, without the chat that stands around it in `input`) isn't told again: an engine of Score's own saves a
+ * document elsewhere and says so there. Pictures go to its run.
  */
-export function withEarlierFiles(sqlite: DatabaseSync, turn: Turn, input: string): string {
+export function withEarlierFiles(
+  sqlite: DatabaseSync,
+  turn: Turn,
+  input: string,
+  stored = input,
+): string {
   if (codingFolderOf(sqlite, turn.agent_id) === null) return input
   const row = sqlite
     .prepare(
@@ -158,7 +164,7 @@ export function withEarlierFiles(sqlite: DatabaseSync, turn: Turn, input: string
     const copies = (part.saved ?? []).filter(({ agentId }) => agentId === turn.agent_id)
     const isMissed = part.missed?.some(({ agentId }) => agentId === turn.agent_id) === true
     const paths = copies.map(({ path }) => path)
-    if (tellsOf(input, part.name, paths) || (copies.length === 0 && !isMissed)) return []
+    if (tellsOf(stored, part.name, paths) || (copies.length === 0 && !isMissed)) return []
     const path = copies.map((copy) => placeOf(sqlite, copy)).findLast((one) => one !== null) ?? null
     return [{ messageId, words, picture: false, name: part.name, path }]
   })
