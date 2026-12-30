@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { appendRunMessage } from '../../src/domain/message-runs.ts'
+import { redact } from '../../src/redact.ts'
 import { insertRow } from '../db-helpers.ts'
 
 // docs/bugs/v2.md, NEW RF-2: Codex and Claude Code send whole blocks of text, and the last word of each waited for the next one.
@@ -77,7 +78,23 @@ test('a finished block is there with its last word; a part of one still waits, a
   expect(label.shown()).not.toContain('hunter2')
 })
 
+test('RF-7: a name with an underscore at the end of a block waits for its value like any other', () => {
+  for (const name of ['api_key', 'DB_PASSWORD', 'github_token', 'client_secret_key', 'accessToken']) {
+    const label = reply()
+    label.say(`Found it.\nThe ${name}`, true)
+    expect(label.shown(), name).toBe('Found it.\nThe ')
+    label.say('\n\n= hunter2-made-up and', true)
+    expect(label.shown(), name).not.toContain('hunter2')
+  }
+  const plain = reply()
+  plain.say('It works with the keyboard and the monkey', true)
+  expect(plain.shown()).toBe('It works with the keyboard and the monkey')
+})
+
 const SECRETS = ['sk-' + 'abcdefghijklmnopqrstuv', 'hunter2-made-up']
+/** The end of a key without its beginning: what stood before it can't be known for a key until then, however it is sent. */
+const hasStrayEnd = (text: string) =>
+  text.replace(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/g, '').includes('-----END')
 const times = (text: string, word: string) => text.split(word).length - 1
 
 test('no secret shows that waited or was hidden when the same words came with the next line', () => {
@@ -93,21 +110,29 @@ test('no secret shows that waited or was hidden when the same words came with th
       'done.',
       'token',
     ],
+    ...['api_key', 'DB_PASSWORD', 'client-secret', 'accessToken', '= hunter2-made-up', ': "hunter2-made-up"'],
     ...['-----BEGIN PRIVATE' + ' KEY-----', '-----END PRIVATE' + ' KEY-----', 'hunter2-made-up'],
   )
   const block = fc.array(word, { minLength: 1, maxLength: 6 }).map((words) => words.join(' '))
   fc.assert(
     fc.property(fc.array(block, { minLength: 1, maxLength: 4 }), (blocks) => {
+      fc.pre(!hasStrayEnd(blocks.join('\n\n')))
       const now = reply()
       const later = reply()
       blocks.forEach((text, at) => {
-        now.say(at ? `\n\n${text}` : text, true)
-        later.say(text, false)
-        later.say('\n\n', false)
-        for (const secret of SECRETS)
-          expect(times(now.shown(), secret)).toBeLessThanOrEqual(times(later.shown(), secret))
+        // In one piece: a new line sent alone would settle the text before it for both, and hide a leak.
+        const piece = at ? `\n\n${text}` : text
+        now.say(piece, true)
+        later.say(piece, false)
       })
+      // What is shown stays, so it is enough to look at the end: what shows also shows when each last word waits, or when the finished reply is
+      // looked at as a whole.
+      later.say('\n\nThe end. ', false)
+      for (const secret of SECRETS)
+        expect(times(now.shown(), secret)).toBeLessThanOrEqual(
+          Math.max(times(later.shown(), secret), times(redact(blocks.join('\n\n')), secret)),
+        )
     }),
-    { numRuns: 400 },
+    { numRuns: 1500 },
   )
 })
