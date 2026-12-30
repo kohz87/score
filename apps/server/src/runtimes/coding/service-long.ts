@@ -28,6 +28,7 @@ import { BackgroundPlaces, MOST_AT_ONCE } from './long-work/slots.ts'
 import { readOutput, readWork, WorkKeeper, type WorkSink } from './long-work/work-store.ts'
 import { driverFor } from './drivers.ts'
 import { StepKeeper } from './step-lists/keeper.ts'
+import { settingsWith } from './launch-env.ts'
 import { writeSettings } from './run-files.ts'
 import { CodingRuntimeAsks, type Driver } from './service-asks.ts'
 import type { TurnBox } from './agent-box/agent-box.ts'
@@ -199,7 +200,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
     driver: Driver,
     folder: string,
     temporary: string[],
-    box: TurnBox | null,
+    { box, atOnce }: { box: TurnBox | null; atOnce: Readonly<Record<string, string>> },
   ): LongTurn | null {
     const { long } = driver
     const { db, home, ingest, onError } = this.deps
@@ -211,7 +212,10 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       join(home, 'coding', agent.id, `places-${runId}`),
       agent.longBackground ? MOST_AT_ONCE : 0,
     )
-    const content = long.settings(this.denyPaths(), this.denyFiles(), places.hook(), box !== null)
+    const content = settingsWith(
+      long.settings(this.denyPaths(), this.denyFiles(), places.hook(), box !== null),
+      atOnce,
+    )
     const settingsPath = box
       ? boxSettings(box, content)
       : writeSettings(home, agent.id, { name: `claude-settings-${runId}.json`, content })

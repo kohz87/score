@@ -3,9 +3,12 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
   FILE_ROWS_SHOWN,
+  agentFile,
+  agentFileLink,
   dropFile,
   fileRows,
   isPage,
+  madeFileLink,
   restLabel,
   screenNameOf,
   resultFiles,
@@ -194,4 +197,20 @@ test('U22-l: of many files of a command Results lists the few a person would ope
       )
     }),
   )
+})
+
+test('RF-5: a file of another folder than the agent’s own is named with it, and read back so', () => {
+  const folder = 'a'.repeat(64)
+  for (const at of [undefined, folder, 'of:6f0c-1']) {
+    const target = { agentId: 'coder', path: 'src/a@b.html', ...(at ? { folder: at } : {}) }
+    const params = new URLSearchParams(agentFileLink('?job=j', target).split('?')[1])
+    expect(agentFile(params.get('file'))).toEqual(target)
+  }
+  const file = {
+    agentId: 'coder',
+    draftId: null,
+    target: { kind: 'workspace', path: 'a.md', folder },
+  }
+  const link = madeFileLink('', 'j', file as ChatFile, 'j')
+  expect(agentFile(new URLSearchParams(link.split('?')[1]).get('file'))?.folder).toBe(folder)
 })

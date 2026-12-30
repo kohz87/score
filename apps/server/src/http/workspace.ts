@@ -5,19 +5,27 @@ import {
   WorkspaceNamesRequestSchema,
   WorkspaceNamesSchema,
   WorkspaceRootRequestSchema,
+  WorkFolderSchema,
+  folderOfMessage,
 } from '@score/contract'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
+import { isAbsolute } from 'node:path'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { checkRoot, type RootPolicy } from '../workspace/policy.ts'
-import { createAgentWorkspaces, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
+import {
+  createAgentWorkspaces,
+  folderKey,
+  type AgentWorkspaces,
+} from '../workspace/agent-workspace.ts'
 import { ownPath } from '../domain/exchanges/chat-files.ts'
 import { answering, assertRoot, PathQuery, registerFolderFiles } from './folder-files.ts'
 import { gitStatus } from '../workspace/git.ts'
 import { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES, type Workspace } from '../workspace/workspace.ts'
 
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
+const FolderQuery = z.object({ folder: WorkFolderSchema.optional() })
 const WHOSE = 'This agent’s workspace'
 
 // Team › agent › Workspace (contract §8). The agent's working folder comes from the adapter; everything about
@@ -33,17 +41,26 @@ export function registerWorkspaceRoutes(
   const {
     info,
     open: openWorkspace,
+    openNamed,
     alias,
   } = workspaces ?? createAgentWorkspaces(port, config, policy)
 
-  const open = (request: FastifyRequest, agentId: string): Promise<Workspace> =>
-    openWorkspace(
+  const open = async (request: FastifyRequest, agentId: string): Promise<Workspace> => {
+    const { folder } = FolderQuery.parse(request.query ?? {})
+    if (folder !== undefined) {
+      // Where a turn worked is shown here and changed in Code, which has its own rules for a project.
+      if (request.method !== 'GET' && request.method !== 'HEAD')
+        throw new HttpError(409, 'conflict', 'Files of this folder are changed in Code.')
+      return openNamed(agentId, folder)
+    }
+    return openWorkspace(
       agentId,
       (event) =>
         // Path, size and operation only; never content.
         request.log.info({ agentId, workspace: event }, 'workspace write'),
       (root) => assertRoot(request, root, WHOSE),
     )
+  }
 
   // The raw-body parser lives in its own scope so no other route accepts that content type.
   void app.register(async (scope) => {
@@ -117,14 +134,45 @@ export function registerWorkspaceRoutes(
         const { agentId } = AgentParams.parse(request.params)
         const { names } = WorkspaceNamesRequestSchema.parse(request.body)
         const { root, cwd, available } = await info(agentId)
-        if (!available || root === null) return WorkspaceNamesSchema.parse({ files: [] })
-        const workspace = await open(request, agentId)
-        const folders = [root, cwd, alias(agentId)].filter((folder) => folder !== null)
-        const files: { name: string; path: string }[] = []
-        for (const name of new Set(names)) {
-          const own = ownPath(name, folders)
-          if (typeof own === 'object' && (await workspace.has(own.path)))
-            files.push({ name, path: own.path })
+        const own =
+          !available || root === null
+            ? null
+            : {
+                workspace: await open(request, agentId),
+                folders: [root, cwd, alias(agentId)].filter((folder) => folder !== null),
+              }
+        const files: z.infer<typeof WorkspaceNamesSchema>['files'] = []
+        const add = async (at: typeof own, name: string, where: object) => {
+          const found = at && ownPath(name, at.folders)
+          if (!at || typeof found !== 'object' || found === null) return false
+          if (await at.workspace.has(found.path)) files.push({ name, path: found.path, ...where })
+          return true
+        }
+        // Where the turn worked that wrote the message (NEW RF-5): one folder is opened once.
+        const opened = new Map<string, Promise<typeof own>>()
+        const placeOf = (messageId: string) => {
+          const one =
+            opened.get(messageId) ??
+            openNamed(agentId, folderOfMessage(messageId)).then(
+              (workspace) =>
+                workspace.root === root ? own : { workspace, folders: [workspace.root] },
+              () => null,
+            )
+          opened.set(messageId, one)
+          return one
+        }
+        for (const asked of names) {
+          if (typeof asked === 'string') {
+            await add(own, asked, {})
+            continue
+          }
+          const { name, messageId } = asked
+          const at = await placeOf(messageId)
+          if (at === own) await add(own, name, { messageId })
+          else if (
+            !(await add(at, name, { messageId, folder: folderKey(at?.workspace.root ?? '') }))
+          )
+            if (isAbsolute(name)) await add(own, name, { messageId })
         }
         return WorkspaceNamesSchema.parse({ files })
       }),

@@ -16,6 +16,7 @@ vi.mock('./named-files.ts', () => ({
   NamedFiles: class {
     subscribe = () => () => undefined
     show = () => () => undefined
+    folderOf = (_: string, _name: string, folder?: string) => folder && 'f'.repeat(64)
     refresh = () => undefined
     pathOf = (_: string, name: string) => {
       const path = name.replace(/^\/workspace\//, '')
@@ -32,8 +33,9 @@ afterEach(() => {
 })
 
 const at = '2026-12-23T08:00:00.000Z'
-const agents = ['builder', 'reviewer'].map((id) => ({
+const agents = ['builder', 'reviewer', 'coder'].map((id) => ({
   ...{ id, name: id, style: { color: '#19C39A', shape: 'triangle' } },
+  ...(id === 'coder' ? { runtime: 'claude-code' } : {}),
 })) as unknown as AgentSummary[]
 const results: JobResults = {
   asOfSeq: 1,
@@ -65,12 +67,12 @@ function Place() {
 function show(
   address: string,
   parts: MessagePart[],
-  { jobId = 'job-1', readOnly = false, read = true } = {},
+  { jobId = 'job-1', readOnly = false, read = true, by = 'builder' } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   if (read) client.setQueryData(jobResultsKey('job-1'), results)
   const message = {
-    ...{ id: 'm1', roomId: 'r1', author: { kind: 'agent', agentId: 'builder' }, to: [], refs: [] },
+    ...{ id: 'm1', roomId: 'r1', author: { kind: 'agent', agentId: by }, to: [], refs: [] },
     ...{ parts, createdAt: at, streaming: false, jobId },
   } as Message
   return render(
@@ -116,6 +118,25 @@ test('a link, a name in code letters, a chip and a step open the file they name'
   })
   expect(await click([step('read_file', 'Makefile', 'all:')], 'Makefile')).toEqual(['file', 'builder/Makefile']) // prettier-ignore
   expect(await click([step('search_files', 'cursor in api/', 'api/a.py:6\nnone')], 'api/a.py:6')).toEqual(['file', 'builder/api/a.py']) // prettier-ignore
+})
+
+test('RF-5: a file that a coding agent names opens where its turn worked, another agent’s in that one’s folder', () => {
+  const drawn = show(
+    '/b?room=r1',
+    [
+      text(
+        '[one](workspace://a.html), `b.html`, [two](workspace://reviewer/c.html) ![p](workspace://d.png)',
+      ),
+    ],
+    { by: 'coder' },
+  )
+  const files = [...drawn.querySelectorAll('a')].map((link) =>
+    new URLSearchParams(link.getAttribute('href')!.split('?')[1]).get('file'),
+  )
+  expect(files).toEqual(['coder@of:m1/a.html', `coder@${'f'.repeat(64)}/b.html`, 'reviewer/c.html'])
+  expect(drawn.querySelector('img.chat-md-picture')?.getAttribute('src')).toBe(
+    '/api/agents/coder/workspace/file?path=d.png&folder=of%3Am1',
+  )
 })
 
 test('NEW U1-22b: the path a command wrote to is a link in every way of writing it, and a missing file is none', () => {

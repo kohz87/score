@@ -8,6 +8,7 @@ import { CodeBlock } from '../routes/chat/CodeBlock.tsx'
 import { Markdown } from '../routes/chat/Markdown.tsx'
 import { CsvTable, mediaUrl } from '../routes/chat/DocumentPreview.tsx'
 import { typedDownloadUrl, typedPageUrl } from '../routes/chat/typed-code.ts'
+import { useIsOwnFile } from './chats/named-files.ts'
 import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
 import { PreviewWords, SaveAsApp } from './apps/SaveAsApp.tsx'
 import { boldAgentWorkspaceLink } from './bold-links.ts'
@@ -43,7 +44,8 @@ function address(draft: Draft, extra?: 'download' | 'page'): string {
     return extra === 'page' ? typedPageUrl(messageId, block) : typedDownloadUrl(messageId, block)
   }
   if (draft.target.kind === 'workspace') {
-    const url = fileUrl(draft.agentId ?? '', draft.target.path, extra === 'download')
+    const { path, folder } = draft.target
+    const url = fileUrl(draft.agentId ?? '', path, extra === 'download', undefined, folder)
     return extra === 'page' ? `${url}&view=page&scripts=1` : url
   }
   if (extra === 'download') return mediaUrl(draft.target.mediaId, draft.title)
@@ -56,7 +58,8 @@ type Loaded = { text: string | null; etag: string | null }
 async function loadText(draft: Draft, signal: AbortSignal): Promise<Loaded> {
   if (draft.target.kind === 'typed') return { text: draft.target.code, etag: null }
   if (draft.target.kind === 'workspace') {
-    const file = await fetchFile(draft.agentId ?? '', draft.target.path, signal)
+    const { path, folder } = draft.target
+    const file = await fetchFile(draft.agentId ?? '', path, signal, undefined, folder)
     return file.kind === 'text'
       ? { text: file.content, etag: file.etag }
       : { text: null, etag: null }
@@ -95,6 +98,7 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
       workspace={{
         agentId: draft.agentId,
         agentIds: draft.agentId === null ? [] : [draft.agentId],
+        ...(draft.target.kind === 'workspace' ? { folder: draft.target.folder } : {}),
         linkFor: (target, search) => agentFileLink(search, target),
       }}
     />
@@ -126,6 +130,12 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
     gcTime: 0,
     queryFn: ({ signal }) => (reads ? loadText(draft, signal) : look(draft, signal)),
   })
+  const { target, agentId } = draft
+  const isOwn = useIsOwnFile(
+    agentId,
+    target.kind === 'workspace' ? target.path : null,
+    target.kind === 'workspace' ? target.folder : undefined,
+  )
   const text = file.data?.text
   const shown = text && text.length > MAX_SHOWN ? text.slice(0, MAX_SHOWN) : text
   const preview = hasPreview(kind) && !source
@@ -215,7 +225,7 @@ export function DraftFile({ draft, agent }: { draft: Draft; agent: AgentSummary 
           {runs && <PreviewWords file={draft} />}
           {draft.agentId !== null && <AgentName agent={agent} id={draft.agentId} />}
           {draft.target.kind === 'typed' && <span>From a message in the chat</span>}
-          {draft.target.kind === 'workspace' && draft.agentId !== null && (
+          {draft.target.kind === 'workspace' && draft.agentId !== null && isOwn && (
             <>
               <Link to={codeLink(`agent:${draft.agentId}`, draft.target.path)}>Open in Code</Link>
               <Link to={boldAgentWorkspaceLink(draft.agentId, draft.target.path)}>

@@ -4,7 +4,6 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
-import { attachmentNote } from '../../domain/attachment-input.ts'
 import { createBrief } from '../../domain/brief-links.ts'
 import { roomMembers } from '../../domain/exchanges/actions.ts'
 import { assertJobOpen } from '../../domain/exchanges/job-life.ts'
@@ -18,10 +17,12 @@ import { PLAN_FIRST_ADDENDUM } from '../../domain/plan.ts'
 import { assertChatOpen, teamIds } from '../../domain/removed-chats.ts'
 import { messageFromRow, readRoom, roomChanged, roomRow } from '../../domain/rooms.ts'
 import { typedNote } from '../../domain/telling/typed.ts'
+import { turnFolder } from '../../domain/turn-folder.ts'
 import { giveMessage } from '../../domain/turn-messages.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { HttpError } from '../../errors.ts'
 import { attachedOf } from '../message-attachments.ts'
+import { attachmentsFor, copiesOf } from './attachments-for.ts'
 import type { RoomRouteDeps } from './context.ts'
 import { ParamsSchema } from './route-schemas.ts'
 
@@ -54,7 +55,7 @@ export async function addMentioned(
   /** Whether they may still do it, asked in each transaction that writes and before files go into the agent's folder. */
   still?: (sqlite: DatabaseSync) => void,
 ): Promise<Message> {
-  const { db, ingest, port, clock, media, workspaces, routing, agents, log } = deps
+  const { db, ingest, port, clock, media, routing, agents } = deps
   const listed = await agents()
   const known = listed.map(({ id }) => id)
   /** Asked again in the write: anything may have changed while the files were put in place. */
@@ -130,15 +131,13 @@ export async function addMentioned(
   const made =
     command?.kind === 'assign' || waits || !files
       ? null
-      : await attachmentNote({
-          ...{ agentId, ...attached, day: new Date(clock()).toISOString().slice(0, 10) },
-          workspace: () => {
-            if (!workspaces) throw new Error('workspaces are not available')
-            return workspaces.open(agentId, (event) =>
-              log.info({ agentId, workspace: event }, 'workspace write'),
-            )
-          },
-        })
+      : await attachmentsFor(
+          deps,
+          agentId,
+          attached,
+          new Date(clock()).toISOString().slice(0, 10),
+          (sqlite) => turnFolder(sqlite, { agentId, roomId, messageId }),
+        )
   let answer = first.message
   await ingest.submit({
     ...{ source: 'rooms', identity: randomUUID() },
@@ -157,10 +156,9 @@ export async function addMentioned(
               : `${nameOf(sqlite, agentId)} was added and has this message.`,
             add: { ...part.add, state: 'added' },
           }
-        const saved =
-          part.kind === 'document' && made?.saved.find((one) => one.mediaId === part.mediaId)
-        return saved
-          ? { ...part, saved: [...(part.saved ?? []), { agentId, path: saved.path }] }
+        const copies = part.kind === 'document' && made ? copiesOf(made.saved, part.mediaId) : []
+        return part.kind === 'document' && copies.length
+          ? { ...part, saved: [...(part.saved ?? []), ...copies] }
           : part
       })
       answer = { ...message, parts }

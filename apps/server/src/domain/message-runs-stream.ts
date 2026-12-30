@@ -13,8 +13,9 @@ import { markFirstOutput } from './run-speed.ts'
 // or the run completes. The held text is sealed with a per-process key so raw fragments never sit on disk; after a
 // restart it can't be opened and is dropped (at worst the last words of an interrupted reply).
 const MAX_HELD = 8192
+// The names as in `credentialKey`, also as a part of a longer one such as `api_key` or `DB_PASSWORD_2`.
 const SECRET_CONTEXT =
-  /(?:[=:]|\b(?:authorization|bearer|basic|key|token|secret|password|passwd))["']?\s*$/i
+  /(?:[=:]|(?:\b|_)(?:bearer|basic|key)|(?<![\w-])[\w-]*(?:authorization|token|secret|passw(?:or)?d|cookie|credential|(?:api|access|private)[_-]?key)[\w-]*)["']?\s*$/i
 const OPEN_QUOTE = /[=:]\s*(["'])(?:(?!\1)[^\n])*$/
 const lineStart = (text: string, index: number) => text.lastIndexOf('\n', index - 1) + 1
 
@@ -37,6 +38,9 @@ function settledLength(text: string): number {
     cut = Math.min(cut, lineStart(text, begin))
   return cut
 }
+/** Whether a value on the next line would be hidden for what stands at the end of `text`: asked of the rules themselves. */
+const NEXT = '\n\n= value '
+const waitsForValue = (text: string) => !redact(text + NEXT).endsWith(NEXT)
 /** Held text past the limit: true when it can't be kept back any longer. */
 const overflows = (text: string, cut: number) => text.length - cut > MAX_HELD
 
@@ -123,7 +127,10 @@ export function appendRunMessage(
   const text = held.text + append
   // A finished block shows its last word at once: what follows settles that much, a new line being the first thing it adds.
   const sure = settledLength(text)
-  const cut = whole ? Math.max(sure, Math.min(text.length, settledLength(`${text}\n\n`))) : sure
+  const cut =
+    whole && !waitsForValue(text) && !waitsForValue(text.slice(sure))
+      ? Math.max(sure, Math.min(text.length, settledLength(`${text}\n\n`)))
+      : sure
   // Too much unsettled text (an unterminated key block, a label whose value never ends): publishing it would lose the
   // context that marks it secret, and later chunks would follow unredacted. Fail closed: publish the settled part,
   // then nothing more until the run's final output arrives and is redacted whole (the "lost" path).

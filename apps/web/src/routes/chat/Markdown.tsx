@@ -46,8 +46,10 @@ const placeOf = (props: Record<string, unknown>): BlockPlace => ({
 export type WorkspaceLinkContext = {
   agentId: string | null
   agentIds: readonly string[]
+  /** Where that agent worked when it wrote this, when that may be another folder than its own (`WorkFolderSchema`). */
+  folder?: string | undefined
   /** The bold room opens files in its panel, from the address the person is at; the classic screens keep the Workspace tab. */
-  linkFor?: (target: WorkspaceTarget, search: string) => string
+  linkFor?: (target: WorkspaceTarget & { folder?: string | undefined }, search: string) => string
   /** The bold room refreshes a stale Results read before the link opens the file. */
   prepare?: (target: WorkspaceTarget) => Promise<void>
 }
@@ -163,6 +165,7 @@ export function Markdown({
   const agentId = workspace?.agentId ?? null
   const agentIds = workspace?.agentIds
   const linkFor = workspace?.linkFor
+  const folder = workspace?.folder
   const prepare = workspace?.prepare
   const components = useMemo<Components>(
     () => ({
@@ -175,7 +178,13 @@ export function Markdown({
             ? parseWorkspaceLink(src, agentId, agentIds ?? [])
             : null
         return target && isImagePath(target.path) ? (
-          <WorkspacePicture src={fileUrl(target.agentId, target.path)} alt={words} />
+          <WorkspacePicture
+            src={fileUrl(
+              ...([target.agentId, target.path, false, undefined] as const),
+              target.agentId === agentId ? folder : undefined,
+            )}
+            alt={words}
+          />
         ) : (
           <span className="chat-md-image">{words}</span>
         )
@@ -203,7 +212,10 @@ export function Markdown({
           return (
             <FileLink
               row={`chip:link:${target.agentId}/${target.path}`}
-              addressFrom={(search) => linkFor?.(target, search) ?? target.to}
+              addressFrom={(search) =>
+                linkFor?.(target.agentId === agentId ? { ...target, folder } : target, search) ??
+                target.to
+              }
               prepare={prepare && (() => prepare(target))}
             >
               <InLinkContext value={true}>{children}</InLinkContext>
@@ -220,7 +232,7 @@ export function Markdown({
         )
       },
     }),
-    [agentId, agentIds, inRoom, inRouter, linkFor, prepare],
+    [agentId, agentIds, folder, inRoom, inRouter, linkFor, prepare],
   )
   return (
     <div className="chat-text chat-md">

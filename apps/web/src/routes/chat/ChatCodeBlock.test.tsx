@@ -17,6 +17,7 @@ const files = {
   names: {
     subscribe: () => () => undefined,
     pathOf: (_: string, name: string) => name,
+    folderOf: () => undefined,
     show: () => () => undefined,
   },
   linkFor: (_, { agentId, path }) => `/b?work=file&file=${agentId}/${path}`,

@@ -5,7 +5,8 @@ import { treeOfPaths, type TreeItem } from '../../components/file-tree/tree-mode
 export type FileFact = { size: number } | 'gone'
 
 /** The name of a file for `FileFact`s. */
-export const factKey = (agentId: string, path: string) => `${agentId}/${path}`
+export const factKey = (agentId: string, path: string, folder?: string) =>
+  `${agentId}${folder ? `@${folder}` : ''}/${path}`
 
 const jobPrefix = (jobId: string) => `job:${jobId}/`
 /** The row of a file in "This chat". */
@@ -67,7 +68,10 @@ function item(
   facts: ReadonlyMap<string, FileFact>,
 ): TreeItem {
   const { target, name, agentId, at, removed } = file
-  const fact = target.kind === 'workspace' ? facts.get(factKey(agentId, target.path)) : undefined
+  const fact =
+    target.kind === 'workspace'
+      ? facts.get(factKey(agentId, target.path, target.folder))
+      : undefined
   return {
     ...{ id: chatRowId(jobId, file), name, kind: 'file', at, by: nameOf(agentId) },
     size: fact === undefined || fact === 'gone' ? file.size : fact.size,

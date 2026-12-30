@@ -10,6 +10,7 @@ import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { NoticeCodeSchema, NotInRoomSchema } from './not-in-room.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
+import { SavedFileSchema } from './work-folder.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 import { TaskStartSchema } from './task-start.ts'
 
@@ -367,8 +368,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     name: z.string().min(1).max(200),
     contentType: z.string().min(1).max(128),
     size: z.int().positive(),
-    /** Where a PDF/DOCX/XLSX was saved in each addressed agent's workspace. */
-    saved: z.array(z.object({ agentId: AgentIdSchema, path: z.string().min(1) })).optional(),
+    saved: z.array(SavedFileSchema.extend({ agentId: AgentIdSchema })).optional(),
   }),
   // A reference to a file in an agent's workspace (`workspace://<path>`); the bytes are not copied.
   z.object({

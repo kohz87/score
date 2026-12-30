@@ -239,7 +239,7 @@ export async function runTopicCommand(
         say(`Subagents aren’t supported on ${name} yet. Nothing was sent.`)
         return
       }
-      const ceiling = agentSub?.control === 'limits' ? agentSub.maxConcurrent : null
+      const ceiling = agentSub?.maxConcurrent ?? null
       const used =
         limits.maxTotal === null
           ? `${limits.used} used in this job, no limit in total`
@@ -281,10 +281,6 @@ export async function runTopicCommand(
       const count = Number(argument)
       if (!Number.isInteger(count) || count < 1) {
         say('Use a whole number from 1 to the agent’s limit.')
-        return
-      }
-      if (agentSub && agentSub.control !== 'limits') {
-        say(`${name} decides how many run at once. Use /subagents off or /subagents on.`)
         return
       }
       if (ceiling !== null && count > ceiling) {

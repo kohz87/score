@@ -62,6 +62,12 @@ function placesOf() {
 }
 const ignoredNow = () =>
   must('withIgnored').out.split('\0').filter((line) => line.startsWith('! ')).map((line) => line.slice(2).replace(/\/$/, '')).filter((name) => !isInMadeAgain(name))
+/** The list that Score puts beside a person's attachments (domain/attachment-input.ts), as it came. */
+function isOfAttachments(name) {
+  if (!/(?:^|\/)attachments\/\d{4}-\d\d-\d\d\/\.gitignore$/.test(name)) return false
+  const st = fs.lstatSync(bytes(name), { throwIfNoEntry: false })
+  return st?.isFile() === true && st.size === 2 && fs.readFileSync(bytes(name), 'latin1') === '*\n'
+}
 /** A repository inside: its own Git isn't told of. */
 const isOfInner = (name) => name.includes('/.git/')
 
@@ -74,7 +80,7 @@ function stays() {
     for (const [file, isTold] of filesIn(name, known)) {
       looked += 1
       if (looked > LOOKED_MAX) return { places: places.all(), more: true }
-      if (!isTold && !isOfInner(file) && !but.has(file)) places.tell(file)
+      if (!isTold && !isOfInner(file) && !but.has(file) && !isOfAttachments(file)) places.tell(file)
     }
   return { places: places.all(), more: false }
 }
@@ -117,6 +123,7 @@ function lost() {
   let count = 0
   for (const name of ignoredNow())
     for (const file of noted(name)) {
+      if (isOfAttachments(file)) continue
       count += 1
       places.tell(file)
     }

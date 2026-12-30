@@ -38,11 +38,7 @@ export function copyHold(
   return turn.going_branch === null ? null : { refused: COPY_UNCLEAR }
 }
 
-/** Which copy a run worked in, for good: its chat can get, change or lose one later. Null: none. */
+/** In which folder a run works, for good: its room or chat can get another one later. Null: a run from before Score wrote it down. */
 export function runWorksIn(sqlite: DatabaseSync, turnId: string, folder: string): void {
-  sqlite
-    .prepare(
-      `UPDATE message_runs SET work_copy = (SELECT root FROM work_copies WHERE root = ?) WHERE turn_id = ?`,
-    )
-    .run(folder, turnId)
+  sqlite.prepare('UPDATE message_runs SET work_copy = ? WHERE turn_id = ?').run(folder, turnId)
 }

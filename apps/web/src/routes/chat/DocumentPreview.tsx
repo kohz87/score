@@ -113,10 +113,13 @@ function useText(url: string, enabled: boolean) {
 function OpenInWorkspace({
   agentId,
   path,
+  folder,
   onOpen,
 }: {
   agentId: string
   path: string
+  /** Another folder than the agent's own, where it worked. */
+  folder?: string | undefined
   /** In the bold room it opens beside the chat, which this dialog covers. */
   onOpen: () => void
 }) {
@@ -130,13 +133,15 @@ function OpenInWorkspace({
         onOpen={onOpen}
         row={`chip:copy:${agentId}/${path}`}
         addressFrom={(search) =>
-          files.linkFor(place?.jobId ?? null, { agentId, path }, search) ??
+          files.linkFor(place?.jobId ?? null, { agentId, path, folder }, search) ??
           workspaceFileLink(agentId, path)
         }
       >
         Open in workspace
       </FileLink>
     )
+  // That page shows only the agent's own folder.
+  if (folder) return null
   const to = workspaceFileLink(agentId, path)
   return inRouter ? (
     <Link className="chat-doc-button" to={to}>
@@ -201,6 +206,7 @@ export function DocumentDialog({ part, onClose }: { part: DocumentPart; onClose:
           <OpenInWorkspace
             agentId={saved.agentId}
             path={saved.path}
+            folder={saved.folder}
             onOpen={() => dialog.current?.close()}
           />
         )}

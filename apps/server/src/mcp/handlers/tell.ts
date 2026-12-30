@@ -50,9 +50,11 @@ async function madeHere(
   const folders = await phone.foldersOf(agentId)
   const { made } = jobId === null ? { made: [] } : db.read((sqlite) => madeIn(sqlite, jobId))
   const files = new Set(
-    filesOf(made, new Map([[agentId, folders]])).files.flatMap(
-      ({ agentId: by, target, removed }) =>
-        by === agentId && target.kind === 'workspace' && !removed ? [target.path] : [],
+    filesOf(made, new Map([[agentId, folders]])).files.flatMap(({ agentId: by, target, removed }) =>
+      // Only of its own folder: a file of a project stays in Score.
+      by === agentId && target.kind === 'workspace' && !target.folder && !removed
+        ? [target.path]
+        : [],
     ),
   )
   const paths = named.map((name) => {

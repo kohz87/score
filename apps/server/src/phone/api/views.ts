@@ -20,7 +20,7 @@ import type { ShownElsewhere } from './context.ts'
 export const authorOf = ({ author }: Message) => (author.kind === 'agent' ? author.agentId : null)
 /** The files of a message in a fixed order; `n` is a place in it. */
 export const filesOf = (message: Message, { filesIn }: Pick<ShownElsewhere, 'filesIn'>) =>
-  filesIn(message.parts, authorOf(message) ?? '')
+  filesIn(message.parts, authorOf(message) ?? '', message.id)
 
 /** One line for what only Score's pages can show. Null: it stands elsewhere in the message, or says nothing by itself. */
 function otherwise(part: MessagePart): string | null {

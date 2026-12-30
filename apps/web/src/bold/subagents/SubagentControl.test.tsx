@@ -76,16 +76,6 @@ test('the button names the agent’s limit, and the menu offers off, each count 
   ])
 })
 
-test('a Claude Code agent gets off and its own choice only, never a count', async () => {
-  stub(ceiling({ control: 'on_off' }))
-  renderInRoom(<SubagentControl job={job(limits())} agentId="lead" />)
-  const button = await screen.findByRole('button', { name: 'Subagents: on' })
-  fireEvent.click(button)
-  const labels = screen.getAllByRole('menuitemradio').map((item) => item.textContent ?? '')
-  expect(labels.some((text) => text.startsWith('At most'))).toBe(false)
-  expect(labels).toHaveLength(2)
-})
-
 test('a chosen count is sent for this job as enabled with that maxConcurrent', async () => {
   const calls = stub(ceiling())
   renderInRoom(<SubagentControl job={job(limits())} agentId="lead" />)

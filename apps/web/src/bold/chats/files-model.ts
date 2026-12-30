@@ -194,7 +194,7 @@ export function madeFileLink(
 ): string {
   const { target, agentId, draftId } = file
   if (draftId === null && target.kind === 'workspace')
-    return agentFileLink(search, { agentId, path: target.path })
+    return agentFileLink(search, { agentId, path: target.path, folder: target.folder })
   if (jobId === inView) return viewerLink(search, jobId, 'draft', draftId ?? undefined)
   const params = new URLSearchParams(search)
   params.set('work', 'draft')
@@ -204,11 +204,11 @@ export function madeFileLink(
 }
 
 /** The address that opens a file of an agent's folder in the panel (RT.U1-13): the job, when there is one, stays. */
-export function agentFileLink(search: string, { agentId, path }: FileTarget): string {
+export function agentFileLink(search: string, { agentId, path, folder }: FileTarget): string {
   const params = new URLSearchParams(search)
   params.delete('of')
   params.set('work', 'file')
-  params.set('file', `${agentId}/${path}`)
+  params.set('file', `${agentId}${folder ? `@${folder}` : ''}/${path}`)
   return `/b?${params.toString()}`
 }
 
@@ -235,8 +235,9 @@ export const typedRow = ({ messageId, block, agentId, title, at }: ChatPage) => 
 
 /** The file such an address names; null when it names none. */
 export function agentFile(name: string | null): FileTarget | null {
-  const [, agentId, path] = /^([^/]+)\/(.+)$/s.exec(name ?? '') ?? []
-  return agentId && path ? { agentId, path } : null
+  const [, agentId, folder, path] =
+    /^([^/]+?)(?:@([0-9a-f]{64}|of:[^/]+))?\/(.+)$/s.exec(name ?? '') ?? []
+  return agentId && path ? { agentId, path, ...(folder ? { folder } : {}) } : null
 }
 
 /**

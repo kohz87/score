@@ -91,6 +91,54 @@ for (const colorScheme of ['dark', 'light'] as const)
           )
           .toBe(true)
 
+      if (width !== 1920)
+        test('how many sub-agents at once: saved, and nothing moves when they are switched off', async ({
+          page,
+        }) => {
+          test.setTimeout(120_000)
+          await withAgent(page, `once${colorScheme}${width}`, async (id) => {
+            await page.goto(`/b/agents/${id}#agent-section-tools`)
+            const own = page.locator('#agent-own-subagents')
+            const row = own.locator('.bold-lw-once')
+            const split = own.getByRole('switch', { name: 'May split up its work' })
+            await expect(split).toBeChecked({ timeout: 20_000 })
+            const at = own.getByRole('spinbutton', { name: 'At once' })
+            await own.scrollIntoViewIfNeeded()
+            if (phone) {
+              await expect(row).toHaveText('At once4')
+              await expect(at).toHaveCount(0)
+            } else {
+              await expect(at).toHaveValue('4')
+              await at.fill('6')
+              const saved = page.waitForResponse(
+                (one) => one.url().endsWith('/subagents') && one.request().method() === 'PUT',
+              )
+              await at.press('Enter')
+              expect((await saved).ok()).toBe(true)
+              await page.reload()
+              await expect(at).toHaveValue('6')
+              await own.scrollIntoViewIfNeeded()
+            }
+            await noSideScroll(page)
+            await shot(page, name('at-once'))
+            const before = await places(page)
+            await split.click()
+            await expect(row).toHaveAttribute('data-off')
+            await expect(split).toBeEnabled()
+            await shot(page, name('at-once-off'))
+            expect(await places(page)).toEqual(before)
+            if (phone) return
+            await expect(at).toBeDisabled()
+            await expect(at).toHaveValue('6')
+            await page.getByRole('button', { name: 'Edit subagents' }).click()
+            const form = page.locator('#agent-subagents')
+            await expect(form.getByLabel('At once')).toHaveValue('6')
+            await expect(form).not.toContainText('decides how many')
+            await form.scrollIntoViewIfNeeded()
+            await shot(page, name('at-once-runs-on'))
+          })
+        })
+
       test('the card, its windows, and nothing beside it moves', async ({ page }) => {
         test.setTimeout(120_000)
         await withAgent(page, `${colorScheme}${width}`, async (id) => {

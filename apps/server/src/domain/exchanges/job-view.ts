@@ -5,7 +5,7 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redact } from '../../redact.ts'
 import { reportBackOf } from '../triggers/report-back.ts'
 import { HAS_SUMMARY, lastMessageAt, unreadOf } from '../message-reads.ts'
-import { chosenTotal } from '../subagents.ts'
+import { atOnceOf, chosenTotal } from '../subagents.ts'
 import { waitingMessages } from '../waiting-messages.ts'
 import { jobRow } from './row-reads.ts'
 import type { JobRow } from './row-schemas.ts'
@@ -32,7 +32,8 @@ export function jobFromRow(sqlite: DatabaseSync, row: JobRow): Job {
     spendCapUsd: row.spend_cap_usd,
     subagents: {
       enabled: row.subagents_enabled === 1,
-      maxConcurrent: row.subagents_max_concurrent,
+      maxConcurrent:
+        row.subagents_max_concurrent === null ? null : atOnceOf(row.subagents_max_concurrent),
       maxTotal: chosenTotal(row),
       used: row.subagents_used,
     },

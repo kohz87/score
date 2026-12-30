@@ -87,6 +87,12 @@ test('commands run in the box and nobody is asked', async () => {
   ])
   // The program was told what the box is, and its settings went with the turn.
   expect(calls()[0]!.appended.content).toContain('closed box')
+  // How many sub-agents run at once goes with the settings of the box too (decision 270).
+  expect(calls()[0]!.env).toContain('CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS')
+  const { settings } = calls()[0] as unknown as { settings: string }
+  expect(JSON.parse(settings)).toMatchObject({
+    env: { CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: '4' },
+  })
   const folders = () =>
     readdirSync(join(home, 'coding', 'coder')).filter((name) => name.startsWith('box-'))
   await expect.poll(folders).toEqual([])

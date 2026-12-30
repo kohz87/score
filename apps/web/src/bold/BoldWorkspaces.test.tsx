@@ -74,6 +74,23 @@ test('Settings › Workspaces lists a card per workspace, toggles agents and say
   )
 })
 
+test('RF-8: a folder that a room’s coding agents use isn’t called one without agents', async () => {
+  workspaces = [{ ...feed, agentIds: [] }]
+  stub()
+  const coder = { ...agents[1]!, id: 'coder', name: 'coder', runtime: 'claude-code' as const }
+  const row = async (members: string[], kind: Room['kind'] = 'room') => {
+    disposeRoomTest()
+    const rooms = [{ id: 'room-b', name: '#beta', kind, members }]
+    renderInRoom(<BoldWorkspaces agents={[...agents, coder]} rooms={rooms} />)
+    const card = await screen.findByRole('region', { name: 'activity-feed' })
+    return card.querySelector('.bold-ws-marks')!.textContent
+  }
+  expect(await row(['lead', 'coder'])).toBe('Agents of its rooms')
+  // Hermes agents keep their own folder, and in a one-to-one chat the agent has to be put in it.
+  expect(await row(['lead'])).toBe('No agents yet')
+  expect(await row(['coder'], 'direct')).toBe('No agents yet')
+})
+
 test('an assigned Hermes agent can use the workspace as its folder; one whose folder it is says so', async () => {
   workspaces = [{ ...feed, agentIds: ['lead', 'builder'] }]
   stub((path) =>

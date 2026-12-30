@@ -1,9 +1,15 @@
 import type { ScoreDb } from './db/index.ts'
-import { filesOf, ownPath } from './domain/exchanges/chat-files.ts'
+import { filesOf, madePath } from './domain/exchanges/chat-files.ts'
 import { madeIn } from './domain/exchanges/chat-results.ts'
+import { messagePlace } from './domain/run-place.ts'
 import { readTaskRow } from './domain/score-tasks/rows.ts'
 import type { AppApiDeps } from './phone/api/context.ts'
 import { foldersOf, type AgentWorkspaces } from './workspace/agent-workspace.ts'
+
+const nameOf = (
+  agentId: string,
+  { path, folder = '' }: { path: string; folder?: string | undefined },
+) => `${agentId}@${folder}/${path}`
 
 /**
  * The files of a task's work by the rules of the chat's Results, also what a command wrote and nobody handed over; the app says how
@@ -29,16 +35,20 @@ export const filesBeside =
         ),
       ),
     )
+    const placeOf = ({ agentId, folder }: { agentId: string; folder?: string | undefined }) =>
+      folder?.startsWith('of:')
+        ? db.read((sqlite) => messagePlace(sqlite, agentId, folder.slice(3)))
+        : undefined
     const here = new Set(
       shown.map(({ from }) => {
         if ('mediaId' in from) return from.mediaId
-        const own = ownPath(from.path, folders.get(from.agentId) ?? [])
-        return `${from.agentId}/${typeof own === 'string' ? from.path : own.path}`
+        const own = madePath(from.path, placeOf(from), folders.get(from.agentId) ?? [])
+        return typeof own === 'string' ? `${from.agentId}/${from.path}` : nameOf(from.agentId, own)
       }),
     )
     return filesOf(made, folders).files.filter(
       ({ removed, agentId, target }) =>
         !removed &&
-        !here.has(target.kind === 'document' ? target.mediaId : `${agentId}/${target.path}`),
+        !here.has(target.kind === 'document' ? target.mediaId : nameOf(agentId, target)),
     ).length
   }

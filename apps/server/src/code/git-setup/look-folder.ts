@@ -10,6 +10,7 @@ import {
 } from '../../workspace/ignore-rules.ts'
 import type { GitChoices } from '../../domain/goals/work/place.ts'
 import { WorkspaceError } from '../../workspace/policy.ts'
+import { isBare } from '../../workspace/repository-above.ts'
 import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import { canWrite } from '../folders.ts'
 import { readBytes } from '../../workspace/workspace-fs.ts'
@@ -93,10 +94,6 @@ function assertOfFile(error: unknown): void {
 }
 const isGone = (error: unknown) => ['ENOENT', 'not_found'].includes(codeOf(error) ?? '')
 const many = (n: number) => String(n).replace(/\B(?=(?:\d{3})+$)/g, ',')
-
-/** Whether these are the names inside a repository without files of its own. */
-export const isBare = (names: ReadonlySet<string>): boolean =>
-  ['HEAD', 'objects', 'refs'].every((name) => names.has(name))
 
 /** By its words alone: whether it leads anywhere isn't asked. */
 const leadsOut = (folder: string, target: string): boolean => {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { AgentIdSchema } from './types.ts'
+import { WorkFolderSchema } from './work-folder.ts'
 
 // A job's results for the side panel's Work › Results (PLAN 11.2b, docs/briefs/11.2-contract.md; design
 // docs/briefs/11.0-bold.md §10). Derived on read from what Score records for the job's runs: changed files, exchange
@@ -23,7 +24,12 @@ export const ResultDraftSchema = z.object({
   title: z.string(),
   target: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('document'), mediaId: z.string().min(1) }),
-    z.object({ kind: z.literal('workspace'), path: z.string().min(1) }),
+    /** `folder`: it isn't in the agent's own folder but where the agent worked. */
+    z.object({
+      kind: z.literal('workspace'),
+      path: z.string().min(1),
+      folder: WorkFolderSchema.optional(),
+    }),
   ]),
   at,
 })
@@ -84,7 +90,7 @@ export const ChatFileSchema = z.object({
   /** One of its kind within its job. */
   key: z.string().min(1),
   source: z.enum(['handed', 'written']),
-  /** Whoever made it. A path below is always one of this agent's own folder. */
+  /** Whoever made it. A path below is one of this agent's own folder, or of the one that `target.folder` names. */
   agentId: AgentIdSchema,
   /** The file's name; for a path its last part. */
   name: z.string().min(1),
@@ -125,7 +131,7 @@ export const ChatResultsJobSchema = z.object({
   morePages: z.boolean().default(false),
   /** Older files of a very long job were left out. */
   more: z.boolean(),
-  /** Files that steps wrote outside the agent's own folder: counted, never named. */
+  /** Files that steps wrote neither where the agent worked nor in its own folder: counted, never named. */
   outside: z.int().nonnegative(),
   /** There may be files that aren't listed: a command changed very many, or worked in a very large folder (RT.U1-22). */
   cut: z.boolean().default(false),

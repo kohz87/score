@@ -5,7 +5,9 @@ import { expect, test, vi } from 'vitest'
 import { bringable, bringAlong } from '../../../src/code/copies/bring-along.ts'
 import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
 import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
+import { attachmentNote } from '../../../src/domain/attachment-input.ts'
 import { makeCheckSpawner } from '../../../src/runtimes/check/spawn-check.ts'
+import { Workspace } from '../../../src/workspace/workspace.ts'
 import { insertRow } from '../../db-helpers.ts'
 import { gitIn, NO_ROWS, refusal } from '../git/helpers.ts'
 import { NOW } from '../helpers.ts'
@@ -136,6 +138,40 @@ test('the next goal of the chat goes on in the same folder on a new branch', asy
   expect(two.root).toBe(one.root)
   expect(two.branch).not.toBe(one.branch)
   expect(fs.existsSync(path.join(two.root!, 'of-round-one.txt'))).toBe(false)
+})
+
+test('NEW RF-9: an attachment lies in the goal’s copy, also for the next goal, and is never in its work', async () => {
+  const { place, at, policy, copies: all } = placed()
+  const bytes = Buffer.from('%PDF-1.4 made up')
+  const attach = async (root: string) => {
+    const workspace = await Workspace.open(root, policy)
+    const file = { mediaId: 'm', name: 'plan.pdf', contentType: 'application/pdf', size: bytes.length } // prettier-ignore
+    await attachmentNote({
+      ...{ agentId: 'builder', documents: [{ ...file, load: () => bytes }], references: [] },
+      ...{ day: '2026-12-30', workspace: () => Promise.resolve(workspace) },
+    })
+  }
+  const name = 'attachments/2026-12-30/plan.pdf'
+  // Before the goal it lies in the project, and the card names it as one that stays there.
+  await attach(at.at.own)
+  const { stays, notes } = await place.look(CHAT)
+  expect(stays!.first).toContainEqual({ name, count: 1 })
+  expect(notes.join(' ')).not.toContain('committed, so the copy')
+
+  const one = await place.make(CHAT, [])
+  const root = one.root!
+  await attach(root)
+  expect(fs.readFileSync(path.join(root, name))).toEqual(bytes)
+  expect(inCopy(root, 'status', '--porcelain')).toBe('')
+  fs.writeFileSync(path.join(root, 'work.txt'), 'x')
+  expect((await place.save(CHAT, one, 'Round 1')).files.map((file) => file.path)).toEqual(['work.txt']) // prettier-ignore
+  await place.make(CHAT, [])
+  expect(fs.readFileSync(path.join(root, name))).toEqual(bytes)
+  // Score's own list isn't counted among what is only in the copy; one that somebody wrote in is.
+  const id = (await all.look(CHAT)).copy!.id
+  expect((await all.lost(id)).lost).toContain('1 file that Git ignores')
+  fs.appendFileSync(path.join(root, path.dirname(name), '.gitignore'), '# mine\n')
+  expect((await all.lost(id)).lost).toContain('2 files that Git ignores')
 })
 
 // docs/bugs/v2.md: Start said "ready", and then the goal paused: "Remove the copy, then start again", which nothing on the page did.

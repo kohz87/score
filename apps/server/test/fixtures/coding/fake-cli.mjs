@@ -76,6 +76,7 @@ if (runtime === 'claude-code' && args.includes('--input-format'))
           settings: read(at('--settings')),
           appended: { content: read(at('--append-system-prompt-file')) },
           env: Object.keys(process.env).sort(),
+          atOnce: process.env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS,
         })}\n`,
       )
   })
@@ -119,6 +120,10 @@ if (log)
       prompt,
       appended,
       env: Object.keys(process.env).sort(),
+      atOnce: process.env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS,
+      settings: args.includes('--settings')
+        ? readFileSync(args[args.indexOf('--settings') + 1], 'utf8')
+        : undefined,
       pid: process.pid,
     })}\n`,
   )

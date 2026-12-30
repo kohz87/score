@@ -44,6 +44,8 @@ export const claudeDriver: CodingDriver = {
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
     CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1',
   },
+  // Since 2.1.217; the program's own limit is far higher.
+  atOnceAs: 'CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS',
   // Without it some models have no list to keep (docs/runbooks/LW-1-real-check.md, point 10).
   stepsAs: 'tools',
   stepsEnv: { CLAUDE_CODE_ENABLE_TODO_TOOLS: '1' },

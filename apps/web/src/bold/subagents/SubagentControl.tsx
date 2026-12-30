@@ -22,13 +22,9 @@ export function SubagentControl({ job, agentId }: { job: Job; agentId: string })
 
   if (!limits || ceiling.data?.control === 'none') return null
   const max = ceiling.data?.maxConcurrent ?? limits.maxConcurrent ?? 1
-  // Claude Code decides how many run at once, so a count can't be set for it: only off and its own choice.
-  const counted = ceiling.data?.control !== 'on_off'
   const options: JobSubagentsRequest[] = [
     { enabled: false },
-    ...(counted
-      ? Array.from({ length: max }, (_, index) => ({ enabled: true, maxConcurrent: index + 1 }))
-      : []),
+    ...Array.from({ length: max }, (_, index) => ({ enabled: true, maxConcurrent: index + 1 })),
     { enabled: true, maxConcurrent: null },
   ]
 

@@ -86,12 +86,14 @@ test('how a long turn is started', async () => {
     },
   })
   expect(settings.permissions.deny.length).toBeGreaterThan(0)
+  expect(settings.env).toEqual({ CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: '4' })
   expect(JSON.parse((replies()[0]!.parts[0] as { text: string }).text)).toEqual({
     BASH_DEFAULT_TIMEOUT_MS: '86400000',
     BASH_MAX_TIMEOUT_MS: '86400000',
     CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1',
     CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1',
     CLAUDE_CODE_ENABLE_TODO_TOOLS: '1',
+    CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: '4',
   })
   // Nothing of the turn stays behind in the agent's folder.
   expect(readdirSync(join(home, 'coding', 'coder'))).toEqual([])

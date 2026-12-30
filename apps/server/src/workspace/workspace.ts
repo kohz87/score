@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { checkRoot, WorkspaceError, type RootPolicy } from './policy.ts'
+import { repositoryFrom } from './repository-above.ts'
 import { WorkspaceAccess } from './workspace-access.ts'
 import { WorkspaceMutations } from './workspace-mutations.ts'
 import { WorkspaceReader } from './workspace-reader.ts'
@@ -56,6 +57,11 @@ export class Workspace {
       forbidden.add(await fs.realpath(folder).catch(() => path.resolve(folder)))
     }
     return new Workspace(checked.real, [...forbidden], onWrite)
+  }
+
+  /** Whether what is written here can get into a commit: the folder, or one above it, has a repository. */
+  async isInRepository(): Promise<boolean> {
+    return (await repositoryFrom(this.root)) !== null
   }
 
   async list(input: string): Promise<TreeEntry[]> {

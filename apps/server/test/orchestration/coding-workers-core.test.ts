@@ -46,6 +46,12 @@ test('smoke: a coding step is dispatched, released, completed and its complete r
   })
   expect(String(attempt!['result_text'])).toContain('Created hello.txt and changed it.')
   expect(launches()).toHaveLength(1)
+  // Where it worked is written down, whatever folder its room gets later (NEW RF-10).
+  const [run] = h.rows<{ work_copy: string }>(
+    'SELECT work_copy FROM message_runs WHERE orchestration_attempt_id = ? AND run_id IS NOT NULL',
+    String(attempt!['id']),
+  )
+  expect(run?.work_copy).toMatch(/^\//)
   expect(h.errors).toEqual([])
 })
 

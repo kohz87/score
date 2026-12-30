@@ -81,7 +81,7 @@ test('when an agent’s step or run ended, and not while it goes on; also when t
   expect(at.errors).toEqual([])
 })
 
-test('a coding agent’s step belongs to the project of its chat when it is assigned to it, else to its own folder', async () => {
+test('a coding agent’s step belongs to the project of its room whether it is assigned to it or not, else to its own folder', async () => {
   const at = place()
   const own = path.join(at.home, 'codes')
   fs.mkdirSync(own)
@@ -108,7 +108,8 @@ test('a coding agent’s step belongs to the project of its chat when it is assi
   chat('without', null)
   for (const [id, ref] of [
     ['with', PROJECT],
-    ['not-assigned', 'agent:coder'],
+    // The room says it (decision 265).
+    ['not-assigned', 'project:closed'],
     ['without', 'agent:coder'],
   ] as const) {
     await submit(at, run('coder', 'completed', `run-${id}`))

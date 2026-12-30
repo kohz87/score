@@ -38,8 +38,7 @@ export function subagentsRequestFor({
   if (ceiling.control === 'none') return { enabled: false }
   return {
     enabled: true,
-    // Claude Code decides how many run at once, so the job's own count is the only figure it has.
-    maxConcurrent: ceiling.control === 'on_off' ? null : Math.min(at, ceiling.maxConcurrent),
+    maxConcurrent: Math.min(at, ceiling.maxConcurrent),
     ...(total === null ? {} : { maxTotal: total }),
   }
 }

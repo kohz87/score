@@ -53,6 +53,19 @@ test('reaches nothing of the home folder, another project or Score', async () =>
   expect(wrote.out).not.toContain('.ssh')
 })
 
+test('a file that the person attached can be read, and its folder stays hidden from Git and as it was', async () => {
+  const day = 'person/project/attachments/2026-12-30'
+  me.put(`${day}/.gitignore`, '*\n')
+  me.put(`${day}/plan.pdf`, 'made-up plan')
+  const ran = await box(
+    'cat attachments/*/plan.pdf && git add -A && git status --porcelain && echo x > attachments/2026-12-30/notes.txt',
+  )
+  // The box took nothing away and said nothing of it.
+  expect(ran).toMatchObject({ code: 0, out: 'made-up plan', err: '' })
+  expect(readFileSync(me.at(day, '.gitignore'), 'utf8')).toBe('*\n')
+  expect(git(me.project, 'status', '--porcelain')).toBe('')
+})
+
 test('gets nothing of the environment that Score or the program had', async () => {
   const ran = await box('env; cat /proc/*/environ | tr "\\0" "\\n"', {
     MADE_UP_KEY: 'made-up-secret',

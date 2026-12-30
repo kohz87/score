@@ -99,7 +99,8 @@ sent back.
 
 You write to the team in the box at the bottom. **To:** says who gets the message; with nobody chosen it goes to the
 team lead. `@name` hands it to an agent. The **+** menu attaches files (upload or from a workspace), dictates by voice
-and lists commands. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
+and lists commands. A PDF, Word or Excel file is saved where the agent works, under `attachments` and the day. In a folder with
+Git it is left out of Git, so it is in no commit and Code doesn't list it as a change. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
 sends.
 
 ### Start a job
@@ -537,7 +538,7 @@ You need a bot of your own:
 Begin with an agent's name, `@builder …`, to write to that agent directly.
 
 Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
-files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from.
+files an agent made in its own folder come back up to 25 MB; a bigger one, and one in the workspace of a room or project, stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from.
 After 30 days (14 for a message of your own) Score no longer knows where it came from: your reply then goes to your usual chat, which says so, and
 a line in Telegram names that chat. `/to`
 changes the chat, `/stop` stops the work there and takes away your messages it hasn't begun, `/status` says what waits.
@@ -606,7 +607,8 @@ Score can't see from inside whether the port is open outside. Try it with the ph
 follows it, which many routers offer. When you change the outside address, link your phones again: they keep the one they were given.
 
 The app reads and writes your chats, shows the task board, gives new tasks, answers questions and sends you notifications. It approves with your fingerprint, one time each.
-What it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and no files of your code.
+What it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and doesn't show the files of your code, but for those
+that an agent's answer hands over or names: you can open these there, also when they lie in the workspace of the room.
 
 A message that begins with a command, such as `/routine`, is refused from the phone, and the answer says where to do it; only `/model` works. The chats of boards stay in Score.
 
@@ -789,7 +791,7 @@ add them there, or on a card with **Always for this agent…**. Push, merge, tag
 In the same window, **For “Done when” of goals** lists what Score itself may run after each round, for each project; you can add one from the goal's card too, also for Codex.
 **Before a goal starts** lists what Score runs first in a goal's copy, such as `npm run db:generate`, and again after a round that changed the lock file. Each has 15 minutes; after one that takes longer, none runs again for that goal unless you change the list. **Before the app starts** is the list of the card **Screen**.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
-**Tools › Own sub-agents** says whether the agent may split up its work.
+**Tools › Own sub-agents** says whether the agent may split up its work, and how many of its helpers may work **At once**: 1 to 16, 4 at first. A chat or a job can lower it, not raise it. A turn that is already at work keeps its number.
 
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:

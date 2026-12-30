@@ -16,7 +16,7 @@ export interface OpenFile {
   id: string
   agentId: string | null
   target:
-    | { kind: 'workspace'; path: string }
+    | { kind: 'workspace'; path: string; folder?: string | undefined }
     | { kind: 'document'; mediaId: string }
     | { kind: 'typed'; messageId: string; block: number }
 }
@@ -25,7 +25,10 @@ export function appFileOf({ agentId, target }: OpenFile): AppFile | null {
   if (target.kind === 'typed')
     return { kind: 'typed', messageId: target.messageId, block: target.block }
   if (target.kind === 'document') return { kind: 'document', mediaId: target.mediaId }
-  return agentId === null ? null : { kind: 'workspace', agentId, path: target.path }
+  const { path, folder } = target
+  return agentId === null
+    ? null
+    : { kind: 'workspace', agentId, path, ...(folder ? { folder } : {}) }
 }
 
 /** The message a file was handed over in; null for one that was opened by its name. */

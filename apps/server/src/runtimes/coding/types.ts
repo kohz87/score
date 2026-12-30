@@ -255,6 +255,8 @@ export interface CodingDriver {
   }
   /** Environment every run of this CLI gets, on top of Score's clean child environment. */
   readonly runEnv?: Readonly<Record<string, string>>
+  /** The variable in which it takes how many agents of its own may run at once (decision 270). */
+  readonly atOnceAs?: string
   /** How its records tell of the to-do list that its agent keeps (decision 260). Absent: not at all. */
   readonly stepsAs?: StepsAs
   /** Added where the agent may keep one. */
