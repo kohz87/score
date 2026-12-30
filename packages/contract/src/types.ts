@@ -364,7 +364,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
   // An uploaded document (PLAN 5.30; `kind: 'file'` already means a changed file): PDF, DOCX, XLSX or text.
   z.object({
     kind: z.literal('document'),
-    mediaId: z.string().min(1),
+    ...ImagePartSchema.pick({ mediaId: true, missed: true }).shape,
     name: z.string().min(1).max(200),
     contentType: z.string().min(1).max(128),
     size: z.int().positive(),

@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MessagePart } from '@score/contract'
 import { z } from 'zod'
 import { codingFolderOf } from '../engines/engine-of.ts'
+import { withFiles, type FileOfMessage } from './attachment-input.ts'
 import { isTextType } from '../media/sniff.ts'
 import { realOf } from '../runtimes/coding/asks/files.ts'
 import { folderKey } from '../workspace/agent-workspace.ts'
@@ -38,13 +39,9 @@ export function picturesSaidTo(sqlite: DatabaseSync, turnId: string): 'none' | '
 type FilePart = Extract<MessagePart, { kind: 'image' | 'document' }>
 type Copy = NonNullable<FilePart['saved']>[number]
 /** A picture of the person, or a document that a turn gets as a file. */
-export interface TurnFile {
-  messageId: string
+export interface TurnFile extends FileOfMessage {
   mediaId: string
-  picture: boolean
-  name: string
-  /** In full. Null: the agent wasn't given it, and `why`. */
-  path: string | null
+  /** Why the agent wasn't given it, where `path` (in full) is null. */
   why: string
 }
 
@@ -92,36 +89,51 @@ export function turnFiles(sqlite: DatabaseSync, turnId: string): TurnFile[] {
   const row = sqlite.prepare('SELECT * FROM message_runs WHERE turn_id = ?').get(turnId)
   if (row === undefined) return []
   const turn = TurnSchema.parse(row)
-  const files = sqlite
+  const messages = sqlite
     .prepare(`SELECT m.id, m.parts ${ANSWERED} ORDER BY m.created_at, m.rowid`)
     .all(turnId)
-    .flatMap((message) =>
-      (JSON.parse(String(message['parts'])) as MessagePart[])
-        .filter(isFile)
-        .map((part) => ({ messageId: String(message['id']), part })),
-    )
+  const files = messages.flatMap((message) => {
+    const parts = JSON.parse(String(message['parts'])) as MessagePart[]
+    const said = parts.find((part) => part.kind === 'text')?.text ?? ''
+    const words = messages.length > 1 ? said : null
+    return parts.filter(isFile).map((part) => ({ messageId: String(message['id']), words, part }))
+  })
   if (files.length === 0) return []
   const folder = turn.work_copy ?? folderNow(sqlite, turn)
-  return files.map(({ messageId, part }, at) => {
+  return files.map(({ messageId, words, part }, at) => {
     const picture = part.kind === 'image'
     const copies = (part.saved ?? []).filter(({ agentId }) => agentId === turn.agent_id)
     // Of the last time it was tried.
-    const missed = picture
-      ? part.missed?.find(({ agentId }) => agentId === turn.agent_id)
-      : undefined
+    const missed = part.missed?.find(({ agentId }) => agentId === turn.agent_id)
     const path =
       folder === null || missed
         ? undefined
         : copies.map((copy) => fileIn(sqlite, copy, folder)).findLast((one) => one !== null)
     const [saved] = copies
     return {
-      ...{ messageId, mediaId: part.mediaId, picture, path: path ?? null },
+      ...{ messageId, words, mediaId: part.mediaId, picture, path: path ?? null },
       name: picture
         ? (missed?.name ?? (saved ? basename(saved.path) : `picture ${at + 1}`))
         : part.name,
       why: missed?.why ?? NOT_SAVED,
     }
   })
+}
+
+/**
+ * For an agent that is no coding agent any more: with the documents that it had as one, for which its message was stored without a
+ * word about them (AP-9). Its pictures go to its run.
+ */
+export function withEarlierFiles(sqlite: DatabaseSync, turn: Turn, input: string): string {
+  const row = sqlite
+    .prepare(
+      `SELECT turn_id FROM message_runs WHERE parent_message_id = ? AND agent_id = ? AND work_copy IS NOT NULL
+       ORDER BY rowid DESC LIMIT 1`,
+    )
+    .get(turn.parent_message_id, turn.agent_id)
+  if (row === undefined) return input
+  const files = turnFiles(sqlite, String(row['turn_id']))
+  return withFiles(input, files.filter(({ picture }) => !picture)) // prettier-ignore
 }
 
 /** As it was put there: no link that somebody laid in its place since. */

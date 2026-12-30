@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import { withFiles } from './attachment-input.ts'
 import { createBrief } from './brief-links.ts'
 import { emitBriefChange } from './brief-status.ts'
 import { jobEvent } from './exchanges/store.ts'
@@ -12,7 +13,11 @@ import { folderNow, isInPlace, turnFiles } from './turn-pictures.ts'
 // has read it, and only then moves to the turn at work: so it is answered once, whatever becomes of the program.
 
 const RowsSchema = z.array(z.object({ messageId: z.string(), input: z.string() }))
-export type LiveMessage = z.infer<typeof RowsSchema>[number]
+type Row = z.infer<typeof RowsSchema>[number]
+export interface LiveMessage extends Row {
+  /** What the program is told: the message as stored, then where its files are. */
+  told: string
+}
 
 const turnOf = (sqlite: DatabaseSync, turnId: string): MessageRun | null => {
   const row = sqlite
@@ -30,7 +35,7 @@ const waitingFor = (sqlite: DatabaseSync, at: MessageRun): MessageRun[] =>
       )
       .all(at.job_id ?? null, at.room_id, at.agent_id),
   )
-const rowsOf = (sqlite: DatabaseSync, turnId: string): LiveMessage[] =>
+const rowsOf = (sqlite: DatabaseSync, turnId: string): Row[] =>
   RowsSchema.parse(
     sqlite
       .prepare(
@@ -62,6 +67,7 @@ export function liveMessages(sqlite: DatabaseSync, turnId: string): LiveMessage[
       .get(turn.chain_id)
     if (paused) continue
     const rows = rowsOf(sqlite, turn.turn_id)
+    const files = turnFiles(sqlite, turn.turn_id)
     const joins =
       rows.length > 0 &&
       turn.admission_input === null &&
@@ -72,16 +78,20 @@ export function liveMessages(sqlite: DatabaseSync, turnId: string): LiveMessage[
       here !== null &&
       folderNow(sqlite, turn) === here &&
       // One that has to be saved again is, as a turn of its own starts.
-      turnFiles(sqlite, turn.turn_id).every(isInPlace)
+      files.every(isInPlace)
     // The one that can't join is a turn of its own, and what was written after it is read after it.
     if (!joins) break
-    found.push(...rows)
+    for (const row of rows) {
+      // Each is told by itself, so its own words needn't be repeated.
+      const its = files.filter((one) => one.messageId === row.messageId)
+      found.push({ ...row, told: withFiles(row.input, its.map((one) => ({ ...one, words: null }))) }) // prettier-ignore
+    }
   }
   return found
 }
 
 /** Whether it still waits for an agent: it wasn't read, taken back or written anew. */
-export const stillWaits = (sqlite: DatabaseSync, { messageId, input }: LiveMessage): boolean =>
+export const stillWaits = (sqlite: DatabaseSync, { messageId, input }: Row): boolean =>
   sqlite
     .prepare(
       `SELECT 1 FROM turn_messages g JOIN message_runs t ON t.turn_id = g.turn_id
@@ -93,7 +103,7 @@ export const stillWaits = (sqlite: DatabaseSync, { messageId, input }: LiveMessa
 export function messageRead(
   sqlite: DatabaseSync,
   turnId: string,
-  { messageId, input }: LiveMessage,
+  { messageId, input }: Row,
   now: string,
 ): DomainEventDraft[] {
   const at = turnOf(sqlite, turnId)

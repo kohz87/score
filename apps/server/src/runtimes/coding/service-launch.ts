@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs'
 import { turnFolder } from '../../domain/turn-folder.ts'
-import { toldAnew } from '../../domain/attachment-input.ts'
+import { withFiles } from '../../domain/attachment-input.ts'
 import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { runWorksIn } from '../../domain/copy-holds.ts'
 import { onlyMissed, turnFiles, type StartingTurn } from '../../domain/turn-pictures.ts'
@@ -76,11 +76,11 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
     return db.read((sqlite) => onlyMissed(sqlite, turnId))
   }
 
-  /** The person's pictures as files, and what the agent is told with its files where they are now. */
+  /** The person's pictures as files, and what the agent is told: every word as it was stored, then where its files are now. */
   protected filesOf(entry: ActiveRun, input: string): { pictures: string[]; message: string } {
     const files = entry.owner ? [] : turnFiles(this.deps.db.sqlite, entry.turnId)
     const pictures = files.flatMap(({ picture, path }) => (picture && path ? [path] : []))
-    return { pictures, message: toldAnew(input, files) }
+    return { pictures, message: withFiles(input, files) }
   }
 
   protected jobOf(turnId: string): string | null {

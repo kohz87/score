@@ -44,17 +44,18 @@ export function safeFileName(raw: string): string {
     .replace(/^[.\s]+/, '')
     .replace(/[.\s]+$/, '')
   const ending = /(?<=.)\.[A-Za-z0-9]{1,10}$/.exec(cleaned)?.[0] ?? ''
-  return cutName(cleaned.slice(0, cleaned.length - ending.length), ending) || 'file'
+  return cutName(cleaned.slice(0, cleaned.length - ending.length), ending)
 }
 const signs = new Intl.Segmenter('en', { granularity: 'grapheme' })
 function cutName(stem: string, ending: string): string {
+  // One sign can be longer than a whole name may be.
   let kept = ''
   for (const { segment } of signs.segment(stem.slice(0, 1000))) {
     const next = kept + segment + ending
     if (next.length > NAME_SIGNS || Buffer.byteLength(next) > NAME_BYTES) break
     kept += segment
   }
-  return kept + ending
+  return (kept || 'file') + ending
 }
 
 const PICTURE_ENDINGS: Record<string, string> = {
@@ -71,7 +72,7 @@ export function pictureName(raw: string | undefined, contentType: string, n: num
 const NAMED = { picture: 'Attached picture', document: 'Attached' } as const
 const UNSAVED = ' (could not be saved to your workspace): '
 const LOOK =
-  'The person attached the pictures named above to this message. Open each of these files and look at it before you answer, unless you see it already.'
+  'Open each of these files that is a picture and look at it before you answer, unless you see it already.'
 const DONT_GUESS =
   'Don’t guess what a picture shows that you didn’t get; say that you don’t have it.'
 
@@ -98,38 +99,42 @@ const picturesNote = (files: readonly ToldFile[]): string[] => {
     ...(pictures.some(({ path }) => path === null) ? [DONT_GUESS] : []),
   ]
 }
-const FILE_LINE =
-  /^Attached(?: picture)?(?:: (?:\/.*\/)?attachments\/\d{4}-\d\d-\d\d\/[^/]+| \(could not be saved to your workspace\): .+)$/
+/** Of a message of the person, for the note about its files. */
+export interface FileOfMessage extends ToldFile {
+  messageId: string
+  /** The message's words where a turn answers several; null: it is the only one. */
+  words: string | null
+}
+const QUOTED = 80
+/** One line of our own, whatever the words are. */
+function sentWith(words: string | null): string {
+  if (words === null) return '[Score] The person sent these files with the message you answer:'
+  const line = words.replace(/\s+/g, ' ').trim()
+  if (line === '') return '[Score] The person sent these files with a message without words:'
+  let kept = ''
+  for (const { segment } of signs.segment(line.slice(0, 1000))) {
+    if (kept.length + segment.length > QUOTED) break
+    kept += segment
+  }
+  return `[Score] The person sent these files with “${kept}${kept === line ? '' : '…'}”:`
+}
 
 /**
- * What an agent was told, with its files as they are now that its turn starts: each line of one is written anew where it stands,
- * and what is said of pictures after it. Where the lines aren't those of these files, as in what was written before pictures
- * were given (decision 271), they are taken out and told at the end.
+ * What a coding agent is told of the files of the messages it answers, made as its turn starts. It stands behind all that was
+ * written before and is stored nowhere, so nobody's words are ever searched for it (AP-9).
  */
-export function toldAnew(told: string, files: readonly ToldFile[]): string {
-  if (files.length === 0) return told
-  const lines = told.split('\n')
-  const isSame = lines.filter((line) => FILE_LINE.test(line)).length === files.length
-  const kept: string[] = []
-  let at = 0
-  let since: ToldFile[] = []
-  for (const line of lines) {
-    const isNote = line === LOOK || line === DONT_GUESS
-    if (!isNote && !FILE_LINE.test(line)) kept.push(line)
-    else if (isSame && !isNote) {
-      since.push(files[at]!)
-      kept.push(lineOf(files[at++]!))
-    } else {
-      const note = isSame ? picturesNote(since) : []
-      since = []
-      if (note.length > 0) kept.push(note.join('\n\n'))
-      // With the empty line before it.
-      else if (kept.at(-1) === '') kept.pop()
-    }
+export function filesNote(files: readonly FileOfMessage[]): string {
+  const blocks: string[] = []
+  let last: string | undefined
+  for (const file of files) {
+    if (file.messageId !== last) blocks.push(sentWith(file.words))
+    last = file.messageId
+    blocks.push(lineOf(file))
   }
-  const text = kept.join('\n')
-  return isSame ? text : [text, ...files.map(lineOf), ...picturesNote(files)].join('\n\n')
+  return [...blocks, ...picturesNote(files)].join('\n\n')
 }
+export const withFiles = (input: string, files: readonly FileOfMessage[]): string =>
+  [input, filesNote(files)].filter(Boolean).join('\n\n')
 
 function fenced(text: string, language: string): string {
   const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((run) => run[0].length))
@@ -167,6 +172,8 @@ export async function attachmentNote(input: {
   workspace: () => Promise<AttachmentWorkspace>
   /** Of an agent that can work in another folder than its own, so that a path is told in full: `root` is where it works, `own` its own. */
   inFull?: { root: string; own: string | null } | null
+  /** The files that are saved are told as the turn starts (`filesNote`), so not here. */
+  toldLater?: boolean
 }): Promise<AttachedNote> {
   const { inFull } = input
   const full = (root: string | null | undefined, path: string) => (root ? `${root}/${path}` : path)
@@ -185,8 +192,9 @@ export async function attachmentNote(input: {
   }
   for (const document of input.documents) {
     const { mediaId, name, picture } = document
+    const isLater = input.toldLater === true && !isTextType(document.contentType)
     const lost = (why: string) => {
-      tell({ picture: picture === true, name, path: null })
+      if (!isLater) tell({ picture: picture === true, name, path: null })
       notices.push(`${name} was not saved for @${input.agentId}: ${why}`)
       missed.push({ mediaId, name, why: why.slice(0, 300) })
     }
@@ -235,7 +243,7 @@ export async function attachmentNote(input: {
     try {
       const path = await saveDocument(workspace, input.day, file, used)
       saved.push({ mediaId: file.mediaId, path })
-      tell({ picture: picture === true, name, path: full(inFull?.root, path) })
+      if (!isLater) tell({ picture: picture === true, name, path: full(inFull?.root, path) })
     } catch (error) {
       lost(error instanceof Error ? error.message : 'it could not be written')
     }

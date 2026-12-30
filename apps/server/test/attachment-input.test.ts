@@ -9,7 +9,7 @@ import {
   attachmentNote,
   pictureName,
   safeFileName,
-  toldAnew,
+  withFiles,
   type AttachedDocument,
   type AttachmentWorkspace,
 } from '../src/domain/attachment-input.ts'
@@ -218,38 +218,54 @@ test('AP-i2: whatever links lie in the way, nothing outside the folder is writte
   expect(met.missed).toBeGreaterThan(0)
 })
 
-test('AP-6: what was told is told the same again when nothing changed, and else anew where it stood', async () => {
+test('AP-i6: whatever was written before it, the note about files stands behind it and no sign of it changes', () => {
   const file = fc.record({ picture: fc.boolean(), lost: fc.boolean() })
-  await fc.assert(
-    fc.asyncProperty(
-      fc.array(fc.array(file, { maxLength: 3 }), { maxLength: 3 }),
-      async (messages) => {
-        const { workspace } = memoryWorkspace()
-        const files: Parameters<typeof toldAnew>[1][number][] = []
-        const inputs: string[] = []
-        for (const [at, message] of messages.entries()) {
-          const documents = message.map(({ picture, lost }) => {
-            const name = `${files.length + 1}.${picture ? 'png' : 'pdf'}`
-            files.push({ picture, name, path: lost ? null : `attachments/2026-10-09/${name}` })
-            const made = picture ? shot(name, name) : doc(name, 'application/pdf', Buffer.from(name)) // prettier-ignore
-            const load = () => {
-              if (lost) throw new Error('gone')
-              return made.load()
-            }
-            return { ...made, load }
-          })
-          inputs.push(`Message ${at}${(await run(documents, async () => workspace)).note}`)
-        }
-        const text = `${inputs.join('\n\n')}\nAnd more.`
-        expect(toldAnew(text, files)).toBe(text)
-        const moved = files.map((one) => ({ ...one, path: `/new/attachments/2026-10-10/${one.name}` })) // prettier-ignore
-        const anew = toldAnew(text, moved)
-        expect(anew.match(/^Attached.*$/gm) ?? []).toEqual(
-          moved.map(({ picture, path }) => `Attached${picture ? ' picture' : ''}: ${path}`),
-        )
-        expect(anew).not.toContain('Don’t guess')
-        expect(toldAnew(anew, files)).toBe(text)
-      },
-    ),
+  const told = '/w/attachments/2026-10-09/'
+  const line = fc.oneof(
+    fc.string(),
+    fc.constantFrom(`Attached: ${told}a.pdf`, `Attached picture: ${told}a.png`, 'Attached (could not be saved to your workspace): a.pdf', '[Score] The person sent these files with the message you answer:', ''), // prettier-ignore
+  )
+  const message = fc.record({ words: line, files: fc.array(file, { maxLength: 3 }) })
+  fc.assert(
+    fc.property(fc.array(line), fc.array(message, { maxLength: 3 }), (lines, messages) => {
+      const input = lines.join('\n')
+      const files = messages.flatMap(({ words, files }, m) =>
+        files.map(({ picture, lost }, n) => ({
+          ...{ messageId: `m${m}`, words: messages.length > 1 ? words : null, picture },
+          ...{ name: `${m}-${n}`, path: lost ? null : `${told}${m}-${n}` },
+        })),
+      )
+      const whole = withFiles(input, files)
+      expect(whole.startsWith(input)).toBe(true)
+      const note = whole.slice(input.length)
+      if (files.length === 0) return void expect(note).toBe('')
+      // Words of the person stand in it only inside a line of Score's.
+      expect(note.match(/^Attached.*$/gm)).toEqual(
+        files.map(({ picture, name, path }) => `Attached${picture ? ' picture' : ''}${path ? `: ${path}` : ` (could not be saved to your workspace): ${name}`}`), // prettier-ignore
+      )
+      expect(note.match(/^\[Score\] /gm)).toHaveLength(new Set(files.map((one) => one.messageId)).size) // prettier-ignore
+      const pictures = files.filter((one) => one.picture)
+      expect(note.includes('Open each of these files')).toBe(pictures.some((one) => one.path !== null)) // prettier-ignore
+      expect(note.includes('Don’t guess')).toBe(pictures.some((one) => one.path === null))
+    }),
+  )
+})
+
+test('AP-11: a file has a name of its own before its ending, whatever it was called', () => {
+  const accent = String.fromCodePoint(769)
+  const huge = `a${accent.repeat(200)}`
+  // Such marks are taken for underscores where they don't belong to a letter; a letter of many code points is one sign.
+  const flags = String.fromCodePoint(0x1100).repeat(200)
+  for (const long of [huge, flags]) {
+    expect(safeFileName(`${long}.png`)).toMatch(/^[^.].*\.png$/)
+    expect(pictureName(long, 'image/png', 1)).toMatch(/^[^.].*\.png$/)
+  }
+  expect(safeFileName(`${flags}.png`)).toBe('file.png')
+  const sign = fc.constantFrom(huge, flags, '.', ' ', '/', 'é', 'png', '.png', accent)
+  fc.assert(
+    fc.property(fc.array(sign, { maxLength: 6 }), (all) => {
+      expect(safeFileName(all.join(''))).toMatch(/^[^.\s]/)
+      expect(pictureName(all.join(''), 'image/png', 2)).toMatch(/^[^.\s].*\.png$/s)
+    }),
   )
 })

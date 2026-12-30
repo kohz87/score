@@ -144,7 +144,7 @@ test('AP-1: a picture written meanwhile goes in with the path of its file, also 
   const sent = await request('POST', `/api/rooms/${roomId}/messages`, { text: '', to: ['coder'], attachments }) // prettier-ignore
   expect(sent.statusCode, sent.body).toBe(200)
   const [one] = live()
-  const path = /^Attached picture: (.+)$/m.exec(one!.input)![1]!
+  const path = /^Attached picture: (.+)$/m.exec(one!.told)![1]!
   expect(readFileSync(path)).toEqual(bytes)
   await read(0)
   const turn = db.read((sqlite) => turnFiles(sqlite, active()))
@@ -170,8 +170,8 @@ test('AP-5: whatever folder the room gets meanwhile, only what is told where the
         const attachments = picture ? [{ mediaId: app.media!.store(bytes).mediaId }] : []
         await request('POST', `/api/rooms/${roomId}/messages`, { text: `m${n}`, to: ['coder'], attachments }) // prettier-ignore
         const now = live()
-        for (const { input } of now)
-          for (const [, path] of input.matchAll(/^Attached picture: (.+)$/gm)) {
+        for (const { told } of now)
+          for (const [, path] of told.matchAll(/^Attached picture: (.+)$/gm)) {
             expect(path!.startsWith(`${workspace}/attachments/`)).toBe(true)
             expect(existsSync(path!)).toBe(true)
           }

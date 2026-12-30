@@ -62,14 +62,14 @@ export async function attachmentsFor(
   // Any other gets the pictures of a message with its turn, or none (decision 236).
   const documents = moves ? files.documents : files.documents.filter(({ picture }) => !picture)
   const made = await attachmentNote({
-    ...{ agentId, documents, references: files.references, day, inFull },
+    ...{ agentId, documents, references: files.references, day, inFull, toldLater: moves },
     workspace: () => (opened ? Promise.resolve(opened) : open()),
   })
   const at = root === null || root === own ? {} : { folder: folderKey(root) }
   return { ...made, ...at, agentId, saved: made.saved.map((one) => ({ ...one, agentId, ...at })) }
 }
 
-/** A part of the message with what became of its file for this agent: where its copy is, or of a picture why there is none. */
+/** A part of the message with what became of its file for this agent: where its copy is, or why there is none. */
 export function withCopies<P extends MessagePart>(
   part: P,
   { agentId, saved, missed, folder: here }: GivenFiles,
@@ -83,15 +83,15 @@ export function withCopies<P extends MessagePart>(
   const before = (part.saved ?? []).filter(
     (old) => old.agentId !== agentId || old.folder !== here || !(isLost || copies.some(({ path }) => path === old.path)), // prettier-ignore
   )
-  const next = copies.length || isLost ? { ...part, saved: [...before, ...copies] } : { ...part }
-  if (next.kind !== 'image') return next
+  const next: Extract<MessagePart, { kind: 'document' | 'image' }> = { ...part }
+  if (copies.length || isLost) next.saved = [...before, ...copies]
   const others = (next.missed ?? []).filter((one) => one.agentId !== agentId)
   const now = missed
     .filter((one) => one.mediaId === part.mediaId)
     .map(({ name, why }) => ({ agentId, name, why }))
-  if (copies.length === 0 && now.length === 0) return next
+  if (copies.length === 0 && now.length === 0) return next as P
   const all = [...others, ...now]
   if (all.length > 0) next.missed = all
   else delete next.missed
-  return next
+  return next as P
 }

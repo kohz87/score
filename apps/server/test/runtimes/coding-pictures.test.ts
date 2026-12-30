@@ -60,7 +60,7 @@ test('pictures lie in the folder of the turn, are told in full and in order, and
   expect(files.map((path) => readFileSync(path))).toEqual([a.bytes, b.bytes, c.bytes])
   for (const path of files) expect(path.startsWith(`${project}/attachments/`)).toBe(true)
   expect(calls().at(-1)!.prompt).toContain(
-    'Open each of these files and look at it before you answer',
+    'Open each of these files that is a picture and look at it before you answer',
   )
   expect(existsSync(join(workspace, 'attachments'))).toBe(false)
   expect(gitIn(project, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
