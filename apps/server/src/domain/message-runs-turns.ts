@@ -122,8 +122,7 @@ export function retryReply(
   nonce: string,
   now: string,
   /** `another`: Try another; `group: false`: a fresh attempt that is not shown as another version (2.3.0 recovery). */
-  /** `told`: what the agent is told beside the message, such as where its pictures are. */
-  { told = '', ...options }: { another?: boolean; group?: boolean; told?: string } = {},
+  options: { another?: boolean; group?: boolean } = {},
 ): string {
   const found = sqlite
     .prepare('SELECT streaming FROM messages WHERE id = ? AND room_id = ? AND deleted_at IS NULL')
@@ -194,15 +193,15 @@ export function retryReply(
       // Try another (2.4.0): the agent keeps its session (it remembers its earlier answer), is told the person wants a
       // different one, and gets the room as it is now rather than the first attempt's frozen context.
       input: options.another
-        ? `${parsed.input.replace(ANOTHER_NOTE, '')}${told}${ANOTHER_NOTE}`
-        : `${parsed.input}${told}`,
+        ? `${parsed.input.replace(ANOTHER_NOTE, '')}${ANOTHER_NOTE}`
+        : parsed.input,
       agents: parsed.agents,
       ...(sameEngine && parsed.model ? { model: parsed.model } : {}),
       ...(sameEngine && parsed.provider ? { provider: parsed.provider } : {}),
       ...(parsed.plan_first ? { planFirst: true } : {}),
       retryNonce: nonce,
       ...(sameEngine && parsed.admission_input !== null && !options.another
-        ? { admissionInput: `${parsed.admission_input}${told}` }
+        ? { admissionInput: parsed.admission_input }
         : {}),
       ...(options.group === false ? {} : { alternativeOf }),
     },

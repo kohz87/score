@@ -1,13 +1,20 @@
+import fc from 'fast-check'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs' // prettier-ignore
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import {
   INLINE_FILE_BYTES,
   INLINE_MESSAGE_BYTES,
   attachmentNote,
+  pictureName,
   safeFileName,
+  toldAnew,
   type AttachedDocument,
   type AttachmentWorkspace,
 } from '../src/domain/attachment-input.ts'
-import { WorkspaceError } from '../src/workspace/policy.ts'
+import { defaultRootPolicy, WorkspaceError } from '../src/workspace/policy.ts'
+import { Workspace } from '../src/workspace/workspace.ts'
 
 const doc = (name: string, contentType: string, bytes: Buffer): AttachedDocument => ({
   mediaId: `id-${name}`,
@@ -130,4 +137,119 @@ test('an unavailable workspace, or a refused write, sends only the name and a no
     },
   }))
   expect(refused.notices[0]).toContain('That path is not available')
+})
+
+const shot = (text: string, name = 'image.png'): AttachedDocument => ({
+  ...doc(name, 'image/png', Buffer.from(text)),
+  mediaId: text,
+  picture: true,
+})
+
+test('AP-4: a day holds any number of pictures of one name; the same one again is the same file', async () => {
+  const { files, workspace } = memoryWorkspace()
+  const save = async (n: number) => (await run([shot(`s${n}`)], async () => workspace)).saved[0]!
+  const first: string[] = []
+  for (let n = 0; n < 200; n++) first.push((await save(n)).path)
+  expect(new Set(first).size).toBe(200)
+  for (let n = 0; n < 200; n++) expect((await save(n)).path).toBe(first[n])
+  expect(files.size).toBe(200)
+})
+
+test('AP-4: a name is cut by bytes, never in a sign, and keeps its ending, with room for what is added', () => {
+  const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
+  const split = (text: string) => [...segmenter.segment(text)].map(({ segment }) => segment)
+  const sign = fc.constantFrom('a', 'ü', '図', '\u{20BB7}', '각', ' ')
+  fc.assert(
+    fc.property(fc.array(sign, { minLength: 1, maxLength: 300 }), (made) => {
+      const stem = `x${made.join('')}x`
+      for (const name of [
+        safeFileName(`${stem}.docx`),
+        pictureName(`${stem}.jpeg`, 'image/png', 1),
+      ]) {
+        expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255 - 33)
+        expect(name).toMatch(/\.(?:docx|png)$/)
+        const kept = split(name.replace(/\.[a-z]+$/, ''))
+        expect(kept).toEqual(split(stem).slice(0, kept.length))
+      }
+    }),
+  )
+  expect(safeFileName(`${'図'.repeat(200)}.pdf`)).toBe(`${'図'.repeat(58)}.pdf`)
+})
+
+test('AP-i2: whatever links lie in the way, nothing outside the folder is written', async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'score-links-')))
+  const met = { saved: 0, missed: 0 }
+  let n = 0
+  try {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom('', 'attachments', 'attachments/2026-10-09'),
+        fc.subarray(['image.png', 'image-2.png', '.gitignore']),
+        fc.boolean(),
+        async (dirLink, fileLinks, exists) => {
+          const [folder, outside] = [join(base, `f${++n}`), join(base, `o${n}`)]
+          const day = join(folder, 'attachments', '2026-10-09')
+          mkdirSync(folder)
+          mkdirSync(outside)
+          writeFileSync(join(outside, 'there'), 'theirs')
+          if (dirLink) {
+            mkdirSync(join(folder, dirLink, '..'), { recursive: true })
+            symlinkSync(outside, join(folder, dirLink))
+          } else if (fileLinks.length > 0) {
+            mkdirSync(day, { recursive: true })
+            for (const name of fileLinks)
+              symlinkSync(join(outside, exists ? 'there' : 'new'), join(day, name))
+          }
+          const made = await run([shot('mine')], () => Workspace.open(folder, defaultRootPolicy()))
+          expect(readdirSync(outside)).toEqual(['there'])
+          expect(readFileSync(join(outside, 'there'), 'utf8')).toBe('theirs')
+          expect(made.saved.length + made.missed.length).toBe(1)
+          for (const { path } of made.saved)
+            expect(realpathSync(join(folder, path))).toBe(join(folder, path))
+          met[made.saved.length > 0 ? 'saved' : 'missed']++
+        },
+      ),
+      { numRuns: 60 },
+    )
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+  expect(met.saved).toBeGreaterThan(0)
+  expect(met.missed).toBeGreaterThan(0)
+})
+
+test('AP-6: what was told is told the same again when nothing changed, and else anew where it stood', async () => {
+  const file = fc.record({ picture: fc.boolean(), lost: fc.boolean() })
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.array(file, { maxLength: 3 }), { maxLength: 3 }),
+      async (messages) => {
+        const { workspace } = memoryWorkspace()
+        const files: Parameters<typeof toldAnew>[1][number][] = []
+        const inputs: string[] = []
+        for (const [at, message] of messages.entries()) {
+          const documents = message.map(({ picture, lost }) => {
+            const name = `${files.length + 1}.${picture ? 'png' : 'pdf'}`
+            files.push({ picture, name, path: lost ? null : `attachments/2026-10-09/${name}` })
+            const made = picture ? shot(name, name) : doc(name, 'application/pdf', Buffer.from(name)) // prettier-ignore
+            const load = () => {
+              if (lost) throw new Error('gone')
+              return made.load()
+            }
+            return { ...made, load }
+          })
+          inputs.push(`Message ${at}${(await run(documents, async () => workspace)).note}`)
+        }
+        const text = `${inputs.join('\n\n')}\nAnd more.`
+        expect(toldAnew(text, files)).toBe(text)
+        const moved = files.map((one) => ({ ...one, path: `/new/attachments/2026-10-10/${one.name}` })) // prettier-ignore
+        const anew = toldAnew(text, moved)
+        expect(anew.match(/^Attached.*$/gm) ?? []).toEqual(
+          moved.map(({ picture, path }) => `Attached${picture ? ' picture' : ''}: ${path}`),
+        )
+        expect(anew).not.toContain('Don’t guess')
+        expect(toldAnew(anew, files)).toBe(text)
+      },
+    ),
+  )
 })

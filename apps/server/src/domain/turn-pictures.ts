@@ -4,13 +4,15 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MessagePart } from '@score/contract'
 import { z } from 'zod'
 import { codingFolderOf } from '../engines/engine-of.ts'
+import { isTextType } from '../media/sniff.ts'
 import { realOf } from '../runtimes/coding/asks/files.ts'
 import { folderKey } from '../workspace/agent-workspace.ts'
 import { turnFolder } from './turn-folder.ts'
 import { ANSWERS } from './turn-messages.ts'
 
 // The pictures of the person for Claude Code and Codex (decision 271). They are saved like documents before the turn is made
-// (`http/rooms/attachments-for.ts`), and the message keeps where, or why not. Here that is read again: what a turn was given.
+// (`http/rooms/attachments-for.ts`), and once more as it starts if they aren't where it works (`files-in-place.ts` there). The
+// message keeps where, or why not. Here that is read again: what a turn was given.
 
 const PartsSchema = z
   .string()
@@ -33,20 +35,32 @@ export function picturesSaidTo(sqlite: DatabaseSync, turnId: string): 'none' | '
     : 'some'
 }
 
-type ImagePart = Extract<MessagePart, { kind: 'image' }>
-type Copy = NonNullable<ImagePart['saved']>[number]
-export interface TurnPicture {
+type FilePart = Extract<MessagePart, { kind: 'image' | 'document' }>
+type Copy = NonNullable<FilePart['saved']>[number]
+/** A picture of the person, or a document that a turn gets as a file. */
+export interface TurnFile {
   messageId: string
   mediaId: string
+  picture: boolean
   name: string
-  /** Its file, in full. Null: the agent wasn't given it, and `why`. */
+  /** In full. Null: the agent wasn't given it, and `why`. */
   path: string | null
   why: string
 }
 
-const NOT_SAVED = 'Score hasn’t saved it for this agent. Attach it again'
-const ELSEWHERE = 'it is in the folder where the agent worked before. Attach it again'
-const GONE = 'its file isn’t there any more'
+const NOT_SAVED = 'Score couldn’t save it where the agent works. Attach it again'
+
+/** A coding agent's turn as it starts. */
+export interface StartingTurn {
+  turnId: string
+  agentId: string
+  /** Where it works, as a real path. */
+  folder: string
+}
+
+/** A text stands in the prompt itself. */
+const isFile = (part: MessagePart): part is FilePart =>
+  part.kind === 'image' || (part.kind === 'document' && !isTextType(part.contentType))
 
 /** The file of a copy when it lies in this folder (a real path). */
 function fileIn(sqlite: DatabaseSync, copy: Copy, folder: string): string | null {
@@ -59,12 +73,13 @@ const TurnSchema = z.object({
   agent_id: z.string(),
   room_id: z.string(),
   parent_message_id: z.string(),
+  /** In which folder it runs, as a real path; null before that. */
   work_copy: z.string().nullable(),
 })
 type Turn = Pick<z.infer<typeof TurnSchema>, 'agent_id' | 'room_id' | 'parent_message_id'>
 
 /** Where a coding agent's turn will work, as a real path. */
-function folderNow(sqlite: DatabaseSync, turn: Turn): string | null {
+export function folderNow(sqlite: DatabaseSync, turn: Turn): string | null {
   const { agent_id: agentId, room_id: roomId, parent_message_id: messageId } = turn
   const folder = turnFolder(sqlite, { agentId, roomId, messageId })
   if ('left' in folder) return null
@@ -72,37 +87,39 @@ function folderNow(sqlite: DatabaseSync, turn: Turn): string | null {
   return path === null ? null : realOf(path)
 }
 
-/** `again`: for a further try of the turn, which works where its chat works now. */
-export function turnPictures(
-  sqlite: DatabaseSync,
-  turnId: string,
-  { again = false } = {},
-): TurnPicture[] {
+/** The files of the messages that a turn answers, in their order. */
+export function turnFiles(sqlite: DatabaseSync, turnId: string): TurnFile[] {
   const row = sqlite.prepare('SELECT * FROM message_runs WHERE turn_id = ?').get(turnId)
   if (row === undefined) return []
   const turn = TurnSchema.parse(row)
-  const rows = sqlite.prepare(`SELECT m.id, m.parts ${ANSWERED} ORDER BY m.created_at, m.rowid`)
-  const images = rows
+  const files = sqlite
+    .prepare(`SELECT m.id, m.parts ${ANSWERED} ORDER BY m.created_at, m.rowid`)
     .all(turnId)
     .flatMap((message) =>
-      (JSON.parse(String(message['parts'])) as MessagePart[]).flatMap((part) =>
-        part.kind === 'image' ? [{ messageId: String(message['id']), part }] : [],
-      ),
+      (JSON.parse(String(message['parts'])) as MessagePart[])
+        .filter(isFile)
+        .map((part) => ({ messageId: String(message['id']), part })),
     )
-  if (images.length === 0) return []
-  const folder = (again ? null : turn.work_copy) ?? folderNow(sqlite, turn)
-  return images.map(({ messageId, part }, at) => {
+  if (files.length === 0) return []
+  const folder = turn.work_copy ?? folderNow(sqlite, turn)
+  return files.map(({ messageId, part }, at) => {
+    const picture = part.kind === 'image'
     const copies = (part.saved ?? []).filter(({ agentId }) => agentId === turn.agent_id)
-    const missed = part.missed?.find(({ agentId }) => agentId === turn.agent_id)
+    // Of the last time it was tried.
+    const missed = picture
+      ? part.missed?.find(({ agentId }) => agentId === turn.agent_id)
+      : undefined
     const path =
-      folder === null
+      folder === null || missed
         ? undefined
-        : copies.map((copy) => fileIn(sqlite, copy, folder)).find((one) => one !== null)
-    const saved = copies[0]
+        : copies.map((copy) => fileIn(sqlite, copy, folder)).findLast((one) => one !== null)
+    const [saved] = copies
     return {
-      ...{ messageId, mediaId: part.mediaId, path: path ?? null },
-      name: missed?.name ?? (saved ? basename(saved.path) : `picture ${at + 1}`),
-      why: missed?.why ?? (saved ? ELSEWHERE : NOT_SAVED),
+      ...{ messageId, mediaId: part.mediaId, picture, path: path ?? null },
+      name: picture
+        ? (missed?.name ?? (saved ? basename(saved.path) : `picture ${at + 1}`))
+        : part.name,
+      why: missed?.why ?? NOT_SAVED,
     }
   })
 }
@@ -116,32 +133,26 @@ export function isStill(path: string): boolean {
   }
 }
 
-/** Which of these the agent has, and which not, with those whose file is gone. */
-export function sortOut(pictures: readonly TurnPicture[]) {
-  const all = pictures.map((one) =>
-    one.path === null || isStill(one.path) ? one : { ...one, path: null, why: GONE },
-  )
-  return {
-    files: all.flatMap(({ path }) => (path === null ? [] : [path])),
-    missed: all.filter(({ path }) => path === null),
-  }
-}
+export const isInPlace = ({ path }: Pick<TurnFile, 'path'>): boolean =>
+  path !== null && isStill(path)
 
 /** What the person reads under the reply; `''` when the agent has them all. */
-export const notGiven = (pictures: readonly Pick<TurnPicture, 'name' | 'why'>[]): string =>
-  pictures
+export const notGiven = (files: readonly TurnFile[]): string =>
+  files
+    .filter(({ path }) => path === null)
     .map(
-      ({ name, why }) => `The agent didn’t get the picture “${name}”: ${why.replace(/\.$/, '')}.`,
+      ({ name, why, picture }) =>
+        `The agent didn’t get the ${picture ? 'picture' : 'file'} “${name}”: ${why.replace(/\.$/, '')}.`,
     )
     .join(' ')
 
 /** Null: the turn has something to answer. Else what the person is told instead of it: none of the pictures reached the agent. */
 export function onlyMissed(sqlite: DatabaseSync, turnId: string): string | null {
   if (picturesSaidTo(sqlite, turnId) !== 'only') return null
-  const { files, missed } = sortOut(turnPictures(sqlite, turnId))
-  return files.length > 0
+  const files = turnFiles(sqlite, turnId)
+  return files.some(({ path }) => path !== null)
     ? null
-    : `${notGiven(missed)} Your message has nothing else in it, so nothing was started.`
+    : `${notGiven(files)} Your message has nothing else in it, so nothing was started.`
 }
 
 /**

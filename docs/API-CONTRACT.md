@@ -1113,8 +1113,8 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   there already stays as it is. A coding agent
   is told every path in full, for its room can get another folder while the message waits. When its turn works in another folder (a room's workspace, decision 265), it is saved there and `saved[].folder` says which;
   workspace references are named by path. **Images for a coding agent** (decision 271) are saved the same way and named in the order of the message; `saved` says where,
-  `missed` which ones it didn't get and why, which the reply says too. `text` may be empty when an upload is attached. Trying a reply again
-  saves those that the agent has no file of where it works now. Images for any other agent are sent to its run (the person's
+  `missed` which ones it didn't get and why, which the reply says too. `text` may be empty when an upload is attached. As a turn starts,
+  files (documents too) that don't lie where it works are saved there and `saved` or `missed` follows. Images for any other agent are sent to its run (the person's
   own message only, never hand-offs between agents): total raw size up to 6 MB per message; images that do not fit
   or are no longer stored are skipped and the run's text gets a short note saying so.
 

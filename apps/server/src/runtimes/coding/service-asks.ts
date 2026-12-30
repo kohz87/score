@@ -280,9 +280,7 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeBox {
     const { person = [], log = [] } = notes ?? {}
     for (const text of [...person, ...log]) this.deps.onNote?.(text)
     if (status !== 'completed') return ''
-    return [await this.cantAskNote(entry, driver), ...person, entry.goneNote]
-      .filter(Boolean)
-      .join('\n\n')
+    return [await this.cantAskNote(entry, driver), ...person].filter(Boolean).join('\n\n')
   }
   /** The sentence under the reply, the first time a version can't ask; `''` afterwards. */
   private async cantAskNote(entry: ActiveRun, driver: Driver): Promise<string> {

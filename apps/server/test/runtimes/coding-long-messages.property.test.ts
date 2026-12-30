@@ -1,14 +1,16 @@
 import fc from 'fast-check'
-import { readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { liveMessages, messageRead, stillWaits } from '../../src/domain/live-messages.ts'
-import { turnPictures } from '../../src/domain/turn-pictures.ts'
+import { turnFiles } from '../../src/domain/turn-pictures.ts'
 import type { CliRun } from '../../src/runtimes/coding/process-types.ts'
 import { allEnded } from './coding-asks-helpers.ts'
 import {
   addAgent,
   app,
   db,
+  dir,
   ingest,
   makeRoom,
   rebootWith,
@@ -18,6 +20,7 @@ import {
   runs,
   say,
   setupCodingRuntime,
+  workspace,
 } from './coding-runtime-helpers.ts'
 
 // LW2-g: a message written to an agent at work is read once by the turn at work, or answered once by the next one.
@@ -144,6 +147,42 @@ test('AP-1: a picture written meanwhile goes in with the path of its file, also 
   const path = /^Attached picture: (.+)$/m.exec(one!.input)![1]!
   expect(readFileSync(path)).toEqual(bytes)
   await read(0)
-  const turn = db.read((sqlite) => turnPictures(sqlite, active()))
+  const turn = db.read((sqlite) => turnFiles(sqlite, active()))
   expect(turn.map((picture) => picture.path)).toEqual([path])
 })
+
+test('AP-5: whatever folder the room gets meanwhile, only what is told where the program works goes in; the rest waits', async () => {
+  await begin()
+  const ids: (string | null)[] = [null]
+  for (const name of ['one', 'two']) {
+    const path = join(dir, name)
+    mkdirSync(path)
+    ids.push((await request('POST', '/api/workspaces', { name, path })).json().id)
+  }
+  let n = 0
+  const met = { in: 0, waits: 0 }
+  const step = fc.record({ folder: fc.nat(2), picture: fc.boolean() })
+  await fc.assert(
+    fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 4 }), async (steps) => {
+      for (const { folder, picture } of steps) {
+        await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: ids[folder]! })
+        const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ++n])
+        const attachments = picture ? [{ mediaId: app.media!.store(bytes).mediaId }] : []
+        await request('POST', `/api/rooms/${roomId}/messages`, { text: `m${n}`, to: ['coder'], attachments }) // prettier-ignore
+        const now = live()
+        for (const { input } of now)
+          for (const [, path] of input.matchAll(/^Attached picture: (.+)$/gm)) {
+            expect(path!.startsWith(`${workspace}/attachments/`)).toBe(true)
+            expect(existsSync(path!)).toBe(true)
+          }
+        // Its folder is the room's of now: nobody's message goes to a program that is elsewhere.
+        if (folder !== 0) expect(now).toEqual([])
+        met[now.length > 0 ? 'in' : 'waits']++
+      }
+      db.sqlite.exec("DELETE FROM message_runs WHERE state = 'pending'")
+    }),
+    { numRuns: 15 },
+  )
+  expect(met.in).toBeGreaterThan(0)
+  expect(met.waits).toBeGreaterThan(0)
+}, 60_000)

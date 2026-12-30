@@ -1,6 +1,9 @@
 import { rmSync } from 'node:fs'
 import { turnFolder } from '../../domain/turn-folder.ts'
-import { notGiven, sortOut, turnPictures } from '../../domain/turn-pictures.ts'
+import { toldAnew } from '../../domain/attachment-input.ts'
+import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
+import { runWorksIn } from '../../domain/copy-holds.ts'
+import { onlyMissed, turnFiles, type StartingTurn } from '../../domain/turn-pictures.ts'
 import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
 import { spawnCli, SpawnRecordError, type CliRun, type StopReason } from './process.ts'
 import { oneLine, type ActiveRun, type Attempt } from './service-types.ts'
@@ -50,19 +53,34 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
     return 'left' in folder ? null : (folder.path ?? agent.workspace)
   }
 
+  /** Saves the files of a turn's messages where it works, as it starts; the app has what that takes. */
+  keepFiles: ((turn: StartingTurn) => Promise<void>) | undefined
+
   /**
-   * The person's pictures of this turn as their files are now (decision 271), and what the agent is told of one whose file went
-   * while the turn waited. The person reads that under the reply; what never was a file is told from the message.
+   * The turn works here from now on, and the files of its messages lie here. Answers with what the person is told when nothing is
+   * left to answer: a message of pictures alone, none of which could be given (decision 271).
    */
-  protected picturesOf(entry: ActiveRun): { files: string[]; note: string } {
-    const { sqlite } = this.deps.db
-    const given = turnPictures(sqlite, entry.turnId).filter(({ path }) => path !== null)
-    const { files, missed } = sortOut(given)
-    entry.goneNote = notGiven(missed)
-    const names = missed.map(({ name }) => `“${name}”`).join(', ')
-    const note =
-      names === '' ? '' : `\n\n[Score: no longer there: ${names}. Don’t guess what it shows.]`
-    return { files, note }
+  protected async beginsIn(
+    entry: ActiveRun,
+    folder: string,
+    jobId: string | null,
+  ): Promise<string | null> {
+    const { db } = this.deps
+    const { turnId, agentId } = entry
+    db.tx((sqlite) => {
+      runWorksIn(sqlite, turnId, folder)
+      if (jobId) programWorksIn(sqlite, { jobId, folder, agentId })
+    })
+    if (entry.owner) return null
+    await this.keepFiles?.({ turnId, agentId, folder })
+    return db.read((sqlite) => onlyMissed(sqlite, turnId))
+  }
+
+  /** The person's pictures as files, and what the agent is told with its files where they are now. */
+  protected filesOf(entry: ActiveRun, input: string): { pictures: string[]; message: string } {
+    const files = entry.owner ? [] : turnFiles(this.deps.db.sqlite, entry.turnId)
+    const pictures = files.flatMap(({ picture, path }) => (picture && path ? [path] : []))
+    return { pictures, message: toldAnew(input, files) }
   }
 
   protected jobOf(turnId: string): string | null {

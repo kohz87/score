@@ -224,6 +224,8 @@ async function stopCancelledRun(
 // never meaningful in a prompt and must never reach a model or Score's DB.
 function parseRequest(gateway: GatewayClient, request: StartRun): StartRun {
   const parsed = StartRunSchema.parse(request)
+  if (parsed.input === '' && !parsed.images?.length)
+    throw new Error('A run needs something to answer.')
   return { ...parsed, input: gateway.withoutCredential(parsed.profile, parsed.input) }
 }
 

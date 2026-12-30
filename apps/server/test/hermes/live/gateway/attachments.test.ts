@@ -121,3 +121,10 @@ test('a rendered capability reaches Hermes in the text part of an image turn too
   ).payload
   expect(payload).not.toContain(capability)
 })
+
+test('AP-8: a picture without words has no empty text beside it', async () => {
+  store.set('m1', Buffer.from('first'))
+  await intents().startRunIntent({ profile: 'builder', input: '', images: ['m1'] }, 'only-turn')
+  const [{ content }] = lastBody().input as [{ content: { type: string }[] }]
+  expect(content.map(({ type }) => type)).toEqual(['image_url'])
+})

@@ -1,9 +1,7 @@
-import type { Message } from '@score/contract'
 import fc from 'fast-check'
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { messageFromRow } from '../../src/domain/rooms.ts'
 import { isStill } from '../../src/domain/turn-pictures.ts'
 import { imageArgs } from '../../src/runtimes/coding/codex-driver.ts'
 import type { DriverRunOptions } from '../../src/runtimes/coding/types.ts'
@@ -12,13 +10,11 @@ import { gitIn } from '../code/git/helpers.ts'
 import { insertRow } from '../db-helpers.ts'
 import {
   addAgent,
-  app,
   calls,
   db,
   dir,
   finished,
   launches,
-  makeRoom,
   replies,
   request,
   roomId,
@@ -26,52 +22,21 @@ import {
   setupCodingRuntime,
   workspace,
 } from './coding-runtime-helpers.ts'
+import {
+  JPG,
+  lose,
+  picture,
+  roomIn,
+  send,
+  stored,
+  textOf,
+  told,
+  worksIn,
+} from './picture-helpers.ts'
 
 // NEW AP-1: the person's pictures reach Claude Code and Codex as files (decision 271).
 
 setupCodingRuntime()
-
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0])
-const picture = (text: string, head = PNG) => {
-  const bytes = Buffer.concat([head, Buffer.from(text)])
-  return { bytes, mediaId: app.media!.store(bytes).mediaId }
-}
-type Attached = { mediaId: string; name?: string }
-async function send(text: string, attachments: Attached[], more: object = {}) {
-  const sent = await request('POST', `/api/rooms/${roomId}/messages`, {
-    ...{ text, attachments, to: ['coder'] },
-    ...more,
-  })
-  expect(sent.statusCode, sent.body).toBe(200)
-  return sent.json() as { message: Message; notices?: string[] }
-}
-async function roomIn(folder: string | null, agent: Record<string, unknown> = {}) {
-  await addAgent(agent)
-  await makeRoom()
-  if (folder !== null) await worksIn(folder)
-}
-async function worksIn(name: string): Promise<string> {
-  const path = join(dir, name)
-  if (!existsSync(path)) mkdirSync(path)
-  const { id } = (await request('POST', '/api/workspaces', { name, path })).json()
-  await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: id })
-  return path
-}
-const told = () =>
-  [
-    ...calls()
-      .at(-1)!
-      .prompt.matchAll(/^Attached picture: (.+)$/gm),
-  ].map((found) => found[1]!)
-const textOf = (message: Message | undefined) =>
-  message?.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).at(-1)
-const stored = (id: string) =>
-  messageFromRow(db.sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id))
-const lose = (mediaId: string) => {
-  const { sha256 } = app.media!.read(mediaId)!
-  rmSync(join(app.media!.dir, sha256))
-}
 
 test('pictures lie in the folder of the turn, are told in full and in order, and Git doesn’t see them', async () => {
   await roomIn(null)
@@ -140,19 +105,22 @@ test('a picture that Score lost is named with the reason, and alone it starts no
   expect(launches).toBe(before)
 })
 
-test('a file that goes while the message waits is named to the agent and the person, and Codex isn’t given it', async () => {
+test('a file that goes while the message waits is saved again; without Score’s copy it is named to the agent and the person', async () => {
   await roomIn('project', { runtime: 'codex' })
   expect((await request('POST', '/api/agents/coder/pause', {})).statusCode).toBe(200)
-  const names = ['stays.png', 'goes.png']
-  const { message } = await send('Look', names.map((name) => ({ mediaId: picture(name).mediaId, name }))) // prettier-ignore
+  const names = ['stays.png', 'back.png', 'goes.png']
+  const made = names.map((name) => ({ mediaId: picture(name).mediaId, name }))
+  const { message } = await send('Look', made)
   const saved = message.parts.flatMap((part) => (part.kind === 'image' ? (part.saved ?? []) : []))
-  rmSync(join(dir, 'project', saved[1]!.path))
+  for (const { path } of saved.slice(1)) rmSync(join(dir, 'project', path))
+  lose(made[2]!.mediaId)
   expect((await request('POST', '/api/agents/coder/resume', {})).statusCode).toBe(200)
   await finished()
   const { args, prompt } = calls().at(-1)!
-  expect(args.filter((arg) => arg.startsWith('--image'))).toEqual([`--image=${join(dir, 'project', saved[0]!.path)}`]) // prettier-ignore
-  expect(prompt).toContain('[Score: no longer there: “goes.png”.')
-  expect(textOf(replies().at(-1))).toBe('The agent didn’t get the picture “goes.png”: its file isn’t there any more.') // prettier-ignore
+  expect(args.filter((arg) => arg.startsWith('--image'))).toEqual(saved.slice(0, 2).map(({ path }) => `--image=${join(dir, 'project', path)}`)) // prettier-ignore
+  expect(told()).toHaveLength(2)
+  expect(prompt).toContain('Attached picture (could not be saved to your workspace): goes.png')
+  expect(textOf(replies().at(-1))).toBe('The agent didn’t get the picture “goes.png”: Score no longer has it.') // prettier-ignore
 })
 
 test('a link in place of the folder is not followed: nothing lands outside, and the person hears of it', async () => {
@@ -263,49 +231,6 @@ test('Codex gets them with its own option, first and resumed, and the prompt sig
     expect(args[args.findLastIndex((arg) => arg.startsWith('--image')) + 1]).toMatch(/^--/)
   }
 })
-
-test('AP-i1, AP-i2, AP-i3: every picture is given or named as not given, in the folder of the turn, unseen by Git', async () => {
-  const project = join(dir, 'project')
-  mkdirSync(project)
-  gitIn(project, ['init', '-q', '-b', 'main'])
-  await roomIn('project')
-  let count = 0
-  await fc.assert(
-    fc.asyncProperty(
-      fc.array(fc.record({ lost: fc.boolean(), name: fc.option(fc.string({ maxLength: 40 })) }), {
-        minLength: 1,
-        maxLength: 4,
-      }),
-      fc.boolean(),
-      async (wanted, hasText) => {
-        count++
-        const made = wanted.map((one, at) => ({ ...one, ...picture(`${count}-${at}`) }))
-        for (const { lost, mediaId } of made) if (lost) lose(mediaId)
-        const { message } = await send(
-          hasText ? 'Look' : '',
-          made.map(({ mediaId, name }) => ({ mediaId, ...(name ? { name } : {}) })),
-        )
-        const given = made.filter(({ lost }) => !lost)
-        const starts = hasText || given.length > 0
-        let reply: Message | undefined
-        await vi.waitFor(
-          () => {
-            const run = db.sqlite.prepare("SELECT message_id FROM message_runs WHERE parent_message_id = ? AND state IN ('completed', 'failed')").get(message.id) // prettier-ignore
-            expect(run).toBeDefined()
-            reply = replies().find(({ id }) => id === run!['message_id'])
-          },
-          { timeout: 20_000, interval: 20 },
-        )
-        if (starts) expect(told().map((path) => readFileSync(path))).toEqual(given.map(({ bytes }) => bytes)) // prettier-ignore
-        for (const path of starts ? told() : []) expect(path.startsWith(`${project}/attachments/`)).toBe(true) // prettier-ignore
-        expect(gitIn(project, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
-        const said = textOf(reply)!.match(/didn’t get the picture “/g) ?? []
-        expect(said).toHaveLength(made.length - given.length)
-      },
-    ),
-    { numRuns: 15 },
-  )
-}, 120_000)
 
 test('AP-i4: whatever the paths, each word for Codex is one option with one whole path', () => {
   fc.assert(

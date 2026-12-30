@@ -1,10 +1,15 @@
+import { createHash } from 'node:crypto'
 import { redact } from '../redact.ts'
 import { isTextType } from '../media/sniff.ts'
 import { WorkspaceError } from '../workspace/policy.ts'
 
 export const INLINE_FILE_BYTES = 64 * 1024
 export const INLINE_MESSAGE_BYTES = 200 * 1024
-const MAX_COPIES = 50
+/** So many files of one name are told apart by a number; browsers call every pasted picture `image.png`. */
+const NUMBERED = 5
+/** A name of a file may have 255 bytes; the rest is for what tells it from others. */
+const NAME_BYTES = 180
+const NAME_SIGNS = 100
 
 export interface AttachedDocument {
   mediaId: string
@@ -38,8 +43,18 @@ export function safeFileName(raw: string): string {
     .replace(/[^\p{L}\p{N}._ ()+-]/gu, '_')
     .replace(/^[.\s]+/, '')
     .replace(/[.\s]+$/, '')
-    .slice(0, 100)
-  return cleaned || 'file'
+  const ending = /(?<=.)\.[A-Za-z0-9]{1,10}$/.exec(cleaned)?.[0] ?? ''
+  return cutName(cleaned.slice(0, cleaned.length - ending.length), ending) || 'file'
+}
+const signs = new Intl.Segmenter('en', { granularity: 'grapheme' })
+function cutName(stem: string, ending: string): string {
+  let kept = ''
+  for (const { segment } of signs.segment(stem.slice(0, 1000))) {
+    const next = kept + segment + ending
+    if (next.length > NAME_SIGNS || Buffer.byteLength(next) > NAME_BYTES) break
+    kept += segment
+  }
+  return kept + ending
 }
 
 const PICTURE_ENDINGS: Record<string, string> = {
@@ -51,8 +66,10 @@ const PICTURE_ENDINGS: Record<string, string> = {
 /** The `n`th picture of a message: its ending says what it really is, for a program goes by that; a pasted one may have no name. */
 export function pictureName(raw: string | undefined, contentType: string, n: number): string {
   const stem = raw?.trim() ? safeFileName(raw).replace(/\.(?:png|jpe?g|gif|webp|bmp|heic|tiff?|avif|svg)$/i, '') : '' // prettier-ignore
-  return `${stem.slice(0, 90) || `picture-${n}`}${PICTURE_ENDINGS[contentType] ?? '.png'}`
+  return safeFileName(`${stem || `picture-${n}`}${PICTURE_ENDINGS[contentType] ?? '.png'}`)
 }
+const NAMED = { picture: 'Attached picture', document: 'Attached' } as const
+const UNSAVED = ' (could not be saved to your workspace): '
 const LOOK =
   'The person attached the pictures named above to this message. Open each of these files and look at it before you answer, unless you see it already.'
 const DONT_GUESS =
@@ -63,6 +80,55 @@ const FENCE_LANGUAGE: Record<string, string> = {
   'text/csv': 'csv',
   'application/json': 'json',
   'text/html': 'html',
+}
+
+export interface ToldFile {
+  picture: boolean
+  name: string
+  /** As the agent is told it; null: it isn't given. */
+  path: string | null
+}
+const lineOf = ({ picture, name, path }: ToldFile): string =>
+  `${NAMED[picture ? 'picture' : 'document']}${path === null ? `${UNSAVED}${name}` : `: ${path}`}`
+/** What to do with the pictures that were named. */
+const picturesNote = (files: readonly ToldFile[]): string[] => {
+  const pictures = files.filter(({ picture }) => picture)
+  return [
+    ...(pictures.some(({ path }) => path !== null) ? [LOOK] : []),
+    ...(pictures.some(({ path }) => path === null) ? [DONT_GUESS] : []),
+  ]
+}
+const FILE_LINE =
+  /^Attached(?: picture)?(?:: (?:\/.*\/)?attachments\/\d{4}-\d\d-\d\d\/[^/]+| \(could not be saved to your workspace\): .+)$/
+
+/**
+ * What an agent was told, with its files as they are now that its turn starts: each line of one is written anew where it stands,
+ * and what is said of pictures after it. Where the lines aren't those of these files, as in what was written before pictures
+ * were given (decision 271), they are taken out and told at the end.
+ */
+export function toldAnew(told: string, files: readonly ToldFile[]): string {
+  if (files.length === 0) return told
+  const lines = told.split('\n')
+  const isSame = lines.filter((line) => FILE_LINE.test(line)).length === files.length
+  const kept: string[] = []
+  let at = 0
+  let since: ToldFile[] = []
+  for (const line of lines) {
+    const isNote = line === LOOK || line === DONT_GUESS
+    if (!isNote && !FILE_LINE.test(line)) kept.push(line)
+    else if (isSame && !isNote) {
+      since.push(files[at]!)
+      kept.push(lineOf(files[at++]!))
+    } else {
+      const note = isSame ? picturesNote(since) : []
+      since = []
+      if (note.length > 0) kept.push(note.join('\n\n'))
+      // With the empty line before it.
+      else if (kept.at(-1) === '') kept.pop()
+    }
+  }
+  const text = kept.join('\n')
+  return isSame ? text : [text, ...files.map(lineOf), ...picturesNote(files)].join('\n\n')
 }
 
 function fenced(text: string, language: string): string {
@@ -84,7 +150,7 @@ export interface AttachedNote {
   note: string
   notices: string[]
   saved: { mediaId: string; path: string }[]
-  /** The pictures that couldn't be put there. */
+  /** What couldn't be put there. */
   missed: { mediaId: string; name: string; why: string }[]
 }
 
@@ -112,13 +178,17 @@ export async function attachmentNote(input: {
   let workspace: AttachmentWorkspace | null | undefined
   let unavailable = ''
   const used = new Set<string>()
+  const told: ToldFile[] = []
+  const tell = (file: ToldFile) => {
+    told.push(file)
+    blocks.push(lineOf(file))
+  }
   for (const document of input.documents) {
     const { mediaId, name, picture } = document
     const lost = (why: string) => {
-      const what = picture ? 'Attached picture' : 'Attached'
-      blocks.push(`${what} (could not be saved to your workspace): ${name}`)
+      tell({ picture: picture === true, name, path: null })
       notices.push(`${name} was not saved for @${input.agentId}: ${why}`)
-      if (picture) missed.push({ mediaId, name, why: why.slice(0, 300) })
+      missed.push({ mediaId, name, why: why.slice(0, 300) })
     }
     let bytes: Buffer
     try {
@@ -165,14 +235,12 @@ export async function attachmentNote(input: {
     try {
       const path = await saveDocument(workspace, input.day, file, used)
       saved.push({ mediaId: file.mediaId, path })
-      blocks.push(`${picture ? 'Attached picture' : 'Attached'}: ${full(inFull?.root, path)}`)
+      tell({ picture: picture === true, name, path: full(inFull?.root, path) })
     } catch (error) {
       lost(error instanceof Error ? error.message : 'it could not be written')
     }
   }
-  const pictures = input.documents.filter((document) => document.picture).length
-  if (pictures > missed.length) blocks.push(LOOK)
-  if (missed.length > 0) blocks.push(DONT_GUESS)
+  blocks.push(...picturesNote(told))
   for (const ref of input.references)
     blocks.push(
       ref.agentId === input.agentId
@@ -214,8 +282,10 @@ async function saveDocument(
   const name = safeFileName(file.name)
   const dot = name.lastIndexOf('.')
   const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
-  for (let copy = 1; copy <= MAX_COPIES; copy += 1) {
-    const path = `attachments/${day}/${copy === 1 ? name : `${stem}-${copy}${extension}`}`
+  const hash = createHash('sha256').update(file.bytes).digest('hex').slice(0, 32)
+  const marks = ['', ...Array.from({ length: NUMBERED - 1 }, (_, n) => `-${n + 2}`)]
+  for (const mark of [...marks, `-${hash.slice(0, 8)}`, `-${hash}`]) {
+    const path = `attachments/${day}/${stem}${mark}${extension}`
     if (used.has(path)) continue
     try {
       await workspace.upload(path, file.bytes)

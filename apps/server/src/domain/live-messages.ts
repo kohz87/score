@@ -5,8 +5,8 @@ import { createBrief } from './brief-links.ts'
 import { emitBriefChange } from './brief-status.ts'
 import { jobEvent } from './exchanges/store.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
-import { giveAgain, placeOf } from './turn-messages.ts'
-import { onlyMissed } from './turn-pictures.ts'
+import { giveAgain } from './turn-messages.ts'
+import { folderNow, isInPlace, turnFiles } from './turn-pictures.ts'
 
 // Messages that the person writes to an agent while it works (LW-2). Each stays in the turn that waits for it until the program
 // has read it, and only then moves to the turn at work: so it is answered once, whatever becomes of the program.
@@ -50,8 +50,10 @@ export function liveMessages(sqlite: DatabaseSync, turnId: string): LiveMessage[
     )
     .get(at.agent_id)
   if (held) return []
-  const place = (turn: MessageRun) =>
-    placeOf(sqlite, { agentId: turn.agent_id, roomId: turn.room_id }, turn.parent_message_id)
+  // Where the program really is: its room can have got another folder since (AP-5).
+  const { work_copy: here } = sqlite
+    .prepare('SELECT work_copy FROM message_runs WHERE turn_id = ?')
+    .get(turnId) as { work_copy: string | null }
   const found: LiveMessage[] = []
   for (const turn of waitingFor(sqlite, at)) {
     // A request that the person paused waits for them; what they wrote after it doesn't.
@@ -67,8 +69,10 @@ export function liveMessages(sqlite: DatabaseSync, turnId: string): LiveMessage[
       turn.plan_first === 0 &&
       turn.model === at.model &&
       turn.provider === at.provider &&
-      place(turn) === place(at) &&
-      onlyMissed(sqlite, turn.turn_id) === null
+      here !== null &&
+      folderNow(sqlite, turn) === here &&
+      // One that has to be saved again is, as a turn of its own starts.
+      turnFiles(sqlite, turn.turn_id).every(isInPlace)
     // The one that can't join is a turn of its own, and what was written after it is read after it.
     if (!joins) break
     found.push(...rows)

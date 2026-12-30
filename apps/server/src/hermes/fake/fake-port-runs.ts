@@ -41,13 +41,14 @@ export abstract class FakePortRuns extends FakePortTasks {
     const req = z
       .object({
         agentId: z.string().min(1),
-        input: z.string().min(1),
+        input: z.string(),
         turnId: z.string().min(1),
         sessionId: z.string().min(1).optional(),
         model: z.string().min(1).optional(),
         provider: z.string().min(1).optional(),
         images: z.array(z.string().min(1)).optional(),
       })
+      .refine(({ input, images }) => input !== '' || images?.length)
       .parse(input)
     return this.enqueue(async () => {
       try {

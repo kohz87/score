@@ -47,7 +47,8 @@ export const GatewayRunSchema = z.object({
 export type GatewayRun = z.infer<typeof GatewayRunSchema>
 export const StartRunSchema = z.object({
   profile: ProfileNameSchema,
-  input: z.string().min(1),
+  /** Empty only beside pictures (`parseRequest`). */
+  input: z.string(),
   sessionId: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
   provider: z.string().min(1).optional(),

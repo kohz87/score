@@ -5,7 +5,7 @@ import { completeRunMessage } from '../../domain/message-runs.ts'
 import { endProgramTools } from '../../domain/open-tools.ts'
 import { CODING_OUTPUT_BYTES, CODING_RESULT_BYTES } from '../../domain/orchestration/ops.ts'
 import { applyCliTtft } from '../../domain/run-speed.ts'
-import { notGiven, turnPictures } from '../../domain/turn-pictures.ts'
+import { notGiven, turnFiles } from '../../domain/turn-pictures.ts'
 import { closeRunQuestions } from '../../domain/questions.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
@@ -94,7 +94,7 @@ export function terminalObservation(
   }
 }
 
-/** What Score says under the reply; with a line about each picture of the message that the agent wasn't given. */
+/** What Score says under the reply; with a line about each file of the message that the agent wasn't given. */
 function withPictures(
   sqlite: DatabaseSync,
   runId: string,
@@ -105,6 +105,8 @@ function withPictures(
   const turn = sqlite.prepare('SELECT turn_id FROM message_runs WHERE run_id = ?').get(runId)
   const isAnswer = (reply ?? output ?? '').trim() !== ''
   if (!turn || !isAnswer) return notice
-  const missed = turnPictures(sqlite, String(turn['turn_id'])).filter(({ path }) => path === null)
-  return [notice, notGiven(missed)].filter(Boolean).join('\n\n') || notice
+  return (
+    [notice, notGiven(turnFiles(sqlite, String(turn['turn_id'])))].filter(Boolean).join('\n\n') ||
+    notice
+  )
 }

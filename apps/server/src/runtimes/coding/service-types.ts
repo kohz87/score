@@ -106,8 +106,6 @@ export interface ActiveRun {
   unattended?: boolean
   /** This version of the program can't ask the way Score knows. */
   cantAsk?: boolean
-  /** Which pictures of the message were gone when it began. */
-  goneNote?: string
   /** A question of it waits for the person now. */
   asking?: boolean
   /** It has its place, or needs none any more. */

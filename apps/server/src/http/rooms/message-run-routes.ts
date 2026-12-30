@@ -7,7 +7,6 @@ import { lineForRetry } from '../../domain/not-in-room.ts'
 import { retryReply } from '../../domain/message-runs.ts'
 import { HttpError } from '../../errors.ts'
 import type { RoomRouteDeps } from './context.ts'
-import { picturesAgain } from './pictures-again.ts'
 import { ParamsSchema } from './route-schemas.ts'
 import { stopMessage } from './stop-message.ts'
 
@@ -25,23 +24,17 @@ export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDe
     if (!parsed.success) throw new HttpError(400, 'bad_request', 'That isn’t a valid retry.')
     const body = parsed.data
     const nonce = randomUUID()
-    const pictures = await picturesAgain({ ...deps, log: request.log }, roomId, messageId)
     let replyId = ''
     let away: string | undefined
     await ingest.submit({
       source: 'rooms',
       identity: randomUUID(),
       apply: ({ sqlite, now }) => {
-        // One may have begun while the files were put in place.
-        assertNotRewinding(roomId)
         const line = lineForRetry(sqlite, roomId, messageId, now)
         away = line?.why
         if (line) return line.drafts
-        replyId = retryReply(sqlite, roomId, messageId, nonce, now, {
-          ...body,
-          told: pictures.note,
-        })
-        return pictures.store(sqlite, now)
+        replyId = retryReply(sqlite, roomId, messageId, nonce, now, body)
+        return []
       },
     })
     if (away) throw new HttpError(409, 'not_in_room', away)

@@ -16,7 +16,12 @@ export interface SavedCopy {
   folder?: string
 }
 
-export type GivenFiles = Omit<AttachedNote, 'saved'> & { agentId: string; saved: SavedCopy[] }
+export type GivenFiles = Omit<AttachedNote, 'saved'> & {
+  agentId: string
+  /** As in `SavedCopy`, also where nothing could be saved. */
+  folder?: string
+  saved: SavedCopy[]
+}
 
 /**
  * What an agent is told of the files of a message, with the documents saved in the folder where its turn will run
@@ -61,22 +66,24 @@ export async function attachmentsFor(
     workspace: () => (opened ? Promise.resolve(opened) : open()),
   })
   const at = root === null || root === own ? {} : { folder: folderKey(root) }
-  return { ...made, agentId, saved: made.saved.map((one) => ({ ...one, agentId, ...at })) }
+  return { ...made, ...at, agentId, saved: made.saved.map((one) => ({ ...one, agentId, ...at })) }
 }
 
 /** A part of the message with what became of its file for this agent: where its copy is, or of a picture why there is none. */
 export function withCopies<P extends MessagePart>(
   part: P,
-  { agentId, saved, missed }: GivenFiles,
+  { agentId, saved, missed, folder: here }: GivenFiles,
 ): P {
   if (part.kind !== 'document' && part.kind !== 'image') return part
   const copies = saved
     .filter((one) => one.mediaId === part.mediaId)
     .map(({ path, folder }) => ({ agentId, path, ...(folder ? { folder } : {}) }))
+  const isLost = missed.some((one) => one.mediaId === part.mediaId)
+  // One that couldn't be saved here isn't here, whatever was written down before.
   const before = (part.saved ?? []).filter(
-    (old) => !copies.some((one) => old.agentId === agentId && old.path === one.path && old.folder === (one.folder ?? undefined)), // prettier-ignore
+    (old) => old.agentId !== agentId || old.folder !== here || !(isLost || copies.some(({ path }) => path === old.path)), // prettier-ignore
   )
-  const next = copies.length ? { ...part, saved: [...before, ...copies] } : { ...part }
+  const next = copies.length || isLost ? { ...part, saved: [...before, ...copies] } : { ...part }
   if (next.kind !== 'image') return next
   const others = (next.missed ?? []).filter((one) => one.agentId !== agentId)
   const now = missed
