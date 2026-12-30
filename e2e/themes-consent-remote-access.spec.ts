@@ -77,6 +77,10 @@ test.describe('X1: remote access with a password set is one decision', () => {
     await expect(section).toBeVisible()
     await expect(section.getByRole('button', { name: 'Get a pairing link' })).toBeEnabled()
     await custom(page)
+    // The page is marked before Score has loaded; the theme's own sheet, which a test writes into, comes with Score.
+    await expect
+      .poll(() => page.evaluate(() => document.adoptedStyleSheets.length))
+      .toBeGreaterThan(0)
     return { section, sent }
   }
 
@@ -142,6 +146,9 @@ test.describe('X1: the pair page is one decision', () => {
     await drawn(card.locator('p').first())
     await drawn(card.getByRole('button', { name: 'Pair this browser' }))
     await custom(page)
+    await expect
+      .poll(() => page.evaluate(() => document.adoptedStyleSheets.length))
+      .toBeGreaterThan(0)
     await page.evaluate(() => {
       document.adoptedStyleSheets
         .at(-1)!

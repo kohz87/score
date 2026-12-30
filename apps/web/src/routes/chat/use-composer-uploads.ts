@@ -23,17 +23,18 @@ export function useComposerUploads({
     const text = summaryText(summary)
     if (text) setNotice({ kind: 'info', text })
   })
-  const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [attachments, showAttachments] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState(0)
   // Each file being sent has its own chip in the tray, keyed by a counter so two files of one name stay apart.
   const [sendingFiles, setSendingFiles] = useState<SendingFile[]>([])
   const sendingKey = useRef(0)
   const uploadsInFlight = useRef(0)
   const fileInput = useRef<HTMLInputElement>(null)
-  // Latest values for the send callback, which resolves long after the closure was created.
+  // Latest values for the send callback, which resolves long after the closure was created. The attachments are only
+  // moved by setAttachments: an effect of an earlier render may run after an upload ended, and would undo it (AP-16).
   const live = useRef<LiveDraft>({ text: draftText, attachments })
   useEffect(() => {
-    live.current = { text: draftText, attachments }
+    live.current = { ...live.current, text: draftText }
   })
 
   // Buttons, drag and drop and paste all end here. Every file is checked by the server from its bytes.
@@ -67,7 +68,7 @@ export function useComposerUploads({
         const form = new FormData()
         form.append('file', file, name)
         const stored = parseUpload(await apiUpload('media', form, track, {}, 'POST'))
-        changeAttachments((current) =>
+        setAttachments((current) =>
           current.length >= MAX_ATTACHMENTS ||
           current.some((item) => attachmentKey(item) === stored.mediaId)
             ? current
@@ -89,13 +90,13 @@ export function useComposerUploads({
     }
   }
   // The ref moves first, so a loop of uploads counts what the previous one added before React re-renders.
-  function changeAttachments(change: (current: Attachment[]) => Attachment[]) {
-    const next = change(live.current.attachments)
+  function setAttachments(change: SetStateAction<Attachment[]>) {
+    const next = typeof change === 'function' ? change(live.current.attachments) : change
     live.current = { ...live.current, attachments: next }
-    setAttachments(next)
+    showAttachments(next)
   }
   function addWorkspaceFile(agentId: string, path: string, root?: string) {
-    changeAttachments((current) => {
+    setAttachments((current) => {
       const item: Attachment = {
         kind: 'workspace',
         agentId,

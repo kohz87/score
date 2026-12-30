@@ -310,8 +310,8 @@ export function Composer({
           saveTo={saveTo}
           setSaveTo={setSaveTo}
           onRemove={(item) =>
-            setAttachments(
-              attachments.filter((other) => attachmentKey(other) !== attachmentKey(item)),
+            setAttachments((current) =>
+              current.filter((other) => attachmentKey(other) !== attachmentKey(item)),
             )
           }
         />
