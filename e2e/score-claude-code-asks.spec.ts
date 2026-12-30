@@ -188,7 +188,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           await page.goto(`/b/agents/${encodeURIComponent(id)}`)
           const access = page.getByRole('region', { name: 'Access' })
           await expect(access).toContainText(
-            'Edits files in its folder. Asks you before anything else, unless it only reads',
+            'Edits files in its folder. How its commands run is set below.',
           )
           await access.getByRole('button', { name: 'Change access' }).click()
           await expect(access).toContainText('asks you before anything else, unless')

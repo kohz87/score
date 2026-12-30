@@ -342,8 +342,12 @@ test('of the lists that Codex writes anew the chat shows the newest, and the oth
       // Three steps, and the list for the person's trip.
       await expect(reply.getByRole('checkbox')).toHaveCount(5)
       await expect(reply.getByRole('checkbox', { checked: true })).toHaveCount(2)
-      if ((await steps.getAttribute('aria-expanded')) === 'false') await steps.click()
-      await reply.getByText('2 earlier lists').click()
+      // The steps fold by themselves once the reply is over, which can be just after they were looked at.
+      const earlier = reply.getByText('2 earlier lists')
+      await expect(async () => {
+        if ((await steps.getAttribute('aria-expanded')) === 'false') await steps.click()
+        await earlier.click({ timeout: 1000 })
+      }).toPass({ timeout: 20_000 })
       await expect(reply.getByText('- [x] Read the notes')).toBeVisible()
       await noSideScroll(page)
       // The card has the same list, of this very first turn too.

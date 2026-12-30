@@ -23,6 +23,14 @@ export interface AgentWorkspaces {
     onWrite?: (event: WriteEvent) => void,
     checkRoot?: (root: string) => void,
   ): Promise<Workspace>
+  /** Another folder that Score itself knows an agent works in, by the same rules. Never a path that somebody sent. */
+  openFolder(path: string, onWrite?: (event: WriteEvent) => void): Promise<Workspace>
+  /**
+   * The folder by its name in the contract (`WorkFolderSchema`), and the workspace of the agent when that is the one meant. It throws
+   * 409 for a name Score doesn't know: never a file of the same name from the agent's own folder instead (NEW RF-5).
+   * `full`: the path that is looked for, which can tell the folder of an old message (NEW RF-15).
+   */
+  openNamed(agentId: string, folder: string, full?: string): Promise<Workspace>
   /** Told of the root after each change made through `open`, whoever opened it. Answers with how to stop that. */
   onChange(listener: (root: string) => void): () => void
 }
@@ -33,6 +41,12 @@ export function createAgentWorkspaces(
   port: EnginePort,
   config: RootPolicyConfig,
   policy: RootPolicy = rootPolicyFor(config),
+  /** `domain/run-place.ts`; left out: no other folder is known. */
+  named: (
+    agentId: string,
+    folder: string,
+    full?: string,
+  ) => { own: true } | { path: string } | null = () => null,
 ): AgentWorkspaces {
   const listeners = new Set<(root: string) => void>()
 
@@ -69,16 +83,33 @@ export function createAgentWorkspaces(
         'workspace_unavailable',
         state.reason ?? 'The workspace is unavailable.',
       )
-    const { root } = state
-    checkResolved?.(root)
-    return Workspace.open(root, policy, (event) => {
+    checkResolved?.(state.root)
+    return openFolder(state.root, onWrite)
+  }
+  const openFolder: AgentWorkspaces['openFolder'] = async (path, onWrite) => {
+    const workspace: Workspace = await Workspace.open(path, policy, (event) => {
       onWrite?.(event)
-      for (const listener of listeners) listener(root)
+      for (const listener of listeners) listener(workspace.root)
     })
+    return workspace
   }
   return {
     info,
     open,
+    openFolder,
+    async openNamed(agentId, folder, full) {
+      const place = named(agentId, folder, full)
+      if (place !== null && 'own' in place) return open(agentId)
+      const workspace = place && (await openFolder(place.path))
+      // The real path was written down: a link that stands there now leads to other files (NEW RF-12).
+      if (workspace?.root !== place?.path || !workspace)
+        throw new HttpError(
+          409,
+          'workspace_unavailable',
+          'Score can’t find the folder this was made in any more.',
+        )
+      return workspace
+    },
     alias: (agentId) => folderAlias(port.engines.engineOf(agentId)),
     onChange(listener) {
       listeners.add(listener)

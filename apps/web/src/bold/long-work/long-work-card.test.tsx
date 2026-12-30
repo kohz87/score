@@ -157,7 +157,7 @@ test('what isn’t ready is said, with nothing to switch on', async () => {
       .map((one) => one.textContent),
   ).toEqual(['Close'])
   fireEvent.click(button('Close'))
-  fireEvent.click(await row(/^Commands without asking/))
+  fireEvent.click(await row(/^Allowed outside the box/))
   expect(screen.getByRole('dialog').textContent).toContain(missing[0])
   expect(by('PUT')).toEqual([])
 })
@@ -179,7 +179,7 @@ test('background commands: on takes the password, off doesn’t', async () => {
 
 test('a command is added with the password, says when it was used, and goes with one press', async () => {
   const { by } = open()
-  fireEvent.click(await row(/^Commands without asking/))
+  fireEvent.click(await row(/^Allowed outside the box/))
   expect(screen.getByRole('dialog').textContent).toContain('Nothing yet. It asks you each time.')
   expect(screen.getByRole('dialog').textContent).toContain('push, merge, tags and releases')
   fireEvent.click(button('Add a command'))
@@ -207,7 +207,7 @@ test('after Remove the keyboard stays in the list, and a program Score doesn’t
     { commands },
     Object.fromEntries(['a', 'b', 'c'].map((id) => [`DELETE ${PATH}/commands/${id}`, gone(id)])),
   )
-  fireEvent.click(await row(/^Commands without asking/))
+  fireEvent.click(await row(/^Allowed outside the box/))
   expect(screen.getByRole('dialog').textContent).toContain('in Score’s own copies of it')
   expect(screen.getAllByText(/^Score doesn’t know this program/)).toHaveLength(1)
   for (const [id, next] of [
@@ -222,7 +222,7 @@ test('after Remove the keyboard stays in the list, and a program Score doesn’t
 
 test('the list for goals stands in the same window, takes the password too, and is another list', async () => {
   const { by } = open()
-  fireEvent.click(await row(/^Commands without asking/))
+  fireEvent.click(await row(/^Allowed outside the box/))
   fireEvent.click(await screen.findByRole('button', { name: 'Add one for goals' }))
   expect(screen.queryByText('Nothing yet. It asks you each time.')).toBeNull()
   const adds = screen.getByRole('dialog', { name: 'Add a command for goals' })
@@ -251,7 +251,7 @@ test('the list for goals stands in the same window, takes the password too, and 
 
 test('what prepares a goal’s copy has a part of its own there', async () => {
   const { by } = open()
-  fireEvent.click(await row(/^Commands without asking/))
+  fireEvent.click(await row(/^Allowed outside the box/))
   fireEvent.click(await screen.findByRole('button', { name: 'Add one before the start' }))
   expect(screen.getByRole('dialog', { name: 'Add a command before a goal starts' })).toBeTruthy()
   type(screen.getByLabelText('Command'), 'npm run db:generate')
@@ -301,7 +301,7 @@ test('checks that are gone pause it, and only the password goes on without them'
 test('on a phone nothing can be switched or added, only looked at and taken away', async () => {
   vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9) Mobile' })
   open({ on: true, rules: passed, commands: [one] })
-  await screen.findByText('No time limit. It may run 1 command without asking.')
+  await screen.findByText('No time limit. 1 command is allowed outside the box.')
   expect(screen.queryByRole('switch')).toBeNull()
   fireEvent.click(button('Commands'))
   expect(screen.queryByRole('button', { name: 'Add a command' })).toBeNull()

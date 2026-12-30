@@ -98,15 +98,19 @@ test('an agent on Score’s own engine: on or off and how many at once, and noth
   await waitFor(() => expect(puts).toEqual([{ enabled: true, maxConcurrent: 2 }]))
 })
 
-test('Claude Code (on_off): the on/off line only, and it saves only Allow subagents', async () => {
-  const puts = stub(ceiling({ control: 'on_off' }))
-  renderInRoom(<SubagentsCard agent={lead} />)
-  expect(await screen.findByText(/Claude Code decides how many run at once/)).toBeTruthy()
-  expect(screen.queryByLabelText('At once')).toBeNull()
+test('Claude Code: on or off and how many at once (decision 270), without the limits only Hermes has', async () => {
+  const puts = stub(ceiling({ maxIterations: null }))
+  const coder = { id: 'coder', name: 'coder', runtime: 'claude-code' } as unknown as AgentDetail
+  renderInRoom(<SubagentsRow agent={coder} open onToggle={() => {}} />)
+  expect(await screen.findByText('Allowed · up to 4 at once')).toBeTruthy()
+  expect(await screen.findByLabelText('At once')).toHaveProperty('value', '4')
+  for (const label of ['Model', 'Steps for each', /Time for each/])
+    expect(screen.queryByLabelText(label)).toBeNull()
+  expect(document.body.textContent).not.toMatch(/decides how many/)
+  fireEvent.change(screen.getByLabelText('At once'), { target: { value: '3' } })
   fireEvent.click(screen.getByLabelText('Allow subagents'))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(puts).toHaveLength(1))
-  expect(puts[0]).toEqual({ enabled: false })
+  await waitFor(() => expect(puts).toEqual([{ enabled: false, maxConcurrent: 3 }]))
 })
 
 test('Codex (none): says it isn’t supported and offers no form', async () => {

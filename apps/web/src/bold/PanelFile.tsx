@@ -84,7 +84,7 @@ function AgentFile({ name, agents }: { name: string | null; agents: AgentSummary
   const draft = {
     kind: 'draft' as const,
     ...{ id, agentId: file.agentId, title: file.path, at: '' },
-    target: { kind: 'workspace' as const, path: file.path },
+    target: { kind: 'workspace' as const, path: file.path, folder: file.folder },
   }
   return (
     <DraftFile key={id} draft={draft} agent={agents.find((agent) => agent.id === file.agentId)} />

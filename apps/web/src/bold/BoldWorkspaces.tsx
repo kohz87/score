@@ -1,8 +1,9 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { AgentSummary, SharedWorkspace } from '@score/contract'
+import type { AgentSummary, Room, SharedWorkspace } from '@score/contract'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { LoadProblem } from '../components/LoadProblem.tsx'
+import { isCodingRuntime } from '../routes/team/quota-view.ts'
 import { useWorkspace, workspaceKey } from '../routes/team/workspace-queries.ts'
 import { problem } from './agent-more/MoreCard.tsx'
 import { agentDisplayName, onTeam } from './bold-agents.ts'
@@ -65,10 +66,13 @@ function WorkspaceRow({
   workspace,
   agents,
   roomNames,
+  hasRoomAgents,
 }: {
   workspace: SharedWorkspace
   agents: AgentSummary[]
   roomNames: Map<string, string>
+  /** Coding agents work here because a room of theirs does (decision 265). */
+  hasRoomAgents: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -185,7 +189,9 @@ function WorkspaceRow({
         </div>
         <span className="bold-ws-marks">
           {workspace.agentIds.length === 0 ? (
-            <span className="small muted">No agents yet</span>
+            <span className="small muted">
+              {hasRoomAgents ? 'Agents of its rooms' : 'No agents yet'}
+            </span>
           ) : (
             working.map((agent) => <AgentGlyph key={agent.id} agent={agent} size="xs" />)
           )}
@@ -282,7 +288,7 @@ export function BoldWorkspaces({
   rooms,
 }: {
   agents: AgentSummary[]
-  rooms: { id: string; name: string }[]
+  rooms: (Pick<Room, 'id' | 'name'> & Partial<Pick<Room, 'kind' | 'members'>>)[]
 }) {
   const [adding, setAdding] = useState(false)
   const list = useSharedWorkspaces()
@@ -308,6 +314,12 @@ export function BoldWorkspaces({
             workspace={workspace}
             agents={team}
             roomNames={roomNames}
+            hasRoomAgents={rooms.some(
+              ({ id, kind, members }) =>
+                workspace.roomIds.includes(id) &&
+                kind !== 'direct' &&
+                team.some((one) => isCodingRuntime(one.runtime) && members?.includes(one.id)),
+            )}
           />
         ))}
         {adding ? (
@@ -319,8 +331,8 @@ export function BoldWorkspaces({
         )}
       </section>
       <p className="small muted">
-        Coding agents work in the room’s workspace when they’re ticked for it; otherwise in their
-        own folder.
+        In a room, its coding agents work in the workspace you chose for it. Tick an agent here only
+        to let it work there outside such a room too.
         {team.some((agent) => !isCoding(agent)) &&
           ' A Hermes agent has one folder: use “Use as its folder” to switch it.'}
       </p>

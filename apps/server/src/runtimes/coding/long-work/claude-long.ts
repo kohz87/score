@@ -9,9 +9,9 @@ import { LONG_WORK_VERSIONS } from './versions.ts'
 const COMMAND_MS = String(24 * 3_600_000)
 
 /** What Claude Code changes in its folder without a question: files, and with `cp`, `mv` and the like also in a command. */
-const settingsHook = () =>
+const settingsHook = (boxed: boolean) =>
   hookBefore(
-    'Bash|Edit|MultiEdit|Write|NotebookEdit',
+    `${boxed ? '' : 'Bash|'}Edit|MultiEdit|Write|NotebookEdit`,
     fileURLToPath(new URL('./settings-hook.mjs', import.meta.url)),
   )
 const BESIDE = `Start what takes long in the background, ${MOST_AT_ONCE} commands at once at most, and stop a
@@ -28,7 +28,7 @@ export const claudeLong: LongDeclaration = {
     BASH_DEFAULT_TIMEOUT_MS: COMMAND_MS,
     BASH_MAX_TIMEOUT_MS: COMMAND_MS,
   },
-  settings: (denyPaths, denyFiles, hook) =>
+  settings: (denyPaths, denyFiles, hook, boxed = false) =>
     JSON.stringify(
       {
         permissions: { deny: claudeDenyRules(denyPaths, denyFiles) },
@@ -40,7 +40,7 @@ export const claudeLong: LongDeclaration = {
             options: { instructionFiles: 'claude-md-and-agents-md' },
           },
         },
-        hooks: { PreToolUse: [hook, settingsHook()] },
+        hooks: { PreToolUse: [hook, settingsHook(boxed)] },
       },
       null,
       2,

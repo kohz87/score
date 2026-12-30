@@ -14,6 +14,7 @@ import { CodingPersonality } from '../../routes/team/CodingPersonality.tsx'
 import { AgentQuota } from '../../routes/team/QuotaMeters.tsx'
 import { turnedOffReason } from '../../routes/team/turned-off.ts'
 import { PERSONAL_WORDS } from '../providers/personal-programs.ts'
+import { CommandsCard } from './CommandsCard.tsx'
 import { hashTarget, scrollToTarget } from './agent-sections.ts'
 import { EngineChange } from './EngineChange.tsx'
 import { changeableEngine } from './engine-change-model.ts'
@@ -127,6 +128,7 @@ export function CodingSections({
                 onChanged={changed}
               />
               <LongWorkCard agent={agent} />
+              {coding.box && <CommandsCard coding={coding} box={coding.box} onChanged={changed} />}
             </div>
           </section>
         </>

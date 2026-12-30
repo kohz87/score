@@ -366,8 +366,8 @@ export function RoomWorkspaceDialog({ room, onClose }: { room: Room; onClose: ()
     >
       <h2 id="room-workspace-title">Workspace for {room.name}</h2>
       <p className="small muted">
-        Coding agents ticked for the workspace work in its folder here; everyone else keeps their
-        own.
+        The room’s coding agents work in this folder here, also those you add later. Everyone else
+        keeps their own.
       </p>
       <div role="radiogroup" aria-label="Workspace" className="bold-room-project-list">
         {[{ id: null, name: 'No workspace' }, ...(workspaces.data ?? [])].map((workspace) => (

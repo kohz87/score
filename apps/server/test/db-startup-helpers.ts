@@ -118,6 +118,7 @@ vi.mock('../src/knowledge/vault.ts', () => ({
 vi.mock('../src/app.ts', () => ({ buildApp: mocks.buildApp }))
 // The desks have their own tests (test/desks); startup only needs them to exist.
 vi.mock('../src/start-server-desks.ts', () => ({
+  ownHostsOf: () => [],
   buildDesks: () => ({
     make: () => ({ unready: () => 'Not in this test.', cleanUp: async () => undefined }),
     ...{ screens: {}, removed: () => undefined, close: async () => undefined },

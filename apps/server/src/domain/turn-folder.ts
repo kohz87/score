@@ -26,17 +26,15 @@ const PROJECT = 'project:'
  */
 function copyFolder(
   sqlite: DatabaseSync,
-  { agentId, messageId }: TurnPlace,
+  { agentId, jobId }: Pick<AskedPlace, 'agentId' | 'jobId'>,
   path: string | null,
 ): string | null {
   const row = sqlite
     .prepare(
-      `SELECT c.root FROM work_copies c JOIN messages m ON m.job_id = c.job_id
-       WHERE m.id = ? AND c.agent_id = ? AND c.state = 'ready'
-         AND c.set_aside_at IS NULL AND c.chosen = ?`,
+      `SELECT root FROM work_copies
+       WHERE job_id = ? AND agent_id = ? AND state = 'ready' AND set_aside_at IS NULL AND chosen = ?`,
     )
-    .get(messageId, agentId, path ?? codingFolderOf(sqlite, agentId)) as
-    { root: string } | undefined
+    .get(jobId, agentId, path ?? codingFolderOf(sqlite, agentId)) as { root: string } | undefined
   return row?.root ?? null
 }
 
@@ -47,23 +45,40 @@ export interface TurnPlace {
   messageId: string
 }
 
+/** A message that may not be stored yet: files are put in place before it is. */
+export interface AskedPlace {
+  agentId: string
+  roomId: string
+  jobId: string | null
+  /** `CodeAboutPart.worksIn` of the message. */
+  worksIn: string | null
+}
+export type TurnFolder = { path: string | null } | { left: string; path: string | null }
+
+const jobOf = (sqlite: DatabaseSync, messageId: string): string | null => {
+  const row = sqlite.prepare('SELECT job_id FROM messages WHERE id = ?').get(messageId)
+  return row?.['job_id'] == null ? null : String(row['job_id'])
+}
+
 /**
  * `path` null: the agent's own folder. `left`: the message is about a project that the agent isn't in any more, or that is
  * gone; `path` is then where it lies, if anywhere, for a turn that has been there. `inCopy` false: without looking for a copy.
  */
-export function turnFolder(
-  sqlite: DatabaseSync,
-  place: TurnPlace,
-  inCopy = true,
-): { path: string | null } | { left: string; path: string | null } {
+export function turnFolder(sqlite: DatabaseSync, place: TurnPlace, inCopy = true): TurnFolder {
   const { agentId, roomId, messageId } = place
-  const said = saidFolder(sqlite, messageId)
+  const worksIn = saidFolder(sqlite, messageId)
+  // The goal's one copy, for every agent that works on it (decision 241).
+  const ofGoal = inCopy && worksIn === null ? goalFolder(sqlite, messageId) : null
+  if (ofGoal !== null) return { path: ofGoal }
+  return askedFolder(sqlite, { agentId, roomId, jobId: jobOf(sqlite, messageId), worksIn }, inCopy)
+}
+
+/** The same before the message is stored; no goal ever works on such a one. */
+export function askedFolder(sqlite: DatabaseSync, asked: AskedPlace, inCopy = true): TurnFolder {
+  const { agentId, roomId, worksIn: said } = asked
   if (said === null) {
     const path = roomWorkspacePathFor(sqlite, roomId, agentId)
-    // The goal's one copy, for every agent that works on it (decision 241).
-    const ofGoal = inCopy ? goalFolder(sqlite, messageId) : null
-    if (ofGoal !== null) return { path: ofGoal }
-    return { path: (inCopy ? copyFolder(sqlite, place, path) : null) ?? path }
+    return { path: (inCopy ? copyFolder(sqlite, asked, path) : null) ?? path }
   }
   if (!said.startsWith(PROJECT)) return { path: null }
   const id = said.slice(PROJECT.length)

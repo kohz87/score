@@ -21,6 +21,9 @@ import { ListedCalls } from './ListedCall.tsx'
 import {
   approvalKind,
   approvalReasons,
+  boxReasons,
+  boxFacts,
+  boxWords,
   canApprove,
   isLongCall,
   jobGrant,
@@ -29,6 +32,7 @@ import {
   UNKNOWN_PLACE,
   waitsUntil,
 } from './score-approval-model.ts'
+import { boxEnd, BoxWords } from './BoxWords.tsx'
 import './score-approval.css'
 import '../../bold/bold-score-approval.css'
 
@@ -166,7 +170,12 @@ export function ScoreApprovalParts({
   const waits = approval.actionable && (sending || retrying || chip === null)
   const place = placeLine(approval)
   const { list } = approval
-  const reasons = list ? otherReasons(approvalReasons(approval)) : approvalReasons(approval)
+  const box = boxWords(approval)
+  const reasons = box
+    ? boxReasons(approval)
+    : list
+      ? otherReasons(approvalReasons(approval))
+      : approvalReasons(approval)
   const grant = jobGrant(approval)
   const until = waits && !list ? waitsUntil(approval) : null
   // All of them are ticked: the person takes away what shouldn't be done, and the button says how many are left.
@@ -221,7 +230,8 @@ export function ScoreApprovalParts({
       {!list && approval.command !== '' && (
         <WholeCall command={approval.command} opens={approval.program !== undefined} />
       )}
-      {programFacts(approval).map((fact) => (
+      {box && <BoxWords {...{ box, approval, agentName }} />}
+      {(box ? boxFacts(approval) : programFacts(approval)).map((fact) => (
         <p key={fact} className="score-approval-fact" data-protected="any">
           {fact}
         </p>
@@ -244,7 +254,7 @@ export function ScoreApprovalParts({
           {listFacts(list, waits && approval.expiresAt ? clock(approval.expiresAt) : null)}
         </p>
       )}
-      {(!list || !place) && (
+      {((!list && !box) || !place) && (
         <p className="score-approval-place" data-protected="any" data-unknown={!place || undefined}>
           {place ?? UNKNOWN_PLACE}
         </p>
@@ -313,7 +323,7 @@ export function ScoreApprovalParts({
       )}
       {(sending || chip) && (
         <span className="score-approval-outcome" role="status">
-          {sending ? 'Sending…' : <ResolvedChip chip={chip!} />}
+          {sending ? 'Sending…' : (boxEnd(approval, agentName) ?? <ResolvedChip chip={chip!} />)}
         </span>
       )}
       {retrying && !sending && (

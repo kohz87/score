@@ -7,11 +7,45 @@ import type { Approval } from './types.ts'
 
 /** The server's titles (`titleOf` in runtimes/score/tools/card.ts), in one word. Another title is shown as it is. */
 const COMMAND = 'Run a command on this computer'
+/** The same for one that stays in the closed box, and a check of the project asks about it (decision 266). */
+export const COMMAND_IN_BOX = 'Run a command in the box'
 /** On every command of a coding program: no check of a text finds all that it does. */
 export const NOT_ALL_SEEN = 'Score can’t see everything that a command does.'
+/** Of a card about the box of a coding program's commands (decision 266): what it is about, in bold, and what goes with it. */
+export function boxWords({
+  program,
+  sandbox,
+}: Pick<Approval, 'program' | 'sandbox'>): { title: string; lines: string[] } | null {
+  if (program?.box === 'downloads') return { title: DOWNLOADS, lines: [STAYS_IN] }
+  if (!program?.box) return null
+  return {
+    title:
+      program.box === 'stays'
+        ? 'Runs in the closed box'
+        : 'Runs on this computer as you, outside the box',
+    lines: [`Folder: ${sandbox?.folder ?? 'none'}`, NOT_ALL_SEEN],
+  }
+}
+/** The server's title of a card that lets commands of a job download packages. */
+export const DOWNLOADS = 'May download packages from the npm registry'
+const STAYS_IN = 'For this job. The command stays in the box.'
+/** The server's reason where there is no other. A card about the box says it itself. */
+export const ASKS_FIRST = 'Each new command on this computer asks first.'
+/** The reasons of a card about the box without the two that it says itself; every other word stays. */
+export const boxReasons = (approval: Pick<Approval, 'title' | 'description'>) =>
+  approvalReasons(approval)
+    .map((reason) =>
+      reason
+        .replace(ASKS_FIRST, () => '')
+        .replace(STAYS_IN, () => '')
+        .trim(),
+    )
+    .filter((reason) => reason !== '')
 const KINDS: Readonly<Record<string, string>> = {
   'Run a command in the sandbox': 'Command',
   [COMMAND]: 'Command',
+  [COMMAND_IN_BOX]: 'Command',
+  [DOWNLOADS]: 'Download',
   'Open a web page': 'Web page',
   'Use a tool of an outside server': 'Connector',
   'Write a file': 'File',
@@ -87,6 +121,8 @@ export function placeLine({
   // A connector does its work itself, wherever the agent's own commands run (RT.R3-31).
   if (list) return `Goes to the connector ${list.server}, outside the agent’s sandbox`
   // A coding program has none of the sandboxes of Score's own agents (RT.CC-11).
+  const box = boxWords({ program, sandbox })
+  if (box) return `${box.title}. ${box.lines[0]}`
   if (program)
     return `Runs on this computer as you, outside any sandbox. Folder: ${sandbox.folder ?? 'none'}`
   // A browser has a way out of its own and sees no folder: the agent's network and folder say nothing about it.
@@ -103,6 +139,10 @@ export const canApprove = (approval: Approval) =>
   placeLine(approval) !== null &&
   approvalReasons(approval).length > 0
 
+/** Of a card about the box, what `boxWords` and the agent's own words leave to say. */
+export const boxFacts = ({ program, ...rest }: Parameters<typeof programFacts>[0]): string[] =>
+  program ? programFacts({ ...rest, title: '', program: { ...program, words: null } }) : []
+
 /** What only the card of a coding program's question has to say (RT.CC-11); empty for every other one. */
 export function programFacts({
   title,
@@ -111,7 +151,7 @@ export function programFacts({
 }: Pick<Approval, 'title' | 'program' | 'subagentId'>): string[] {
   if (!program) return []
   return [
-    ...(title === COMMAND ? [NOT_ALL_SEEN] : []),
+    ...(title === COMMAND || title === COMMAND_IN_BOX ? [NOT_ALL_SEEN] : []),
     ...(program.hides
       ? ['Something that looks like a key is hidden above. What you allow still has it.']
       : []),

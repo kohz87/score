@@ -30,23 +30,13 @@ export function SubagentFields({ view }: { view: StartJobView }) {
       disabled: false,
       choose: () => choose(false),
     },
-    ...(control === 'on_off'
-      ? [
-          {
-            key: 'on',
-            label: 'On',
-            checked: view.subagentsOn,
-            disabled: false,
-            choose: () => choose(true),
-          },
-        ]
-      : SUBAGENT_AT_ONCE_CHOICES.map((count) => ({
-          key: String(count),
-          label: String(count),
-          checked: view.subagentsOn && view.subagentsAtNow === count,
-          disabled: view.subagentsLoading || count > ceilingMax,
-          choose: () => choose(true, count),
-        }))),
+    ...SUBAGENT_AT_ONCE_CHOICES.map((count) => ({
+      key: String(count),
+      label: String(count),
+      checked: view.subagentsOn && view.subagentsAtNow === count,
+      disabled: view.subagentsLoading || count > ceilingMax,
+      choose: () => choose(true, count),
+    })),
   ]
   // Roving tabIndex: the checked pill is the one Tab reaches; with none checked, the first enabled one is.
   const enabled = pills.flatMap((pill, index) => (pill.disabled ? [] : [index]))
@@ -79,7 +69,7 @@ export function SubagentFields({ view }: { view: StartJobView }) {
         </span>
       )}
       {control === 'none' && <span className="small">Subagents aren’t supported here yet.</span>}
-      {(control === 'limits' || control === 'on_off') && (
+      {control === 'limits' && (
         <div className="bold-subagent-pills" role="radiogroup" aria-label="Subagents">
           {pills.map((pill, index) => (
             <button
@@ -106,12 +96,7 @@ export function SubagentFields({ view }: { view: StartJobView }) {
           At once. {lead}’s limit is {ceilingMax}; set in its settings.
         </span>
       )}
-      {control === 'on_off' && (
-        <span className="small muted">
-          Claude Code decides how many run at once; {lead}’s settings say if it may.
-        </span>
-      )}
-      {view.subagentsOn && (control === 'limits' || control === 'on_off') && (
+      {view.subagentsOn && control === 'limits' && (
         <label className="bold-subagent-total">
           <span>Total in this job</span>
           <input

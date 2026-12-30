@@ -275,3 +275,13 @@ test('the keyboard asks about lines and sets the width of the side', async () =>
   await waitFor(() => expect(document.activeElement).toBe(field))
   expect(chips()).toEqual(['score/', 'feed.ts', 'lines 1–3'])
 }, 30_000)
+
+test('RF-8: a project with nobody to ask doesn’t say that no agent works there: a room’s agents may', async () => {
+  const { code } = sampleCode()
+  code.folders.find(({ about }) => about.ref === 'project:score')!.offered = []
+  openCode(code, at, FIRST)
+  const said = await screen.findByText(/^Nobody to ask here yet/)
+  expect(said.textContent).toBe(
+    'Nobody to ask here yet. Put a coding agent in this project, and you can ask it here.',
+  )
+})

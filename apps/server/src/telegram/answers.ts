@@ -1,4 +1,4 @@
-import type { MessagePart } from '@score/contract'
+import { folderOfMessage, type MessagePart } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { readAgent } from '../domain/agents.ts'
@@ -39,7 +39,9 @@ const WRITTEN = 3
 type FileBody = Extract<OutBody, { kind: 'file' }>
 const baseName = (path: string) => path.split('/').pop() || 'file'
 
-export function filesIn(parts: readonly MessagePart[], agentId: string) {
+/** `messageId`: the message they stand in, for its files are where its turn worked (docs/bugs/v2.md, NEW RF-5). */
+export function filesIn(parts: readonly MessagePart[], agentId: string, messageId?: string) {
+  const at = messageId === undefined ? {} : { folder: folderOfMessage(messageId) }
   const handed = new Map<string, FileBody>()
   const written = new Map<string, FileBody>()
   for (const part of parts) {
@@ -51,11 +53,12 @@ export function filesIn(parts: readonly MessagePart[], agentId: string) {
     // A file in somebody else's folder is that agent's to show.
     if (part.kind === 'workspace' && part.agentId === agentId)
       handed.set(part.path, {
-        ...{ kind: 'file', name: baseName(part.path), from: { agentId, path: part.path } },
+        ...{ kind: 'file', name: baseName(part.path) },
+        from: { agentId, path: part.path, ...at },
       })
     if (part.kind === 'file')
       written.set(part.path, {
-        ...{ kind: 'file', name: baseName(part.path), from: { agentId, path: part.path } },
+        ...{ kind: 'file', name: baseName(part.path), from: { agentId, path: part.path, ...at } },
       })
   }
   for (const path of handed.keys()) written.delete(path)
@@ -76,7 +79,7 @@ export function lookForAnswers(sqlite: DatabaseSync, now: string): boolean {
     const said = parts
       .flatMap((part) => (part.kind === 'text' ? [plainReply(part.text)] : []))
       .join('\n\n')
-    const { files, inScore } = filesIn(parts, agentId)
+    const { files, inScore } = filesIn(parts, agentId, id)
     const more =
       inScore > 0 ? `${inScore} ${inScore === 1 ? 'file is' : 'files are'} only in Score.` : ''
     // As everywhere before something leaves: keys are taken out of the whole, before it is cut.

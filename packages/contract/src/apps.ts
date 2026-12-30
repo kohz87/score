@@ -4,6 +4,7 @@ import { ModelChoiceSchema } from './model-providers.ts'
 import { ScoreScheduleSchema, TimeZoneSchema } from './repeating.ts'
 import { seenLine } from './texts.ts'
 import { AgentIdSchema } from './types.ts'
+import { WorkFolderSchema } from './work-folder.ts'
 
 // Contract section 29 (RT.U3): apps. An app is an HTML page of an agent's with a name, versions that never change, data that
 // is renewed beside them, and a limit for asking a model. Its scripts run in a closed frame; the messages below are the only
@@ -68,6 +69,8 @@ export const AppFileSchema = z.discriminatedUnion('kind', [
     kind: z.literal('workspace'),
     agentId: AgentIdSchema,
     path: z.string().min(1).max(4096),
+    /** Not in the agent's own folder but in this one, where it worked. */
+    folder: WorkFolderSchema.optional(),
   }),
   z.strictObject({ kind: z.literal('document'), mediaId: z.string().min(1).max(64) }),
   z.strictObject({

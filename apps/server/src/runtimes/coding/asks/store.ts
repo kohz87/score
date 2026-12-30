@@ -57,6 +57,21 @@ export const stepOf = (
     .prepare('SELECT parent_call_id FROM tool_calls WHERE run_id = ? AND call_id = ?')
     .get(runId, toolUseId) as { parent_call_id: string | null } | undefined
 
+/** One card for the whole job, with one yes. */
+const isForJob = ({ box }: Question): boolean => box === 'downloads'
+
+/** For the chat: this command doesn't run in the box of its turn (decision 266). */
+export const noteLeaving = (
+  { sqlite }: { sqlite: DatabaseSync },
+  runId: string,
+  toolUseId: string,
+) =>
+  sqlite
+    .prepare(
+      'INSERT INTO coding_box_left (run_id, tool_use_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+    )
+    .run(runId, toolUseId)
+
 /** Puts the card there; no drafts when the run is over. */
 export function putCard(
   sqlite: DatabaseSync,
@@ -85,7 +100,8 @@ export function putCard(
           digest: question.digest,
           command: question.text,
           grant:
-            question.grant && `${question.grant}, ${asked.long ? GRANT_ENDS_LONG : GRANT_ENDS}`,
+            (isForJob(question) ? null : question.grant) &&
+            `${question.grant}, ${asked.long ? GRANT_ENDS_LONG : GRANT_ENDS}`,
         },
         description: `${question.title}\n${question.reason}`,
         place: { sandbox: 'local', network: true, folder: asked.folder },
@@ -94,12 +110,13 @@ export function putCard(
       })
       sqlite
         .prepare(
-          `INSERT INTO coding_asks (approval_id, run_id, agent_id, job_id, program, shown, words, hides, grant_key)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO coding_asks (approval_id, run_id, agent_id, job_id, program, shown, words, hides, grant_key, box)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           ...([approvalId, runId, agentId, jobId, asked.label, question.text] as const),
           ...([question.words, question.hides ? 1 : 0, question.grantKey] as const),
+          question.box ?? null,
         )
       if (asked.entry) offerOnCard(sqlite, agentId, approvalId, asked.entry)
     }),
@@ -209,13 +226,14 @@ export function allowByCard(
   recordAllow(sqlite, asked, 'approval', card.approvalId, at)
   const { decision_choice: choice } = readApprovalRow(sqlite, card.approvalId)!
   const { agentId, jobId, question } = asked
+  const long = card.long && !isForJob(question)
   if (
-    choice === 'session' &&
+    (choice === 'session' || isForJob(question)) &&
     question.grant !== null &&
     card.mayGrant &&
     jobIsOpen(sqlite, jobId)
   ) {
-    const ends = card.long
+    const ends = long
       ? WITH_THE_RUN
       : new Date(Date.parse(at) + GRANT_HOURS * 3_600_000).toISOString()
     // One whose time is over makes room for the new one.
@@ -230,15 +248,7 @@ export function allowByCard(
         `INSERT INTO coding_grants (approval_id, agent_id, job_id, grant_key, created_at, ends_at, of_run) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (agent_id, job_id, grant_key) WHERE ended_at IS NULL DO NOTHING`,
       )
-      .run(
-        card.approvalId,
-        agentId,
-        jobId,
-        question.grantKey,
-        at,
-        ends,
-        card.long ? asked.runId : null,
-      )
+      .run(card.approvalId, agentId, jobId, question.grantKey, at, ends, long ? asked.runId : null)
   }
   return 'yes'
 }

@@ -1,8 +1,8 @@
 // The stand-in for Claude Code with its input kept open (LW-2): the records are those of the recordings in long-work/.
 // `[long:NAME]` in the first message says what it does. It never talks to a model.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -314,6 +314,42 @@ export async function playLong(args, begun) {
       if (/now allowed/.test(line.message.content)) await ask('toolu_ask2')
       else turn('Then not.')
       life(line.uuid, 'completed')
+      break
+    }
+    case 'box': {
+      // Each line of the message is a call: `{tool, input, hooked}`. It asks as the program does and runs what comes back.
+      const settings = JSON.parse(readFileSync(args[args.indexOf('--settings') + 1], 'utf8'))
+      const hook = settings.hooks.PreToolUse.map((one) => one.hooks[0].command).find((one) =>
+        one.includes('box-hook'),
+      )
+      const token = /'(score-[0-9a-f]+)'/.exec(hook ?? '')?.[1]
+      const said = []
+      for (const [n, line] of prompt.split('\n').slice(1).entries()) {
+        const { tool = 'Bash', input, reason, by, kind, frame } = JSON.parse(line)
+        const call = `toolu_box${n}`
+        blocks('assistant', [{ type: 'tool_use', id: call, name: tool, input }])
+        const got = await askHost(call, {
+          ...{ tool_name: tool, input },
+          ...(kind && { decision_reason_type: kind, decision_reason: undefined }),
+          ...(reason && {
+            ...{ decision_reason_type: 'hook', decision_reason: reason === 'own' ? token : reason },
+            ...(by && { decision_reason_hook_source: by }),
+          }),
+          ...frame,
+        })
+        const { command } = got.updatedInput ?? {}
+        const ran =
+          got.behavior === 'allow' && command
+            ? spawnSync(process.env.CLAUDE_CODE_SHELL ?? '/bin/bash', ['-c', command], {
+                encoding: 'utf8',
+              })
+            : null
+        answer(call, ran ? ran.stdout : got.behavior)
+        said.push(
+          ran ? `${ran.status}:${ran.stdout.trim()}` : `${got.behavior}:${got.message ?? ''}`,
+        )
+      }
+      turn(said.join(' | '))
       break
     }
     case 'hang':

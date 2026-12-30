@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { agentCan } from '../../bold/agent-page/engine-sections.ts'
+import { BoxCount } from './BoxMark.tsx'
 import { codeFolds, lineOfHit } from './code-fold.ts'
 import { holdPlace } from './hold-place.ts'
 import type { NameOf } from './hand-off-words.ts'
@@ -137,6 +138,7 @@ export function StepRunView({
             {trouble && <span className="chat-run-trouble">{` · ${trouble}`}</span>}
           </span>
           {now && <span className="chat-run-now"> {now}</span>}
+          {!open && <BoxCount steps={steps} />}
           <span className="chat-step-chevron" aria-hidden />
         </button>
       )}

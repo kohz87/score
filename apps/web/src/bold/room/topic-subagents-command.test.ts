@@ -9,7 +9,7 @@ type Call = { path: string; method: string; body: unknown }
 let calls: Call[]
 let queryClient: QueryClient
 let said: string[]
-let ceiling: { control: 'limits' | 'on_off' | 'none'; maxConcurrent: number }
+let ceiling: { control: 'limits' | 'none'; maxConcurrent: number }
 
 beforeEach(() => {
   calls = []
@@ -152,13 +152,6 @@ test('an invalid argument gives the usage, and nothing is sent', async () => {
   expect(said).toEqual(['Use /subagents off, /subagents on, or /subagents 2.'])
 })
 
-test('a Claude Code agent takes on or off, not a count', async () => {
-  ceiling = { control: 'on_off', maxConcurrent: 4 }
-  await runTopicCommand('subagents', '2', context())
-  expect(puts()).toEqual([])
-  expect(said[0]).toContain('decides how many run at once')
-})
-
 test('the limit is the holder’s, not whoever is active, so it doesn’t flip as they change', async () => {
   const active = makeJob({
     ...feed,
@@ -175,7 +168,6 @@ test('an agent with no subagent control (none): the number says it isn’t suppo
   ceiling = { control: 'none', maxConcurrent: 4 }
   await runTopicCommand('subagents', '2', context())
   expect(said[0]).toContain('Subagents aren’t supported on')
-  expect(said[0]).not.toContain('decides how many')
   expect(puts()).toEqual([])
 })
 

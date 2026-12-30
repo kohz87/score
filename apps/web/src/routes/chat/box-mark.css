@@ -1,0 +1,40 @@
+/* "In the box" at a command and at a folded run of them (decision 266). */
+.chat-box-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+  color: var(--muted, var(--ink-muted));
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.chat-box-mark > svg {
+  flex: none;
+}
+
+/* The chevron stays at the end, beside the mark. */
+.chat-step-head > .chat-box-mark + .chat-step-chevron {
+  margin-left: 0;
+}
+
+@media (max-width: 600px) {
+  .chat-box-noun {
+    display: none;
+  }
+
+  .chat-step-head:has(> .chat-box-mark) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .chat-step-head > .chat-box-mark {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .chat-step-head > .chat-box-mark + .chat-step-chevron {
+    grid-column: 3;
+  }
+}

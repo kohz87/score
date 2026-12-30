@@ -43,7 +43,9 @@ export const subagentCases = [
     { jobId: 'job_1', roomId: 'room-1', subagents: limits },
     { jobId: 'job_1', roomId: 'room-1' },
   ],
-  ['SubagentControlSchema', 'on_off', 'sometimes'],
+  ['SubagentControlSchema', 'limits', 'on_off'],
+  ['WorkFolderSchema', 'of:m1', '/srv/site'],
+  ['SavedFileSchema', { path: 'a.pdf', folder: 'a'.repeat(64) }, { path: 'a.pdf', folder: 'site' }],
   ['AgentSubagentsSchema', ceiling, { ...ceiling, control: 'sometimes' }],
   ['AgentSubagentsRequestSchema', { maxConcurrent: 2, model: null }, { model: '-oops' }],
   // Decision 178: effort per chat.

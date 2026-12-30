@@ -219,6 +219,7 @@ type MessagePart =
       result: string | null
       status: 'running' | 'ok' | 'error'
       callId?: string
+      inBox?: true /* the command ran in the closed box of its turn (decision 266) */
       parentCallId?: string
       subagent?: SubagentSummary
       sources?: WebSource[] // the pages a web search rests on (§24)
@@ -232,7 +233,7 @@ type MessagePart =
       name: string
       contentType: string
       size: number
-      saved?: { agentId: AgentId; path: string }[]
+      saved?: { agentId: AgentId; path: string; folder?: WorkFolder }[]
     } // an uploaded PDF/DOCX/XLSX/text file (5.30; `file` is taken by changed files)
   | { kind: 'workspace'; agentId: AgentId; path: string } // a reference to a workspace file, not a copy (5.30)
   | { kind: 'approval'; approvalId: string }
@@ -918,8 +919,8 @@ ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/
     a chat by job, the job an agent wrote in last first, `limit` jobs (1–20, default 8) at a time; jobs without a file are
     left out, so an answer may hold fewer, even none, and still have a `nextCursor`. `ChatFile { key; source:
 'handed'|'written'; agentId; name; target; draftId; size; at; fromCommand; removed }`: `handed` = an agent attached it, `written` = only a
-    recorded step names it. Each file is once in its job, `handed` before `written`, then the newest. A path is always one of
-    `agentId`'s own folder; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
+    recorded step names it. Each file is once in its job, `handed` before `written`, then the newest. A path is one of
+    `agentId`'s own folder or, with `target.folder` (a `WorkFolder`, §12), of the folder its turn worked in; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
     are left out. At most 500 files of a job (`more`). The content is read through the workspace and media routes, which need
     a paired browser. `404` for an unknown room, `400` for a cursor of another room.
     What commands of Score agents did in their folder is listed too (RT.U1-22), as `written`, found by looking at the folder
@@ -1103,7 +1104,10 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   copy); at most 10 attachments per message. What each addressed agent receives (5.30): text files (TXT, MD, CSV, JSON,
   HTML) inline in the run input, fenced, redacted, up to 64 KB each and 200 KB per message (truncated with a note); PDF,
   DOCX and XLSX saved into that agent's workspace as `attachments/<yyyy-mm-dd>/<safe name>` (never overwriting; if the
-  workspace is unavailable only the name is sent and `notices` says why) with the path named in the run input;
+  workspace is unavailable only the name is sent and `notices` says why) with the path named in the run input. When Score makes that
+  day's folder inside a Git repository, it puts a `.gitignore` with `*` in it, so nothing there is a change or gets into a commit; a folder that is
+  there already stays as it is. A coding agent
+  is told every path in full, for its room can get another folder while the message waits. When its turn works in another folder (a room's workspace, decision 265), it is saved there and `saved[].folder` says which;
   workspace references are named by path. Images as below. Images on a person's message are sent to each addressed agent's run (the person's
   own message only, never hand-offs between agents): total raw size up to 6 MB per message; images that do not fit
   or are no longer stored are skipped and the run's text gets a short note saying so.
@@ -1583,7 +1587,7 @@ string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[] }`.
     `https://auth.openai.com/<path>` without user, port, query or fragment. No code within 60 seconds is `unrecognised`; the whole takes 16 minutes at most.
   - The address and the code are in these answers only: never in `/api/stream` (every paired browser reads it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
 - `GET /api/coding-agents` → `{ items: CodingAgent[] }`: `{ id; name; role; instructions: string; instructionsEtag: string; runtime; workspace; permission: 'read-only'|'workspace-write'|'full';
-model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolean; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; createdAt }`. `maySchedule` (default false) is only a setting of personal runtimes: `true` for another one is `400`. `quotaFloorPercent` (0–50, default **10**, for Claude Code **20**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
+model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolean; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; box: { on: boolean; problem: string|null } | null; createdAt }`. `box` (decision 266): whether its commands run in a closed box without asking (default on), and why the box can't start now; `null` where there is none (another program than Claude Code, or not `workspace-write`). `maySchedule` (default false) is only a setting of personal runtimes: `true` for another one is `400`. `quotaFloorPercent` (0–50, default **10**, for Claude Code **20**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
 - `GET /api/coding-agents/backend` → `CodingBackend` `{ kind: 'unit'|'process-group'; note: string; checks: { name; ok; detail }[]; checkedAt }` (7.7a): how coding runs launch now. `unit` = each run is a supervised systemd user service whose end Score proves from the service's cgroup; `process-group` = the fallback (the CLI dies with Score, tools it started may keep running until Score restarts and stops them). `checks` is the capability check behind the choice (manager reachable, cgroup v2, linger, socket path, unit properties accepted, Python, notify socket). **H** `POST /api/coding-agents/backend/check` `{}` → the same shape after rerunning the check ("Check again"); new runs follow it, a run already started keeps its backend. In `heldGroups`, a held supervised run has `pgid: 0` and `unit` set; `canRelease` is true once Score cannot read the service at all (releasing records a waiver, signals nothing).
 - A Chat reply from a coding agent is **eligible** only when the pinned driver's rule holds (7.7a §6): Claude Code an explicit `success` result with text; Codex a validated final `agent_message` before `turn.completed`, nothing dropped; plus a clean exit, a complete record and (supervised) proof the service ended. Otherwise the run is `failed` with a sentence; @mention hand-offs and plan checklists read only the eligible reply. `422 coding_paused` = coding runs are paused: an unreadable journal, a service Score can't account for, a restore or journal fence awaiting review, or (decision 69) the host check failing on an installation that already passed it once — Score pauses instead of falling back to the process-group engine; the coding agent's card says why and offers Check again.
 - `423 execution_frozen` (decisions 71–72): while Score holds all agent work (a copied or unresolved home, a lost or unreadable execution journal), every action that would send a run or a Chat reply to an agent, deliver a Stop (a message's, a Flow's or a person's) or deliver an approval answers `423` with the sentence that says why, and sends nothing. Chat replies stay queued. The only way out is `scripts/score installation reset-history`.
@@ -1611,7 +1615,7 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
   **first** message of a new CLI session and, in a resumed session, again (as "Your instructions were updated") only when role or instructions changed since the block that session last received (a hash per session).
   The block says these are the owner's instructions and that access level and blocked paths still apply; permissions are enforced by CLI flags, never by this text. Empty role and instructions add nothing.
   Editing them never changes an orchestration's approved policy (`policy_changed`): they are not a safety setting.
-- **H** `PATCH /api/coding-agents/:id` `{ name?; role?; instructions?; instructionsEtag?; permission?; model?: string|null; workspace?; quotaFloorPercent?: 0–50; maySchedule?; password? }` → `CodingAgent`. Raising to
+- **H** `PATCH /api/coding-agents/:id` `{ name?; role?; instructions?; instructionsEtag?; permission?; model?: string|null; workspace?; quotaFloorPercent?: 0–50; maySchedule?; box?: boolean; password? }` → `CodingAgent`. `box` takes no password; `403` from a phone, `400` for a program without a box. Raising to
   `full` needs the password; lowering never does.
 - `cli.problem` (3.15.3, decision 157) is why the installed version can't run, or null: the help check's finding for an
   `untested_version` CLI (remembered for a minute for the page; every run checks afresh). A run refused for it is
@@ -1698,7 +1702,13 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `~/…` is expanded. The stored value is the resolved real path. Logged.
 - **H** `GET …/workspace/tree?path=` → `WorkspaceTree` `{ entries: { name; kind: 'file'|'dir'|'symlink'; size; mtime; hidden }[] }`
   (one level; folders first; blocked names are never listed; `.git` is listed but not its inside).
-- **H** `POST …/workspace/names` `{ names: string[] }` (1–200) → `{ files: { name; path }[] }` (RT.U1-22): which names in an
+- **Another folder than its own** (decision 265): `tree` and `file` GET accept `?folder=<WorkFolder>`: 64 hex digits, as an answer named
+  the folder, or `of:<message id>`, the folder where the turn that wrote that message worked. Score looks it up among folders it knows and never
+  takes a path. What it doesn't know is `409 workspace_unavailable`, never the file of that name in the agent's own folder: a message that isn't there, is
+  somebody else's or was written by no run of a coding agent, one from before Score noted the folder of a run whose chat now has another than the agent's own
+  (`names` still finds a full path there), a project that is gone, or a link that stands in its place. All protections above and below hold there. It is only
+  read: a write with `folder` is `409`. Files of a chat (`target`) and an app's `AppFile` carry `folder` too; without it the agent's own folder is meant.
+- **H** `POST …/workspace/names` `{ names: (string | { name; messageId })[] }` (1–200) → `{ files: { name; path; messageId?; folder? }[] }` (RT.U1-22): which names in an
   agent's text are ordinary files of its folder. A name may be relative, the real path, or of a Score agent `/workspace/…`; `path`
   is always relative. What is missing, a folder, blocked, or outside is left out, without a reason. It changes nothing.
 - **H** `GET …/workspace/file?path=[&download=1][&view=page[&scripts=1]]`
@@ -3617,14 +3627,15 @@ at each `delegate_task`: no file for a session Score named, or one it can't trus
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes, and Score agents, whose `model`, `maxIterations` and `timeoutSeconds` are null), `on_off` (Claude Code) or `none` (others: Score can't turn them off or follow them yet) |
-| `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none`; `422 unsupported` when `model`, `maxIterations` or `timeoutSeconds` is sent for a Score agent, whose helpers use its own model |
+| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes; Score agents and Claude Code, whose `model`, `maxIterations` and `timeoutSeconds` are null) or `none` (others: Score can't turn them off or follow them yet) |
+| `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none`; `422 unsupported` when `model`, `maxIterations` or `timeoutSeconds` is sent for an agent that isn't Hermes's |
 | `PUT /api/jobs/:jobId/subagents` | paired browser | `JobSubagentsRequest` (`maxConcurrent: null` = the agent's own; `maxTotal: null` = no limit in total) | `Job` |
 
 - `POST /api/rooms/:roomId/jobs` and a run's `topic` take `subagents`; a run's `helpers` may now name `voterIds` with no `agentIds` (old runs keep their helpers; a scan or audit still needs one); `Job.subagents` carries `{ enabled, maxConcurrent, maxTotal, used }`. `maxTotal: int | null`: `null`, the default, is no limit (decision 197); any number a person sends is a limit, 20 too.
 - The web composer handles `/subagents` itself, like `/usage`: `/subagents` shows the state, `/subagents off`, `/subagents on` (back to the agent's limit), `/subagents N`.
 - Event `subagents.changed` `{ jobId, roomId, subagents }`: limits or count moved, for every kind of room.
 - `GET /api/jobs/:jobId/subagents` → `{ asOfSeq, items: SubagentRow[] }`, with event `subagent.upserted`: one row per subagent for the chat's status card and the job map. Its steps stay in Watch. `costUsd` fills when the parent's turn ends; `tokens` is what a route with no dollars shows.
+- `Approval.program.box` (decision 266): `'leaves'`: the command would run outside the closed box of the agent's commands; `'downloads'`: commands of this job may download packages from the npm registry and stay in the box; `'stays'`: a check or rule of the project asks, and the command runs in the box. Absent: none of these. A download that a check or rule asks about is `'downloads'` too, with its words in `description`; that yes is for this command and turn, not for the job. In an ordinary turn Claude Code gives no reason with its questions: a rule under `permissions.ask` that may match the command is found by Score, but a hook that says “ask” isn’t seen there, and its command runs in the box without an approval (“deny” still refuses). In long work and goals both are seen.
 - `Approval.subagentId`: the request came from a subagent of `agentId`, so the card says "A subagent of lead wants to run this".
 - At a total that a person set (decision 197; without one nothing pauses for its count): the job's next agent-started turn pauses with `pause_reason: subagent_total` (options `more_subagents { count }`, `step_in`, `stop`). An orchestration pauses with `pauseReason: subagent_total` and `LimitsDecision.moreSubagents` lifts it. Claude Code has no count limit of its own, so its count is after the fact. Raising or clearing the total with the `PUT` sends a held talk on at once; an orchestration goes on from its own card or Resume.
 
@@ -4266,7 +4277,7 @@ too (`401 not_paired`).
   agent's version that nobody has accepted or declined.
 - `AppDetail` adds `versions` (newest first, at most 50; for a new one the oldest declined one goes, and with none declined it is `409 conflict` with a sentence), `model`, `limits`,
   `today`, `problems` (sentences: what of the page won't work), `dataAt`, `refreshProblem`, `paused` and `scripts`.
-- **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it, or
+- **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it (`folder?` as in §12), or
   `{ kind: 'typed', messageId, block }` for a page typed into the chat: the code block with that number (section on
   `GET /api/messages/:messageId/blocks/:block`), and `messageId` is that of the request (`400` for another). The server reads the text
   itself; no request holds HTML, an author or a run (`400`). `etag` is the workspace file's as the person saw it (null for an upload

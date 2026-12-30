@@ -1,6 +1,7 @@
 import type { CodeRunChanges, CodeRunDiff, CodeRunFile, FolderRef } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { runPlace } from '../domain/run-place.ts'
 import { editorFramesOf } from '../domain/watch-read.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
@@ -26,6 +27,7 @@ import {
   type Now,
   type Stand,
 } from './run-files.ts'
+import { isProject } from '../domain/workspaces.ts'
 import { folderOfRun } from './run-folder.ts'
 import type { RunTexts } from './run-texts.ts'
 
@@ -69,7 +71,6 @@ const NO_COPY = 'Score couldn’t keep a copy, so nothing was undone. The disk m
 
 const Run = z.object({
   ...{ run_id: z.string(), agent_id: z.string(), state: z.string() },
-  work_copy: z.string().nullable(),
 })
 const short = (line: string) => (line.length > LINE_MAX ? `${line.slice(0, LINE_MAX)}…` : line)
 /** The answer to a request that changes something is stored for a day, and no kept text may lie in a table (U4-12e). */
@@ -142,14 +143,17 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
   async function read(messageId: string) {
     const run = db.read((sqlite) => {
       const row = sqlite
-        .prepare('SELECT run_id, agent_id, state, work_copy FROM message_runs WHERE message_id = ?')
+        .prepare('SELECT run_id, agent_id, state FROM message_runs WHERE message_id = ?')
         .get(messageId)
       return Run.safeParse(row).data
     })
     if (!run) return null
     await looking
     const { run_id: runId, agent_id: agentId } = run
-    const inCopy = run.work_copy !== null
+    const inCopy = db.read((sqlite) => {
+      const place = runPlace(sqlite, agentId, runId)
+      return 'path' in place && !isProject(sqlite, place.path)
+    })
     const frames = db.read((sqlite) => editorFramesOf(sqlite, runId, STEPS_MAX))
     const kept = new Map(texts.of(runId).map((row) => [row.path, row]))
     // Steps are told for 7 days, and so are files whose step was never stored because Score was killed.

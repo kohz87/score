@@ -1,5 +1,5 @@
 import type { AgentSummary, Message, MessagePart } from '@score/contract'
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { isCodingProgram } from '../../bold/agent-page/engine-sections.ts'
 import { GoalCard } from '../../bold/goal/GoalCard.tsx'
 import { GoalNote } from '../../bold/goal/GoalNote.tsx'
@@ -11,7 +11,7 @@ import { NamedFile } from './FileLink.tsx'
 import { nameIn } from './hand-off-words.ts'
 import { HandedOn } from './HandedOn.tsx'
 import { Markdown, type WorkspaceLinkContext } from './Markdown.tsx'
-import { useRoomFiles } from './message-files.ts'
+import { MessagePlaceContext, useRoomFiles } from './message-files.ts'
 import { TypedPlaceContext, useTypedPlace } from './typed-code.ts'
 import { CodeFoldContext } from './use-code-fold.ts'
 import { NotInRoomLine } from './NotInRoomLine.tsx'
@@ -58,6 +58,7 @@ export function Part({
   bold: boolean
 }) {
   const files = useRoomFiles()
+  const folder = useContext(MessagePlaceContext)?.folder
   const jobId = message.jobId ?? null
   const typed = useTypedPlace(message, part, authorName)
   const index = message.parts.indexOf(part)
@@ -86,6 +87,7 @@ export function Part({
         workspace={{
           agentId: author.kind === 'agent' ? author.agentId : null,
           agentIds: agents.map((agent) => agent.id),
+          folder,
           ...open,
         }}
       />
@@ -182,9 +184,13 @@ export function Part({
         />
       )
     case 'document':
-      return <DocumentChip part={part} panelLink={files?.partLink(message, part, previous)} />
+      return (
+        <DocumentChip part={part} panelLink={files?.partLink(message, part, previous, folder)} />
+      )
     case 'workspace':
-      return <WorkspaceChip part={part} panelLink={files?.partLink(message, part, previous)} />
+      return (
+        <WorkspaceChip part={part} panelLink={files?.partLink(message, part, previous, folder)} />
+      )
     case 'code':
       return <CodeAbout part={part} />
     case 'review':

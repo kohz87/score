@@ -20,6 +20,13 @@ export const LOST_ANSWER = new RegExp(
   `^[^:()]{1,60} ended without a result Score can use \\(exit 0, ${ONLY_ANSWER}\\): (.*)$`,
   's',
 )
+/** The program ran, everything of it is over, and nobody stopped it. */
+export const endedByItself = (outcome: Attempt): boolean =>
+  outcome.groupGone &&
+  outcome.refusal === null &&
+  !outcome.stopped &&
+  !outcome.spawnError &&
+  outcome.complete
 /** How a turn ends that Score stopped. */
 export const stoppedInfo = (
   reason: StopReason,

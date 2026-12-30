@@ -9,7 +9,8 @@ import { createServer, type AddressInfo } from 'node:net'
 import { MadeUpPhone } from '../apps/server/test/phone/made-up-phone.ts'
 import { checkFilled } from './alignment-frame.ts'
 import { pair } from './pair.ts'
-import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
+import { makeRoom } from './rooms.ts'
+import { makeWorker, SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
 
 // Settings › Devices (decision 232) with a made-up phone, over real TLS on a free port of 127.0.0.1: fake mode listens nowhere else.
 // SCORE_DEVICES_SHOTS=<folder> takes the pictures.
@@ -50,6 +51,9 @@ for (const { width, colorScheme } of [
     await pair(page, 'score-agent')
     await setScorePassword(page)
     await without(page)
+    // Its own agent and room: the others on this server belong to specs that take them away again.
+    const own = await makeWorker(page)
+    const { id: ownRoom } = await makeRoom(page, 'devices', [own], own)
     const phone = new MadeUpPhone('Pixel of Sam')
     const shot = async (name: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0) // prettier-ignore
@@ -109,14 +113,14 @@ for (const { width, colorScheme } of [
       // The phone writes into a room, and the message is the person's own.
       phone.id = (await phone.good('GET', '/device')).id
       const { items } = AppChatsSchema.parse(await phone.good('GET', '/chats'))
-      const room = items.find(({ kind }) => kind !== 'agent')!
+      const room = items.find(({ id }) => id === ownRoom)!
       const text = `From the phone ${Date.now()}`
       await phone.good('POST', `/chats/${room.id}/messages`, { key: `e2e-${Date.now()}-${width}`, text }) // prettier-ignore
       const said = AppMessagesSchema.parse(await phone.good('GET', `/chats/${room.id}/messages`))
       expect(said.items.find(({ agentId }) => agentId === null)?.parts).toContainEqual({ kind: 'text', text, fromOthers: false }) // prettier-ignore
       // It pauses an agent and, with its finger, lets it go on; both stand here.
       const { items: agents } = AppAgentsSettingsSchema.parse(await phone.good('GET', '/settings/agents')) // prettier-ignore
-      const { id: agentId, name, pausedAt } = agents[0]!
+      const { id: agentId, name, pausedAt } = agents.find(({ id }) => id === own)!
       const way = `/settings/agents/${agentId}`
       const acted = AppAgentsActedSchema.parse(await phone.good('POST', `${way}/pause`, { seen: pausedAt })) // prettier-ignore
       const seen = acted.agents.items.find(({ id }) => id === agentId)!.pausedAt!

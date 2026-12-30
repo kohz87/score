@@ -1,0 +1,40 @@
+/* "Commands" of a coding agent (decision 266): the whole width under the three tiles. */
+[data-ui='bold'] .bold-box-card {
+  grid-column: 1 / -1;
+  align-items: stretch;
+}
+
+[data-ui='bold'] .bold-box-card .bold-place-choices {
+  width: 100%;
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-box-card .bold-place-choice {
+  padding: var(--s4);
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-box-card .bold-place-choice b {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Two lines each, so the card keeps its size when the choice or the sentence changes. */
+[data-ui='bold'] .bold-box-card .bold-place-choice .small {
+  min-height: 40px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-box-card .bold-box-says {
+  min-height: 60px;
+  margin: 0;
+  color: var(--ink2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-ui='bold'] .bold-box-card :is(.bold-place-choice .small, .bold-box-says)[data-warn] {
+  color: var(--warn);
+}

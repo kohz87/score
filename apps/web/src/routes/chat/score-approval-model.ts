@@ -3,6 +3,9 @@ import { clock } from '../../live/resolved.ts'
 
 export {
   approvalKind,
+  boxFacts,
+  boxReasons,
+  boxWords,
   approvalReasons,
   canApprove,
   NOT_ALL_SEEN,

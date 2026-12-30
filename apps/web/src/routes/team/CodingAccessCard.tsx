@@ -14,6 +14,7 @@ export function CodingAccessCard({
   onChanged: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  const boxed = coding.box?.on === true && coding.box.problem === null
   return (
     <section className="team-card" aria-labelledby="coding-access" data-protected="block">
       <h2 id="coding-access">Access</h2>
@@ -24,7 +25,7 @@ export function CodingAccessCard({
         <>
           <p className="team-model-name">{permissionNames[coding.permission]}</p>
           <p className="team-muted-strong">
-            {permissionMeaning(coding.permission, coding.runtime)}{' '}
+            {permissionMeaning(coding.permission, coding.runtime, coding.box !== null)}{' '}
             {coding.quotaFloorPercent > 0
               ? `Runs stop using it below ${coding.quotaFloorPercent}% of a limit left.`
               : 'Runs keep using it whatever its limits show.'}
@@ -36,7 +37,7 @@ export function CodingAccessCard({
                 : 'Works only when you ask it to, also with “Run now”: schedules don’t start it.'}
             </p>
           )}
-          <ReadAccessWarning runtime={coding.runtime} brief />
+          <ReadAccessWarning runtime={coding.runtime} brief boxed={boxed} />
           <button type="button" className="team-text-action" onClick={() => setEditing(true)}>
             Change access
           </button>

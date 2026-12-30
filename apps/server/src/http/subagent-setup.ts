@@ -60,7 +60,7 @@ export function registerSubagentSetupRoutes(
     const config = ownedByHermes(agentId) ? await port.subagentConfig(agentId) : null
     return AgentSubagentsSchema.parse({
       agentId,
-      control: limits ? 'limits' : agent.runtime === 'claude-code' ? 'on_off' : 'none',
+      control: limits || agent.runtime === 'claude-code' ? 'limits' : 'none',
       enabled: ceiling.enabled,
       maxConcurrent: ceiling.maxConcurrent,
       model: config?.model ?? null,
@@ -84,7 +84,7 @@ export function registerSubagentSetupRoutes(
       if (before.control === 'limits' && !ownedByHermes(agentId)) {
         const { model, maxIterations, timeoutSeconds } = change
         if ([model, maxIterations, timeoutSeconds].some((value) => value !== undefined))
-          throw new HttpError(422, 'unsupported', 'Helpers of this agent use its own model.')
+          throw new HttpError(422, 'unsupported', 'Only a Hermes agent has these limits.')
       } else if (before.control === 'limits') {
         const config = Object.fromEntries(
           Object.entries(change).filter(([field]) => field !== 'enabled'),

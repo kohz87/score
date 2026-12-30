@@ -10,6 +10,7 @@ import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { NoticeCodeSchema, NotInRoomSchema } from './not-in-room.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
+import { SavedFileSchema } from './work-folder.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 import { TaskStartSchema } from './task-start.ts'
 
@@ -341,12 +342,12 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('tool'),
     tool: z.string().min(1).max(200),
-    args: z.string().max(2048),
-    result: z.string().max(2048).nullable(),
+    ...{ args: z.string().max(2048), result: z.string().max(2048).nullable() },
     status: z.enum(['running', 'ok', 'error']),
     callId: z.string().min(1).max(200).optional(),
     parentCallId: z.string().min(1).max(200).optional(),
     subagent: SubagentSummarySchema.optional(),
+    inBox: z.literal(true).optional(), // decision 266: this command ran in the closed box of its turn
     more: z.int().nonnegative().optional(),
     image: z.string().min(1).optional(), // RT.R6-9: the picture this step took (`/api/media/:mediaId`), a Score agent's only
     sources: z.array(WebSourceSchema).min(1).max(WEB_SOURCES_MAX).optional(), // RT.R3-13: the pages a web search rests on
@@ -367,8 +368,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     name: z.string().min(1).max(200),
     contentType: z.string().min(1).max(128),
     size: z.int().positive(),
-    /** Where a PDF/DOCX/XLSX was saved in each addressed agent's workspace. */
-    saved: z.array(z.object({ agentId: AgentIdSchema, path: z.string().min(1) })).optional(),
+    saved: z.array(SavedFileSchema.extend({ agentId: AgentIdSchema })).optional(),
   }),
   // A reference to a file in an agent's workspace (`workspace://<path>`); the bytes are not copied.
   z.object({

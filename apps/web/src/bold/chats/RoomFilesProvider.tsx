@@ -62,8 +62,9 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
     () => ({
       names: {
         subscribe: names.subscribe,
-        pathOf: (agentId, name) => names.pathOf(agentId, name),
-        show: (agentId, name) => names.show(agentId, name),
+        pathOf: (agentId, name, folder) => names.pathOf(agentId, name, folder),
+        folderOf: (agentId, name, folder) => names.folderOf(agentId, name, folder),
+        show: (agentId, name, folder) => names.show(agentId, name, folder),
       },
       linkFor(jobId, target, search, loose, there) {
         const results = jobId ? queryClient.getQueryData<JobResults>(jobResultsKey(jobId)) : null
@@ -71,7 +72,7 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
         return chatFileLink(away ?? search, target, job, loose, there)
       },
       typedLink: (messageId, block, search) => typedLink(away ?? search, messageId, block),
-      partLink(message, part, previous) {
+      partLink(message, part, previous, folder) {
         const { author, jobId } = message
         if (author.kind !== 'agent') return null
         const open = (row: string, to: (search: string) => string) => ({
@@ -90,7 +91,7 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
         }
         if (part.kind === 'document') return null
         return open(`chip:${part.agentId}/${part.path}`, (search) =>
-          agentFileLink(away ?? search, part),
+          agentFileLink(away ?? search, { ...part, folder: own ? folder : undefined }),
         )
       },
       async prepare(jobId) {

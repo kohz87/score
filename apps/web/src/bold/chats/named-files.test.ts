@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { NamedFiles } from './named-files.ts'
+import { NamedFiles, type AskedName } from './named-files.ts'
+
+const FOLDER = 'f'.repeat(64)
 
 // RT.U1-22: the names on screen are asked about together, and a link is only made of what is there.
 beforeEach(() => void vi.useFakeTimers())
@@ -8,15 +10,24 @@ afterEach(() => void vi.useRealTimers())
 function store() {
   const there = new Set(['a.html'])
   let fails = false
-  const ask = vi.fn((_agentId: string, names: string[]) =>
-    fails
+  const asked = vi.fn<(agentId: string, names: string[]) => void>()
+  const ask = (agentId: string, names: AskedName[]) => {
+    asked(
+      agentId,
+      names.map(({ name, folder }) => (folder ? `${folder} ${name}` : name)),
+    )
+    return fails
       ? Promise.reject(new Error('offline'))
-      : Promise.resolve(new Map(names.filter((one) => there.has(one)).map((one) => [one, one]))),
-  )
+      : Promise.resolve(
+          names
+            .filter(({ name }) => there.has(name))
+            .map((one) => ({ ...one, path: one.name, at: one.folder && FOLDER })),
+        )
+  }
   const names = new NamedFiles(ask)
   const heard = vi.fn()
   names.subscribe(heard)
-  return { ask, there, names, heard, fail: (now: boolean) => (fails = now) }
+  return { ask: asked, there, names, heard, fail: (now: boolean) => (fails = now) }
 }
 const settle = () => vi.advanceTimersByTimeAsync(100)
 
@@ -70,4 +81,17 @@ test('without an answer a name is words, and is asked about again later; very ma
   for (let n = 0; n < 450; n += 1) names.show('builder', `${n}.md`)
   await settle()
   expect(ask.mock.calls.map(([, some]) => some.length)).toEqual([200, 200, 50])
+})
+
+test('RF-5: the same name in two messages of a coding agent is asked about for each, with the folder it was found in', async () => {
+  const { ask, names } = store()
+  names.show('coder', 'a.html', 'of:one')
+  names.show('coder', 'a.html', 'of:two')
+  names.show('coder', 'a.html')
+  await settle()
+  expect(ask.mock.calls).toEqual([['coder', ['of:one a.html', 'of:two a.html', 'a.html']]])
+  expect(names.pathOf('coder', 'a.html', 'of:one')).toBe('a.html')
+  expect(names.folderOf('coder', 'a.html', 'of:one')).toBe(FOLDER)
+  expect(names.folderOf('coder', 'a.html')).toBeUndefined()
+  expect(names.pathOf('coder', 'a.html', 'of:three')).toBeNull()
 })

@@ -77,9 +77,9 @@ export function AgentPart(props: AgentPartProps) {
 function Nobody({ isProject }: { isProject: boolean }) {
   return isProject ? (
     <p className="code-agent-none">
-      No coding agent works in this project yet.{' '}
+      Nobody to ask here yet.{' '}
       <Link className="link" to={boldSettingsSectionLink('workspaces')}>
-        Put one in it
+        Put a coding agent in this project
       </Link>
       , and you can ask it here.
     </p>

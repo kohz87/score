@@ -28,13 +28,13 @@ export function speechSummary(settings: ModelSettings | undefined): string {
   return `${hear} · ${say}`
 }
 
-export function subagentsSummary(value: AgentSubagents | undefined): string {
+export function subagentsSummary(value: AgentSubagents | undefined, coding = false): string {
   if (!value) return 'Reading Hermes…'
   if (value.control === 'none') return 'Not supported here yet'
   if (!value.enabled) return 'Off'
-  if (value.control === 'on_off') return 'Allowed'
   const parts = ['Allowed', `up to ${value.maxConcurrent} at once`]
   if (value.maxIterations !== null) parts.push(`${value.maxIterations} steps each`)
-  parts.push(value.model ? value.model : 'same model')
+  // A coding program chooses their model itself.
+  if (!coding) parts.push(value.model ? value.model : 'same model')
   return parts.join(' · ')
 }

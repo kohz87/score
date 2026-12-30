@@ -10,6 +10,7 @@ import type { Ingest } from './hub/ingest.ts'
 import type { HandlerDeps } from './mcp/handlers/types.ts'
 import type { MediaStore } from './media/store.ts'
 import type { ScoreParts } from './start-server-score.ts'
+import { foldersIn } from './domain/run-place.ts'
 import { createAgentWorkspaces } from './workspace/agent-workspace.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
 
@@ -55,7 +56,7 @@ export function buildServerApps(deps: ServerAppsDeps): ServerApps {
   const asker = createAsker({ db, ...deps.asks, frozen, onError })
   const store = createApps({
     ...{ db, ingest, media },
-    workspaces: createAgentWorkspaces(port, config, rootPolicyFor(config, db)),
+    workspaces: createAgentWorkspaces(port, config, rootPolicyFor(config, db), foldersIn(db)),
     renewal: createRenewal({ frozen, dispatch: () => deps.app()?.dispatchTurns?.() }),
   })
 

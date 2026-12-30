@@ -7,11 +7,15 @@ import type { DomainEventDraft } from '../hub/ingest.ts'
 // Subagents' limits and count (decision 173, docs/briefs/SA-subagents.md). An agent has a ceiling; a job can only narrow
 // it, and has a total. The most specific wins, and what's enforced is the narrowest of the two.
 
+/** A number that got into the database some other way counts as the nearest one that a person can choose (NEW RF-13). */
+export const atOnceOf = (stored: number): number =>
+  Math.min(SUBAGENT_LIMITS.maxConcurrent, Math.max(1, stored))
+
 const JobLimitsSchema = z.object({
   id: z.string(),
   room_id: z.string(),
   subagents_enabled: z.int(),
-  subagents_max_concurrent: z.int().nullable(),
+  subagents_max_concurrent: z.int().transform(atOnceOf).nullable(),
   /** Counts only when `subagents_total_chosen` is 1: the column can't hold NULL. */
   subagents_max_total: z.int(),
   /** 1: a person set the total. 0: no limit (decision 197). */
@@ -171,7 +175,7 @@ export function ceilingOf(sqlite: DatabaseSync, profile: string): AgentCeiling {
     .prepare('SELECT enabled, max_concurrent FROM subagent_agents WHERE profile = ?')
     .get(profile) as { enabled: number; max_concurrent: number } | undefined
   return row
-    ? { enabled: row.enabled === 1, maxConcurrent: row.max_concurrent }
+    ? { enabled: row.enabled === 1, maxConcurrent: atOnceOf(row.max_concurrent) }
     : { enabled: true, maxConcurrent: SUBAGENT_LIMITS.defaultConcurrent }
 }
 
@@ -189,6 +193,14 @@ export function setCeiling(
     .run(profile, next.enabled ? 1 : 0, next.maxConcurrent)
 }
 
+/** A goal is worked on in a job of its own, which nobody sees: the limits of its chat hold there too. */
+function chatLimits(sqlite: DatabaseSync, jobId: string) {
+  const chat = sqlite
+    .prepare('SELECT chat_job_id AS id FROM goal_rooms WHERE job_id = ?')
+    .get(jobId)
+  return chat === undefined ? null : jobLimits(sqlite, String(chat['id']))
+}
+
 /** The narrowest of the agent's ceiling and the job's limits. With no job, the agent's ceiling alone. */
 export function effectiveLimits(
   sqlite: DatabaseSync,
@@ -197,9 +209,14 @@ export function effectiveLimits(
 ): { enabled: boolean; maxConcurrent: number; maxTotal: number | null; used: number } {
   const ceiling = ceilingOf(sqlite, profile)
   const job = jobId ? jobLimits(sqlite, jobId) : null
+  const chat = jobId ? chatLimits(sqlite, jobId) : null
   return {
-    enabled: ceiling.enabled && (job === null || job.subagents_enabled === 1),
-    maxConcurrent: Math.min(ceiling.maxConcurrent, job?.subagents_max_concurrent ?? Infinity),
+    enabled: ceiling.enabled && job?.subagents_enabled !== 0 && chat?.subagents_enabled !== 0,
+    maxConcurrent: Math.min(
+      ceiling.maxConcurrent,
+      job?.subagents_max_concurrent ?? Infinity,
+      chat?.subagents_max_concurrent ?? Infinity,
+    ),
     maxTotal: job ? chosenTotal(job) : null,
     used: job?.subagents_used ?? 0,
   }

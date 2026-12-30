@@ -104,6 +104,7 @@ test('child environment is an allowlist: no Score variables, no *_API_KEY, no to
     CODEX_HOME: '/home/u/.codex',
     SCORE_HOME: '/home/u/.score',
     SCORE_PORT: '8740',
+    SCORE_BOX: 'stray',
     HERMES_HOME: '/home/u/.hermes',
     OPENAI_API_KEY: 'sk-abcdefghijklmnop',
     ANTHROPIC_API_KEY: 'sk-ant-xyz',

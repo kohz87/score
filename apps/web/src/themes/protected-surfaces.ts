@@ -215,6 +215,8 @@ export const protectedClasses = [
   'bold-screen-switch',
   // decision 245: the switches of long work on an agent's page, and "Always for this agent" on a card
   'bold-lw-card',
+  // Decision 266: where a coding agent's commands run
+  'bold-box-card',
   'bold-lw-always',
   // Decision 249: the switch of a coding agent's browser, and how the app starts that it looks at
   'bold-cs',

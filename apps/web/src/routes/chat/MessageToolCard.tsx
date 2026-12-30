@@ -4,6 +4,7 @@ import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 import { subagentLine } from '../../components/subagent.ts'
 import { handOffWords, type NameOf } from './hand-off-words.ts'
 import type { ToolPart } from './message-item-types.ts'
+import { BoxMark } from './BoxMark.tsx'
 import { StepDetail } from './StepDetail.tsx'
 import { stepEnd, stepSays } from './step-model.ts'
 import { nestedKey } from './StepRun.tsx'
@@ -69,6 +70,7 @@ export function ToolCard({
             : target}
         </span>
         <span className="chat-tool-status">{STATUS_LABEL[status]}</span>
+        {part.inBox && <BoxMark>In the box</BoxMark>}
         <span className="chat-step-chevron" aria-hidden />
       </summary>
       {taskLine && (

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { SUBAGENT_LIMITS, type AgentDetail, type AgentSubagents } from '@score/contract'
+import { type AgentDetail, type AgentSubagents } from '@score/contract'
+import { atOnceIn } from '../subagents/subagent-model.ts'
 import { useAgentSubagents, useSaveAgentSubagents } from '../subagents/subagent-queries.ts'
-import { agentCan } from '../agent-page/engine-sections.ts'
+import { agentCan, isCodingProgram } from '../agent-page/engine-sections.ts'
 import { Fail, Loading, MoreCard, problem } from './MoreCard.tsx'
 
 /** A whole number from a text field, or null when blank or not a whole number. */
@@ -15,9 +16,10 @@ const MAX_STEPS = 1000
 const MAX_SECONDS = 86_400
 
 /**
- * SA.3 part 10 (decision 173): the agent's ceiling for its subagents. Hermes agents get the limits; Claude Code gets
- * an on/off; Codex has none (SubagentsRow says so). A job or a chat can only narrow what is set here. Helpers of Score's own
- * agents work with the agent's model and Score's own limits of steps and time, so those three fields aren't drawn.
+ * SA.3 part 10 (decision 173): the agent's ceiling for its subagents. Codex has none
+ * (SubagentsRow says so). A job or a chat can only narrow what is set here. Helpers of Score's own
+ * agents work with the agent's model and Score's own limits of steps and time, and Claude Code chooses these itself, so those three
+ * fields are drawn for Hermes only.
  */
 export function SubagentsCard({ agent }: { agent: AgentDetail }) {
   const query = useAgentSubagents(agent.id)
@@ -37,7 +39,8 @@ export function SubagentsCard({ agent }: { agent: AgentDetail }) {
           key={JSON.stringify(query.data)}
           agentId={agent.id}
           agentName={agent.name}
-          ownModel={agentCan(agent, 'ownProviders')}
+          coding={isCodingProgram(agent)}
+          atOnceOnly={isCodingProgram(agent) || agentCan(agent, 'ownProviders')}
           value={query.data}
         />
       )}
@@ -48,13 +51,15 @@ export function SubagentsCard({ agent }: { agent: AgentDetail }) {
 function SubagentsForm({
   agentId,
   agentName,
-  ownModel,
+  coding,
+  atOnceOnly,
   value,
 }: {
   agentId: string
   agentName: string
-  /** Its helpers have its own model, and no limits of their own that a person sets. */
-  ownModel: boolean
+  coding: boolean
+  /** The other limits of its helpers aren't a person's to set. */
+  atOnceOnly: boolean
   value: AgentSubagents
 }) {
   const save = useSaveAgentSubagents(agentId)
@@ -67,29 +72,23 @@ function SubagentsForm({
   const [minutes, setMinutes] = useState(
     value.timeoutSeconds === null ? '' : String(value.timeoutSeconds / 60),
   )
-  const concurrent = whole(atOnce)
+  const concurrent = atOnceIn(atOnce)
   const stepCount = steps.trim() === '' ? null : whole(steps)
   const seconds = minutes.trim() === '' ? null : Math.round(Number(minutes) * 60)
-  const concurrentOk =
-    concurrent !== null && concurrent >= 1 && concurrent <= SUBAGENT_LIMITS.maxConcurrent
   const stepsOk =
     steps.trim() === '' || (stepCount !== null && stepCount >= 1 && stepCount <= MAX_STEPS)
   const minutesOk =
     minutes.trim() === '' || (seconds !== null && seconds >= 1 && seconds <= MAX_SECONDS)
-  const valid = value.control === 'on_off' || (concurrentOk && stepsOk && minutesOk)
+  const valid = concurrent !== null && stepsOk && minutesOk
   const submit = () => {
     if (!valid) return
-    if (value.control === 'on_off') {
-      save.mutate({ enabled })
-      return
-    }
-    if (ownModel) {
-      save.mutate({ enabled, maxConcurrent: concurrent! })
+    if (atOnceOnly) {
+      save.mutate({ enabled, maxConcurrent: concurrent })
       return
     }
     save.mutate({
       enabled,
-      maxConcurrent: concurrent!,
+      maxConcurrent: concurrent,
       model: model.trim() === '' ? null : model.trim(),
       // Blank steps leave the agent's own value as it is: the contract has no null for them.
       ...(stepCount === null ? {} : { maxIterations: stepCount }),
@@ -119,71 +118,63 @@ function SubagentsForm({
         />
         Allow subagents
       </label>
-      {value.control === 'on_off' ? (
-        <p className="small muted">
-          Claude Code decides how many run at once. Score can turn them off, stop them, and pause
-          the job at its total.
-        </p>
-      ) : (
+      <p className="small muted">
+        Helpers {agentName} can spin up for one task. They report back to {agentName} and never join
+        a chat. A job or chat can lower these limits, not raise them.
+      </p>
+      <label className="lab" htmlFor={`subagents-once-${agentId}`}>
+        At once
+      </label>
+      <input
+        id={`subagents-once-${agentId}`}
+        className="field"
+        inputMode="numeric"
+        aria-invalid={concurrent === null}
+        value={atOnce}
+        onChange={(event) => edit(setAtOnce)(event.target.value)}
+      />
+      {!atOnceOnly && (
         <>
-          <p className="small muted">
-            Helpers {agentName} can spin up for one task. They report back to {agentName} and never
-            join a chat. A job or chat can lower these limits, not raise them.
-          </p>
-          <label className="lab" htmlFor={`subagents-once-${agentId}`}>
-            At once
+          <label className="lab" htmlFor={`subagents-model-${agentId}`}>
+            Model
           </label>
           <input
-            id={`subagents-once-${agentId}`}
+            id={`subagents-model-${agentId}`}
+            className="field"
+            placeholder={`Same as ${agentName}`}
+            value={model}
+            onChange={(event) => edit(setModel)(event.target.value)}
+          />
+          <label className="lab" htmlFor={`subagents-steps-${agentId}`}>
+            Steps for each
+          </label>
+          <input
+            id={`subagents-steps-${agentId}`}
             className="field"
             inputMode="numeric"
-            aria-invalid={!concurrentOk}
-            value={atOnce}
-            onChange={(event) => edit(setAtOnce)(event.target.value)}
+            aria-invalid={!stepsOk}
+            value={steps}
+            onChange={(event) => edit(setSteps)(event.target.value)}
           />
-          {!ownModel && (
-            <>
-              <label className="lab" htmlFor={`subagents-model-${agentId}`}>
-                Model
-              </label>
-              <input
-                id={`subagents-model-${agentId}`}
-                className="field"
-                placeholder={`Same as ${agentName}`}
-                value={model}
-                onChange={(event) => edit(setModel)(event.target.value)}
-              />
-              <label className="lab" htmlFor={`subagents-steps-${agentId}`}>
-                Steps for each
-              </label>
-              <input
-                id={`subagents-steps-${agentId}`}
-                className="field"
-                inputMode="numeric"
-                aria-invalid={!stepsOk}
-                value={steps}
-                onChange={(event) => edit(setSteps)(event.target.value)}
-              />
-              <label className="lab" htmlFor={`subagents-time-${agentId}`}>
-                Time for each (minutes)
-              </label>
-              <input
-                id={`subagents-time-${agentId}`}
-                className="field"
-                inputMode="decimal"
-                placeholder="No limit"
-                aria-invalid={!minutesOk}
-                value={minutes}
-                onChange={(event) => edit(setMinutes)(event.target.value)}
-              />
-            </>
-          )}
-          <p className="small muted">
-            Subagents can’t spawn their own, ask you questions directly, write {agentName}’s memory
-            or send messages. Their risky commands come to you as approvals.
-          </p>
+          <label className="lab" htmlFor={`subagents-time-${agentId}`}>
+            Time for each (minutes)
+          </label>
+          <input
+            id={`subagents-time-${agentId}`}
+            className="field"
+            inputMode="decimal"
+            placeholder="No limit"
+            aria-invalid={!minutesOk}
+            value={minutes}
+            onChange={(event) => edit(setMinutes)(event.target.value)}
+          />
         </>
       )}
+      <p className="small muted">
+        {coding
+          ? 'Score can turn them off, stop them, and pause the job at its total.'
+          : `Subagents can’t spawn their own, ask you questions directly, write ${agentName}’s memory or send messages. Their risky commands come to you as approvals.`}
+      </p>
       <span className="row">
         <button type="submit" className="btn primary" disabled={save.isPending || !valid}>
           {save.isPending ? 'Saving…' : 'Save'}

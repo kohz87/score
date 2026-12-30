@@ -131,6 +131,7 @@ test('a file goes with commit hashes and account numbers in it, and stays behind
     fileReader({
       media: { read: () => ({ bytes, contentType: 'text/plain' }) as never },
       workspaces: {} as AgentWorkspaces,
+      projects: false,
     })({ kind: 'file', name: 'note.txt', from: { mediaId: 'm' } })
   const plain = Buffer.from(
     'Fixed in 634a0964e0c1f2b3a4958677564534231201f0e9\nIBAN;DE89370400440532013000\nOrder 2026A0007781B4423\n',

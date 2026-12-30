@@ -36,6 +36,7 @@ const RowSchema = z.object({
   browser: z.union([z.literal(0), z.literal(1)]),
   desktop: z.union([z.literal(0), z.literal(1)]),
   long_background: z.union([z.literal(0), z.literal(1)]),
+  box_commands: z.union([z.literal(0), z.literal(1)]),
   created_at: z.iso.datetime(),
   removed_at: z.string().nullable(),
 })
@@ -65,6 +66,8 @@ export interface StoredCodingAgent {
   desktop: boolean
   /** In long work, whether commands may run beside it. */
   longBackground: boolean
+  /** Its commands run in a closed box without asking (decision 266); means something only for Claude Code on Workspace write. */
+  boxCommands: boolean
   createdAt: string
   removedAt: string | null
 }
@@ -89,6 +92,7 @@ const toAgent = (value: unknown): StoredCodingAgent => {
     browser: row.browser === 1,
     desktop: row.desktop === 1,
     longBackground: row.long_background === 1,
+    boxCommands: row.box_commands === 1,
     createdAt: row.created_at,
     removedAt: row.removed_at,
   }
@@ -135,6 +139,7 @@ export function insertCodingAgent(
     | 'browser'
     | 'desktop'
     | 'longBackground'
+    | 'boxCommands'
     | 'quotaFloorPercent'
     | 'instructions'
     | 'effort'
@@ -185,6 +190,7 @@ export function updateCodingAgent(
       | 'maySchedule'
       | 'browser'
       | 'desktop'
+      | 'boxCommands'
     >
   >,
 ): void {
@@ -201,6 +207,7 @@ export function updateCodingAgent(
     maySchedule: 'may_schedule',
     browser: 'browser',
     desktop: 'desktop',
+    boxCommands: 'box_commands',
   }
   const changes = Object.entries({ ...patch, ...oneScreen('browser', patch) }).filter(
     (change): change is [string, string | number | boolean | null] => change[1] !== undefined,

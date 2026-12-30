@@ -291,6 +291,7 @@ const AskRow = z.object({
   shown: z.string(),
   words: z.string().nullable(),
   hides: z.int().transform((value) => value === 1),
+  box: z.enum(['leaves', 'downloads', 'stays']).nullable(),
   // What "always for this agent" would add to its list (decision 245).
   command: z.string().nullable(),
   folder: z.string().nullable(),
@@ -299,7 +300,7 @@ const AskRow = z.object({
 function askOf(sqlite: DatabaseSync, id: string) {
   const row = sqlite
     .prepare(
-      `SELECT program, shown, words, hides, l.command, l.folder FROM coding_asks c
+      `SELECT program, shown, words, hides, box, l.command, l.folder FROM coding_asks c
        LEFT JOIN coding_ask_commands l ON l.approval_id = c.approval_id WHERE c.approval_id = ?`,
     )
     .get(id)
@@ -335,7 +336,7 @@ export function approvalView(
     choices: row.choices,
     // As it was asked, never the agent's settings of now.
     ...(row.place ? { sandbox: row.place, grant: row.grant_text || null } : {}),
-    ...(ask ? { program: { name: ask.program, words: ask.words, hides: ask.hides } } : {}),
+    ...(ask ? { program: { ...ask, name: ask.program, box: ask.box ?? undefined } } : {}),
     ...(ask?.command
       ? { forAgent: { command: ask.command, folder: ask.folder, known: programKnown(ask.command) } }
       : {}),

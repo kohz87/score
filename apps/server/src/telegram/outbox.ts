@@ -27,7 +27,7 @@ const BodySchema = z.discriminatedUnion('kind', [
     name: z.string(),
     from: z.union([
       z.object({ mediaId: z.string() }),
-      z.object({ agentId: z.string(), path: z.string() }),
+      z.object({ agentId: z.string(), path: z.string(), folder: z.string().optional() }),
     ]),
   }),
 ])

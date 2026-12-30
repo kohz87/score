@@ -3,6 +3,7 @@ import { ExchangeActionSchema, type JobResults, type ResultCard } from '@score/c
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
+import { handedAt } from './chat-files.ts'
 import { resultMessages, resultTurns } from './result-reads.ts'
 import { jobRow } from './store.ts'
 
@@ -268,7 +269,7 @@ export function jobResults(sqlite: DatabaseSync, jobId: string): Omit<JobResults
           id: `draft:${message.id}:${part.path}`,
           agentId: message.author.agentId,
           title: part.path.split('/').at(-1) ?? part.path,
-          target: { kind: 'workspace', path: part.path },
+          target: { kind: 'workspace', ...handedAt(sqlite, message, part) },
           at: message.createdAt,
         })
     }

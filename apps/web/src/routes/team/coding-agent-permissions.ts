@@ -10,7 +10,7 @@ const UNLESS = 'unless it only reads or Claude Code’s own settings, yours or t
 export const permissionLabels = (runtime: CodingRuntime): Record<CodingPermission, string> => ({
   'read-only': 'Read only: looks at files, changes nothing',
   'workspace-write': asksFirst(runtime)
-    ? `Workspace write: edits files in its folder, asks you before anything else, ${UNLESS} (default)`
+    ? `Workspace write: edits files in its folder, runs commands in a closed box where it can, asks you before anything else, ${UNLESS} (default)`
     : 'Workspace write: edits files in its workspace (default)',
   full: 'Full access: no sandbox, runs anything as you',
 })
@@ -26,11 +26,18 @@ export const permissionNames: Record<CodingPermission, string> = {
 }
 
 /** What a level means. */
-export const permissionMeaning = (level: CodingPermission, runtime: CodingRuntime): string =>
+export const permissionMeaning = (
+  level: CodingPermission,
+  runtime: CodingRuntime,
+  /** Its page has the choice where its commands run, which says the rest (decision 266). */
+  choice = false,
+): string =>
   ({
     'read-only': 'Looks at files, changes nothing.',
     'workspace-write': asksFirst(runtime)
-      ? `Edits files in its folder. Asks you before anything else, ${UNLESS}.`
+      ? choice
+        ? 'Edits files in its folder. How its commands run is set below.'
+        : `Edits files in its folder and runs commands in a closed box where it can. Asks you before anything else, ${UNLESS}.`
       : 'Edits files in its own workspace.',
     full: 'No sandbox: runs anything as you.',
   })[level]

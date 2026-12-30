@@ -145,7 +145,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/` — team room shell, loaded-room parts, message stream, needs-you cards, menus, room state and split room styles, with the BoldTeamRoom, RoomMessageStream and RoomRequests test suites.
 - `apps/web/src/bold/subagents/` — subagents on screen (SA.3): the room's rows and limits, the chat status card, the `/subagents` control and styles.
 - `apps/web/src/bold/subagents/subagent-queries.ts` — job and room subagent rows kept live by stream events; the agent's ceiling and the PUT calls.
-- `apps/web/src/bold/subagents/OwnSubagentsCard.tsx` — "Own sub-agents" of a coding agent, one switch on Tools.
+- `apps/web/src/bold/subagents/OwnSubagentsCard.tsx` — "Own sub-agents" of a coding agent on Tools: the switch, and how many at once.
 - `apps/web/src/bold/subagents/subagent-model.ts` — pure helpers: counts, cost and state text, the limit label, and which message each row group belongs to.
 - `apps/web/src/bold/subagents/use-subagent-cards.ts` — the room's subagent rows grouped under the messages that started them.
 - `apps/web/src/bold/subagents/MessageSubagentCard.tsx` — the status card under one message, or nothing when it started no subagents.
@@ -603,6 +603,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/assigned/assigned-model.test.ts` — the Assigned counts, names, task words and next-run text.
 - `apps/web/src/bold/agent-page/AssignedTile.test.tsx` — the agent page's Assigned line: empty, jobs and recipe steps, task count, links and a failed read.
 - `apps/web/src/bold/agent-page/ScoreSafetySection.tsx` — Safety of a Score agent: its place and its Never rules.
+- `apps/web/src/bold/agent-page/CommandsCard.tsx` — “Commands” of a Claude Code agent: in the closed box or on this computer (`commands-card.css`, `commands-card.test.tsx`).
 - `apps/web/src/bold/agent-page/PlaceCard.tsx` — Runs in, Network and Folder in one form with one Save.
 - `apps/web/src/bold/agent-page/NoFolder.tsx` — "Make a folder" in one press where a missing folder is noticed (Files, saving a block), with the password where it is needed (with `no-folder.css`).
 - `apps/web/src/bold/agent-page/place-model.ts` — what changed, whether it needs the password, and the words (pure).
@@ -1046,6 +1047,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
 - `apps/web/src/routes/chat/message-item-types.ts` — file and tool-part types shared by message rendering.
 - `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
+- `apps/web/src/routes/chat/BoxMark.tsx` — “In the box” at a command and its count at a folded run (`box-mark.css`); `BoxWords.tsx` — what only a card about the box says, and its end (`box-words.css`); tests in `box-cards.test.tsx`.
 - `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
 - `apps/web/src/routes/chat/StepPicture.tsx` — the picture an agent took of a page, small in its step and large on a press (`StepPicture.test.tsx`).
@@ -1333,6 +1335,7 @@ likely to be the entry point for a change.
 - `apps/server/src/phone/` — the door for the Android app (decision 232, `docs/threats/app-door.md`). `door.ts` opens and shuts it; `listener.ts` (TLS, whose key it is), `narrow.ts` (how many bytes before the handshake is done), `gate.ts` (who may begin a handshake; pure), `mark.ts` (the file outside the home that tells a backup), `linking.ts` (the second listener, while a QR code is shown), `proofs.ts` (which bytes are signed; pure), `certificate.ts` and `der.ts` (Score's certificate), `keys.ts`, `identity.ts` (Score's key, sealed), `places.ts` (home or outside), `strangers.ts` (their number), `store.ts` (the phones and the door in the database), `acts.ts` (what phones changed about the agents, for Settings › Devices).
 - `apps/server/src/phone/api/` — the API of the app, `docs/APP-API.md`: `routes.ts` (the list), `app.ts` (the application), `context.ts` (what it needs of Score: the seam; `stillAllowed`, the look before each write), `commands.ts` (which commands a phone may send), `shown-chats.ts` (which chats it sees), `chats.ts`, `sends.ts` (exactly once), `waiting.ts` and `card.ts` (approvals, questions), `tasks.ts`, `task-view.ts` (a task as the app shows it, and which of them wait), `task-moves.ts` (what can be done with a task) and `task-acts.ts` (doing it), `start-card.ts` and `start-tasks.ts` (a signed Start), `files.ts`, `device.ts`, `update.ts` (the app itself, for a phone that wants the newer one), `results.ts` (what was finished lately, for Home), `reports.ts` with `report-view.ts` (the figures of Reports for a phone; the second is pure) and `without-places.ts` (a reason without the addresses and files of the computer), `agents.ts` (pause, resume, model; decision 235), `screens.ts` with `screens-view.ts` and `screen-steps.ts` (the agents' screens, and what a step may say; decision 237) and `screens-stop.ts` (ending the work on one), Knowledge (decision 238): `notes.ts` (reading), `notes-view.ts` (a note as the phone gets it), `note-text.ts` (the shown text and changes to it; pure), `notes-write.ts` (every write), `notes-acts.ts` (what the writes have in common) and `memory.ts` (what agents remember), `quiet.ts`, `stream.ts`, `notices.ts`, `standing.ts` (what still waits, for a phone in the pocket; what only the web answers as notices), `views.ts`.
 - `apps/server/src/app-phone.ts` — puts the door together with the rest of Score; `app-phone-update.ts` — which app lies in Score's folder for the phones; `app-phone-files.ts` — how many files of a task's work its result doesn't show; `app-phone-models.ts` — which models a phone may choose for an agent; `apps/server/src/http/devices.ts` — the routes of Settings › Devices (section 33).
+- `apps/server/src/http/rooms/attachments-for.ts` — a message's documents saved where each agent's turn will work.
 - `apps/server/src/http/rooms/add-mentioned.ts` — `POST …/messages/:id/add`: adds a named agent to the room and passes the message on, once.
 - `apps/server/src/http/rooms/post-message.ts` — `postMessage`: a message of the person, from a page or from Telegram; `stop-message.ts` — stopping what one started.
 - `apps/server/src/domain/work-of-run.ts` — which reply or task a run belongs to, with its title and chat.
@@ -1670,6 +1673,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there, but for the agent's own.
 - `apps/server/src/workspace/made-folders.ts` — which folder Score made, for which agent, and whether it is still that one.
 - `apps/server/src/workspace/folder-look.ts` — what is in a folder now, within limits, and the difference between two looks (test `apps/server/test/workspace/folder-look.property.test.ts`).
+- `apps/server/src/workspace/repository-above.ts` — whether a folder, or one above it, has a Git repository; by names only.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
 - `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made.
@@ -1910,7 +1914,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/turn-pictures.ts` — whether the messages a turn answers have pictures, or nothing else; what is said for engines that get none.
 - `apps/server/src/domain/turn-messages.ts` — which messages of the person a turn answers: into the waiting turn or one of its own, tried again, taken back.
 - `apps/server/src/domain/copy-holds.ts` — which chats' copies something is done to right now, so that no turn begins there, and which copy a run worked in (decision 239).
-- `apps/server/src/domain/turn-folder.ts` — the folder a turn works in, when its message was written in Code.
+- `apps/server/src/domain/turn-folder.ts` — the folder a turn will work in: of its room, or where its message was written in Code.
+- `apps/server/src/domain/run-place.ts` — the folder a run worked in, and the names by which its files are asked for (decision 265).
 - `apps/server/src/domain/waiting-messages.ts` — the person's messages that wait, and for whom.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
@@ -1936,7 +1941,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/chat-results.ts` — what each job of a chat made, some jobs at a time: records of files handed over or written, and the cursor.
 - `apps/server/src/domain/exchanges/typed-pages.ts` — the pages agents typed into a chat, and one block of a message by its number.
 - `apps/server/src/domain/exchanges/command-files.ts` — the files of a job's commands, as records for `chat-files.ts`.
-- `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the maker's own folder, no secret ones.
+- `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the folder its maker worked in, no secret ones.
 - `apps/server/src/domain/exchanges/step-ins.ts` — what a turn has read of the person's messages; one that no turn was made for (Score before RT.U3-17) goes to the lead.
 - `apps/server/src/domain/exchanges/asked-together.ts` — several agents asked in one turn: when all have ended, and the one turn that tells the asker.
 - `apps/server/src/domain/exchanges/who-works.ts` — whether work is going on in a job, and who takes a message there without a lead.
@@ -2006,6 +2011,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/routine-targets.ts` — where a repeating job's results go, and posting each result once.
 - `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.
 - `apps/server/src/domain/subagents.ts` — subagents' limits and count: an agent's ceiling, a job's limits, the narrowest of them.
+- `apps/server/src/runtimes/coding/launch-env.ts` — the environment of a coding program's launch, and how many agents of its own it may run at once (decision 270).
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
 - `apps/server/src/domain/open-tools.ts` — ends the tool calls that never said how they ended, once their run is over, and the words people read of them.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
@@ -2205,6 +2211,21 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/asks/store.ts` — cards, grants and allows in the database (migration `coding_asks`).
 - `apps/server/src/runtimes/coding/asks/asks.ts` — `CodingAsks`: from a question to its one answer.
 - `apps/server/src/runtimes/coding/asks/turn-clock.ts` — a turn's time, which stands still while a question waits.
+- `apps/server/src/runtimes/coding/agent-box/` — the closed box in which commands of Claude Code run without asking (decision 266).
+- `apps/server/src/runtimes/coding/agent-box/agent-box.ts` — what a turn gets for its box, and what is cleared away after it; `turn-box.ts`: its questions; `note.ts`: what the agent is told.
+- `apps/server/src/runtimes/coding/agent-box/availability.ts` — whether a box can start, and what the agent’s page says.
+- `apps/server/src/runtimes/coding/agent-box/box-run.ts` — the shell that Claude Code is given: starts the box around one command, or runs one that has a pass; `plan.ts`: what it needs, and the walls.
+- `apps/server/src/runtimes/coding/agent-box/passes.ts` — a word that lets one command out, once, and the line that ends a command without its box; `keys-probe.ts`: the test before the first box that the keyring is shut.
+- `apps/server/src/runtimes/coding/agent-box/names.ts` — names that a command may not read or change; `survey.ts`: which of them a project has, and whether a repository is harmless; `git-settings.ts`: the files that Git’s settings lead to.
+- `apps/server/src/runtimes/coding/agent-box/after.ts` — sets aside what a command left that a program outside would follow; `in-folder.ts`: does so without following a link; `holds.ts`: Score’s empty files in a project.
+- `apps/server/src/runtimes/coding/agent-box/leaving.ts` — which calls leave the box, read outside the folder or want packages; `ask-rules.ts`: whether a rule of the person, the project or the whole computer may ask about a command; `judge.ts`: what is asked of them; `box-hook.mjs`: makes Claude Code ask.
+- `apps/server/src/runtimes/coding/agent-box/package-door.ts` — the way to the npm registry for one turn; `packages-way.mjs`: its end in the box.
+- `apps/server/src/runtimes/coding/service-box.ts` — which turns get a box, and the settings that go with it.
+- `apps/server/src/runtimes/coding/asks/said.ts` — the sentences that a program hears for an answer.
+- `apps/server/src/start-server-coding.ts` — `backendLine`, and `buildAgentBoxes`: the boxes with this computer’s parts.
+- `apps/server/migrations/0180_agent_box.sql` — the choice of an agent, which cards are about the box, which turns had one and which commands left it (decision 266).
+- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `judge.test.ts`, `keyring.test.ts`, `ask-rules.test.ts`, `git-fetch.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
+- `apps/server/test/runtimes/coding-box-turns.test.ts` — whole turns with the box: what asks, what doesn’t, and what the page is told.
 - `apps/server/src/runtimes/coding/service-recovery.ts` — restart recovery, shutdown and the final `CodingRuntime` class.
 - `apps/server/src/runtimes/coding/claude.ts` — public Claude Code driver import path and re-export facade.
 - `apps/server/src/runtimes/coding/claude-schemas.ts` — Claude Code stream-json schemas and ignore lists.
@@ -2295,6 +2316,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/long-work-settings.ts` — the routes of all that, with the security password.
 - `packages/contract/src/long-work-settings.ts` — its schemas.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
+- `apps/server/src/runtimes/confine/no-keys.ts` — the filter that shuts the kernel’s keyring, its cipher sockets and `io_uring`, for x86-64 and arm64.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
@@ -2446,7 +2468,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/r4-join.test.ts` — RT.R4 through the routes of a whole server in fake mode; `join-chats.property.test.ts` — chats with summaries and rewinds against a chat that never had them, and a crash; `join-offered.property.test.ts` — offered tools against the gate; `memory-chains.property.test.ts` — who may write memory, over chains of tasks; `join-fixes.test.ts` — what was wrong at the join.
 - `apps/server/test/score/r5-join*.ts` — tasks and jobs on the whole server; `r5-join-helpers.ts` starts it.
 - `apps/server/test/db-startup-helpers.ts` — shared startup mocks, signal capture and environment setup for the split startup suites.
-- `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites.
+- `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites; `db-tables.ts`: every table after the newest migration.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
 - `apps/server/test/runtimes/coding-units-runtime-helpers.ts` — shared runtime harness, boot helpers, row readers and seeded recovery fixtures.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
@@ -2554,6 +2576,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/agent-shapes.ts` — the shapes an agent’s face can have.
 - `packages/contract/src/agent-status.ts` — the states of an agent (`AgentStatus`).
 - `packages/contract/src/routines.ts` — an agent's repeating jobs (`RoutineSummary`).
+- `packages/contract/src/work-folder.ts` — the name of a folder where an agent worked, when it isn't its own.
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
 - `packages/contract/src/orchestration-limits.ts` — the decision that changes a run's limits.
 - `packages/contract/src/run-kinds.ts` — the known runtimes, the offered engines and a run's cost kind.
@@ -2724,6 +2747,7 @@ likely to be the entry point for a change.
 - `scripts/no-real-programs-static.test.mjs` — every run that starts a Score for a test, a picture or a measurement is kept from the real `claude` and `codex` (RT.CC-5).
 - `scripts/past-programs-static.test.mjs` — a program that left Score is named in one source file and in the tests of old homes (RT.CC-10).
 - `e2e/score-claude-code.spec.ts` — Claude Code: its row in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
+- `e2e/score-claude-code-box.spec.ts` — the choice “Commands” on an agent’s page, a step in the box and the two cards about it, light and dark at four widths (decision 266).
 - `e2e/score-claude-code-asks.spec.ts` — Claude Code's questions as cards: Approve, Don’t, several at once, a long file, the bell, Stop, on a phone too (RT.CC-11).
 - `e2e/score-claude-code-long.spec.ts` — the Long work card, its windows and "Always for this agent", at three widths; nothing beside the card moves (decision 245).
 - `e2e/score-desktop.spec.ts` — a Linux desktop instead of the browser, watched from every page that leads to it, taken over, its steps, and why none can start, at four widths (decision 263).

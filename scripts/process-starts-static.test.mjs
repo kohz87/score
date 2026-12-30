@@ -23,6 +23,12 @@ const STARTS = {
   'knowledge/git.ts': 'git in the knowledge vault',
   'knowledge/rename-noreplace.ts': 'the helper that renames without replacing',
   'runtimes/check/spawn-check.ts': 'the result check the person wrote',
+  'runtimes/coding/agent-box/box-run.ts':
+    'bwrap around a command of Claude Code, or the one command that has a pass',
+  'runtimes/coding/agent-box/git-settings.ts': 'git, asked what a project’s settings lead to',
+  'runtimes/coding/agent-box/keys-probe.ts': 'bwrap, to test that the keyring is shut in a box',
+  'runtimes/coding/agent-box/packages-way.mjs':
+    'inside the box: the command, beside the way to the registry',
   'runtimes/coding/cli.ts': 'the locator: version and help probes',
   'runtimes/coding/long-work/rules-try.ts': 'a folder’s own checks, asked about made-up commands',
   'runtimes/coding/pdeathsig-exec.py': 'ties a child to Score and execs the command it is given',

@@ -118,6 +118,14 @@ export function advisorChoicesFor(model: string | null): (typeof CLAUDE_ADVISOR_
   return CLAUDE_ADVISOR_MODELS.filter((choice) => claudeModelRank(choice)! > rank)
 }
 
+/** "Commands" (decision 266): whether they run in Score's closed box without asking. */
+export const CodingBoxSchema = z.object({
+  on: z.boolean(),
+  /** Why no box can start here, whole sentences; commands then ask as before, whatever is chosen. */
+  problem: z.string().nullable(),
+})
+export type CodingBox = z.infer<typeof CodingBoxSchema>
+
 export const CodingAgentSchema = z.object({
   id: AgentIdSchema,
   name: z.string(),
@@ -144,6 +152,8 @@ export const CodingAgentSchema = z.object({
   browser: z.boolean().default(false),
   /** "Linux desktop" (decision 263), instead of the browser: at most one of the two is on. */
   desktop: z.boolean().default(false),
+  /** Null: this program or its access level has none (only Claude Code on Workspace write does). */
+  box: CodingBoxSchema.nullable().default(null),
   cli: z.object({
     state: CliStateSchema,
     version: z.string().nullable(),
@@ -241,6 +251,8 @@ export const CodingAgentPatchSchema = z
     /** Only at a computer; else `403`. Turning one on turns the other off; `desktop`: `422` while it can't start here. */
     browser: z.boolean().optional(),
     desktop: z.boolean().optional(),
+    /** Whether commands run in the closed box. Only for Claude Code, else `400`; only at a computer, else `403`. */
+    box: z.boolean().optional(),
     password: z.string().max(1024).optional(),
   })
   .strict()

@@ -156,7 +156,11 @@ test('allowing several at once shows the same facts for each', () => {
 
 test('workspace write says that Claude Code asks, and of Codex that it doesn’t', () => {
   expect(permissionMeaning('workspace-write', 'claude-code')).toBe(
-    'Edits files in its folder. Asks you before anything else, unless it only reads or Claude Code’s own settings, yours or the folder’s, allow it.',
+    'Edits files in its folder and runs commands in a closed box where it can. Asks you before anything else, unless it only reads or Claude Code’s own settings, yours or the folder’s, allow it.',
+  )
+  // Where the choice stands under it, that says how commands run.
+  expect(permissionMeaning('workspace-write', 'claude-code', true)).toBe(
+    'Edits files in its folder. How its commands run is set below.',
   )
   expect(permissionMeaning('workspace-write', 'codex')).toBe('Edits files in its own workspace.')
   expect(permissionLabels('claude-code')['workspace-write']).toContain('asks you before')

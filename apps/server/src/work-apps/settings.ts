@@ -2,6 +2,7 @@ import type { WorkAppPut, WorkApps } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { variableProblem } from '../connector-programs/code-words.ts'
 import { splitCommand } from '../domain/orchestration/check-command.ts'
+import { projectFoldersOf } from '../domain/workspaces.ts'
 import { codingFolderOf, isCodingId, ownAgentIds } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import { realOf } from '../runtimes/coding/asks/files.ts'
@@ -32,14 +33,7 @@ export function appFolders(sqlite: DatabaseSync, agentId: string): string[] {
   const there = ownAgentIds(sqlite).includes(agentId) && isCodingId(sqlite, agentId)
   const own = there ? codingFolderOf(sqlite, agentId) : null
   if (own === null) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
-  const projects = sqlite
-    .prepare(
-      `SELECT w.path FROM workspaces w JOIN workspace_agents a ON a.workspace_id = w.id
-       WHERE a.agent_id = ? ORDER BY w.name, w.id`,
-    )
-    .all(agentId)
-    .map(({ path }) => String(path))
-  return [...new Set([own, ...projects].map(realOf))]
+  return [...new Set([own, ...projectFoldersOf(sqlite, agentId)].map(realOf))]
 }
 
 export function appsOf(sqlite: DatabaseSync, agentId: string): WorkApps['folders'] {

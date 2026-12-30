@@ -18,13 +18,22 @@ const withPath = (agentId: string, tail: string, path: string, extra = '', root?
 export const WorkspaceRootContext = createContext<string | undefined>(undefined)
 
 export const workspaceKey = (agentId: string) => ['team', 'workspace', agentId] as const
-export const treeKey = (agentId: string, path: string, root?: string) =>
-  [...workspaceKey(agentId), 'tree', root ?? '', path] as const
+/** `folder`: another one than its own, where the agent worked (`WorkFolderSchema`). It is only looked at. */
+const inFolder = (folder?: string) =>
+  folder === undefined ? '' : `&folder=${encodeURIComponent(folder)}`
+export const treeKey = (agentId: string, path: string, root?: string, folder?: string) =>
+  [...workspaceKey(agentId), 'tree', folder ?? root ?? '', path] as const
 export const fileKey = (agentId: string, path: string, root?: string) =>
   [...workspaceKey(agentId), 'file', root ?? '', path] as const
 
-export const fileUrl = (agentId: string, path: string, download = false, root?: string) =>
-  `/api/${withPath(agentId, 'file', path, download ? '&download=1' : '', root)}`
+export const fileUrl = (
+  agentId: string,
+  path: string,
+  download = false,
+  root?: string,
+  folder?: string,
+) =>
+  `/api/${withPath(agentId, 'file', path, `${inFolder(folder)}${download ? '&download=1' : ''}`, root)}`
 
 export function useWorkspace(agentId: string) {
   return useQuery({
@@ -60,12 +69,12 @@ export function useGitStatus(agentId: string) {
 }
 
 /** One folder of an agent's workspace. */
-export const treeQuery = (agentId: string, path: string, root?: string) =>
+export const treeQuery = (agentId: string, path: string, root?: string, folder?: string) =>
   queryOptions({
-    queryKey: treeKey(agentId, path, root),
+    queryKey: treeKey(agentId, path, root, folder),
     queryFn: async ({ signal }) =>
       WorkspaceTreeSchema.parse(
-        await apiFetch(withPath(agentId, 'tree', path, '', root), { signal }),
+        await apiFetch(withPath(agentId, 'tree', path, inFolder(folder), root), { signal }),
       ).entries,
     // The agent changes files while Score is open: look again when the window regains focus.
     refetchOnWindowFocus: true,
@@ -83,7 +92,8 @@ export const fetchFile = (
   path: string,
   signal?: AbortSignal,
   root?: string,
-): Promise<LoadedFile> => fetchFileAt(fileUrl(agentId, path, false, root), signal)
+  folder?: string,
+): Promise<LoadedFile> => fetchFileAt(fileUrl(agentId, path, false, root, folder), signal)
 
 export function useFile(agentId: string, path: string, enabled: boolean) {
   const root = useContext(WorkspaceRootContext)

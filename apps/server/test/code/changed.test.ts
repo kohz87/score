@@ -81,7 +81,7 @@ test('when an agent’s step or run ended, and not while it goes on; also when t
   expect(at.errors).toEqual([])
 })
 
-test('a coding agent’s step belongs to the project of its chat when it is assigned to it, else to its own folder', async () => {
+test('a coding agent’s step belongs to the project of its room whether it is assigned to it or not, else to its own folder', async () => {
   const at = place()
   const own = path.join(at.home, 'codes')
   fs.mkdirSync(own)
@@ -91,7 +91,7 @@ test('a coding agent’s step belongs to the project of its chat when it is assi
     ...{ color: '#123456', shape: 'triangle', created_at: NOW },
   })
   storeProject(at.db, 'closed', at.outside)
-  const chat = (id: string, project: string | null) => {
+  const chat = (id: string, project: string | null, ranIn?: string) => {
     const row = { created_at: NOW, updated_at: NOW }
     insertRow(at.db.sqlite, 'rooms', { id, name: id, kind: 'room', members: '[]', workspace_id: project, ...row }) // prettier-ignore
     at.db.sqlite.exec('PRAGMA foreign_keys = OFF')
@@ -99,22 +99,33 @@ test('a coding agent’s step belongs to the project of its chat when it is assi
     insertRow(at.db.sqlite, 'message_runs', {
       ...{ message_id: `m-${id}`, run_id: `run-${id}`, room_id: id, agent_id: 'coder' },
       ...{ chain_id: 'c', hop: 0, turn_id: `t-${id}`, parent_message_id: 'p', input: '' },
-      ...{ agents: '[]', created_at: NOW },
+      ...{
+        agents: '[]',
+        created_at: NOW,
+        work_copy: ranIn === undefined ? null : fs.realpathSync(ranIn),
+      },
     })
   }
   insertRow(at.db.sqlite, 'workspace_agents', { workspace_id: 'site', agent_id: 'coder' })
-  chat('with', 'site')
-  chat('not-assigned', 'closed')
+  const site = at.db.sqlite.prepare("SELECT path FROM workspaces WHERE id = 'site'").get()!
+  chat('with', 'site', String(site['path']))
+  chat('not-assigned', 'closed', at.outside)
+  // From before the folder was written down: the room's of now is no answer (NEW RF-15).
+  chat('unrecorded', 'closed')
   chat('without', null)
   for (const [id, ref] of [
     ['with', PROJECT],
-    ['not-assigned', 'agent:coder'],
+    // The room says it (decision 265).
+    ['not-assigned', 'project:closed'],
     ['without', 'agent:coder'],
   ] as const) {
     await submit(at, run('coder', 'completed', `run-${id}`))
     await at.clock.pass(1000)
     expect(refs(at), id).toEqual([ref])
   }
+  await submit(at, run('coder', 'completed', 'run-unrecorded'))
+  await at.clock.pass(1000)
+  expect(refs(at)).toEqual([])
   expect(at.errors).toEqual([])
 })
 

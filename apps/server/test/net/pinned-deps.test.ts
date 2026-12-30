@@ -69,6 +69,8 @@ test('nothing but the pinned client and the proxy of desks and programs uses the
   expect(users.sort()).toEqual([
     'net/pinned-client.ts',
     'net/pinned-deps.ts',
+    // The same proxy, for the npm registry alone (decision 266, `agent-box/package-door.test.ts`).
+    'start-server-coding.ts',
     // Looked at for RT.R3-11: the same, for connectors that are programs.
     'start-server-connector-programs.ts',
     // Looked at for R6-8: it hands them to `createDeskProxy`, which reaches the network only through `checkedConnect`.

@@ -66,7 +66,7 @@ export interface BootOptions {
   locator?: CliLocator
   maxTurnMs?: number
   graceMs?: number
-  long?: Pick<CodingRuntimeDeps, 'askTimes' | 'forgottenMs'>
+  long?: Pick<CodingRuntimeDeps, 'askTimes' | 'forgottenMs' | 'boxes'>
   stopObserveMs?: number
   reapRetryMs?: number
   unit?: Partial<UnitBackendDeps>

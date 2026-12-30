@@ -9,7 +9,7 @@ import { getCodingAgent } from '../store.ts'
 import { isListed, listRefusal, plainCall, programKnown, type ListEntry } from './list-rule.ts'
 import { scriptRefusal } from './list-scripts.ts'
 
-// The list "Commands without asking" in the database (decision 245): who may write it is `http/long-work-settings.ts` and a
+// The list "Allowed outside the box" in the database (decision 245): who may write it is `http/long-work-settings.ts` and a
 // card's answer with the password (`http/approvals.ts`); `scripts/long-work-door-static.test.mjs` holds that.
 
 /** So many commands an agent can have on its list. */

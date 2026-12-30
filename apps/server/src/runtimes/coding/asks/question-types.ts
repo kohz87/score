@@ -8,6 +8,8 @@ export interface Asking {
   never: readonly string[]
   /** What stands in a file, as a digest; null: there is none, or it is too big to be read for this. */
   contentOf(this: void, path: string): string | null
+  /** Where a yes to a tool that only reads may be for the whole folder of the file (decision 266): which one that is. */
+  folderOf?(this: void, path: string): string
 }
 
 export interface Question {
@@ -26,6 +28,13 @@ export interface Question {
   grantKey: string
   /** Of the tool, all it was given, the folder and the one file it leads to or runs: what a yes is for. */
   digest: string
+  /**
+   * What it asks of the box (decision 266). To `downloads` any yes counts for the whole job, also in long work. `stays`: a check
+   * of the project asks, and the command runs in the box.
+   */
+  box?: 'leaves' | 'downloads' | 'stays'
+  /** It stays in the box of its turn, and nobody has to be asked. */
+  inBox?: true
 }
 export type Judged = Question | { ok: false; message: string }
 
@@ -39,6 +48,8 @@ export interface Whole {
   key(input: unknown, real?: string | null): string
   digest(real: string | null): string
   site(host: string): string
+  /** Reading in one folder, with whichever tool. */
+  reads(folder: string): string
 }
 
 /** What a card may hold. It scrolls, and it can be opened whole. */

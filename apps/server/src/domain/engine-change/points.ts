@@ -15,6 +15,8 @@ import { messageFromRow } from '../rooms-messages.ts'
 export const BEHIND_CHANGE = 'This part of the chat was written on another engine.'
 /** How the recap begins. It is also how a turn that carried one is known, so nothing else has to be remembered. */
 const HEAD = '[Score] Earlier in this chat, shortened. You worked on another engine then:'
+/** Whether a turn's input tells of the time before a change. */
+export const hasRecap = (input: string): boolean => input.includes(HEAD)
 const RECAP_CHARS = 2000
 const LINE_CHARS = 280
 const FIRST = 2
@@ -44,6 +46,18 @@ export function isBehindChange(
     sqlite.prepare('SELECT 1 FROM messages WHERE id = ? AND rowid <= ?').get(messageId, at) !==
       undefined
   )
+}
+
+/** The engine the agent had when the message was there already, before the last change in this chat; null: the one it has now. */
+export function engineBefore(
+  sqlite: DatabaseSync,
+  place: { roomId: string; agentId: string; messageId: string },
+): string | null {
+  if (!isBehindChange(sqlite, place)) return null
+  const row = sqlite
+    .prepare('SELECT from_engine FROM engine_changes WHERE room_id = ? AND agent_id = ?')
+    .get(place.roomId, place.agentId)
+  return row === undefined ? null : String(row['from_engine'])
 }
 
 /** Remembers the change in every chat the agent has taken part in, or was to go on with a session from outside. */

@@ -92,6 +92,7 @@ export function NamedFile({
   const place = useContext(MessagePlaceContext)
   const inLink = useContext(InLinkContext)
   const agentId = place?.agentId
+  const folder = place?.folder
   const path = files && agentId && !inLink ? namedFile(text, sure) : null
   const names = files?.names
   const subscribe = useCallback(
@@ -99,14 +100,16 @@ export function NamedFile({
     [names],
   )
   const found = useSyncExternalStore(subscribe, () =>
-    names && agentId && path !== null ? names.pathOf(agentId, path) : null,
+    names && agentId && path !== null ? names.pathOf(agentId, path, folder) : null,
   )
   useEffect(
-    () => (names && agentId && path !== null ? names.show(agentId, path) : undefined),
-    [agentId, names, path],
+    () => (names && agentId && path !== null ? names.show(agentId, path, folder) : undefined),
+    [agentId, folder, names, path],
   )
   if (!files || !agentId || path === null) return children
-  const target = { agentId, path: found ?? path }
+  // Not found: where it would have to be, so that no other file of that name opens.
+  const at = folder && found !== null ? files.names.folderOf(agentId, path, folder) : folder
+  const target = { agentId, path: found ?? path, ...(at ? { folder: at } : {}) }
   return (
     <FileLink
       row={`chip:name:${agentId}/${path}`}

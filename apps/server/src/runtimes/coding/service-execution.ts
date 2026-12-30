@@ -2,14 +2,17 @@ import { goalCommand } from '@score/contract'
 import { runWorksIn } from '../../domain/copy-holds.ts'
 import { onlyLooks } from '../../domain/goals/work/gate.ts'
 import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
-import { subagentDriverOptions } from '../../domain/subagents.ts'
+import { inputWithoutSession } from '../../domain/routing-admission.ts'
+import { effectiveLimits, subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
-import { infoOf, stoppedInfo } from './outcome-info.ts'
+import { endedByItself, infoOf, stoppedInfo } from './outcome-info.ts'
+import { boxSettings } from './service-box.ts'
 import { driverFor } from './drivers.ts'
 import { frameOf, OWN_STEPS } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
+import { atOnceEnv, chatSettings, launchEnv } from './launch-env.ts'
 import { deliver, writeSettings } from './run-files.ts'
 import { CodingRuntimeLong, NEEDS_UNIT } from './service-long.ts'
 import { isPast, type Deadline } from './supervisor.mjs'
@@ -153,26 +156,30 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         stopCause(entry.stopBeforeStart),
         stopped(entry.stopBeforeStart),
       ))
-    if (job)
-      this.deps.db.tx((sqlite) => {
-        runWorksIn(sqlite, entry.turnId, checked.real)
-        programWorksIn(sqlite, { jobId: job, folder: checked.real, agentId: agent.id })
-      })
-    const long = way === 'long' ? this.longOf(entry, agent, driver, checked.real, temporary) : null
+    const { real } = checked
+    this.deps.db.tx((sqlite) => {
+      runWorksIn(sqlite, entry.turnId, real)
+      if (job) programWorksIn(sqlite, { jobId: job, folder: real, agentId: agent.id })
+    })
+    const limits = effectiveLimits(db.sqlite, agent.id, translation.subagentJobId)
+    const atOnce = atOnceEnv(driver, limits.maxConcurrent)
+    const box = await this.boxOf(entry, agent, driver, real)
+    const long =
+      way === 'long' ? this.longOf(entry, agent, driver, real, temporary, { box, atOnce }) : null
     if (long) entry.long = long
+    const base = driver.settingsFile?.(this.denyPaths(), this.denyFiles())
+    const own = owner ? base : chatSettings(base, atOnce)
     const settingsPath =
       long?.settingsPath ??
-      writeSettings(
-        this.deps.home,
-        agent.id,
-        driver.settingsFile?.(this.denyPaths(), this.denyFiles()),
-      )
+      (box && own ? boxSettings(box, own.content) : writeSettings(this.deps.home, agent.id, own))
     // The policy-built invocation of an owned worker is prepared right after Score wrote its settings file: every identity
     // is read again and the id computed from what will really run; a difference ends the run before anything is armed.
     let preparedPolicyId: string | undefined
     const steps = this.stepsOf(entry.runId, agent)
     const keepsSteps = !owner && agent.permission !== 'read-only'
     let resume = job && !owner ? cliSessionFor(db.sqlite, job, agent.id) : null
+    const fresh = () => (input = inputWithoutSession(db.sqlite, entry.turnId, input))
+    if (job && !owner && !resume) fresh()
     // Event numbers keep counting across attempts: they name the observations, and a fallback's must not collide.
     let index = 0
     // The records that show nothing in the chat, counted for the same reason.
@@ -180,7 +187,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
     // An owned run's expiry never exceeds the orchestration's absolute deadline (7.7b §9); the executor's authorise
     // refuses the release if that deadline has moved earlier or passed by then.
     // A turn that may ask has a clock of its own, which stands still while a question waits (RT.CC-11).
-    const asks = long ? null : await this.asksOf(entry, agent, driver, checked.real, turnMs)
+    const asks = long ? null : await this.asksOf(entry, agent, driver, real, turnMs, box)
     if (asks) entry.endAsks = asks.end
     const deadline: Deadline = long
       ? 'none'
@@ -265,7 +272,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       const frame = frameOf(agent)
       const delivery = deliver({
         ...{ home: this.deps.home, agentId: agent.id, launch: `${entry.runId}-${attempt}` },
-        ...{ byFile: driver.instructions === 'file', frame, note: long?.note },
+        ...{ byFile: driver.instructions === 'file', frame },
+        note: [long?.note, box?.note].filter(Boolean).join('\n\n'),
         steps: keepsSteps && driver.stepsAs ? OWN_STEPS[driver.stepsAs] : '',
         memory: this.deps.memory?.(agent.id) ?? '',
         ...(resume && job ? cliSessionTold(db.sqlite, job, agent.id) : NOTHING_TOLD),
@@ -323,11 +331,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         command: {
           file: command.file,
           args: [...command.args, ...args],
-          env: {
-            ...locator.childEnv(),
-            ...(long?.env ?? driver.runEnv),
-            ...(keepsSteps ? driver.stepsEnv : {}),
-          },
+          env: launchEnv(locator.childEnv(), driver, { long: long?.env, keepsSteps, atOnce, box }),
           cwd: checked.real,
           stdin: long ? long.first(delivery.prompt) : delivery.prompt,
         },
@@ -365,14 +369,10 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         attempt === 0 &&
         !owner &&
         resume &&
-        outcome.groupGone &&
-        outcome.refusal === null &&
         !worked &&
         lost === null &&
-        !outcome.stopped &&
-        !outcome.spawnError &&
-        outcome.complete &&
         !isPast(deadline, Date.now()) &&
+        endedByItself(outcome) &&
         (outcome.exitCode !== 0 || result?.ok === false) &&
         refusesResume(driver, result?.error ?? stderr)
       ) {
@@ -381,6 +381,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         else this.forgetProcess(entry.runId)
         if (job) forgetCliSession(db.sqlite, job, agent.id)
         resume = null
+        fresh()
         continue
       }
       const verdict =

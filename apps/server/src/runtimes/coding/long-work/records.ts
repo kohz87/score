@@ -51,6 +51,9 @@ export const ToolQuestion = z.object({
   tool_use_id: Id,
   decision_reason: z.string().nullish(),
   decision_reason_type: z.string().nullish(),
+  decision_reason_hook_source: z.string().nullish(),
+  /** A hook asked too, though the reason names something else. */
+  hook_asked: z.boolean().nullish(),
   /** One of its own agents asks; the number of its task. */
   agent_id: Id.nullish(),
 })

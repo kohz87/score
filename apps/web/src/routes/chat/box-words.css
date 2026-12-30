@@ -1,0 +1,12 @@
+.score-approval-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.score-approval-box > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}

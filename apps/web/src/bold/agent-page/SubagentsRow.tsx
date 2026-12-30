@@ -3,6 +3,7 @@ import { SubagentsCard } from '../agent-more/SubagentsCard.tsx'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { PartRow } from '../parts/PartRow.tsx'
 import { useAgentSubagents } from '../subagents/subagent-queries.ts'
+import { isCodingProgram } from './engine-sections.ts'
 import { ModelRow } from './ModelRow.tsx'
 import { subagentsSummary } from './model-summaries.ts'
 
@@ -35,7 +36,7 @@ export function SubagentsRow({
         isError
           ? 'Couldn’t load the subagent settings.'
           : data
-            ? subagentsSummary(data)
+            ? subagentsSummary(data, isCodingProgram(agent))
             : 'Loading…'
       }
       action="Edit"

@@ -3,6 +3,7 @@ import type { ChatPage, ChatResultsJob } from '@score/contract'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { roomRow } from '../rooms-rows.ts'
+import { messagePlace, runPlace, type RunPlace } from '../run-place.ts'
 import type { Made } from './chat-files.ts'
 import { commandFiles } from './command-files.ts'
 import { resultMessages, resultTurns } from './result-reads.ts'
@@ -43,10 +44,23 @@ const WRITERS = [
 const isPath = (text: unknown): text is string =>
   typeof text === 'string' && /^[^\n\r\t{}…]{1,1000}$/u.test(text) && !text.startsWith('***')
 
+/** Each is asked for once, however many steps a run has. */
+function remembered(look: (agentId: string, id: string) => RunPlace) {
+  const known = new Map<string, RunPlace>()
+  return (agentId: string, id: string): RunPlace => {
+    const key = `${agentId}\0${id}`
+    const place = known.get(key) ?? look(agentId, id)
+    known.set(key, place)
+    return place
+  }
+}
+
 /** Everything a job's agents handed over or wrote, as it was recorded. */
 export function madeIn(sqlite: DatabaseSync, jobId: string): { made: Made[]; cut: boolean } {
   const scope = jobScope(sqlite, jobId)
   const made: Made[] = []
+  const ofMessage = remembered((agentId, id) => messagePlace(sqlite, agentId, id))
+  const ofRun = remembered((agentId, id) => runPlace(sqlite, agentId, id))
   for (const { id, author, parts, createdAt: at } of resultMessages(sqlite, scope)) {
     if (author.kind !== 'agent') continue
     const { agentId } = author
@@ -61,32 +75,48 @@ export function madeIn(sqlite: DatabaseSync, jobId: string): { made: Made[]; cut
       if (part.kind === 'workspace' && part.agentId === agentId)
         made.push({
           ...{ source: 'handed', agentId, at },
+          place: ofMessage(agentId, id),
           ...{ draftId: `draft:${id}:${part.path}`, path: part.path },
         })
-      if (part.kind === 'file') made.push({ source: 'written', agentId, at, path: part.path })
+      if (part.kind === 'file')
+        made.push({
+          source: 'written',
+          agentId,
+          at,
+          path: part.path,
+          place: ofMessage(agentId, id),
+        })
     }
   }
   const { turns, runs } = resultTurns(sqlite, scope)
   // Watch keeps the edits for a while; the steps stay with their run.
   const edits = sqlite
     .prepare(
-      `SELECT agent_id, at, json_extract(payload, '$.path') AS path FROM watch_frames
+      `SELECT agent_id, run_id, at, json_extract(payload, '$.path') AS path FROM watch_frames
        WHERE surface = 'editor' AND run_id IN (SELECT value FROM json_each(?)) AND json_valid(payload)
        ORDER BY at DESC, rowid DESC LIMIT ?`,
     )
     .all(runs, WRITES)
   const steps = sqlite
     .prepare(
-      `SELECT mr.agent_id, COALESCE(c.ended_at, c.started_at) AS at, c.preview AS path
+      `SELECT mr.agent_id, mr.run_id, COALESCE(c.ended_at, c.started_at) AS at, c.preview AS path
        FROM message_runs mr JOIN tool_calls c ON c.run_id = mr.run_id
        WHERE mr.turn_id IN (SELECT value FROM json_each(?)) AND c.status = 'ok'
          AND c.tool IN (SELECT value FROM json_each(?))
        ORDER BY at DESC LIMIT ?`,
     )
     .all(turns, JSON.stringify(WRITERS), WRITES)
-  for (const row of [...edits, ...steps] as { agent_id: string; at: string; path: unknown }[])
+  for (const row of [...edits, ...steps] as {
+    agent_id: string
+    run_id: string
+    at: string
+    path: unknown
+  }[])
     if (isPath(row.path))
-      made.push({ source: 'written', agentId: row.agent_id, at: row.at, path: row.path })
+      made.push({
+        ...{ source: 'written', agentId: row.agent_id, at: row.at, path: row.path },
+        place: ofRun(row.agent_id, row.run_id),
+      })
   const commands = commandFiles(sqlite, runs)
   return { made: [...made, ...commands.made], cut: commands.cut }
 }

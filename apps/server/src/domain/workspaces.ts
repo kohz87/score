@@ -7,13 +7,18 @@ import { z } from 'zod'
 
 const RowSchema = z.object({ id: z.string(), name: z.string(), path: z.string() })
 
+/** Rooms the person still uses: not archived, nor the hidden one where a goal is worked on, whose guests have the folder only for that. */
+const IN_USE = 'r.archived = 0 AND r.id NOT IN (SELECT room_id FROM goal_rooms)'
+
 function assemble(sqlite: DatabaseSync, row: z.infer<typeof RowSchema>): SharedWorkspace {
   const agentIds = sqlite
     .prepare('SELECT agent_id FROM workspace_agents WHERE workspace_id = ? ORDER BY agent_id')
     .all(row.id)
     .map((r) => z.object({ agent_id: z.string() }).parse(r).agent_id)
   const roomIds = sqlite
-    .prepare('SELECT id FROM rooms WHERE workspace_id = ? ORDER BY name, id')
+    .prepare(
+      `SELECT r.id FROM rooms r WHERE r.workspace_id = ? AND ${IN_USE} ORDER BY r.name, r.id`,
+    )
     .all(row.id)
     .map((r) => z.object({ id: z.string() }).parse(r).id)
   return SharedWorkspaceSchema.parse({ ...row, agentIds, roomIds })
@@ -41,9 +46,9 @@ export function projectFolder(
 }
 
 /**
- * The folder a room has chosen for `agentId`: the room's workspace path when the room has one AND the agent is assigned
- * to it, else null (the caller then uses the agent's own folder). The path is stored as it was when added; the caller
- * must run it through `checkRoot` before using it.
+ * The folder a room has chosen for `agentId`, or null (the caller then uses the agent's own folder). In a room the choice counts
+ * for every agent that works there (decision 265); in a one-to-one chat only for one that is assigned to the workspace. The path
+ * is stored as it was when added; the caller must run it through `checkRoot` before using it.
  */
 export function roomWorkspacePathFor(
   sqlite: DatabaseSync,
@@ -54,8 +59,8 @@ export function roomWorkspacePathFor(
     .prepare(
       `SELECT w.path FROM rooms r
          JOIN workspaces w ON w.id = r.workspace_id
-         JOIN workspace_agents a ON a.workspace_id = w.id AND a.agent_id = ?
-       WHERE r.id = ?`,
+         LEFT JOIN workspace_agents a ON a.workspace_id = w.id AND a.agent_id = ?
+       WHERE r.id = ? AND (r.kind != 'direct' OR a.agent_id IS NOT NULL)`,
     )
     .get(agentId, roomId)
   return row === undefined ? null : z.object({ path: z.string() }).parse(row).path
@@ -83,15 +88,22 @@ export function goalProjectId(
   return row?.['id'] == null ? null : String(row['id'])
 }
 
-/** The folders of the projects an agent is in, as they were given. */
+/** The folders of the projects an agent is in, itself or as a member of a room in use that works there, as they were given. */
 export const projectFoldersOf = (sqlite: DatabaseSync, agentId: string): string[] =>
   sqlite
     .prepare(
-      `SELECT w.path FROM workspaces w JOIN workspace_agents a ON a.workspace_id = w.id
-       WHERE a.agent_id = ? ORDER BY w.path`,
+      `SELECT w.path FROM workspaces w
+       WHERE EXISTS (SELECT 1 FROM workspace_agents a WHERE a.workspace_id = w.id AND a.agent_id = ?1)
+          OR EXISTS (SELECT 1 FROM rooms r, json_each(r.members) m
+                     WHERE r.workspace_id = w.id AND r.kind != 'direct' AND m.value = ?1 AND ${IN_USE})
+       ORDER BY w.path`,
     )
     .all(agentId)
     .map((row) => String(row['path']))
+
+/** Whether a folder is a project as it was given. */
+export const isProject = (sqlite: DatabaseSync, path: string): boolean =>
+  sqlite.prepare('SELECT 1 FROM workspaces WHERE path = ?').get(path) !== undefined
 
 /** The folder a copy for long work was made from (decision 239); null: it is no such copy. */
 export function copiedFrom(sqlite: DatabaseSync, root: string): string | null {
