@@ -79,7 +79,13 @@ test('a finished block is there with its last word; a part of one still waits, a
 })
 
 test('RF-7: a name with an underscore at the end of a block waits for its value like any other', () => {
-  for (const name of ['api_key', 'DB_PASSWORD', 'github_token', 'client_secret_key', 'accessToken']) {
+  for (const name of [
+    'api_key',
+    'DB_PASSWORD',
+    'github_token',
+    'client_secret_key',
+    'accessToken',
+  ]) {
     const label = reply()
     label.say(`Found it.\nThe ${name}`, true)
     expect(label.shown(), name).toBe('Found it.\nThe ')
@@ -94,7 +100,9 @@ test('RF-7: a name with an underscore at the end of a block waits for its value 
 const SECRETS = ['sk-' + 'abcdefghijklmnopqrstuv', 'hunter2-made-up']
 /** The end of a key without its beginning: what stood before it can't be known for a key until then, however it is sent. */
 const hasStrayEnd = (text: string) =>
-  text.replace(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/g, '').includes('-----END')
+  text
+    .replace(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/g, '')
+    .includes('-----END')
 const times = (text: string, word: string) => text.split(word).length - 1
 
 test('no secret shows that waited or was hidden when the same words came with the next line', () => {
@@ -110,7 +118,14 @@ test('no secret shows that waited or was hidden when the same words came with th
       'done.',
       'token',
     ],
-    ...['api_key', 'DB_PASSWORD', 'client-secret', 'accessToken', '= hunter2-made-up', ': "hunter2-made-up"'],
+    ...[
+      'api_key',
+      'DB_PASSWORD',
+      'client-secret',
+      'accessToken',
+      '= hunter2-made-up',
+      ': "hunter2-made-up"',
+    ],
     ...['-----BEGIN PRIVATE' + ' KEY-----', '-----END PRIVATE' + ' KEY-----', 'hunter2-made-up'],
   )
   const block = fc.array(word, { minLength: 1, maxLength: 6 }).map((words) => words.join(' '))

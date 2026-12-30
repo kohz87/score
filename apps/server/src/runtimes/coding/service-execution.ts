@@ -2,7 +2,8 @@ import { goalCommand } from '@score/contract'
 import { runWorksIn } from '../../domain/copy-holds.ts'
 import { onlyLooks } from '../../domain/goals/work/gate.ts'
 import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
-import { subagentDriverOptions } from '../../domain/subagents.ts'
+import { inputWithoutSession } from '../../domain/routing-admission.ts'
+import { effectiveLimits, subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
 import { infoOf, stoppedInfo } from './outcome-info.ts'
 import { driverFor } from './drivers.ts'
@@ -10,6 +11,7 @@ import { frameOf, OWN_STEPS } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
+import { atOnceEnv, chatSettings, launchEnv } from './launch-env.ts'
 import { deliver, writeSettings } from './run-files.ts'
 import { CodingRuntimeLong, NEEDS_UNIT } from './service-long.ts'
 import { isPast, type Deadline } from './supervisor.mjs'
@@ -158,21 +160,23 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         runWorksIn(sqlite, entry.turnId, checked.real)
         programWorksIn(sqlite, { jobId: job, folder: checked.real, agentId: agent.id })
       })
-    const long = way === 'long' ? this.longOf(entry, agent, driver, checked.real, temporary) : null
+    const limits = effectiveLimits(db.sqlite, agent.id, translation.subagentJobId)
+    const atOnce = atOnceEnv(driver, limits.maxConcurrent)
+    const long =
+      way === 'long' ? this.longOf(entry, agent, driver, checked.real, temporary, atOnce) : null
     if (long) entry.long = long
+    const own = driver.settingsFile?.(this.denyPaths(), this.denyFiles())
     const settingsPath =
       long?.settingsPath ??
-      writeSettings(
-        this.deps.home,
-        agent.id,
-        driver.settingsFile?.(this.denyPaths(), this.denyFiles()),
-      )
+      writeSettings(this.deps.home, agent.id, owner ? own : chatSettings(own, atOnce))
     // The policy-built invocation of an owned worker is prepared right after Score wrote its settings file: every identity
     // is read again and the id computed from what will really run; a difference ends the run before anything is armed.
     let preparedPolicyId: string | undefined
     const steps = this.stepsOf(entry.runId, agent)
     const keepsSteps = !owner && agent.permission !== 'read-only'
     let resume = job && !owner ? cliSessionFor(db.sqlite, job, agent.id) : null
+    const fresh = () => (input = inputWithoutSession(db.sqlite, entry.turnId, input))
+    if (job && !owner && !resume) fresh()
     // Event numbers keep counting across attempts: they name the observations, and a fallback's must not collide.
     let index = 0
     // The records that show nothing in the chat, counted for the same reason.
@@ -323,11 +327,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         command: {
           file: command.file,
           args: [...command.args, ...args],
-          env: {
-            ...locator.childEnv(),
-            ...(long?.env ?? driver.runEnv),
-            ...(keepsSteps ? driver.stepsEnv : {}),
-          },
+          env: launchEnv(locator.childEnv(), driver, { long: long?.env, keepsSteps, atOnce }),
           cwd: checked.real,
           stdin: long ? long.first(delivery.prompt) : delivery.prompt,
         },
@@ -381,6 +381,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         else this.forgetProcess(entry.runId)
         if (job) forgetCliSession(db.sqlite, job, agent.id)
         resume = null
+        fresh()
         continue
       }
       const verdict =

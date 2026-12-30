@@ -92,10 +92,10 @@ export const JobSubagentsRequestSchema = z
 export type JobSubagentsRequest = z.infer<typeof JobSubagentsRequestSchema>
 
 /**
- * What Score can do about an agent's subagents, which depends on its program: `limits` (Hermes and Score agents), `on_off`
- * (Claude Code decides how many at once), `none` (Codex: Score can't turn them off or follow them yet).
+ * What Score can do about an agent's subagents, which depends on its program: `limits` (on or off, and how many at once; Codex
+ * excepted), `none` (Codex: Score can't turn them off or follow them yet).
  */
-export const SubagentControlSchema = z.enum(['limits', 'on_off', 'none'])
+export const SubagentControlSchema = z.enum(['limits', 'none'])
 
 /** `GET`/`PUT /api/agents/:agentId/subagents`: the agent's ceiling. */
 export const AgentSubagentsSchema = z.object({

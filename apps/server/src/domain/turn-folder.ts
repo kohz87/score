@@ -34,8 +34,7 @@ function copyFolder(
       `SELECT root FROM work_copies
        WHERE job_id = ? AND agent_id = ? AND state = 'ready' AND set_aside_at IS NULL AND chosen = ?`,
     )
-    .get(jobId, agentId, path ?? codingFolderOf(sqlite, agentId)) as
-    { root: string } | undefined
+    .get(jobId, agentId, path ?? codingFolderOf(sqlite, agentId)) as { root: string } | undefined
   return row?.root ?? null
 }
 
@@ -65,21 +64,13 @@ const jobOf = (sqlite: DatabaseSync, messageId: string): string | null => {
  * `path` null: the agent's own folder. `left`: the message is about a project that the agent isn't in any more, or that is
  * gone; `path` is then where it lies, if anywhere, for a turn that has been there. `inCopy` false: without looking for a copy.
  */
-export function turnFolder(
-  sqlite: DatabaseSync,
-  place: TurnPlace,
-  inCopy = true,
-): TurnFolder {
+export function turnFolder(sqlite: DatabaseSync, place: TurnPlace, inCopy = true): TurnFolder {
   const { agentId, roomId, messageId } = place
   const worksIn = saidFolder(sqlite, messageId)
   // The goal's one copy, for every agent that works on it (decision 241).
   const ofGoal = inCopy && worksIn === null ? goalFolder(sqlite, messageId) : null
   if (ofGoal !== null) return { path: ofGoal }
-  return askedFolder(
-    sqlite,
-    { agentId, roomId, jobId: jobOf(sqlite, messageId), worksIn },
-    inCopy,
-  )
+  return askedFolder(sqlite, { agentId, roomId, jobId: jobOf(sqlite, messageId), worksIn }, inCopy)
 }
 
 /** The same before the message is stored; no goal ever works on such a one. */

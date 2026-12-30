@@ -117,7 +117,7 @@ function* lines(rows: Iterable<unknown>, pictures: boolean): Generator<string> {
  * runtime that ended without a reply doesn't count: its transcript leaves that turn out, so the messages it was given are told
  * again. Hermes and the coding programs keep them in their session.
  */
-function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string) {
+export function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string) {
   return sqlite
     .prepare(
       `SELECT m.created_at, m.id FROM messages m WHERE m.id IN (
@@ -139,9 +139,9 @@ function jobMessages(
   sqlite: DatabaseSync,
   turn: MessageRun,
   jobId: string,
-  pictures: boolean,
+  { pictures, fresh }: { pictures: boolean; fresh: boolean },
 ): string[] {
-  const last = lastReply(sqlite, turn, jobId)
+  const last = fresh ? undefined : lastReply(sqlite, turn, jobId)
   const guest = guestOf(sqlite, turn)
   // A turn the person started carries their message as its instruction; a hand-over keeps the other agent's reply.
   const repeated = turn.hop === 0 ? messagesOf(sqlite, turn) : []
@@ -201,6 +201,7 @@ function jobMessages(
  * carries the placeholder of a capability that the dispatcher fills in; `coding`: the agent acts with a block.
  * `inProcess`: the agent calls the same tools inside Score, with no capability at all.
  * `actions: false`: an agent that can only answer is told nothing about routing work or subagents.
+ * `fresh`: its session is gone, so it is given the job as if it had never worked in it.
  */
 export function jobRunInput(
   sqlite: DatabaseSync,
@@ -209,7 +210,8 @@ export function jobRunInput(
     coding,
     actions = true,
     inProcess = false,
-  }: { coding: boolean; actions?: boolean; inProcess?: boolean },
+    fresh = false,
+  }: { coding: boolean; actions?: boolean; inProcess?: boolean; fresh?: boolean },
 ): string {
   const job = turn.job_id ? jobRow(sqlite, turn.job_id) : null
   if (!job) return turn.input
@@ -230,7 +232,7 @@ export function jobRunInput(
   ]
     .filter(Boolean)
     .join('\n')
-  const messages = jobMessages(sqlite, turn, job.id, inProcess)
+  const messages = jobMessages(sqlite, turn, job.id, { pictures: inProcess, fresh })
   // Nor what was pinned there, which is of any goal.
   const cross =
     guestOf(sqlite, turn) === null

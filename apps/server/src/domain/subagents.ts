@@ -189,6 +189,14 @@ export function setCeiling(
     .run(profile, next.enabled ? 1 : 0, next.maxConcurrent)
 }
 
+/** A goal is worked on in a job of its own, which nobody sees: the limits of its chat hold there too. */
+function chatLimits(sqlite: DatabaseSync, jobId: string) {
+  const chat = sqlite
+    .prepare('SELECT chat_job_id AS id FROM goal_rooms WHERE job_id = ?')
+    .get(jobId)
+  return chat === undefined ? null : jobLimits(sqlite, String(chat['id']))
+}
+
 /** The narrowest of the agent's ceiling and the job's limits. With no job, the agent's ceiling alone. */
 export function effectiveLimits(
   sqlite: DatabaseSync,
@@ -197,9 +205,14 @@ export function effectiveLimits(
 ): { enabled: boolean; maxConcurrent: number; maxTotal: number | null; used: number } {
   const ceiling = ceilingOf(sqlite, profile)
   const job = jobId ? jobLimits(sqlite, jobId) : null
+  const chat = jobId ? chatLimits(sqlite, jobId) : null
   return {
-    enabled: ceiling.enabled && (job === null || job.subagents_enabled === 1),
-    maxConcurrent: Math.min(ceiling.maxConcurrent, job?.subagents_max_concurrent ?? Infinity),
+    enabled: ceiling.enabled && job?.subagents_enabled !== 0 && chat?.subagents_enabled !== 0,
+    maxConcurrent: Math.min(
+      ceiling.maxConcurrent,
+      job?.subagents_max_concurrent ?? Infinity,
+      chat?.subagents_max_concurrent ?? Infinity,
+    ),
     maxTotal: job ? chosenTotal(job) : null,
     used: job?.subagents_used ?? 0,
   }

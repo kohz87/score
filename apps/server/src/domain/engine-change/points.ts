@@ -15,6 +15,8 @@ import { messageFromRow } from '../rooms-messages.ts'
 export const BEHIND_CHANGE = 'This part of the chat was written on another engine.'
 /** How the recap begins. It is also how a turn that carried one is known, so nothing else has to be remembered. */
 const HEAD = '[Score] Earlier in this chat, shortened. You worked on another engine then:'
+/** Whether a turn's input tells of the time before a change. */
+export const hasRecap = (input: string): boolean => input.includes(HEAD)
 const RECAP_CHARS = 2000
 const LINE_CHARS = 280
 const FIRST = 2

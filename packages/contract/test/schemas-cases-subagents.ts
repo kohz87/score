@@ -43,7 +43,7 @@ export const subagentCases = [
     { jobId: 'job_1', roomId: 'room-1', subagents: limits },
     { jobId: 'job_1', roomId: 'room-1' },
   ],
-  ['SubagentControlSchema', 'on_off', 'sometimes'],
+  ['SubagentControlSchema', 'limits', 'on_off'],
   ['AgentSubagentsSchema', ceiling, { ...ceiling, control: 'sometimes' }],
   ['AgentSubagentsRequestSchema', { maxConcurrent: 2, model: null }, { model: '-oops' }],
   // Decision 178: effort per chat.
