@@ -203,6 +203,8 @@ export function useWatchLiveRefresh(agentId: string, from: number | null, paused
   const refetch = useStreamQueryRefetch(watchQuery(agentId, from))
   useEffect(() => {
     if (!paused) return
+    // It may have ended in the same breath as the pause, before anybody listened here.
+    void refetch()
     return stream.subscribe((event) => {
       if (
         event.type === 'run.updated' &&

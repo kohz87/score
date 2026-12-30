@@ -8,6 +8,7 @@ import { createStreamClient } from '../data/stream.ts'
 import { builder, frames, markers } from './BoldScreen-helpers.tsx'
 import { BoldScreenPage } from './BoldScreenPage.tsx'
 
+const AT = '2026-10-24T09:20:00.000Z'
 const sources: EventTarget[] = []
 class Source extends EventTarget {
   constructor() {
@@ -23,11 +24,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// DT-31
-test('of an agent whose screen is off the page says “Live” until its work ends, and then “Last”', async () => {
-  const watch = { asOfSeq: 1, agent: builder, sessionId: null, live: true, frames, markers, gaps: [] } // prettier-ignore
+/** The page of builder, whose screen is off and who works; `server` is what the server answers by then. */
+function openPage() {
+  const server = { asOfSeq: 1, agent: builder, sessionId: null as string | null, live: true, frames, markers, gaps: [] } // prettier-ignore
   vi.stubGlobal('fetch', (url: string) => {
-    const found = /\/watch\?/.test(url) ? watch : /bot-screen$/.test(url) ? { state: 'off' } : null
+    const found = /\/watch\?/.test(url) ? server : /bot-screen$/.test(url) ? { state: 'off' } : null
     return Promise.resolve(
       new Response(JSON.stringify(found ?? { error: { code: 'not_found', message: 'none' } }), {
         status: found ? 200 : 404,
@@ -52,10 +53,31 @@ test('of an agent whose screen is off the page says “Live” until its work en
       </StreamContext>
     </QueryClientProvider>,
   )
+  return server
+}
+const told = (seq: number, type: string, data: object) =>
+  sources.at(-1)!.dispatchEvent(
+    new MessageEvent(type, { data: JSON.stringify({ seq, ts: AT, type, data }), lastEventId: String(seq) }), // prettier-ignore
+  )
+
+// DT-31
+test('of an agent whose screen is off the page says “Live” until its work ends, and then “Last”', async () => {
+  openPage()
   expect(await screen.findByText('off', { selector: '.bold-sc-chip' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Back to live' }).textContent).toBe('● Live')
-  const data = { seq: 2, ts: '2026-10-24T09:20:00.000Z', type: 'agent.updated', data: { ...builder, status: 'idle' } } // prettier-ignore
-  const event = new MessageEvent(data.type, { data: JSON.stringify(data), lastEventId: '2' })
-  act(() => void sources.at(-1)!.dispatchEvent(event))
+  act(() => void told(2, 'agent.updated', { ...builder, status: 'idle' }))
+  expect((await screen.findByRole('button', { name: 'Back to the last step' })).textContent).toBe('● Last') // prettier-ignore
+})
+
+// DT-33
+test('nor does it stay “Live” when a pause and the end of the work are heard at once, as after the way back', async () => {
+  const server = openPage()
+  expect((await screen.findByRole('button', { name: 'Back to live' })).textContent).toBe('● Live')
+  const paused = { ...builder, status: 'paused' as const }
+  Object.assign(server, { asOfSeq: 3, agent: paused, live: false })
+  act(() => {
+    told(2, 'agent.updated', paused)
+    told(3, 'run.updated', { ...{ id: 'r9', agentId: 'builder', origin: 'score', status: 'completed' }, ...{ startedAt: AT, endedAt: AT, model: null, toolsUsed: [], tokens: null, costUsd: null, refs: [], gaps: [] } }) // prettier-ignore
+  })
   expect((await screen.findByRole('button', { name: 'Back to the last step' })).textContent).toBe('● Last') // prettier-ignore
 })
