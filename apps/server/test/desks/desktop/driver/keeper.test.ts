@@ -43,7 +43,15 @@ const settled = (keeper: DriverKeeper) =>
 async function fails(at: ReturnType<typeof world>, reason: RegExp) {
   at.keeper.fetch()
   await settled(at.keeper)
-  expect(at.keeper.now()).toEqual({ state: 'failed', reason: expect.stringMatching(reason) as string, got: 0 }) // prettier-ignore
+  const now = at.keeper.now()
+  expect(now).toEqual({
+    ...{ state: 'failed', got: 0, short: expect.any(String) as string },
+    reason: expect.stringMatching(reason) as string,
+  })
+  // For a row: one short sentence, which the long one begins with.
+  const short = 'short' in now ? now.short : ''
+  expect(short).toMatch(/^[^.]{10,60}\.$/)
+  expect(now.reason).toContain(short.slice(0, -1))
   expect(at.kept()).toEqual([])
   const desk = at.desk()
   await expect(at.keeper.give(desk)).rejects.toThrow(DeskError)
@@ -121,11 +129,11 @@ test('another file of the same size, and one that is too long, are never unpacke
   other[other.length - 1]! ^= 1
   await fails(
     world((_, socket) => whole(socket, other)),
-    /isn’t the file that Score knows/,
+    /isn’t the one Score expects/,
   )
   await fails(
     world((_, socket) => whole(socket, Buffer.concat([archive, other]))),
-    /isn’t the file/,
+    /isn’t the one Score expects/,
   )
 })
 
@@ -134,7 +142,7 @@ test('half a download: broken off, or said to be whole', async () => {
   await fails(world((_, socket) => socket.reply(head(archive.length), half, null)), /connection to GitHub broke/) // prettier-ignore
   await fails(
     world((_, socket) => whole(socket, half)),
-    /isn’t the file/,
+    /isn’t the one Score expects/,
   )
 })
 
@@ -180,7 +188,7 @@ test('an archive that Score would know, but with a link, another program or no a
     const made = release(bytes)
     await fails(
       world((_, socket) => whole(socket, bytes), { pin: made.pin }),
-      /isn’t the file/,
+      /isn’t the one Score expects/,
     )
   }
 })
@@ -203,7 +211,7 @@ test('changed on the disk: found at the next start, not started, and removed', a
   const desk = at.desk()
   await expect(next.give(desk)).rejects.toThrow(/isn’t as it was/)
   expect([readdirSync(desk), at.kept()]).toEqual([[], []])
-  expect(next.problem()).toMatch(/Get it again/)
+  expect(next.problem()).toMatch(/Set it up again/)
 })
 
 test('what a stop of Score left half done goes at the next start, and it isn’t got by itself', () => {
@@ -239,4 +247,43 @@ test('Score closes in the middle: nothing half is left, and nothing begins any m
   expect(at.kept()).toEqual([])
   at.keeper.fetch()
   expect(at.keeper.now().state).toBe('not_set_up')
+})
+
+test('while it is removed nothing starts, what uses it is turned off first, and a start in the middle finds nothing wrong', async () => {
+  const at = world()
+  at.keeper.fetch()
+  await settled(at.keeper)
+  for (const when of ['before', 'meanwhile'] as const) {
+    if (at.keeper.now().state !== 'ready') {
+      at.keeper.fetch()
+      await settled(at.keeper)
+    }
+    const desk = at.desk()
+    const early = when === 'before' ? at.keeper.give(desk).catch((e: unknown) => e) : null
+    let there = false
+    const removal = at.keeper.remove(async () => {
+      expect(at.keeper.now().state).toBe('not_set_up')
+      expect(at.keeper.problem()).toMatch(/isn’t set up/)
+      await expect(at.keeper.give(at.desk())).rejects.toThrow(/isn’t set up/)
+      there = existsSync(at.file)
+      if (early) expect(String(await early)).toMatch(/isn’t set up/)
+    })
+    // A press meanwhile gets nothing.
+    at.keeper.fetch()
+    await removal
+    expect(there).toBe(true)
+    expect(readdirSync(desk)).toEqual([])
+    expect([at.keeper.now().state, at.kept()]).toEqual(['not_set_up', []])
+  }
+})
+
+test('when what uses it can’t be turned off it stays, and can be removed later', async () => {
+  const at = world()
+  at.keeper.fetch()
+  await settled(at.keeper)
+  const failing = at.keeper.remove(() => Promise.reject(new Error('The disk is full')))
+  await expect(failing).rejects.toThrow('The disk is full')
+  expect([at.keeper.now().state, at.keeper.problem()]).toEqual(['ready', null])
+  await at.keeper.remove()
+  expect(at.kept()).toEqual([])
 })

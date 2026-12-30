@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { SHARED_BROWSER_LINK } from '../bold-links.ts'
+import { DesktopRow } from '../desktop-setup/DesktopRow.tsx'
 import { screensStatusQuery } from './shared-browser-queries.ts'
 
 const SHOWN = 6
@@ -48,20 +49,7 @@ export function ComputerScreens({
             </span>
           )}
         </li>
-        {desktop && (
-          <li>
-            <span>
-              <b>Linux desktops</b>
-              <span className="small muted">For any program. Cua Driver operates them.</span>
-              {!desktop.ready && (
-                <span className="small">{desktop.reason ?? 'Score can’t say why.'}</span>
-              )}
-            </span>
-            <span className="bold-state-chip" data-tone={desktop.ready ? 'ok' : 'warn'}>
-              {desktop.ready ? 'Ready' : 'Can’t turn on'}
-            </span>
-          </li>
-        )}
+        <DesktopRow desktop={desktop} />
         <li>
           <span>
             <b>Shared browser</b>

@@ -41,6 +41,8 @@ const LEFT =
   'The last start of this screen may still be running. Score goes on trying to end it, and starts no second one.'
 const LOOKING = 'Score is still looking at what an earlier start left.'
 const CLOSED = 'Score is closing.'
+/** For the agent, too: its turn may still have the tools of a moment ago. */
+export const TURNED_OFF = 'A person turned this screen off. Go on without it.'
 const SHARED_WAITS =
   'The shared browser is off until you have agreed that Chrome runs there without its own sandbox.'
 
@@ -52,8 +54,8 @@ export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
   units: Omit<DeskUnits, 'test'>
   /** Holds `desks/`. Not in Score's home. */
   base(): string
-  /** The agent's kind of screen, asked at each start. Left out: a browser. The shared desk is always one. */
-  kindOf?(id: DeskId): ScreenKind
+  /** The agent's kind of screen, asked at each start; null: a person turned it off, and none starts. Left out: a browser. The shared desk is always one. */
+  kindOf?(id: DeskId): ScreenKind | null
   /** Puts the program that operates a desktop into this folder and says its path. Left out: that of `desktop`. */
   giveDriver?(folder: string): Promise<string>
   /** What `probeDesk`, or `probeDesktop`, said last. */
@@ -139,8 +141,8 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
   const ender = createEnder(deps, seenGone)
   const rowsOf = (id: DeskId) => store.open().filter((row) => row.desk === id)
 
-  const kindOf = (id: DeskId): ScreenKind =>
-    id === SHARED_DESK ? 'browser' : (deps.kindOf?.(id) ?? 'browser')
+  const kindOf = (id: DeskId): ScreenKind | null =>
+    id === SHARED_DESK || !deps.kindOf ? 'browser' : deps.kindOf(id)
   const placeOf = (id: DeskId, kind?: ScreenKind) =>
     deskPlace(deps.base(), id, deps.forbidden, kind)
   function deskOf(id: DeskId): Desk {
@@ -160,7 +162,9 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     if (closing.signal.aborted) return CLOSED
     const broken = desks.get(id)?.broken
     if (broken) return broken
-    const { ready, reason } = deps.probed(kindOf(id))
+    const kind = kindOf(id)
+    if (kind === null) return TURNED_OFF
+    const { ready, reason } = deps.probed(kind)
     if (!ready) return reason
     if (id === SHARED_DESK && !deps.sharedAllowed()) return SHARED_WAITS
     if (id === SHARED_DESK && deps.sharedOn?.() === false) return SHARED_OFF
@@ -201,6 +205,8 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     try {
       await room(desk, signal)
       const kind = kindOf(id)
+      // While it waited for its place.
+      if (kind === null) throw new DeskError(TURNED_OFF)
       const place = placeOf(id, kind)
       prepareDesk(deps.base(), place)
       let box: Box
@@ -337,8 +343,8 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
       const reason = refusal(id)
       if (reason === null || reason === CLOSED) return null
       if (desks.get(id)?.broken) return 'failed'
-      if (!deps.probed(kindOf(id)).ready) return 'not_ready'
-      return reason === SHARED_OFF ? 'switched_off' : null
+      if (reason === SHARED_OFF || reason === TURNED_OFF) return 'switched_off'
+      return deps.probed(kindOf(id) ?? 'browser').ready ? null : 'not_ready'
     },
 
     used(id) {

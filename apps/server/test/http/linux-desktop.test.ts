@@ -6,7 +6,7 @@ import { DRIVER_PIN } from '../../src/desks/desktop/driver/pin.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import type { ServerDesks } from '../../src/start-server-desks.ts'
 import { dir } from '../db-helpers.ts'
-import { migrated } from '../engines/engines-helpers.ts'
+import { migrated, storeAgent, storeProfile } from '../engines/engines-helpers.ts'
 import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { scoreTeam } from '../helpers/score-team.ts'
 
@@ -21,9 +21,12 @@ let ingest: Ingest
 let headers: Record<string, string>
 let driver: ReturnType<typeof fakeDriver>
 let fetched: ReturnType<typeof vi.spyOn>
+let db: ReturnType<typeof migrated>
+const stopDesktops = vi.fn(() => Promise.resolve())
 
 beforeEach(async () => {
-  const db = migrated()
+  db = migrated()
+  stopDesktops.mockClear()
   ingest = createIngest(db)
   const { port } = scoreTeam({ db, ingest, scheduler: new FakeScheduler() })
   driver = fakeDriver(5)
@@ -31,7 +34,7 @@ beforeEach(async () => {
   fetched = vi.spyOn(driver, 'fetch')
   app = buildApp({
     ...{ config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }), logger: false },
-    ...{ db, ingest, port, desks: { driver, running: () => [], reached: () => [] } as unknown as ServerDesks }, // prettier-ignore
+    ...{ db, ingest, port, desks: { driver, running: () => [], reached: () => [], stopDesktops } as unknown as ServerDesks }, // prettier-ignore
   })
   const paired = await app.inject({
     ...{ method: 'POST', url: '/api/session/pair', headers: { 'x-score-client': 'web' } },
@@ -57,6 +60,7 @@ test('the page hears how it stands, how large it is and under which licences', a
   expect(answer.json()).toEqual({
     ...{ state: 'not_set_up', reason: null, got: 0, bytes: 31_395_692, version: '0.86.0' },
     ...{ source: DRIVER_PIN.source, licences: DRIVER_PIN.licences },
+    ...{ short: null, usedBy: [] },
   })
   const names = DRIVER_PIN.licences.map(({ name }) => name)
   expect(names).toEqual(['MIT', 'MPL-2.0', 'LGPL-2.1-or-later', 'OFL-1.1'])
@@ -82,4 +86,34 @@ test('nothing comes without the password, from a phone, from an agent or from no
   expect(refused.map(({ statusCode }) => statusCode >= 400 && statusCode < 500)).toEqual(refused.map(() => true)) // prettier-ignore
   expect(fetched).not.toHaveBeenCalled()
   expect((await send('DELETE', undefined, { 'x-score-client': 'web' })).statusCode).toBe(401)
+  expect((await send('DELETE', undefined, { ...headers, 'user-agent': PHONE })).statusCode).toBe(
+    403,
+  )
+})
+
+test('it names who uses it; removed, every switch is off, whoever runs the agent, and stays off when it comes again', async () => {
+  await send('POST', { password: PASSWORD })
+  storeAgent(db, 'coder', 'codex')
+  storeAgent(db, 'reader', 'codex')
+  storeProfile(db, 'helper', 'score')
+  db.sqlite
+    .exec(`UPDATE coding_agents SET desktop = 1 WHERE id = 'coder'; UPDATE coding_agents SET browser = 1 WHERE id = 'reader';
+    UPDATE agent_profiles SET desktop = 1 WHERE id = 'helper'`)
+  const switches = () =>
+    db.sqlite
+      .prepare(
+        "SELECT id, desktop FROM coding_agents UNION SELECT id, desktop FROM agent_profiles WHERE id IN ('helper')",
+      )
+      .all()
+      .filter((row) => row['desktop'] === 1)
+      .map((row) => row['id'])
+  expect(switches()).toEqual(['coder', 'helper'])
+  await expect.poll(async () => (await send('GET')).json<{ state: string }>().state).toBe('ready')
+  const answer = (await send('DELETE')).json<{ state: string; usedBy: string[] }>()
+  expect([answer.state, answer.usedBy, switches()]).toEqual(['not_set_up', [], []])
+  expect(stopDesktops).toHaveBeenCalledExactlyOnceWith(['coder', 'helper'])
+  expect(db.sqlite.prepare("SELECT browser FROM coding_agents WHERE id = 'reader'").get()).toEqual({ browser: 1 }) // prettier-ignore
+  await send('POST', { password: PASSWORD })
+  await expect.poll(async () => (await send('GET')).json<{ state: string }>().state).toBe('ready')
+  expect(switches()).toEqual([])
 })

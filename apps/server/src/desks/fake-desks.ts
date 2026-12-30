@@ -7,7 +7,7 @@ import { createFakeBrowser, type FakeBrowser } from './browser/fake-browser.ts'
 import type { FakeWeb } from './browser/fake-pages.ts'
 import { connectFakeDesktop } from './desktop/fake-desktop.ts'
 import { SCREEN } from './desktop/types.ts'
-import { SHARED_OFF, type DeskKeeper, type DesksDeps } from './desks.ts'
+import { SHARED_OFF, TURNED_OFF, type DeskKeeper, type DesksDeps } from './desks.ts'
 import { connectFakeScreen } from './fake-screen.ts'
 import { createSeenHosts, type SeenHosts } from './proxy/seen-hosts.ts'
 import { DeskError, SHARED_DESK, type DeskId, type DeskPaths, type ScreenKind } from './types.ts'
@@ -32,7 +32,7 @@ export function createFakeDesks({
 }: {
   sharedOn: () => boolean
   /** `DesksDeps.kindOf`. */
-  kindOf?: ((id: DeskId) => ScreenKind) | undefined
+  kindOf?: ((id: DeskId) => ScreenKind | null) | undefined
   /** What a desk reaches instead of the made-up web. */
   webOf?: (id: DeskId) => FakeWeb | undefined
 }): FakeDesks {
@@ -53,8 +53,12 @@ export function createFakeDesks({
     noted.set(browser, browser.sent.length)
   }
 
-  const refusal = (id: DeskId): string | null =>
-    closed ? 'Score is closing.' : id === SHARED_DESK && !sharedOn() ? SHARED_OFF : null
+  const kindNow = (id: DeskId) => (id === SHARED_DESK || !kindOf ? 'browser' : kindOf(id))
+  const refusal = (id: DeskId): string | null => {
+    if (closed) return 'Score is closing.'
+    if (id === SHARED_DESK && !sharedOn()) return SHARED_OFF
+    return kindNow(id) === null ? TURNED_OFF : null
+  }
   const having = (path: string, socket: 'rfb' | 'control') => {
     const found = [...on.values()].find(({ paths }) => paths[socket] === path)
     if (!found) throw new DeskError('This screen is off.')
@@ -83,7 +87,8 @@ export function createFakeDesks({
           chmodSync((folder = mkdtempSync(join(tmpdir(), 'score-desks-'))), 0o700)
         const n = ++made
         const at = (name: string) => join(folder!, `${n}.${name}`)
-        const kind = id === SHARED_DESK ? 'browser' : (kindOf?.(id) ?? 'browser')
+        const kind = kindNow(id)
+        if (kind === null) throw new DeskError(TURNED_OFF)
         const paths = {
           ...{ kind, folder, rfb: at('rfb'), control: at('control'), proxy: at('proxy') },
         }

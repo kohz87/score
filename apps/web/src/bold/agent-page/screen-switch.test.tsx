@@ -117,25 +117,21 @@ test('only one is on: the other one takes its place after a yes, and nothing mov
 })
 
 const driver = {
-  ...{ state: 'not_set_up', reason: null, got: 0, bytes: 5, version: '1', source: '' },
-  licences: [],
+  ...{ state: 'ready', reason: null, short: null, got: 0, bytes: 5, version: '1', source: '' },
+  ...{ licences: [], usedBy: [] },
 }
 test.each([
-  ['not set up', driver, 'Not set up yet.'],
-  ['another reason', { ...driver, state: 'ready' }, 'xfwm4 is missing.'],
-  ['nobody can say more', null, 'xfwm4 is missing.'],
-])(
-  'a desktop that can’t start here says why and can’t be turned on: %s',
-  async (_name, answer, words) => {
-    const answers: Parameters<typeof serve>[0] = answer
-      ? { 'GET settings/linux-desktop/driver': () => Response.json(answer) }
-      : {}
-    open({}, answers, { ready: true, reason: null }, { ready: false, reason: 'xfwm4 is missing.' })
-    expect(await screen.findByText(words)).toBeDefined()
-    expect((await box('Desktop')).disabled).toBe(true)
-    expect((await box()).disabled).toBe(false)
-  },
-)
+  ['what operates it is there', driver],
+  ['nobody can say whether it is', null],
+])('a desktop that can’t start here says why and can’t be turned on: %s', async (_name, answer) => {
+  const answers: Parameters<typeof serve>[0] = answer
+    ? { 'GET settings/linux-desktop/driver': () => Response.json(answer) }
+    : {}
+  open({}, answers, { ready: true, reason: null }, { ready: false, reason: 'xfwm4 is missing.' })
+  expect(await screen.findByText('xfwm4 is missing.')).toBeDefined()
+  expect((await box('Desktop')).disabled).toBe(true)
+  expect((await box()).disabled).toBe(false)
+})
 
 test('one that is on can still be turned off when it can’t start any more', async () => {
   open({ desktop: true }, {}, undefined, { ready: false, reason: 'xfwm4 is missing.' })

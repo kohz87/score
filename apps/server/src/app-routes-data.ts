@@ -20,6 +20,7 @@ import { McpAccessStore } from './mcp/access.ts'
 import { registerAgentRoutes } from './http/agents.ts'
 import { registerAgentTabRoutes } from './http/agent-tabs.ts'
 import { registerCurrencyRoutes } from './http/currency.ts'
+import { desktopsOff } from './http/desktops-off.ts'
 import { registerKnowledgeAgentRoutes } from './http/knowledge-agents.ts'
 import { registerMemoryNoteRoutes } from './http/knowledge-memory.ts'
 import { registerKnowledgeRoutes } from './http/knowledge.ts'
@@ -143,8 +144,14 @@ export function registerDataRoutes({
       })
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
   }
-  if (desks)
-    registerLinuxDesktopRoutes(app, { driver: desks.driver, security: getSecurityPassword })
+  if (desks && db && ingest)
+    registerLinuxDesktopRoutes(app, {
+      ...{ driver: desks.driver, security: getSecurityPassword },
+      desktops: desktopsOff({
+        ...{ db, ingest, port, desks, coding, endScreen: score?.tools.endScreen },
+        onError: (error) => app.log.error({ err: error }, 'A desktop couldn’t be turned off'),
+      }),
+    })
   registerAgentTabRoutes(app, port, ingest, db, clock, knowledge)
   registerRunsOnRoutes(app, port, db, clock)
   registerWorkspaceRoutes(app, port, config, undefined, workspaces)

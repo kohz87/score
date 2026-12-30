@@ -20,6 +20,7 @@ import {
 } from '../../../src/desks/box/desktop.ts'
 import { DRIVER_TOOLS } from '../../../src/desks/box/switches.ts'
 import { deskPlace, prepareDesk } from '../../../src/desks/desk-folder.ts'
+import { TURNED_OFF } from '../../../src/desks/desks.ts'
 import { DeskError, SHARED_DESK, type ScreenKind } from '../../../src/desks/types.ts'
 import { confinedCommand } from '../../../src/runtimes/confine/args.ts'
 import { localPrograms } from '../../../src/runtimes/confine/open-bound.ts'
@@ -149,6 +150,42 @@ test('LD-16: each start has a copy of the driver of its own, in a folder that th
   )
   expect(world.started).toHaveLength(2)
   expect([world.rows.open(), [...world.listening]]).toEqual([[], []])
+})
+
+test('LD-21: whose screen was turned off starts none, also when its start still waits for a place or for its program', async () => {
+  const world = madeUpWorld(socket.path)
+  const on = new Set(['a', 'b', 'c', 'late', 'slow'])
+  let copied: (() => void) | null = null
+  const { desks } = world.server({
+    ...{ kindOf: (id) => (on.has(id) ? 'desktop' : null), desktop: { ...desktop, driver: null } },
+    async giveDriver(folder) {
+      if (folder.includes('/slow/')) await new Promise<void>((resolve) => (copied = resolve))
+      return join(folder, 'driver')
+    },
+  })
+  await desks.cleanUp()
+  const open = (id: string) => desks.open(id, never).catch((error: unknown) => String(error))
+  await world.clock.until(Promise.all([open('a'), open('b')]))
+  const slow = open('slow')
+  await expect.poll(() => copied).not.toBeNull()
+  expect(desks.state('slow').state).toBe('starting')
+  const late = open('late')
+  expect(desks.state('late')).toMatchObject({ reason: expect.stringContaining('waits') as string })
+  on.delete('slow')
+  on.delete('late')
+  const stopped = desks.stop('slow')
+  copied!()
+  expect(await world.clock.until(stopped)).toBe('gone')
+  expect(await world.clock.until(slow)).toMatch(/was stopped before it was on/)
+  // Its place is free now, and it is asked again before anything starts.
+  expect(await world.clock.until(late)).toContain(TURNED_OFF)
+  expect(await world.clock.until(open('c'))).not.toContain('off')
+  expect(world.started.map(({ desk }) => desk)).toEqual(['a', 'b', 'c'])
+  on.clear()
+  expect(await open('late')).toContain(TURNED_OFF)
+  expect([desks.whyNot('late'), desks.state('late').reason]).toEqual(['switched_off', TURNED_OFF])
+  await world.clock.until(desks.close())
+  expect(world.wrong).toEqual([])
 })
 
 test('LD-7: a desktop never sees the profile of the same agent’s browser and starts empty; the shared desk is always a browser', async () => {

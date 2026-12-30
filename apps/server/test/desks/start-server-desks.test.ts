@@ -65,7 +65,8 @@ function world({ installationId = 'none' as string | null, kind = true } = {}) {
   const remove = (id: string) =>
     db.sqlite.prepare('UPDATE agent_profiles SET removed_at = ? WHERE id = ?').run(NOW, id)
   const part = () => desks.make({ mayLeave: () => Promise.resolve(false), allowPort: () => false })
-  return { db, desks, said, errors, there, remove, part }
+  const copies = (id: DeskId) => bases.map((base) => join(base, 'desks', id, 'program'))
+  return { db, desks, said, errors, there, remove, part, copies }
 }
 
 test('an agent that is removed leaves no sign-in beside any folder that was ever the base', async () => {
@@ -124,4 +125,15 @@ test('without an installation of its own no screen starts, no program is looked 
   await desk.look!()
   expect(there('writer')).toBe(2)
   expect(started.list).toEqual([])
+})
+
+test('LD-21: stopped desktops leave no copy of what operates them, and the sign-ins of the browsers stay', async () => {
+  const { desks, said, there, errors, copies } = world()
+  for (const id of ['writer', 'editor']) copies(id).forEach((folder) => mkdirSync(folder))
+  await desks.stopDesktops(['writer'])
+  expect(said.stopped).toEqual(['writer'])
+  // Also that of an agent whose desktop was turned off long ago.
+  for (const id of ['writer', 'editor']) expect(copies(id).filter(existsSync)).toEqual([])
+  expect([there('writer'), there('editor')]).toEqual([2, 2])
+  expect(errors).toEqual([])
 })

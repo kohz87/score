@@ -1,8 +1,11 @@
 import type { DriverKeeper, DriverState } from './keeper.ts'
+import { DRIVER_PIN } from './pin.ts'
 
 // The keeper of a Score that gets no driver: in fake mode one that needs no network, elsewhere one that says why.
 
+const BYTES = DRIVER_PIN.archive.bytes
 const nothing = () => Promise.resolve()
+const removeNothing: DriverKeeper['remove'] = async (off) => off?.()
 
 /** Fake mode: it is there from the start; removed, it can be got again in a moment. */
 export function fakeDriver(ms = 1500): DriverKeeper {
@@ -10,18 +13,21 @@ export function fakeDriver(ms = 1500): DriverKeeper {
   const none: DriverState = { state: 'not_set_up', reason: null, got: 0 }
   let state: DriverState = ready
   let timer: NodeJS.Timeout | undefined
+  let since = 0
+  const got = () => Math.floor(BYTES * Math.min(1, (Date.now() - since) / ms))
   return {
-    now: () => state,
+    now: () => (state.state === 'downloading' ? { ...state, got: got() } : state),
     problem: () => (state === ready ? null : 'The Linux desktop isn’t set up.'),
     fetch() {
       if (state !== none) return
-      state = { state: 'downloading', reason: null, got: 12_000_000 }
+      since = Date.now()
+      state = { state: 'downloading', reason: null, got: 0 }
       timer = setTimeout(() => (state = ready), ms).unref()
     },
-    remove() {
+    async remove(off) {
       clearTimeout(timer)
       state = none
-      return Promise.resolve()
+      await off?.()
     },
     give: () => Promise.reject(new Error('Nothing is started in fake mode')),
     close() {
@@ -32,7 +38,7 @@ export function fakeDriver(ms = 1500): DriverKeeper {
 }
 
 export const noDriver = (reason: string): DriverKeeper => ({
-  now: () => ({ state: 'failed', reason, got: 0 }),
-  ...{ problem: () => reason, fetch: () => undefined, remove: nothing, close: nothing },
+  now: () => ({ state: 'failed', reason, short: reason, got: 0 }),
+  ...{ problem: () => reason, fetch: () => undefined, remove: removeNothing, close: nothing },
   give: () => Promise.reject(new Error(reason)),
 })

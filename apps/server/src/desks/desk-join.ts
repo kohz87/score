@@ -113,6 +113,8 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
         lines.drop(id)
         desktops.drop(id)
         seen.delete(id)
+        // Whoever waits for a person who had it hears at once that nobody has it any more.
+        lease.lease(id)
         await out.close(id)
       },
     },

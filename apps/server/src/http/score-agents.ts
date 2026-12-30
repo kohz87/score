@@ -298,6 +298,9 @@ export function registerScoreAgentRoutes(
       apply({ sqlite }) {
         guard?.still(sqlite)
         const current = scoreAgent(sqlite, agentId)
+        // Judged at the write: what operates it may have been removed since the press (LD-21).
+        const reason = patch.desktop && !current.desktop ? deps.noDesktop() : null
+        if (reason !== null) throw new HttpError(422, 'not_ready', reason)
         assertProviders(sqlite, [...(patch.model ? [patch.model] : []), ...(patch.fallbacks ?? [])])
         if (patch.model || patch.fallbacks)
           assertChain([patch.model ?? current.model, ...(patch.fallbacks ?? current.fallbacks)])
@@ -348,11 +351,6 @@ export function registerScoreAgentRoutes(
       ...(body.screen === undefined ? {} : { screen: body.screen }),
       ...(body.desktop === undefined ? {} : { desktop: body.desktop }),
       ...(body.webSearch === undefined ? {} : { webSearch: body.webSearch }),
-    }
-    const now = db.read((sqlite) => scoreAgent(sqlite, agentId))
-    if (body.desktop && !now.desktop) {
-      const reason = deps.noDesktop()
-      if (reason !== null) throw new HttpError(422, 'not_ready', reason)
     }
     assertEffort(body.effort)
     if (typeof body.workspace === 'string') patch.workspace = await folderAt(body.workspace)

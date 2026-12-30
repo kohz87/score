@@ -4,8 +4,8 @@ import { pair } from './pair.ts'
 import { makeWorker, SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
 
 // Decision 263 with made-up programs and fake mode's desktop: an agent gets a Linux desktop in the browser's place, looks at the app
-// there while a person watches from every page that leads to it, is taken over and goes on. The last test takes the program that
-// operates it away, so all stand in one row.
+// there while a person watches from every page that leads to it, is taken over and goes on. The last tests take the program that
+// operates it away and set it up again, so all stand in one row.
 test.describe.configure({ mode: 'default' })
 test.use({ reducedMotion: 'reduce' })
 
@@ -82,7 +82,7 @@ for (const [width, height] of sizes)
         await sayHowItStarts(page, atlas)
 
         await page.goto(`/b/agents/${birch}#agent-screen`)
-        await expect(card).toContainText('It uses Cua Driver there.')
+        await expect(card).toContainText('A Linux desktop in a box of its own, for any program.')
         if (phone) {
           await expect(card.getByRole('switch')).toHaveCount(0)
           await patch(page, `/api/coding-agents/${birch}`, { desktop: true })
@@ -180,46 +180,170 @@ for (const [width, height] of sizes)
     await page.close()
   })
 
-test('one that can’t start says why, on the pages of both kinds of agent, and can’t be turned on', async ({
+const DRIVER = '/api/settings/linux-desktop/driver'
+/** The page sees it so, whatever it is at the server. */
+async function standsAs(page: Page, change: object | null) {
+  await page.unroute(`**${DRIVER}`)
+  if (!change) return
+  await page.route(`**${DRIVER}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const answer = await route.fetch()
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), ...change } })
+  })
+}
+const boxOf = (page: Page) =>
+  page.getByRole('dialog').evaluate((one) => {
+    const { left, top, width, height } = one.getBoundingClientRect()
+    return [left, top, width, height].map(Math.round)
+  })
+const setUpAgain = async (page: Page) => {
+  const back = await page.request.post(DRIVER, { headers: web, data: { password: SCORE_PASSWORD } })
+  expect(back.ok(), await back.text()).toBe(true)
+  const state = async () => ((await (await page.request.get(DRIVER)).json()) as { state: string }).state // prettier-ignore
+  await expect.poll(state).toBe('ready')
+}
+const failed = {
+  state: 'failed',
+  reason:
+    'The file isn’t the one Score expects, so Score deleted it. Nothing was set up. Trying again does no harm.',
+  short: 'The file wasn’t the expected one.',
+}
+
+test('set up from an agent’s page: one window through every state, and nothing moves', async ({
   browser,
 }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(400_000)
   const page = await open(browser, 1440, 900)
   const worker = await makeWorker(page)
   await setScorePassword(page)
-  const driver = '/api/settings/linux-desktop/driver'
-  const views = async (name: string) => {
+  const card = cardOf(page)
+  const dialog = page.getByRole('dialog')
+  try {
     for (const [width, height] of sizes) {
+      const gone = await page.request.delete(DRIVER, { headers: web })
+      expect(gone.ok(), await gone.text()).toBe(true)
+      await standsAs(page, null)
       await page.setViewportSize({ width, height })
       await page.goto(`/b/agents/${worker}#agent-screen`)
       // The same address again would load nothing.
       await page.reload()
-      await expect(cardOf(page)).toContainText('It uses Cua Driver there.')
+      await expect(card.getByText('Not set up yet')).toBeVisible()
+      await expect(card.getByRole('switch', { name: 'Desktop' })).toHaveCount(0)
       await page.waitForLoadState('networkidle')
-      await cardOf(page).scrollIntoViewIfNeeded()
+      await card.scrollIntoViewIfNeeded()
+      const rest = await places(page)
+      await both(page, 'setup-row-off')
+      if (width <= 860) {
+        await expect(card.getByRole('button', { name: 'Set up' })).toHaveCount(0)
+        continue
+      }
+      await card.getByRole('button', { name: 'Set up' }).click()
+      await expect(page.getByRole('dialog', { name: 'Set up the desktop?' })).toBeVisible()
+      const at = await boxOf(page)
+      await both(page, 'setup-ask')
+      await dialog.getByLabel('Security password').fill('not the password')
+      await dialog.getByRole('button', { name: 'Download' }).click()
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      expect(await boxOf(page)).toEqual(at)
+      await both(page, 'setup-wrong-password')
+      await standsAs(page, { state: 'downloading', got: 12_900_000 })
+      await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
+      await dialog.getByRole('button', { name: 'Download' }).click()
+      await expect(dialog.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '12 of 31 MB')
+      expect(await boxOf(page)).toEqual(at)
+      await both(page, 'setup-loading')
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      await expect(card.getByText('Downloading…')).toBeVisible()
+      expect(await places(page)).toEqual(rest)
+      await both(page, 'setup-row-loading')
+      await standsAs(page, failed)
+      await expect(card.getByText('Couldn’t be set up')).toBeVisible()
+      expect(await places(page)).toEqual(rest)
+      await both(page, 'setup-row-failed')
+      await card.getByRole('button', { name: 'Try again' }).click()
+      await expect(dialog.getByRole('alert')).toContainText('Score deleted it')
+      expect(await boxOf(page)).toEqual(at)
+      await both(page, 'setup-failed')
+      await setUpAgain(page)
+      await standsAs(page, { state: 'downloading' })
+      await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
+      await dialog.getByRole('button', { name: 'Try again' }).click()
+      await expect(dialog.getByRole('progressbar')).toBeVisible()
+      await standsAs(page, null)
+      await expect(page.getByRole('dialog', { name: 'The desktop is ready' })).toBeVisible()
+      expect(await boxOf(page)).toEqual(at)
+      await both(page, 'setup-ready')
+      const box = card.getByRole('switch', { name: 'Desktop' })
+      await expect(box).not.toBeChecked()
+      await dialog.getByRole('button', { name: /^Turn on for / }).click()
+      await expect(box).toBeChecked()
+      await expect(box).toBeFocused()
+      expect(await places(page)).toEqual(rest)
+      await both(page, 'setup-row-on')
+    }
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await setUpAgain(page)
+  }
+  await page.close()
+})
+
+test('removed in Settings: the desktops go off without a password, and stay off when it is set up again', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000)
+  const page = await open(browser, 1440, 900)
+  const worker = await makeWorker(page)
+  await setScorePassword(page)
+  const card = cardOf(page)
+  const row = page.getByRole('listitem').filter({ hasText: 'Desktops of your agents' })
+  const show = async (name: string) => {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      await expect(row.getByRole('button')).toHaveCount(width <= 860 ? 0 : 1)
+      await row.scrollIntoViewIfNeeded()
       await both(page, name)
     }
-  }
-  await views('score-card')
-  const gone = await page.request.delete(driver, { headers: web })
-  expect(gone.ok(), await gone.text()).toBe(true)
-  try {
-    await views('score-card-not-set-up')
-    await expect(cardOf(page).getByText('Not set up yet.')).toBeVisible()
-    await expect(cardOf(page).getByRole('switch', { name: 'Desktop' })).toBeDisabled()
-    await expect(cardOf(page).getByRole('switch', { name: 'Browser' })).toBeEnabled()
-    await page.goto('/b/settings/computer')
-    await expect(page.getByText('Linux desktops', { exact: true })).toBeVisible()
-    await page.getByText('Linux desktops', { exact: true }).scrollIntoViewIfNeeded()
-    await both(page, 'settings-not-set-up')
     await page.setViewportSize({ width: 1440, height: 900 })
-    await both(page, 'settings-not-set-up')
+  }
+  try {
+    await page.goto(`/b/agents/${worker}#agent-screen`)
+    await card.getByRole('switch', { name: 'Desktop' }).click()
+    await expect(card.getByRole('switch', { name: 'Desktop' })).toBeChecked()
+    await page.goto('/b/settings/computer')
+    await expect(row).toContainText(/Cua Driver 0\.86\.0, 31 MB\. .+ uses? it\./)
+    await show('settings-ready')
+    await row.getByRole('button', { name: 'Remove' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Remove Cua Driver?' })
+    await expect(dialog).toContainText('also in the middle of a round')
+    await expect(dialog.getByLabel('Security password')).toHaveCount(0)
+    for (const [width, height] of sizes.filter(([one]) => one > 860)) {
+      await page.setViewportSize({ width, height })
+      await both(page, 'settings-remove')
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await dialog.getByRole('button', { name: 'Remove' }).click()
+    await expect(row).toContainText('Not set up yet. It needs Cua Driver, 31 MB.')
+    await expect(row.getByRole('button', { name: 'Set up' })).toBeFocused()
+    await show('settings-not-set-up')
+    await standsAs(page, { state: 'downloading', got: 12_900_000 })
+    await page.reload()
+    await expect(row).toContainText('Downloading Cua Driver…')
+    await show('settings-loading')
+    await standsAs(page, failed)
+    await expect(row).toContainText('Couldn’t be set up. The file wasn’t the expected one.')
+    await show('settings-failed')
+    await standsAs(page, null)
+    await setUpAgain(page)
+    await page.reload()
+    await expect(row).toContainText('No agent uses it.')
+    await show('settings-unused')
+    await page.goto(`/b/agents/${worker}#agent-screen`)
+    await expect(card.getByRole('switch', { name: 'Desktop' })).toBeEnabled()
+    await expect(card.getByRole('switch', { name: 'Desktop' })).not.toBeChecked()
   } finally {
-    const back = await page.request.post(driver, {
-      headers: web,
-      data: { password: SCORE_PASSWORD },
-    })
-    expect(back.ok(), await back.text()).toBe(true)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await setUpAgain(page)
   }
   await pair(page, 'score-agent')
   await page.close()

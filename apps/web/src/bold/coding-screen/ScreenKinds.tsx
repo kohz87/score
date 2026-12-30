@@ -1,36 +1,21 @@
-import { LinuxDesktopDriverSchema } from '@score/contract'
+import { isPhone } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
-import { useId, useState, type ReactNode } from 'react'
-import { apiFetch } from '../../data/api.ts'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useMediaQuery } from '../../data/use-media.ts'
 import { Fail } from '../agent-more/MoreCard.tsx'
 import { sandboxStatusQuery } from '../agent-page/place-queries.ts'
+import { DesktopSetup } from '../desktop-setup/DesktopSetup.tsx'
+import { useDriver } from '../desktop-setup/driver-queries.ts'
+import { OPENS, SAYS } from '../desktop-setup/setup-words.ts'
 import { ReadWindow } from '../long-work/ReadWindow.tsx'
 
 export type Kind = 'browser' | 'desktop'
 const LABEL = { browser: 'Browser', desktop: 'Desktop' } as const
 const WHAT = {
   browser: 'A locked browser of its own, for web apps.',
-  desktop: 'A Linux desktop in a box of its own, for any program. It uses Cua Driver there.',
+  desktop: 'A Linux desktop in a box of its own, for any program.',
 } as const
 export const ONE_OF_TWO = 'One of the two at a time: turning one on turns the other off.'
-
-/** The program that operates a desktop (decision 264). Its set-up isn't on this page yet. */
-const driverQuery = {
-  queryKey: ['settings', 'linux-desktop-driver'],
-  queryFn: async ({ signal }: { signal: AbortSignal }) =>
-    LinuxDesktopDriverSchema.parse(await apiFetch('settings/linux-desktop/driver', { signal })),
-  retry: false,
-}
-
-/** Why no desktop can start on this computer, in a few plain words; null: one can, or nobody knows yet. */
-function useNoDesktop(): string | null {
-  const desktop = useQuery(sandboxStatusQuery).data?.desktop
-  const missing = desktop?.ready === false
-  const driver = useQuery({ ...driverQuery, enabled: missing })
-  if (!missing || driver.isPending) return null
-  if (driver.data?.state === 'not_set_up') return 'Not set up yet.'
-  return desktop.reason ?? 'It can’t start on this computer.'
-}
 
 /**
  * The two switches of an agent's screen (decision 263), the same for every engine: a browser or a Linux desktop, never both. What is on
@@ -66,7 +51,25 @@ export function ScreenKinds({
 }) {
   const id = useId()
   const [asked, setAsked] = useState<{ to: Kind | null; from: Kind } | null>(null)
-  const noDesktop = useNoDesktop()
+  const driver = useDriver()
+  const desktop = useQuery(sandboxStatusQuery).data?.desktop
+  // Why none can start here though what operates it is there, or nobody can say whether it is.
+  const noDesktop =
+    desktop?.ready === false && !driver.isPending
+      ? (desktop.reason ?? 'It can’t start on this computer.')
+      : null
+  const toDo = driver.data && driver.data.state !== 'ready' ? driver.data.state : null
+  const small = useMediaQuery('(max-width: 860px)')
+  const elsewhere = phone || small || isPhone(navigator.userAgent)
+  const [setsUp, setSetsUp] = useState(false)
+  const line = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    // The button that opened the window may be a switch by now.
+    if (wasOpen.current && !setsUp)
+      line.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true })
+    wasOpen.current = setsUp
+  }, [setsUp])
   const close = () => setAsked(null)
   const press = (kind: Kind) => {
     onAsk()
@@ -74,15 +77,34 @@ export function ScreenKinds({
     else setAsked({ from: on, to: on === kind ? null : kind })
   }
   const row = (kind: Kind) => {
-    const cannot = kind === 'desktop' ? noDesktop : null
+    const isDesktop = kind === 'desktop'
+    const missing = isDesktop ? toDo : null
+    const cannot = isDesktop && !missing ? noDesktop : null
     return (
-      <div className="bold-cs-part">
-        {phone ? (
+      <div className="bold-cs-part" ref={isDesktop ? line : undefined}>
+        {phone || (missing && elsewhere) ? (
           <p className="bold-cs-phone">
-            <b>{LABEL[kind]}</b> <span>{disabled ? '' : on === kind ? 'On' : 'Off'}</span>
+            <b>{LABEL[kind]}</b>{' '}
+            <span>{missing ? SAYS[missing] : disabled ? '' : on === kind ? 'On' : 'Off'}</span>
           </p>
+        ) : missing ? (
+          <div className="bold-ds-line">
+            <b>{LABEL[kind]}</b>
+            <span role="status" data-bad={missing === 'failed' || undefined}>
+              {SAYS[missing]}
+            </span>
+            <button
+              type="button"
+              className="btn sm"
+              aria-haspopup="dialog"
+              aria-describedby={`${id}-${kind}`}
+              onClick={() => setSetsUp(true)}
+            >
+              {OPENS[missing]}
+            </button>
+          </div>
         ) : (
-          <label className="bold-lw-row">
+          <label className="bold-lw-row" data-waits={(isDesktop && driver.isPending) || undefined}>
             <b>{LABEL[kind]}</b>
             <input
               type="checkbox"
@@ -109,6 +131,19 @@ export function ScreenKinds({
       {row('browser')}
       {row('desktop')}
       {problem && !asked && <Fail>{problem}</Fail>}
+      {setsUp && driver.data && (
+        <DesktopSetup
+          driver={driver.data}
+          onClose={() => setSetsUp(false)}
+          turnOn={{
+            name,
+            press: () => {
+              setSetsUp(false)
+              if (on !== 'desktop') press('desktop')
+            },
+          }}
+        />
+      )}
       {asked && (
         <ReadWindow
           title={to ? `Give ${name} a ${to} instead?` : `Turn off ${name}’s ${from}?`}

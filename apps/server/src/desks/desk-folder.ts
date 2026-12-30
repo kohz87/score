@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
+  existsSync,
   linkSync,
   lstatSync,
   mkdirSync,
@@ -150,6 +151,15 @@ export function takeSockets(place: DeskPlace): void {
       rmSync(to, { force: true })
       throw new DeskError('The screen made something else than its sockets.')
     }
+  }
+}
+
+/** What operates a desktop was removed: neither does a desk keep its copy, but for one that is on. A box only reads that folder. */
+export function dropPrograms(desks: readonly string[], on: readonly DeskId[]): void {
+  for (const folder of desks) {
+    if (!existsSync(folder)) continue
+    for (const id of readdirSync(folder))
+      if (!on.includes(id)) clearAway(join(folder, id, 'program'))
   }
 }
 

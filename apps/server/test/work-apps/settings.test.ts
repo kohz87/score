@@ -34,8 +34,11 @@ const SCRIPTS = JSON.stringify({
 })
 
 let noDesktop: string | null = null
+/** Asked so often it was a desktop; then what operates it had been removed. */
+let removedAfter = Infinity
 async function setUp() {
   noDesktop = null
+  removedAfter = Infinity
   await new SecurityPassword(home).set(PASSWORD, undefined)
   const seals = appSeals(() => homeSealer(home))
   const stopped: string[] = []
@@ -44,7 +47,7 @@ async function setUp() {
       begin: () => null,
       appRuns: () => false,
       unready: () => null,
-      noDesktop: () => noDesktop,
+      noDesktop: () => ((removedAfter -= 1) < 0 ? 'It isn’t set up.' : noDesktop),
       needsPostgres: () => null,
       hasRoom: () => Promise.resolve(true),
       seals,
@@ -193,6 +196,14 @@ test('a desktop that can’t start here isn’t turned on, and the answer says w
   expect((await set(false)).statusCode).toBe(200)
   const refused = await set(true)
   expect([refused.statusCode, refused.body]).toEqual([422, expect.stringContaining('Install “xfwm4” first.')]) // prettier-ignore
+})
+
+test('LD-21: a press that is under way while what operates a desktop is removed turns nothing on', async () => {
+  await setUp()
+  removedAfter = 1
+  const refused = await request('PATCH', '/api/coding-agents/coder', { desktop: true, name: 'New' })
+  expect([refused.statusCode, refused.body]).toEqual([422, expect.stringContaining('It isn’t set up.')]) // prettier-ignore
+  expect(db.sqlite.prepare("SELECT desktop, name FROM coding_agents WHERE id = 'coder'").get()).toMatchObject({ desktop: 0, name: expect.not.stringMatching('New') as string }) // prettier-ignore
 })
 
 async function pairedCookie() {

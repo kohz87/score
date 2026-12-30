@@ -13,10 +13,11 @@ import { BadArchive, takeFile } from './take-file.ts'
 // Gets the program that operates a Linux desktop, once a person has pressed for it, and never by itself (decision 264). It is compared
 // before anything is unpacked, and again at each start, in the copy that the box then sees.
 
+/** `short`: the reason in a few words, for a row. */
 export type DriverState =
   | { state: 'not_set_up' | 'ready'; reason: null; got: number }
   | { state: 'downloading'; reason: null; got: number }
-  | { state: 'failed'; reason: string; got: number }
+  | { state: 'failed'; reason: string; short: string; got: number }
 
 export interface DriverKeeper {
   now(): DriverState
@@ -24,8 +25,8 @@ export interface DriverKeeper {
   problem(): string | null
   /** Only for a route that a person pressed. While it is on its way, or there, a second press changes nothing. */
   fetch(): void
-  /** Also stops what is on its way. */
-  remove(): Promise<void>
+  /** Also stops what is on its way. From the call on no desktop starts; then `off` turns off what uses it, and only after that it is deleted. */
+  remove(off?: () => Promise<void>): Promise<void>
   /** Puts a copy into this folder, compares it and says its path. Throws `DeskError`. */
   give(folder: string): Promise<string>
   close(): Promise<void>
@@ -43,32 +44,54 @@ export interface DriverDeps {
   write?(file: Pick<FileHandle, 'writeFile'>, piece: Uint8Array): Promise<void>
 }
 
+const NONE: DriverState = { state: 'not_set_up', reason: null, got: 0 }
 const MB = 1024 * 1024
 const UNPACKED_MAX = 100 * MB
 const TIMES = { connectMs: 15_000, firstByteMs: 30_000, idleMs: 30_000 }
 const TOTAL_MS = 20 * 60_000
 const DOWNLOADING = 'Score is still getting the program that operates the Linux desktop.'
-const CHANGED =
-  'The program that operates the Linux desktop isn’t as it was when Score got it, so Score removed it. Get it again.'
-const NOTHING_KEPT = 'Nothing of it was kept.'
-const WRONG = `What came isn’t the file that Score knows. ${NOTHING_KEPT}`
 
-/** Its message is for the person. */
-class Failed extends Error {}
+/** Both parts are for the person: what happened, and what that means. */
+interface Why {
+  short: string
+  reason: string
+}
+const because = (short: string, then = 'Try again.'): Why => ({
+  short,
+  reason: `${short} Nothing was set up. ${then}`,
+})
+const CHANGED: Why = {
+  short: 'It isn’t as it was when Score got it.',
+  reason:
+    'The program that operates the Linux desktop isn’t as it was when Score got it, so Score deleted it. Set it up again.',
+}
+const WRONG: Why = {
+  short: 'The file isn’t the one Score expects.',
+  reason:
+    'The file isn’t the one Score expects, so Score deleted it. Nothing was set up. Trying again does no harm.',
+}
+const FULL = because('The disk is full.', 'Make some room, then try again.')
 
-function sentenceOf(error: unknown): string | null {
-  if (error instanceof Failed) return error.message
+class Failed extends Error {
+  readonly why: Why
+  constructor(why: Why) {
+    super(why.short)
+    this.why = why
+  }
+}
+
+function whyOf(error: unknown): Why | null {
+  if (error instanceof Failed) return error.why
   if (error instanceof BadArchive) return WRONG
   if (error instanceof PinnedError) {
     if (error.code === 'too_large') return WRONG
-    if (error.code === 'timeout')
-      return `GitHub took too long to answer. ${NOTHING_KEPT} Try again.`
+    if (error.code === 'timeout') return because('GitHub took too long to answer.')
     return error.sent
-      ? `The connection to GitHub broke. ${NOTHING_KEPT} Try again.`
-      : 'Score couldn’t reach GitHub. Look at this computer’s connection, then try again.'
+      ? because('The connection to GitHub broke.')
+      : because('This computer couldn’t reach GitHub.', 'Check its connection, then try again.')
   }
   const code = (error as NodeJS.ErrnoException | null)?.code
-  if (code === 'ENOSPC' || code === 'EDQUOT') return `The disk is full. ${NOTHING_KEPT}`
+  if (code === 'ENOSPC' || code === 'EDQUOT') return FULL
   if (code?.startsWith('Z_')) return WRONG
   return null
 }
@@ -85,10 +108,11 @@ export function createDriverKeeper(deps: DriverDeps): DriverKeeper {
   const folder = join(deps.home, 'desktop-driver')
   const name = `driver-${pin.version}`
   const file = join(folder, name)
-  let state: DriverState = { state: 'not_set_up', reason: null, got: 0 }
+  let state: DriverState = NONE
   let going: { stop: AbortController; done: Promise<void> } | null = null
   let closed = false
-  let removing = false
+  /** How many removals are under way. */
+  let removing = 0
 
   /** What a stop of Score left half done goes, and so does another version. */
   function look(): void {
@@ -121,12 +145,16 @@ export function createDriverKeeper(deps: DriverDeps): DriverKeeper {
       await first.body.cancel()
       const to = URL.parse(first.headers.get('location') ?? '')
       if (to?.origin !== pin.leadsTo || to.username || to.password)
-        throw new Failed('GitHub sent Score to an address it doesn’t know, so it got nothing.')
+        throw new Failed(
+          because('GitHub sent Score to an address it doesn’t know.', 'Try again later.'),
+        )
       answer = await from(pin.leadsTo, to.pathname + to.search)
     }
     if (answer.status !== 200) {
       await answer.body.cancel()
-      throw new Failed(`GitHub didn’t give the file (${answer.status}). Try again later.`)
+      throw new Failed(
+        because(`GitHub didn’t give the file (${answer.status}).`, 'Try again later.'),
+      )
     }
     return answer
   }
@@ -143,7 +171,10 @@ export function createDriverKeeper(deps: DriverDeps): DriverKeeper {
   }
 
   async function get(signal: AbortSignal): Promise<void> {
-    if (!fits) throw new Failed('There is no such program for this kind of computer.')
+    if (!fits)
+      throw new Failed(
+        because('There is no such program for this kind of computer.', 'Trying again won’t help.'),
+      )
     await mkdir(folder, { recursive: true, mode: 0o700 })
     const part = (what: string) => join(folder, `${what}-${randomUUID()}.part`)
     const [archive, taken] = [part('archive'), part('driver')]
@@ -186,11 +217,15 @@ export function createDriverKeeper(deps: DriverDeps): DriverKeeper {
       await get(signal)
       state = { state: 'ready', reason: null, got: pin.archive.bytes }
     } catch (error) {
-      if (signal.aborted) state = { state: 'not_set_up', reason: null, got: 0 }
+      if (signal.aborted) state = NONE
       else {
-        const reason = sentenceOf(error)
-        if (reason === null) onError(error)
-        state = { state: 'failed', reason: reason ?? `Score couldn’t store the program. ${NOTHING_KEPT}`, got: 0 } // prettier-ignore
+        const why = whyOf(error)
+        if (why === null) onError(error)
+        state = {
+          state: 'failed',
+          ...(why ?? because('Score couldn’t store the program.')),
+          got: 0,
+        }
       }
     }
     going = null
@@ -202,9 +237,9 @@ export function createDriverKeeper(deps: DriverDeps): DriverKeeper {
 
   look()
   const problem = () =>
-    state.state === 'ready' ? null : state.state === 'downloading' ? DOWNLOADING : (state.reason ?? NO_DRIVER) // prettier-ignore
+    removing > 0 ? NO_DRIVER : state.state === 'ready' ? null : state.state === 'downloading' ? DOWNLOADING : (state.reason ?? NO_DRIVER) // prettier-ignore
   return {
-    now: () => state,
+    now: () => (removing > 0 ? NONE : state),
     problem,
     fetch() {
       if (closed || removing || going || state.state === 'ready') return
@@ -213,37 +248,42 @@ export function createDriverKeeper(deps: DriverDeps): DriverKeeper {
       going = { stop: abort, done: Promise.resolve() }
       going.done = run(abort.signal)
     },
-    async remove() {
-      removing = true
+    async remove(off) {
+      removing += 1
       try {
         await stop()
+        await off?.()
         await rm(file, { force: true })
-        state = { state: 'not_set_up', reason: null, got: 0 }
+        state = NONE
       } finally {
-        removing = false
+        removing -= 1
       }
     },
     async give(to) {
       const why = problem()
       if (why !== null) throw new DeskError(why)
       const copy = join(to, 'driver')
+      const before = state
+      /** A person removed it while it was copied: then nothing is wrong with it. */
+      const removed = () => removing > 0 || state !== before
       try {
         await copyFile(file, copy, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE)
         // The copy is what is compared and what is started: nobody but Score writes there, and the box sees it read-only.
         if ((await sumOf(copy)) === pin.file.sha256) {
           await chmod(copy, 0o500)
-          return copy
+          if (!removed()) return copy
         }
       } catch (error) {
         await rm(copy, { force: true })
         const code = (error as NodeJS.ErrnoException).code
-        if (code !== 'ENOENT')
-          throw new DeskError(sentenceOf(error) ?? 'The desktop couldn’t be started.')
+        if (code !== 'ENOENT' && !removed())
+          throw new DeskError(whyOf(error)?.short ?? 'The desktop couldn’t be started.')
       }
       await rm(copy, { force: true })
+      if (removed()) throw new DeskError(problem() ?? NO_DRIVER)
       await rm(file, { force: true })
-      state = { state: 'failed', reason: CHANGED, got: 0 }
-      throw new DeskError(CHANGED)
+      state = { state: 'failed', ...CHANGED, got: 0 }
+      throw new DeskError(CHANGED.reason)
     },
     async close() {
       closed = true

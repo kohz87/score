@@ -212,10 +212,12 @@ export function registerCodingAgentRoutes(
     const switches = body.browser !== undefined || body.desktop !== undefined
     if ((switches || body.box !== undefined) && isPhone(request.headers['user-agent']))
       throw new HttpError(403, 'forbidden', 'You can change this on a computer.')
-    if (body.desktop && !agent.desktop) {
+    const mayTurnOn = (now: { desktop: boolean }) => {
+      if (!body.desktop || now.desktop) return
       const reason = coding.screens ? coding.screens.noDesktop() : NO_SCREENS
       if (reason !== null) throw new HttpError(422, 'not_ready', reason)
     }
+    mayTurnOn(agent)
     if (body.effort) {
       const allowed = CODING_EFFORTS[agent.runtime]
       if (!allowed) throw new HttpError(400, 'bad_request', 'This runtime has no effort setting.')
@@ -253,6 +255,8 @@ export function registerCodingAgentRoutes(
       // The agent may have changed while we awaited; never write a permission decided from a stale read.
       const current = getCodingAgent(sqlite, agentId)
       if (!current) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
+      // What operates it may have been removed since: then all switches are off, and stay so (LD-21).
+      mayTurnOn(current)
       if (body.permission === 'full' && current.permission !== 'full' && !raising)
         throw new HttpError(
           409,

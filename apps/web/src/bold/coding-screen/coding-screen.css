@@ -33,6 +33,11 @@
   height: auto;
 }
 
+/* Whether it is a switch or has to be set up first isn't known yet. Its place is kept. */
+[data-ui='bold'] .bold-cs-part > .bold-lw-row[data-waits] > input {
+  visibility: hidden;
+}
+
 [data-ui='bold'] .bold-cs-part > p {
   margin: 0;
   color: var(--ink2);

@@ -13,7 +13,7 @@ import { DESKTOP_PROGRAMS } from './desks/box/desktop.ts'
 import { DESK_PROGRAMS } from './desks/box/start.ts'
 import { joinDesks, type DeskJoinDeps, type JoinedDesks } from './desks/desk-join.ts'
 import { DESK_UNTESTED, probeDesk, probeDesktop, type DeskReady } from './desks/desk-probe.ts'
-import { clearAway } from './desks/desk-folder.ts'
+import { clearAway, dropPrograms } from './desks/desk-folder.ts'
 import { createDeskStore } from './desks/desk-store.ts'
 import { askToEnd, createDesks, SHARED_OFF, type DeskKeeper } from './desks/desks.ts'
 import { createFakeDesks } from './desks/fake-desks.ts'
@@ -60,6 +60,8 @@ export interface ServerDesks {
   reached(this: void, id: DeskId): SeenHost[]
   /** After three crashes: a person wants it once more. It starts when it is needed. */
   tryAgain(this: void, id: DeskId): void
+  /** These desktops go off now, whatever happens on them, and no desk keeps a copy of what operates one. */
+  stopDesktops(this: void, ids: readonly DeskId[]): Promise<void>
   /** The shared browser goes off now. */
   stopShared(): Promise<void>
   /** "Forget this browser". False: nobody could see that all of it ended, so nothing was deleted. */
@@ -115,7 +117,7 @@ export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'view
 export function buildDesks(deps: ServerDeskDeps): ServerDesks {
   const { config, db, installationId, onError, clock = realClock } = deps
   const sharedOn = () => sharedBrowserIsOn(db.sqlite)
-  const kindOf = (id: DeskId): ScreenKind => ownScreen(db.sqlite, id) ?? 'browser'
+  const kindOf = (id: DeskId): ScreenKind | null => ownScreen(db.sqlite, id)
   const apps: OpenAppWays = createAppWays((id) => isCodingId(db.sqlite, id))
   const kind =
     deps.kind ??
@@ -178,6 +180,11 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
           }),
       }
     },
+    async stopDesktops(ids) {
+      // One that fails must not keep the others on.
+      await Promise.all(ids.map((id) => stopped(id).catch(onError)))
+      if (config.mode !== 'fake') dropPrograms(deskFolders(config, db), keeper.running())
+    },
     async stopShared() {
       await stopped(SHARED_DESK)
     },
@@ -217,7 +224,7 @@ const nothing = () => Promise.resolve()
 function fakeKind(
   sharedOn: () => boolean,
   apps: AppWays,
-  kindOf: (id: DeskId) => ScreenKind,
+  kindOf: (id: DeskId) => ScreenKind | null,
 ): DeskKind {
   const webOf = (id: DeskId) => {
     const site = apps.siteOf(id)
@@ -269,7 +276,7 @@ function liveKind(
     clock: Clock
     installationId: string
     sharedOn: () => boolean
-    kindOf: (id: DeskId) => ScreenKind
+    kindOf: (id: DeskId) => ScreenKind | null
   },
 ): DeskKind {
   const { config, db, clock, onError, onNote } = deps

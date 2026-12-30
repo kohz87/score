@@ -87,7 +87,7 @@ export interface HeldKind<Call extends { do: string }, Step> {
   words: { used: string; taken: string }
 }
 
-const GONE = 'The screen isn’t there any more.'
+const GONE = 'The screen isn’t there any more. Go on without it.'
 const STILL_USED = 'A person is still using this screen. Go on without it, or try again later.'
 
 export const failed = (text: string): ScreenAnswer => ({ text, failed: true })

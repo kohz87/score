@@ -7,7 +7,7 @@ import { MediaStore } from '../../src/media/store.ts'
 import { realOf } from '../../src/runtimes/coding/asks/files.ts'
 import type { ScreenAnswer, ScreenTurn } from '../../src/runtimes/coding/screen/types.ts'
 import { codingFolderOf } from '../../src/engines/engine-of.ts'
-import { buildDesks } from '../../src/start-server-desks.ts'
+import { buildDesks, type ServerDesks } from '../../src/start-server-desks.ts'
 import { fakeWorkApps } from '../../src/work-apps/fake-apps.ts'
 import { putApp, type AppSeals } from '../../src/work-apps/store.ts'
 import { createWorkScreens } from '../../src/work-apps/turn-screens.ts'
@@ -51,11 +51,13 @@ export async function screens(
   )
   const errors: unknown[] = []
   const config = loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: join(dir, 'home') })
-  const desks = buildDesks({
-    ...{ config, db, installationId: 'none', madeUp: true },
-    onError: (error) => errors.push(error),
-    onNote: () => undefined,
-  })
+  const makeDesks = () =>
+    buildDesks({
+      ...{ config, db, installationId: 'none', madeUp: true },
+      onError: (error) => errors.push(error),
+      onNote: () => undefined,
+    })
+  const desks = makeDesks()
   const media = new MediaStore(db, join(dir, 'media'))
   const real = over.apps ?? fakeWorkApps()
   const running = {
@@ -85,20 +87,30 @@ export async function screens(
       }
     },
   }
-  const made = createWorkScreens({
-    ...{ db, ingest, media, desks: desks.apps, apps, seals, clock: realClock },
-    toolText: (bytes) => bytes.toString(),
-  })
-  const begin = (agentId = 'atlas', turnId = w.now()?.turnId ?? 'none') =>
-    made.begin({ agentId, runId: 'run-1', turnId })
+  const makeScreens = (desks: ServerDesks) => {
+    const made = createWorkScreens({
+      ...{ db, ingest, media, desks: desks.apps, apps, seals, clock: realClock },
+      toolText: (bytes) => bytes.toString(),
+    })
+    const begin = (agentId = 'atlas', turnId = w.now()?.turnId ?? 'none') =>
+      made.begin({ agentId, runId: 'run-1', turnId })
+    return { made, begin }
+  }
   return {
-    ...{ w, sqlite, db, desks, media, made, begin, wants, errors, running, folder },
+    ...{ w, sqlite, db, desks, media, wants, errors, running, folder },
+    ...{ ...makeScreens(desks), makeDesks, makeScreens },
     refsOf: () => sqlite.prepare('SELECT id, refs FROM media ORDER BY rowid').all(),
     async close() {
-      await desks.close()
+      await this.desks.close()
       await w.close()
     },
   }
+}
+/** Score is started again: the same rows, and nothing else of what it knew. */
+export async function again(s: Awaited<ReturnType<typeof screens>>): Promise<typeof s> {
+  await s.desks.close()
+  const desks = s.makeDesks()
+  return { ...s, desks, ...s.makeScreens(desks) }
 }
 
 export const use = (turn: ScreenTurn, name: string, input: object = {}): Promise<ScreenAnswer> => {

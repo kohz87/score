@@ -19,11 +19,13 @@ export type SharedAct = 'on' | 'off' | 'drive' | 'forget'
 export function Frame({
   labelledBy,
   wide = false,
+  className = '',
   onClose,
   children,
 }: {
   labelledBy: string
   wide?: boolean
+  className?: string
   onClose: () => void
   children: ReactNode
 }) {
@@ -42,7 +44,7 @@ export function Frame({
     <dialog
       ref={dialog}
       open={typeof HTMLDialogElement.prototype.showModal !== 'function'}
-      className="bold-sb-dialog"
+      className={`bold-sb-dialog ${className}`.trimEnd()}
       data-protected="block"
       data-wide={wide || undefined}
       aria-labelledby={labelledBy}
