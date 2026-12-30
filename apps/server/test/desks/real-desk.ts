@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -55,6 +55,29 @@ export function ask(path: string) {
     return String((result as { value?: unknown } | undefined)?.value)
   }
   return { say, inPage, close: () => socket.destroy() }
+}
+
+/** The names of all programs in a box, and those of them that the filter for the keyring doesn't hold (LD-20). */
+export function filtered(outer: number) {
+  const all = readdirSync('/proc')
+    .filter((name) => /^\d+$/.test(name))
+    .flatMap((pid) => {
+      try {
+        return [{ pid: Number(pid), text: readFileSync(`/proc/${pid}/status`, 'utf8') }]
+      } catch {
+        return []
+      }
+    })
+  const told = (text: string, name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'm').exec(text)?.[1]
+  const under = (parent: number): typeof all =>
+    all
+      .filter(({ text }) => Number(told(text, 'PPid')) === parent)
+      .flatMap((one) => [one, ...under(one.pid)])
+  const inside = under(outer)
+  return {
+    names: inside.map(({ text }) => told(text, 'Name')!),
+    open: inside.filter(({ text }) => told(text, 'Seccomp') !== '2').map(({ text }) => told(text, 'Name')!), // prettier-ignore
+  }
 }
 
 export async function realPrograms() {

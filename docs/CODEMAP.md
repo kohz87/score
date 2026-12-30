@@ -2538,6 +2538,7 @@ likely to be the entry point for a change.
 - `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.
 - `apps/server/test/desks/desk-join.test.ts`, `desk-join.property.test.ts` — the joined desks: examples, and random stories with Stop, crashes, restarts and take-overs; `start-server-desks.test.ts` — deleting folders, and starting nothing.
 - `apps/server/test/desks/desk-reach-real.test.ts`, `desk-line-real.test.ts` — live checks 1 to 3 of RT.R6-8, off without `SCORE_TEST_DESK=1`; `real-desk.ts` starts the real programs for them.
+- `apps/server/test/desks/keyring.test.ts` — the kernel’s keyring from inside the real box of a browser and a desktop; the attack is `test/agent-box/keyring-attack.ts`, which the box for commands has too.
 - `apps/server/test/score/r6-join.test.ts`, `r6-join-keys.property.test.ts` — an agent with a screen on the whole server in fake mode; `r6-helpers.ts`.
 - `apps/server/test/score/r6-screens.test.ts` — steps, address and reached sites of the screens, a picture in the chat, “Try again”.
 - `apps/server/test/prices/pictures.test.ts` — whether a model takes pictures.

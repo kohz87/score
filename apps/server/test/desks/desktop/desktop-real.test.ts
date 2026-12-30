@@ -19,7 +19,7 @@ import { createDeskProxy } from '../../../src/desks/proxy/desk-proxy.ts'
 import { NODE_DEPS } from '../../../src/net/pinned-deps.ts'
 import { localPrograms } from '../../../src/runtimes/confine/open-bound.ts'
 import { realProcesses } from '../../../src/runtimes/score/sandbox/local-ending.ts'
-import { realDesks } from '../real-desk.ts'
+import { filtered, realDesks } from '../real-desk.ts'
 
 // The real bwrap, Xvnc, window manager and driver, without the internet. Never in the normal run: only whoever has a driver names
 // it, SCORE_TEST_DESKTOP_DRIVER=/full/path pnpm --filter @score/server test test/desks/desktop/desktop-real.test.ts
@@ -140,6 +140,11 @@ test.skipIf(!driver)(
       await expect(line.call('clipboard_read' as never, {}, signal)).rejects.toMatchObject({ why: 'refused' }) // prettier-ignore
 
       const [row] = store.open()
+      const { names, open } = filtered(row!.process.pid)
+      expect(open).toEqual([])
+      for (const name of ['bwrap', 'Xvnc', 'xfwm4', 'dbus-daemon', 'driver', 'xfce4-terminal'])
+        expect(names).toContain(name)
+      console.info('all with the filter for the keyring: ' + names.join(', '))
       expect(await desks.stop('builder')).toBe('gone')
       expect(realProcesses.lives(row!.process)).toBe(false)
       await expect.poll(() => units.list()).toEqual([])
@@ -182,7 +187,7 @@ test.skipIf(!driver)(
     })
     const programs = { ...DESKTOP_PROGRAMS, node: localPrograms().node, driver: driver! }
     const kind = { desktop: programs, kindOf: () => 'desktop' as const }
-    const { desks, close } = await realDesks(proxy, kind)
+    const { desks, store, close } = await realDesks(proxy, kind)
     try {
       const paths = await desks.open('builder', signal)
       const desktop = createDesktop(createDriverLine(connect(paths.control)))
@@ -197,6 +202,9 @@ test.skipIf(!driver)(
       // Its title is there before it is drawn.
       await wait(500)
       expect(asked).toContain('/orders')
+      const inside = filtered(store.open()[0]!.process.pid)
+      expect(inside.open).toEqual([])
+      expect(inside.names).toContain('chrome')
       const picture = await desktop.look(step)
       if (keep) writeFileSync(join(keep, 'desktop-app.' + picture.type.slice(6)), picture.bytes)
       const { x, y, width, height } = windows[0]!

@@ -75,9 +75,9 @@ export class MadeUpComputer implements Processes {
     this.remove(process.pid)
   }
 
-  start: StartHeld = (file, args, { env, open }) => {
+  start: StartHeld = (file, args, { env, open, filter }) => {
     // Local commands, connector programs and screens all start here: none hands on a file Score was started with (CI-1).
-    const helper = heldHelper(open)
+    const helper = heldHelper(open, filter)
     if (args.slice(0, helper.length).join('\n') !== helper.join('\n'))
       throw new Error('started without the helper that closes the other files')
     this.commands.push({ file, args, env })

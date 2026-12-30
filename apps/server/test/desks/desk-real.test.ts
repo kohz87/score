@@ -19,7 +19,7 @@ import { realProcesses } from '../../src/runtimes/score/sandbox/local-ending.ts'
 import { startHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
 import { migrated } from '../engines/engines-helpers.ts'
 import { INSTALLATION } from '../score/docker-made-up.ts'
-import { ask, DESK_ASKED, DESK_TOP } from './real-desk.ts'
+import { ask, DESK_ASKED, DESK_TOP, filtered } from './real-desk.ts'
 
 // The real bwrap, Xvnc and Chrome, on a made-up profile and without the internet. Only the lead runs it (RT.R6-8), with the
 // owner's OK: SCORE_TEST_DESK=1 pnpm --filter @score/server test test/desks/desk-real.test.ts
@@ -72,6 +72,9 @@ test.skipIf(!DESK_ASKED)(
         connect(paths.rfb).once('data', (piece) => resolve(piece.toString())),
       )
       expect(greeting).toMatch(/^RFB 003\.008/)
+      const { names, open } = filtered(store.open()[0]!.process.pid)
+      expect(open).toEqual([])
+      for (const name of ['Xvnc', 'chrome']) expect(names).toContain(name)
 
       const browser = ask(paths.control)
       const titleOf = async (url: string) => {

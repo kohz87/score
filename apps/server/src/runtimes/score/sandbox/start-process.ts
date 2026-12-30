@@ -40,9 +40,9 @@ export const HELD = { gate: 3, status: 4, folders: 5 } as const
  * What comes before the command: the helper that waits on the gate. It closes every open file but the ones named here, since
  * Node also hands on those that Score itself was started with.
  */
-export const heldHelper = (open: readonly number[]): string[] => [
+export const heldHelper = (open: readonly number[], filter?: Buffer): string[] => [
   ...['-I', PDEATHSIG_SCRIPT, String(process.pid), String(HELD.gate)],
-  ...['--fds', String(HELD.folders + open.length), '--'],
+  ...['--fds', String(HELD.folders + open.length + (filter ? 1 : 0)), '--'],
 ]
 
 export interface HeldChild extends DockerChild {
@@ -60,23 +60,37 @@ export interface HeldChild extends DockerChild {
 export type StartHeld = (
   file: string,
   args: readonly string[],
-  /** `talk`: its input stays open (`say`). */
+  /** `talk`: its input stays open (`say`). `filter`: bwrap reads it from the number behind the open folders (`noKeys`). */
   options: {
     env: Record<string, string>
     open: readonly number[]
     stdin?: Buffer
     talk?: boolean
+    filter?: Buffer
   },
 ) => HeldChild
 
-export const startHeld: StartHeld = (file, args, { env, open, stdin, talk }) => {
+export const startHeld: StartHeld = (file, args, { env, open, stdin, talk, filter }) => {
   const child = spawn(file, args, {
     cwd: '/',
     env,
     detached: true,
     // Without input it is /dev/null: Node's pipes are sockets, and a program can't open those by name.
-    stdio: [stdin || talk ? 'pipe' : 'ignore', 'pipe', 'pipe', 'pipe', 'pipe', ...open],
+    stdio: [
+      stdin || talk ? 'pipe' : 'ignore',
+      'pipe',
+      'pipe',
+      'pipe',
+      'pipe',
+      ...open,
+      ...(filter ? ['pipe' as const] : []),
+    ],
   })
+  if (filter) {
+    const way = child.stdio[HELD.folders + open.length] as Writable | undefined
+    way?.on('error', () => undefined)
+    way?.end(filter)
+  }
   const gate = child.stdio[HELD.gate] as Writable | undefined
   const status = child.stdio[HELD.status] as Readable | undefined
   gate?.on('error', () => undefined)

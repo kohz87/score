@@ -8,6 +8,7 @@ import {
   type Confinement,
 } from '../../runtimes/confine/args.ts'
 import type { FoundBwrap } from '../../runtimes/confine/find-bwrap.ts'
+import { keyFiles, noKeysFilter } from '../../runtimes/confine/no-keys.ts'
 import { closeBound, openBound } from '../../runtimes/confine/open-bound.ts'
 import type { LocalProcess, Processes } from '../../runtimes/score/sandbox/local-ending.ts'
 import { readStatus } from '../../runtimes/score/sandbox/local-run.ts'
@@ -160,7 +161,8 @@ export function startBox(
   deps: BoxDeps,
   kind: ScreenKind = 'browser',
 ): Box {
-  const confinement = confinementOf(desk, place, deps, kind)
+  // Neither a page nor a program on a desktop may use the keys of the person's session (LD-20).
+  const confinement = { ...confinementOf(desk, place, deps, kind), noKeys: keyFiles() }
   const bwrap = deps.bwrap()
   const python = deps.python()
   if (!bwrap.ok) throw new DeskError(bwrap.reason)
@@ -191,6 +193,9 @@ function hold(
   confinement: Confinement,
   deps: BoxDeps,
 ): HeldChild {
+  const filter = noKeysFilter()
+  if (!filter)
+    throw new DeskError('Score can’t close the box for screens on this kind of processor.')
   let open: number[]
   try {
     open = openBound(confinement)
@@ -201,7 +206,7 @@ function hold(
     const problem = confinementProblem(confinement, deps.forbidden)
     if (problem !== null) throw new DeskError(problem)
     const { file, args, env } = deps.units.wrap(id, confinedCommand(bwrap, confinement, HELD))
-    return deps.start(python, [...heldHelper(open), file, ...args], { env, open })
+    return deps.start(python, [...heldHelper(open, filter), file, ...args], { env, open, filter })
   } finally {
     closeBound(open)
   }
