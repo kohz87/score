@@ -71,4 +71,6 @@ test('U1-33: the charts of a row are as wide and as high as each other, and thei
         .toEqual({ rows: wanted[kind], off: false, days: false, inside: true })
     }
   }
+  // Reports may ask again just as the test ends; that answer is nobody's any more.
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
