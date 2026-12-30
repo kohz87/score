@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
-import { LOOK_FIRST, PERSON_USED } from '../../src/desks/desktop/actions.ts'
+import { LOOK_FIRST, PERSON_USED, WAS_USED } from '../../src/desks/desktop/actions.ts'
 import { joinDesks, type JoinedDesks } from '../../src/desks/desk-join.ts'
 import { createFakeDesks } from '../../src/desks/fake-desks.ts'
 import { getScoreAgent, patchScoreAgent } from '../../src/domain/score-agents/store.ts'
@@ -68,6 +68,18 @@ test('after a person had it, it must look again, and what it wanted isn’t done
   expect(await waits).toEqual({ state: 'error', text: PERSON_USED })
   expect(paused).toEqual(['paused r1', 'resumed r1'])
   expect(await call(run, 'desktop_type', { text: 'made up' })).toMatchObject({ text: LOOK_FIRST })
+})
+
+test('a look after a person had it says so itself, once (DT-27)', async () => {
+  const { call, run, joined } = world()
+  await call(run, 'desktop_look')
+  const taken = await joined.screens.botScreenTake('builder', 'me')
+  if (!taken.ok) throw new Error('It wasn’t taken')
+  await joined.screens.botScreenHandBack('builder', 'me', taken.takeoverId)
+  // This needs no look, and says nothing of it.
+  expect((await call(run, 'desktop_windows')).text).not.toContain(WAS_USED)
+  expect((await call(run, 'desktop_look')).text.startsWith(`${WAS_USED}\n`)).toBe(true)
+  expect((await call(run, 'desktop_look')).text).not.toContain(WAS_USED)
 })
 
 test('without its switch, or where no desktop can start, the gate refuses with the reason', async () => {

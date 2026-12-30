@@ -27,6 +27,7 @@ const ParamsSchema = z.object({ agentId: z.string().min(1).max(256) })
 const LastFrameRow = z.object({
   caption: z.string(),
   surface: z.enum(['terminal', 'editor', 'browser']),
+  desktop: z.number().nullable(),
 })
 const QuerySchema = z.object({
   from: z.coerce.number().int().positive().optional(),
@@ -49,7 +50,7 @@ function overview(sqlite: DatabaseSync, agentIds: string[]): WatchOverviewItem[]
     if (!detail) continue
     const last = sqlite
       .prepare(
-        'SELECT caption, surface FROM watch_frames WHERE agent_id = ? ORDER BY seq DESC LIMIT 1',
+        "SELECT caption, surface, json_extract(payload, '$.desktop') AS desktop FROM watch_frames WHERE agent_id = ? ORDER BY seq DESC LIMIT 1",
       )
       .get(id)
     const row = last ? LastFrameRow.parse(last) : null
@@ -61,6 +62,7 @@ function overview(sqlite: DatabaseSync, agentIds: string[]): WatchOverviewItem[]
       status: live ? (row?.caption ?? 'Working') : (row?.caption ?? 'Idle'),
       live,
       surface: row?.surface ?? null,
+      ...(row?.desktop ? { desktop: true as const } : {}),
     })
   }
   return items

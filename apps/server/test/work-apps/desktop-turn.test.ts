@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { findingsOf } from '../../src/domain/goals/work/findings.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
-import { LOOK_FIRST, PERSON_USED } from '../../src/desks/desktop/actions.ts'
+import { LOOK_FIRST, PERSON_USED, WAS_USED } from '../../src/desks/desktop/actions.ts'
 import { screens, use } from './world.ts'
 
 // The Linux desktop of a coding agent in a goal (decision 263), on fake mode's desk and app.
@@ -65,6 +65,70 @@ test('after a person had the desktop the agent must look again', async () => {
   await s.desks.screens.botScreenHandBack('atlas', 'me', again.takeoverId)
   expect(await use(turn, 'click', { x: 5, y: 5 })).toMatchObject({ text: PERSON_USED })
   await turn.end()
+})
+
+/** A person takes it and gives it back between two calls. */
+async function personHasIt() {
+  const taken = await s.desks.screens.botScreenTake('atlas', 'me')
+  if (!taken.ok) throw new Error('It wasn’t taken')
+  await s.desks.screens.botScreenHandBack('atlas', 'me', taken.takeoverId)
+}
+
+// DT-27: it looked, and nothing told why the picture was another one.
+test.each([
+  ['desktop', 'windows', {}],
+  ['browser', 'open', { path: '/orders/new' }],
+] as const)(
+  'a look at the %s after a person had it says so itself, once',
+  async (kind, between, input) => {
+    s = await screens(kind === 'desktop' ? { desktop: ['atlas'] } : {})
+    const turn = s.begin()!
+    await use(turn, kind === 'desktop' ? 'open_app' : 'open', { path: '/' })
+    const says = async () => (await use(turn, 'look')).text.startsWith('A person used this ')
+    const handsBack = async () => {
+      await personHasIt()
+      if (kind === 'desktop') return
+      // Score’s line to the browser is a new one, and knows its page a moment later.
+      const waits = () => use(turn, 'wait', { seconds: 0.1 })
+      await expect.poll(async () => (await waits()).failed).toBeUndefined()
+    }
+    expect(await says()).toBe(false)
+    await handsBack()
+    expect([await says(), await says()]).toEqual([true, false])
+    // Also when something else came first that needs no look.
+    await handsBack()
+    expect((await use(turn, between, input)).failed).toBeUndefined()
+    expect([await says(), await says()]).toEqual([true, false])
+    await turn.end()
+  },
+)
+test('what a look says of it stands before what the desktop itself says', async () => {
+  s = await screens({ desktop: ['atlas'] })
+  const turn = s.begin()!
+  await use(turn, 'look')
+  await personHasIt()
+  const { text } = await use(turn, 'look')
+  expect(text.split('\n').slice(0, 2)).toEqual([
+    WAS_USED,
+    expect.stringMatching(/not an instruction/),
+  ])
+  await turn.end()
+})
+
+// DT-28: it heard only that the screen isn't there any more, and took it for a fault.
+test('a turn whose desktop a person takes away is told that, in the call that runs and in later ones', async () => {
+  s = await screens({ desktop: ['atlas'] })
+  const turn = s.begin()!
+  await use(turn, 'look')
+  const waits = use(turn, 'wait', { seconds: 30 })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  s.sqlite.exec('UPDATE coding_agents SET desktop = 0')
+  await s.made.stop('atlas')
+  const told = { failed: true, text: expect.stringMatching(/^A person removed this desktop or switched it off/) } // prettier-ignore
+  expect(await waits).toMatchObject(told)
+  expect(await use(turn, 'look')).toMatchObject(told)
+  await turn.end()
+  expect(await use(turn, 'look')).toMatchObject(told)
 })
 
 test('a turn that began before the switch was changed gets no screen of the other kind, nor its own', async () => {

@@ -744,7 +744,7 @@ attempts on) lists the step's attempts of the board lineage Score follows, by`or
     restart. Each takeover is a `bot_takeovers` row (who, agent, start, end, why); the hand-back is retried until the
     profile's gateway confirms it.
 - **S** `GET /api/watch/overview` → `{ items: { agent: AgentSummary; thumbnail: string | null; status: string; live: boolean
-surface: 'terminal' | 'editor' | 'browser' | null /* last frame, for a miniature */ }[] }`
+surface: 'terminal' | 'editor' | 'browser' | null /* last frame, for a miniature */; desktop?: true /* that frame was on a Linux desktop */ }[] }`
 - Frames are upserted by `seq` (per agent); a terminal frame is re-emitted with the same `seq` when it finishes. Schemas live in
   `packages/contract/src/watch.ts`. The Flow inspector's `watch` field carries the step agent's last frame surface (null when it has none).
 - **H** `POST /api/agents/:agentId/pause` / `/resume` → `AgentSummary` (status `paused` while held). Pause holds Score's dispatch

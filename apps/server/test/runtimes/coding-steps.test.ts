@@ -12,7 +12,11 @@ import { withoutSteps } from '../../src/domain/work-status/answer-text.ts'
 import { noticeOf } from '../../src/phone/api/notices.ts'
 import { chatView } from '../../src/phone/api/views.ts'
 import * as lists from '../../src/domain/work-status/lists.ts'
-import { OWN_STEPS } from '../../src/runtimes/coding/instructions.ts'
+import {
+  NO_SCREEN_HERE,
+  OWN_STEPS,
+  SCREEN_SWITCHED_OFF,
+} from '../../src/runtimes/coding/instructions.ts'
 import {
   addAgent,
   boot,
@@ -230,6 +234,42 @@ test('a session that was open before Score asked for steps is told once, as Scor
   const anew = await prompts()
   expect(anew).toContain(OWN_STEPS.items)
   expect(anew).not.toContain('From Score')
+}, 60_000)
+
+// DT-25: in a chat it looked for the person's own desktop.
+test('an agent whose screen is on is told in a chat when it has one, both programs, and nothing when it is off', async () => {
+  await addAgent({ id: 'cody', name: 'Cody', runtime: 'codex', permission: 'read-only' })
+  await addAgent({ permission: 'workspace-write' })
+  await makeRoom()
+  let turns = 0
+  const turn = async (who: string) => {
+    await say(`@${who} [fixture:basic] go`)
+    await finished(++turns)
+    const call = calls().at(-1)!
+    return JSON.stringify(call)
+  }
+  const set = (column: string, on: number) =>
+    db.sqlite.exec(`UPDATE coding_agents SET browser = 0, desktop = 0; UPDATE coding_agents SET ${column} = ${on}`) // prettier-ignore
+  // As it stands in the record of what the program was given.
+  const written = (text: string) => JSON.stringify(text).slice(1, -1)
+  const { desktop, browser } = NO_SCREEN_HERE
+  for (const who of ['cody', 'coder']) expect(await turn(who)).not.toContain('/goal')
+  set('desktop', 1)
+  expect(await turn('cody')).toContain(written(desktop))
+  // The session has it now.
+  expect(await turn('cody')).not.toContain('/goal')
+  // At each launch, for it reads a file of that launch.
+  expect(await turn('coder')).toContain(written(desktop))
+  expect(await turn('coder')).toContain(written(desktop))
+  set('browser', 1)
+  for (const who of ['cody', 'coder']) expect(await turn(who)).toContain(written(browser))
+  set('browser', 0)
+  expect(await turn('cody')).toContain(SCREEN_SWITCHED_OFF)
+  for (const who of ['cody', 'coder']) {
+    const said = await turn(who)
+    expect(said).not.toContain('/goal')
+    expect(said).not.toContain(SCREEN_SWITCHED_OFF)
+  }
 }, 60_000)
 
 test('a chat that isn’t there', async () => {

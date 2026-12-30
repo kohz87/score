@@ -15,6 +15,8 @@ const DESK_SIZE: PageSize = { width: 1440, height: 900 }
 const OPEN_FIRST = 'No page is open. Open one first.'
 const LOOK_FIRST = 'Look at the page first: this ref isn’t from the last look.'
 const PERSON_USED = 'A person used this screen in between. Look at the page again.'
+const WAS_USED =
+  'A person used this screen since your last step, so the page may not be as you left it.'
 const TAKEN =
   'A person took over this screen meanwhile. Look at the page again to see how it is now.'
 const NOT_THERE = 'That isn’t a path in the app. Give one such as /orders.'
@@ -37,6 +39,12 @@ export function createScreenTurn(deps: HeldDeps): ScreenTurn {
   let size = DESK_SIZE
   let sized = false
   let pictures = 0
+  /** A person had it, and no look has said so yet. */
+  let used = false
+  const forget = () => {
+    elements = new Map()
+    used = true
+  }
 
   const pathOf = ({ address }: PageState): string => URL.parse(address)?.pathname ?? '/'
   const words = (state: PageState, ...more: string[]): ScreenAnswer => ({
@@ -67,7 +75,7 @@ export function createScreenTurn(deps: HeldDeps): ScreenTurn {
 
   async function act({ browser, signal, personWas }: DeskStep, call: ScreenCall): Promise<Done> {
     if (personWas) {
-      elements = new Map()
+      forget()
       browser.forget()
       // What it wants to do was meant for the page it knew.
       if (!FRESH.has(call.do)) return () => failed(PERSON_USED)
@@ -105,6 +113,8 @@ export function createScreenTurn(deps: HeldDeps): ScreenTurn {
           await deps.step(picture ? 'Takes a picture of the page' : 'Reads the page', reading.state, picture) // prettier-ignore
           const note = typeof seen === 'string' ? [seen] : []
           const answer = words(reading.state, ...note, ...pageWords(reading))
+          if (used) answer.text = `${WAS_USED}\n${answer.text}`
+          used = false
           return picture ? pictured(answer.text, picture) : answer
         }
       }
@@ -193,7 +203,7 @@ export function createScreenTurn(deps: HeldDeps): ScreenTurn {
     mayOpen: (call) => call.do === 'open',
     act: (signal, work) => deps.part.act(deps.user.agentId, deps.user, signal, work),
     work: act,
-    forget: () => void (elements = new Map()),
+    forget,
     words: { used: PERSON_USED, taken: TAKEN },
   })
 }

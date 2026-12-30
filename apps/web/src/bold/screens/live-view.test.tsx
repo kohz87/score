@@ -6,7 +6,7 @@ import { builder, frames, markers, ScreenRoot } from '../BoldScreen-helpers.tsx'
 import type { LiveScreen } from './use-live-screen.ts'
 
 // Invariant U1-16a, every case: the page says "You have control" exactly while keys and pointer reach the desktop, and
-// "Watching · read-only" otherwise; and there is one desktop, never a live picture beside a recorded one.
+// "Watching · read-only" otherwise, but not beside a screen that is off or can't be shown (DT-28); and there is one desktop, never a live picture beside a recorded one.
 
 afterEach(cleanup)
 
@@ -68,7 +68,10 @@ test.each(cases)('$status hidden=$hidden failed=$failed replay=$replay', (at) =>
   const input = screen.queryByRole('application') !== null
   const inControl = Boolean(at.status?.control) && !at.hidden
   expect(input).toBe(inControl)
-  expect(screen.queryByText('Watching · read-only') === null).toBe(input)
+  const state = at.status?.state ?? (at.failed ? 'unknown' : 'running')
+  const nothing = !at.replay && !at.hidden && !['running', 'human'].includes(state)
+  expect(screen.queryByText('Watching · read-only') === null).toBe(input || nothing)
+  expect(screen.queryByText(/^(off|not shown)$/) !== null).toBe(nothing)
   expect(screen.queryAllByText('You have control').length > 0).toBe(input)
   expect(screen.queryByRole('button', { name: 'Give back control' }) !== null).toBe(input)
   // Typed text has a field only then, and the past can't be opened over the person's keys.

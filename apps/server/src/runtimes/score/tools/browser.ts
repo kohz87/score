@@ -15,6 +15,8 @@ import type { CheckedCall, ToolResult, ToolRunner } from './types.ts'
 import { readWebAddress } from './web-address.ts'
 
 const PERSON_USED = 'A person used this screen in between. Read the page again.'
+const WAS_USED =
+  'A person used this screen since your last step, so the page may not be as you left it.'
 const TAKEN = 'A person took over this screen meanwhile. Read the page again to see how it is now.'
 const NO_ROOM = 'There is no room for this picture. Use browser_read instead.'
 /** These look at the page anew. */
@@ -38,6 +40,10 @@ type BrowserCall = Extract<CheckedCall, { tool: 'browser' }>
 export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
   const { part, desks } = parts
 
+  /** The sessions at a desk that a person came before, and no look or reading has told them yet. */
+  const used = new Set<string>()
+  const keyOf = (user: DeskUser, desk: BrowserCall['desk']) =>
+    JSON.stringify([user.sessionId, deskIdOf(user, desk)])
   const waitForPerson = personWait(parts, PERSON_USED, (id) => desks.personUsed(id))
 
   /** The answer is made when it is known that the agent had the desk all the time. */
@@ -48,6 +54,7 @@ export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
   ): Promise<() => ToolResult> {
     if (personWas) {
       desks.personUsed(deskIdOf(user, desk))
+      used.add(keyOf(user, desk))
       // What it wants to do was meant for the page it knew.
       if (!FRESH.has(action.do)) return () => error(PERSON_USED)
     }
@@ -57,6 +64,12 @@ export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
       return () => error(OPEN_FIRST)
     const page = (state: PageState, more?: Parameters<typeof pageAnswer>[2]) => (): ToolResult =>
       desks.maySee(user, desk, state.site) ? pageAnswer(before, state, more) : error(OPEN_FIRST)
+    const seenNow =
+      (state: PageState, more: Parameters<typeof pageAnswer>[2]) => (): ToolResult => {
+        const answer = page(state, more)()
+        if (answer.state !== 'ok' || !used.delete(keyOf(user, desk))) return answer
+        return { ...answer, text: `${WAS_USED}\n${answer.text}` }
+      }
     switch (action.do) {
       case 'open': {
         const address = readWebAddress(action.url)
@@ -69,14 +82,14 @@ export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
       case 'read': {
         const reading = await browser.read(signal)
         if (desks.maySee(user, desk, reading.state.site)) desks.read(user, desk, reading)
-        return page(reading.state, { reading })
+        return seenNow(reading.state, { reading })
       }
       case 'look': {
         const { state, png } = await browser.look(signal)
         return () => {
           if (!desks.maySee(user, desk, state.site)) return error(OPEN_FIRST)
           const mediaId = parts.keepPicture(png)
-          return mediaId === null ? error(NO_ROOM) : page(state, { mediaId })()
+          return mediaId === null ? error(NO_ROOM) : seenNow(state, { mediaId })()
         }
       }
       case 'click':
@@ -115,6 +128,7 @@ export function createBrowserTool(parts: BrowserToolParts): ToolRunner {
       const id = deskIdOf(user, call.desk)
       if (call.action.do === 'close') {
         desks.closes(user, call.desk)
+        used.delete(keyOf(user, call.desk))
         // The shared one belongs to everybody.
         if (call.desk === 'own') await part.done(id, signal)
         return { state: 'ok', text: 'The browser is closed.' }

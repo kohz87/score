@@ -1,9 +1,11 @@
+import type { WatchOverview } from '@score/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { fakeDriver } from '../../src/desks/desktop/driver/made-up.ts'
 import { DRIVER_PIN } from '../../src/desks/desktop/driver/pin.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
+import { onDesktop, recordFrame } from '../../src/domain/watch-store.ts'
 import type { ServerDesks } from '../../src/start-server-desks.ts'
 import { dir } from '../db-helpers.ts'
 import { migrated, storeAgent, storeProfile } from '../engines/engines-helpers.ts'
@@ -116,4 +118,26 @@ test('it names who uses it; removed, every switch is off, whoever runs the agent
   await send('POST', { password: PASSWORD })
   await expect.poll(async () => (await send('GET')).json<{ state: string }>().state).toBe('ready')
   expect(switches()).toEqual([])
+})
+
+// DT-28: the card in Results named the last thing done there by the screen the agent has now, and after "Remove" it has none.
+test('the overview says of the last step whether it was on a desktop, also once the desktop is gone', async () => {
+  storeProfile(db, 'helper', 'score')
+  const last = async () => {
+    const { items } = (await app.inject({ method: 'GET', url: '/api/watch/overview', headers })).json<WatchOverview>() // prettier-ignore
+    const { surface, desktop } = items.find(({ agent }) => agent.id === 'helper')!
+    return { surface, desktop }
+  }
+  const frame = (shown: Pick<Parameters<typeof recordFrame>[1], 'surface' | 'payload'>) =>
+    recordFrame(db.sqlite, {
+      ...{ agentId: 'helper', runId: null, at: new Date().toISOString(), callKey: null },
+      ...{ ...shown, caption: 'Takes a picture' },
+    })
+  frame(onDesktop(null))
+  expect(await last()).toEqual({ surface: 'browser', desktop: true })
+  frame({
+    surface: 'browser',
+    payload: { url: 'https://example.com/', title: null, imageUrl: null },
+  })
+  expect(await last()).toEqual({ surface: 'browser', desktop: undefined })
 })

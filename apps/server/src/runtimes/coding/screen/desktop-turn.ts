@@ -1,4 +1,4 @@
-import { LOOK_FIRST, PERSON_USED, TAKEN, doThere, needsLook, openThere, stepWords, stillSeen, type DesktopAction } from '../../../desks/desktop/actions.ts' // prettier-ignore
+import { LOOK_FIRST, PERSON_USED, TAKEN, WAS_USED, doThere, needsLook, openThere, stepWords, stillSeen, type DesktopAction } from '../../../desks/desktop/actions.ts' // prettier-ignore
 import { DesktopError, SCREEN, type Desktop } from '../../../desks/desktop/types.ts'
 import type { OnDesk } from '../../score/browser-desks.ts'
 import { DESKTOP_TOOLS, type AppCall } from './desktop-tools.ts'
@@ -28,13 +28,19 @@ export function createDesktopTurn(
   let pictures = 0
   /** The desktop whose last picture still holds. Another one was started since when it isn't this. */
   let seen: Desktop | null = null
+  /** A person had it, and no look has said so yet. */
+  let used = false
   /** Why it must look first. */
   let lookFirst = LOOK_FIRST
 
+  const forget = () => {
+    seen = null
+    used = true
+  }
   async function work(step: OnDesk, call: Exclude<Call, { do: 'wait' }>): Promise<Done> {
     const { desktop } = step
     lookFirst = step.personWas && seen !== null ? PERSON_USED : LOOK_FIRST
-    if (step.personWas) seen = null
+    if (step.personWas) forget()
     try {
       return await act(step, call)
     } catch (error) {
@@ -97,8 +103,13 @@ export function createDesktopTurn(
         if (needsLook(call.do) && !wasSeen) return () => failed(lookFirst)
         if (call.do === 'look' && ++pictures > PICTURES_A_TURN) return () => failed(NO_MORE)
         const { text, picture } = await doThere(desktop, call, step)
-        if (picture) seen = desktop
-        return kept(stepWords(call), text, picture)
+        if (!picture) return kept(stepWords(call), text)
+        seen = desktop
+        return () => {
+          const said = used ? `${WAS_USED}\n${text}` : text
+          used = false
+          return kept(stepWords(call), said, picture)()
+        }
       }
     }
   }
@@ -112,7 +123,7 @@ export function createDesktopTurn(
     mayOpen: () => true,
     act: (signal, done) => deps.part.operate(user.agentId, user, signal, done),
     work: (step, call) => work(step, call as Exclude<Call, { do: 'wait' }>),
-    forget: () => void (seen = null),
+    forget,
     beside(call, signal) {
       if (call.do !== 'wait') return null
       return deps.clock

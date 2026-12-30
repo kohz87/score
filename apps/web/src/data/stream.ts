@@ -70,6 +70,8 @@ export function createStreamClient({
   let source: EventSourceLike | undefined
   let timer: unknown
   let closed = false
+  /** The page was left, and the browser may keep it for the way back. */
+  let left = false
 
   function setStatus(value: StreamStatus) {
     currentStatus = value
@@ -158,6 +160,28 @@ export function createStreamClient({
     })
   }
 
+  /**
+   * A browser that keeps a left page keeps its connections too, and has only six for one server: the streams of pages that nobody sees
+   * would leave none for the page that is opened next (DT-26). What happened meanwhile comes after the cursor, as after a lost line.
+   */
+  function leave() {
+    left = true
+    source?.close()
+    source = undefined
+    if (timer !== undefined) cancel(timer)
+    timer = undefined
+  }
+  /** Also said of each page that is new. */
+  function comeBack() {
+    if (!left) return
+    left = false
+    backoff = 500
+    setStatus('reconnecting')
+    open()
+  }
+  globalThis.addEventListener('pagehide', leave)
+  globalThis.addEventListener('pageshow', comeBack)
+
   open()
   return {
     subscribe(listener: (event: StreamEvent) => void) {
@@ -190,8 +214,9 @@ export function createStreamClient({
     },
     close() {
       closed = true
-      source?.close()
-      if (timer !== undefined) cancel(timer)
+      globalThis.removeEventListener('pagehide', leave)
+      globalThis.removeEventListener('pageshow', comeBack)
+      leave()
       listeners.clear()
       controls.clear()
       lookListeners.clear()

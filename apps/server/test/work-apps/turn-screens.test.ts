@@ -383,6 +383,9 @@ test('turning the switch off ends its screen at once', async () => {
   await use(turn, 'open', { path: '/' })
   await s.made.stop('atlas')
   expect([s.running.now, s.desks.running()]).toEqual([0, []])
-  expect((await use(turn, 'open', { path: '/' })).failed).toBe(true)
+  expect(await use(turn, 'open', { path: '/' })).toMatchObject({
+    failed: true,
+    text: expect.stringContaining('A person changed or turned off this screen') as string,
+  })
   expect(s.running.starts).toBe(1)
 })

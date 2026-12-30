@@ -1,6 +1,12 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { blockHash, fromScore, promptWithInstructions, withMemory } from './instructions.ts'
+import {
+  blockHash,
+  fromScore,
+  promptWithInstructions,
+  withMemory,
+  wordsOfTurn,
+} from './instructions.ts'
 
 // The files Score writes for a run of a coding program, in the agent's own folder under Score's home.
 
@@ -48,27 +54,31 @@ export function deliver(options: {
   note?: string | undefined
   /** `OWN_STEPS`, or '' where an agent only looks. */
   steps?: string
+  /** `NO_SCREEN_HERE`, '' for an agent without a screen of its own, null in a turn that has it. */
+  screen?: string | null
   sent: string
-  /** The hash of the `steps` that this session has. */
+  /** The hash of what this session has of Score's own words: `steps` and `screen`. */
   stepsSent?: string
   resumed: boolean
   message: string
   temporary: string[]
 }): Delivery {
-  const { frame, memory, note = '', steps = '', sent, stepsSent = '', resumed, message } = options
-  /** Its session began before Score asked for steps, or with other words for it. */
-  const lacksSteps = resumed && steps !== '' && blockHash(steps) !== stepsSent
+  const { frame, memory, note = '', steps = '', screen = '', sent, stepsSent = '' } = options
+  const { resumed, message } = options
+  const words = wordsOfTurn({ steps, screen, sent: resumed ? stepsSent : '' })
+  /** Its session began before Score said this, or with other words. */
+  const lacksWords = resumed && words.news !== ''
   if (!options.byFile)
     return {
       prompt: promptWithInstructions({
-        ...{ frame, memory: withMemory(memory, steps), sent, resumed },
-        message: lacksSteps ? fromScore(steps, message) : message,
+        ...{ frame, memory: withMemory(memory, words.all), sent, resumed },
+        message: lacksWords ? fromScore(words.news, message) : message,
       }),
       ...{ file: null, refresh: false },
-      told: { sent: blockHash(frame), steps: blockHash(steps) || null },
+      told: { sent: blockHash(frame), steps: words.kept },
     }
   let file: string | null = null
-  const text = [withMemory(frame, memory), steps, note].filter(Boolean).join('\n\n')
+  const text = [withMemory(frame, memory), words.all, note].filter(Boolean).join('\n\n')
   if (text !== '') {
     file = join(folderOf(options.home, options.agentId), `instructions-${options.launch}.md`)
     options.temporary.push(file)
@@ -77,8 +87,8 @@ export function deliver(options: {
   }
   return {
     ...{ prompt: message, file },
-    refresh: resumed && (frame !== '' || sent !== '' || note !== '' || lacksSteps),
+    refresh: resumed && (frame !== '' || sent !== '' || note !== '' || lacksWords),
     // The program goes on with the prompt it recorded when the session began, so a refresh is needed for each turn.
-    told: { sent: blockHash(frame), steps: resumed ? null : blockHash(steps) || null },
+    told: { sent: blockHash(frame), steps: resumed ? null : words.kept },
   }
 }

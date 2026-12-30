@@ -9,6 +9,17 @@ const MAX_CALLS = 2000
 const TOO_MANY = 'Too many calls at once. Wait for the answers first.'
 const ENOUGH = 'This turn has used the screen too often. End it, or go on without the screen.'
 const ODD = 'Score couldn’t read this call. Look at what the tool takes.'
+/** Which limit a call went over, by name: an agent that only hears that it was wrong asks in many small steps instead (DT-29). */
+function overLimit({ issues }: z.ZodError): string | null {
+  for (const issue of issues) {
+    const name = issue.path.join('.')
+    if (name === '' || (issue.code !== 'too_big' && issue.code !== 'too_small')) continue
+    const [most, limit] = issue.code === 'too_big' ? ['most', issue.maximum] : ['least', issue.minimum] // prettier-ignore
+    const unit = issue.origin === 'string' ? (limit === 1 ? ' character' : ' characters') : ''
+    return `This wasn’t done: “${name}” can be at ${most} ${limit}${unit}.`
+  }
+  return null
+}
 const FAILED = 'Something went wrong in Score, so this wasn’t done. Its log says more.'
 
 const FrameSchema = z.strictObject({
@@ -88,7 +99,7 @@ export class McpSession {
     if (this.open.size >= MAX_OPEN) return refuse(TOO_MANY)
     if (++this.calls > MAX_CALLS) return refuse(ENOUGH)
     const input = tool.input.safeParse(data.arguments ?? {})
-    if (!input.success) return refuse(ODD)
+    if (!input.success) return refuse(overLimit(input.error) ?? ODD)
     const ended = new AbortController()
     this.open.set(id, ended)
     try {

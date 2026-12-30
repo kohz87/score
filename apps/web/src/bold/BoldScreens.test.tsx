@@ -222,6 +222,17 @@ test('without a running desktop the card draws the last recorded step, and only 
   expect(drawn.querySelector('.bold-desk-text')!.textContent).toBe('$ git status\nclean')
 })
 
+// DT-28: the card said "Browser" once the desktop was removed, for the agent has neither then.
+test('the last thing done on a Linux desktop is named by it, whatever screen the agent has now', async () => {
+  overview = [
+    item('builder', { surface: 'browser', desktop: true }),
+    item('reviewer', { surface: 'browser' }),
+  ]
+  mount()
+  expect((await card('builder')).textContent).toContain('Desktop · builder is doing things')
+  expect((await card('reviewer')).textContent).toContain('Browser · reviewer is doing things')
+})
+
 test('the overview failing says so but the cards still render', async () => {
   overviewFails = true
   mount()

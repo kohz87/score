@@ -234,6 +234,21 @@ test('a person takes over: a call waits, gives its place back, and does nothing 
   expect(world.fakeOf('builder').did).toEqual([])
 })
 
+test('what an agent reads or sees after a person had the screen says so itself, once (DT-27)', async () => {
+  const world = browserWorld()
+  world.setMode('off')
+  const run = openRun(world.db, 'r1')
+  await world.call(run, 'browser_open', { url: FORM })
+  const says = async (tool: string) =>
+    (await world.call(run, tool)).text.startsWith('A person used this screen since your last step')
+  for (const tool of ['browser_read', 'browser_look']) {
+    expect(await says(tool)).toBe(false)
+    world.desks.take('builder')
+    world.desks.handBack('builder')
+    expect([await says(tool), await says(tool)]).toEqual([true, false])
+  }
+})
+
 test('a person takes over during a load or a picture: nothing of it is told or kept', async () => {
   const world = browserWorld()
   world.setMode('off')

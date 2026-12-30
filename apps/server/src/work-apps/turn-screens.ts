@@ -28,7 +28,11 @@ import { AppError, AppFailed, AppWaits, type RunningApp, type WorkApps } from '.
 const UNKNOWN =
   'Score doesn’t know yet how to start this app. The person can say it on your page, under Tools › Screen. Go on without looking, and say in your answer that you couldn’t look.'
 const BUSY = 'The screen is still ending an earlier turn. Try again in a moment.'
-const CHANGED = 'A person changed or turned off this screen meanwhile. Go on without it.'
+/** For the calls of a turn whose screen a person took away meanwhile: by its switch, by the other kind, or by "Remove" (DT-28). */
+const CHANGED: Readonly<Record<ScreenKind, string>> = {
+  browser: 'A person changed or turned off this screen meanwhile. Go on without it.',
+  desktop: 'A person removed this desktop or switched it off meanwhile. Go on without it.',
+}
 const NO_PICTURE = 'Score couldn’t keep the picture, so nothing was noted.'
 
 export interface WorkScreensDeps {
@@ -75,7 +79,7 @@ function projectOf(sqlite: DatabaseSync, goalId: string): string | null {
 export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
   const { db, ingest, media, desks, apps, toolText, clock, seals } = deps
   /** One turn at a time has an agent's screen, until all of it is gone. */
-  const held = new Map<string, ScreenTurn>()
+  const held = new Map<string, { turn: ScreenTurn; kind: ScreenKind }>()
   const running = new Set<string>()
 
   /** Null: too large, or the store is full. */
@@ -165,11 +169,11 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
         user: { agentId, runId, sessionId: `work:${turnId}` },
         desk: { lend: (way) => desks.lend(agentId, way), end: () => desks.end(agentId) },
         take() {
-          const now = held.get(agentId)
+          const now = held.get(agentId)?.turn
           if (now === turn) return null
           if (now) return BUSY
-          if (db.read((sqlite) => codingScreen(sqlite, agentId)) !== kind) return CHANGED
-          held.set(agentId, turn)
+          if (db.read((sqlite) => codingScreen(sqlite, agentId)) !== kind) return CHANGED[kind]
+          held.set(agentId, { turn, kind })
           return null
         },
         async step(caption, page, picture) {
@@ -214,15 +218,16 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
           : createDesktopTurn({ ...parts, chrome: chromeOnDesktop })
       const turn: ScreenTurn = {
         ...mine,
-        end: () =>
-          mine.end().finally(() => {
-            if (held.get(agentId) === turn) held.delete(agentId)
+        end: (why) =>
+          mine.end(why).finally(() => {
+            if (held.get(agentId)?.turn === turn) held.delete(agentId)
           }),
       }
       return turn
     },
     async stop(agentId) {
-      await held.get(agentId)?.end()
+      const now = held.get(agentId)
+      await now?.turn.end(CHANGED[now.kind])
     },
     noDesktop: () => desks.part.unready('desktop'),
     appRuns: (goalId) => running.has(goalId),

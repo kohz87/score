@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { addAgent, coding, finished, makeRoom, pidAlive, runs, say, setupCodingRuntime, spawned } from './coding-runtime-helpers.ts' // prettier-ignore
+import { addAgent, calls, coding, db, finished, makeRoom, pidAlive, runs, say, setupCodingRuntime, spawned } from './coding-runtime-helpers.ts' // prettier-ignore
 import { handedTurn } from './personal-helpers.ts'
 
 // Which turns of a program get a screen, and what ends it (decision 249), in the real service with the made-up program.
@@ -50,10 +50,18 @@ test('a step of a job has no screen; the same turn has one when a person began i
       ...{ agentId: 'coder', input: 'Hello', turnId: handedTurn('coder', 'person') },
       ...(owner ? { owner } : {}),
     })
+  db.sqlite.exec('UPDATE coding_agents SET desktop = 1')
+  const heard = () => calls().map((call) => JSON.stringify(call).includes('/goal'))
   await run('orchestration')
   await finished()
   expect(seen.began).toEqual([])
   await run()
   await finished(2)
   expect(seen.began).toHaveLength(1)
+  // Who has it isn't told that it has none (DT-25).
+  expect(heard()).toEqual([true, false])
+  coding.screens = null
+  await run()
+  await finished(3)
+  expect(heard()).toEqual([true, false, true])
 })

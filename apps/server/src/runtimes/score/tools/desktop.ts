@@ -6,6 +6,7 @@ import {
   PERSON_USED,
   stillSeen,
   TAKEN,
+  WAS_USED,
   type DesktopAction,
 } from '../../../desks/desktop/actions.ts'
 import { DesktopError, type Desktop, type Picture } from '../../../desks/desktop/types.ts'
@@ -33,6 +34,8 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
   const { part } = parts
   /** Whose last picture of which desktop still holds: one that was started since is another one. */
   const seen = new Map<string, { by: string; desktop: Desktop }>()
+  /** The sessions that a person came before, and no look has told them yet. */
+  const used = new Set<string>()
   const waitForPerson = personWait(parts, PERSON_USED, (id) => void seen.delete(id))
 
   async function act(
@@ -42,7 +45,10 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
   ): Promise<() => ToolResult> {
     const { desktop } = step
     const lookFirst = step.personWas && seen.get(id)?.by === by ? PERSON_USED : LOOK_FIRST
-    if (step.personWas) seen.delete(id)
+    if (step.personWas) {
+      seen.delete(id)
+      used.add(by)
+    }
     const last = seen.get(id)
     if (needsLook(action.do) && (last?.by !== by || last.desktop !== desktop))
       return () => error(lookFirst)
@@ -53,7 +59,8 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
       return () => {
         const mediaId = parts.keepPicture(picture.bytes, picture.type)
         if (mediaId === null) return error(NO_ROOM)
-        return { state: 'ok', text: `${text}\n${PICTURE_FOLLOWS}`, picture: { mediaId } }
+        const said = used.delete(by) ? `${WAS_USED}\n${text}` : text
+        return { state: 'ok', text: `${said}\n${PICTURE_FOLLOWS}`, picture: { mediaId } }
       }
     } catch (failed) {
       if (failed instanceof DesktopError && !stillSeen(failed)) seen.delete(id)
@@ -75,6 +82,7 @@ export function createDesktopTool(parts: DesktopToolParts): ToolRunner {
       const { action } = call
       if (action.do === 'close') {
         seen.delete(agentId)
+        used.delete(sessionId)
         await part.done(agentId, signal)
         return { state: 'ok', text: 'The desktop is off.' }
       }

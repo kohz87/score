@@ -120,8 +120,8 @@ export function ScreenCard({ card }: { card: Card }) {
   const doing = overview?.status || 'Nothing going on'
   const kind = screenKind(agent, bot)
   const surface = overview?.surface
-  const at =
-    surface === 'browser' && kind === 'desktop' ? 'Desktop' : surface && surfaceLabels[surface]
+  // As it was done, whatever screen the agent has by now (DT-28).
+  const at = overview?.desktop ? 'Desktop' : surface && surfaceLabels[surface]
   const own = hasOwnScreen(card) ? cardLine(bot, name) : null
   return (
     <Link

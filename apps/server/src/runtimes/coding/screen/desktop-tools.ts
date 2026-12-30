@@ -17,7 +17,7 @@ export type AppCall = { [K in keyof AppInputs]: { do: K } & AppInputs[K] }[keyof
 const APP_WORDS: Record<keyof typeof APP_INPUTS, string> = {
   open_app:
     'Opens a page of the app you work on in Chrome on your desktop. Score starts the app from the files as they are now, if it doesn’t run. Nothing but this app can be reached.',
-  wait: 'Waits a moment. Look afterwards.',
+  wait: `Waits a moment, at most ${WAIT_SECONDS} seconds a call. Look afterwards.`,
   report:
     'Notes something that is wrong in the app, for the person and the other agents of this goal. Score adds the page you opened last and a picture of the desktop, so have it show the fault first.',
   seen_again: WORDS.seen_again,

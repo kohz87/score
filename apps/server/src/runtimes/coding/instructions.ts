@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { STEPS_HEAD } from '@score/contract'
+import type { ScreenKind } from '../../desks/types.ts'
 import type { StepsAs } from './types.ts'
 
 // PLAN 8.8 (decision 94): a coding agent's role and "Personality and instructions". The block below is the one frame
@@ -54,6 +55,57 @@ ${STEPS_HEAD}
 Keep the line "${STEPS_HEAD}" as it is, in every language: Score shows the person the list under it. Use short names in the language the
 person writes in, the same words each time, and tick a step only once it is done. Write none for a short question, and never put that line
 above a list that is meant for the person.`,
+}
+
+/**
+ * Said to an agent whose screen is switched on, in each turn that has none (DT-25). It holds in every turn, so one with a screen need
+ * not take it back, and it never changes from turn to turn: what a program has cached before it stays good.
+ */
+export const NO_SCREEN_HERE: Readonly<Record<ScreenKind, string>> = {
+  desktop: `Score gives you a Linux desktop of your own only in long work, which the person starts with /goal: when you have no tools for it,
+say so if you are asked to use it, and don't look for the person's own desktop instead.`,
+  browser: `Score gives you a screen with a browser of your own only in long work, which the person starts with /goal: when you have no tools
+for it, say so if you are asked to use it, and don't look for the person's own browser instead.`,
+}
+/** For an open session that was told the above, after the person switched the screen off. */
+export const SCREEN_SWITCHED_OFF =
+  'The person switched your own screen off. You have none now, in long work neither.'
+
+/** What Score adds to the role and instructions of a turn, as one text. */
+const ownWords = (steps: string, screen: string): string =>
+  [steps, screen].filter(Boolean).join('\n\n')
+
+/** Which of these words a session has, by the hash that was kept of them. Older words count as none. */
+function hasWords(hash: string, steps: string): { steps: string; screen: string } {
+  for (const one of [steps, ...Object.values(OWN_STEPS), ''])
+    for (const screen of ['', ...Object.values(NO_SCREEN_HERE)])
+      if (blockHash(ownWords(one, screen)) === hash) return { steps: one, screen }
+  return { steps: '', screen: '' }
+}
+
+/**
+ * Score's own words for a turn. `steps` '': none are asked for, and what the session has of them stays. `screen` null: the turn has its
+ * screen, so nothing is said of it; '': the agent has none switched on.
+ */
+export function wordsOfTurn(options: {
+  steps: string
+  screen: string | null
+  /** The hash of what this session has. */
+  sent: string
+}): { all: string; news: string; kept: string } {
+  const { steps, screen, sent } = options
+  const has = hasWords(sent, steps)
+  const screenNews = screen === null || screen === has.screen ? '' : screen || SCREEN_SWITCHED_OFF
+  const news = ownWords(steps === has.steps ? '' : steps, screenNews)
+  return {
+    all: ownWords(steps, screen ?? ''),
+    news,
+    // Also words of an older version, as long as nothing newer was said.
+    kept:
+      news === '' && sent !== ''
+        ? sent
+        : blockHash(ownWords(steps || has.steps, screen ?? has.screen)),
+  }
 }
 
 export const withMemory = (frame: string, memory: string): string =>

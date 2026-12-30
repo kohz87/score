@@ -82,6 +82,25 @@ export function screenWords(
   return { text }
 }
 
+/**
+ * What the opened screen says in place of "Watching" when nothing can be watched there; null: there is something, or nobody knows yet.
+ * `own`: a screen of Score's (`isOwnScreen`).
+ */
+export function offWord(
+  live: Pick<LiveScreen, 'status' | 'failed' | 'hidden'> | undefined,
+  own: boolean,
+): 'starting' | 'off' | 'not shown' | null {
+  // Put away by the person: it may well run.
+  if (!live || live.hidden) return null
+  const { status, failed } = live
+  if (status?.starting) return 'starting'
+  if (status ? status.state === 'off' || (own && status.state === 'unavailable') : own && failed)
+    return 'off'
+  if (status ? status.state === 'sandboxed' || status.state === 'unavailable' : failed)
+    return 'not shown'
+  return null
+}
+
 /** The line of a screen's card. */
 export function cardLine(status: BotScreenStatus | undefined, name: string): string | null {
   if (status?.state === 'running') return status.address ? shortAddress(status.address) : null

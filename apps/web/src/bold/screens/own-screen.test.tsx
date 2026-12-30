@@ -178,29 +178,61 @@ test.each(SCORE)('a Score agent’s screen, %s', (_name, live, chip, words, todo
 })
 
 const HERMES: Case[] = [
-  ['off', { status: { state: 'off' } }, 'Watching · read-only', 'The screen is off.'],
+  ['off', { status: { state: 'off' } }, 'off', 'The screen is off.'],
   [
     'in a sandbox',
     { status: { state: 'sandboxed' } },
-    'Watching · read-only',
+    'not shown',
     'This screen runs inside the agent’s sandbox',
   ],
   [
     'no bridge',
     { status: { state: 'unavailable', reason: 'No bridge.' } },
-    'Watching · read-only',
+    'not shown',
     'Score can’t show this screen. No bridge.',
   ],
   ['live', { status: { state: 'running', ...size } }, 'Watching · read-only', null],
   ['in control', { status: { state: 'running', ...size, control } }, 'You have control', null],
 ]
-test.each(HERMES)('a Hermes desktop as before, %s', (_name, live, chip, words) => {
+test.each(HERMES)('a Hermes desktop, %s', (_name, live, chip, words) => {
   const page = open(builder, desktop(live))
-  expect(page.querySelector('.bold-screen-head')!.textContent).toContain(chip)
+  const head = page.querySelector('.bold-screen-head')!.textContent
+  expect(head).toContain(chip)
+  if (chip === 'off' || chip === 'not shown') expect(head).not.toContain('Watching')
   if (words) expect(screen.getByText(new RegExp(words))).toBeDefined()
   // Nothing of a Score screen: no address line, no button of its own.
   expect(page.querySelector('.bold-screen-address, .bold-screen-note')).toBeNull()
 })
+
+// DT-28: its desktops were removed while the page was open. The server then says no more than that there is nothing.
+test('a coding agent whose screen was taken away: nothing says that it is watched', () => {
+  const page = open({ ...score, engine: 'claude-code' }, desktop({ status: { state: 'unavailable' } })) // prettier-ignore
+  expect(page.textContent).toContain('Score can’t show this screen.')
+  expect(page.textContent).not.toContain('Watching')
+  expect(page.querySelector('.bold-screen-readonly, [data-tone="live"]')).toBeNull()
+})
+
+// DT-30
+test.each([
+  ['off', { status: { state: 'off' } }, true],
+  ['it starts', { status: { state: 'off', starting: true } }, true],
+  ['ended', { status: { state: 'unavailable', why: 'failed', reason: 'x' } }, true],
+  ['running', { status: { state: 'running', ...size } }, false],
+  ['a person has it', { status: { state: 'human' } }, false],
+  ['the picture is put away', { hidden: true, status: { state: 'running', ...size } }, false],
+] as [string, Partial<LiveScreen>, boolean][])(
+  'nothing is “live” of a screen that is off: %s',
+  (_name, live, isOff) => {
+    const page = open(score, desktop(live))
+    const words = () => page.querySelector('.bold-screen-stage')!.textContent
+    const end = () => screen.getByRole('button', { name: isOff ? 'Back to the last step' : 'Back to live' }) // prettier-ignore
+    expect(/live/i.test(words()!.replace('The live picture is hidden', ''))).toBe(!isOff)
+    expect(end().textContent).toBe(isOff ? '● Last' : '● Live')
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe(
+      isOff ? 'Last step' : 'Live',
+    )
+  },
+)
 
 test('NEW R6-9d: “Try again” asks the server once, and a refusal is said', async () => {
   const calls: string[] = []

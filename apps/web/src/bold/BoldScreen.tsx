@@ -29,7 +29,13 @@ import { Desk, DeskLine, RecordedDesk, windowName } from './screens/Desk.tsx'
 import { deskAt } from './screens/desk-lines.ts'
 import { ScreenAddress } from './screens/ScreenAddress.tsx'
 import { ScreenNote } from './screens/ScreenNote.tsx'
-import { isOwnScreen, pictureNote, screenKind, screenWords } from './screens/screen-state.ts'
+import {
+  isOwnScreen,
+  offWord,
+  pictureNote,
+  screenKind,
+  screenWords,
+} from './screens/screen-state.ts'
 import { useTryAgain } from './screens/use-try-again.ts'
 import { liveNote, liveView, type LiveScreen } from './screens/use-live-screen.ts'
 import './bold-screen.css'
@@ -263,6 +269,8 @@ export function BoldScreenView({
   const words = own && live && desktop ? screenWords(desktop, { id: agent.id, name, works }) : null
   const about = own && !words ? pictureNote(kind, works) : null
   const note = !own && live && desktop ? liveNote(desktop) : null
+  const gone = offWord(desktop, own)
+  const isOff = gone === 'off' || gone === 'starting'
   const last = step ? ' This is its last recorded step.' : ''
 
   return (
@@ -271,10 +279,8 @@ export function BoldScreenView({
         agent={agent}
         kind={kind}
         chip={
-          words && !desktop?.hidden ? (
-            <span className="bold-sc-chip bold-sc-chip--off">
-              {desktop?.status?.starting ? 'starting' : 'off'}
-            </span>
+          live && gone ? (
+            <span className="bold-sc-chip bold-sc-chip--off">{gone}</span>
           ) : (
             <LiveChip live={desktop} />
           )
@@ -358,7 +364,7 @@ export function BoldScreenView({
           </Desk>
           {/* Said once when replay starts or ends, not on every step of the slider. */}
           <span className="sr-only" role="status">
-            {live ? 'Live' : 'Replaying'}
+            {!live ? 'Replaying' : isOff ? 'Last step' : 'Live'}
           </span>
           <span className="sr-only" role="status">
             {swapped}
@@ -367,6 +373,7 @@ export function BoldScreenView({
             markers={markers}
             cursor={cursor}
             locked={inControl}
+            off={isOff}
             desktop={step?.front.browser?.desktop}
             onSelect={select}
             onLive={goLive}

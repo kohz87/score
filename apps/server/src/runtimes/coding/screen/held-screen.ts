@@ -105,6 +105,8 @@ export function holdScreen<Call extends { do: string }, Step>(
   const id = user.agentId
   const over = new AbortController()
   let touched = false
+  /** What a call hears once it is over. */
+  let gone = GONE
   let ending: Promise<void> | null = null
   /** One call after another. */
   let turn: Promise<unknown> = Promise.resolve()
@@ -115,13 +117,13 @@ export function holdScreen<Call extends { do: string }, Step>(
     await Promise.race([part.waitForAgent(id, ends), deps.clock.sleep(PERSON_WAIT_MS, ends)])
       .catch(() => undefined)
       .finally(() => enough.abort())
-    if (signal.aborted) return failed(GONE)
+    if (signal.aborted) return failed(gone)
     kind.forget()
     return failed(part.personDrives(id) ? STILL_USED : kind.words.used)
   }
 
   async function run(call: Call, signal: AbortSignal): Promise<ScreenAnswer> {
-    if (signal.aborted) return failed(GONE)
+    if (signal.aborted) return failed(gone)
     const beside = kind.beside?.(call, signal)
     if (beside) return beside
     const how = kind.starts(call)
@@ -159,7 +161,7 @@ export function holdScreen<Call extends { do: string }, Step>(
         try {
           return await run(call, signal)
         } catch (error) {
-          if (signal.aborted) return failed(GONE)
+          if (signal.aborted) return failed(gone)
           if (error instanceof DesktopError) return failed(errorWords(error))
           if ([BrowserError, DeskError, AppError].some((one) => error instanceof one))
             return failed((error as Error).message)
@@ -172,7 +174,8 @@ export function holdScreen<Call extends { do: string }, Step>(
         text: deps.toolText(Buffer.from(answer.text)),
       }))
     },
-    end() {
+    end(why) {
+      if (why !== undefined && !over.signal.aborted) gone = why
       over.abort()
       ending ??= turn.then(async () => {
         if (!touched) return

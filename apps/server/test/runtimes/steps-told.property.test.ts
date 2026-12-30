@@ -5,10 +5,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { deliver } from '../../src/runtimes/coding/run-files.ts'
+import {
+  NO_SCREEN_HERE,
+  OWN_STEPS,
+  SCREEN_SWITCHED_OFF,
+} from '../../src/runtimes/coding/instructions.ts'
 import { cliSessionFor, cliSessionTold, NOTHING_TOLD, rememberCliInstructions, rememberCliSession } from '../../src/runtimes/coding/store.ts' // prettier-ignore
 
 // NEW LW-u13 (decision 260): for any row of turns, an agent that may work has Score's words on its steps in every turn, and an open
 // session of Codex hears them once.
+// DT-25: in each turn without a screen an agent whose screen is switched on knows when it has one, and an open session of Codex hears it
+// once; one that never had it switched on hears nothing of it.
 
 const home = mkdtempSync(join(tmpdir(), 'score-steps-told-'))
 afterAll(() => rmSync(home, { recursive: true, force: true }))
@@ -17,7 +24,9 @@ const turnArb = fc.record({
   /** Another session than before, with a new id. */
   anew: fc.boolean(),
   looks: fc.boolean(),
-  words: fc.constantFrom('STEPS-ONE', 'STEPS-TWO'),
+  words: fc.constantFrom(OWN_STEPS.tools, OWN_STEPS.items),
+  /** Null: this turn has its screen. */
+  screen: fc.constantFrom(null, '', ...Object.values(NO_SCREEN_HERE)),
   frame: fc.constantFrom('', 'FRAME'),
   /** The program never took it. */
   fails: fc.boolean(),
@@ -32,17 +41,26 @@ test.each([true, false])('by a file for each launch: %s', (byFile) => {
       if (isOld) rememberCliSession(sqlite, 'job', 'a', 'old', 'now')
       /** What the program itself holds: the words it was last told, in the conversation or in its recorded prompt. */
       let has: string | null = null
-      for (const [n, { anew, looks, words, frame, fails }] of turns.entries()) {
+      let knows = ''
+      for (const [n, { anew, looks, words, screen, frame, fails }] of turns.entries()) {
         const session = anew ? null : cliSessionFor(sqlite, 'job', 'a')
         const steps = looks ? '' : words
         const out = deliver({
-          ...{ home, agentId: 'a', launch: String(n), byFile, frame, memory: '', steps },
+          ...{ home, agentId: 'a', launch: String(n), byFile, frame, memory: '', steps, screen },
           ...(session ? cliSessionTold(sqlite, 'job', 'a') : NOTHING_TOLD),
           ...{ resumed: session !== null, message: 'go', temporary: [] },
         })
-        const given = byFile
-          ? out.file !== null && (session === null || out.refresh) && readFileSync(out.file, 'utf8').includes('STEPS') // prettier-ignore
-          : out.prompt.includes('STEPS')
+        const file = out.file !== null && (session === null || out.refresh) ? readFileSync(out.file, 'utf8') : '' // prettier-ignore
+        const said = byFile ? file : out.prompt
+        const given = said.includes('When the work takes several steps')
+        const heard = Object.values(NO_SCREEN_HERE).filter((one) => said.includes(one))
+        const nowOff = said.includes(SCREEN_SWITCHED_OFF)
+        const before = session === null ? '' : knows
+        // Claude Code reads the file of this launch, or goes on with the prompt it recorded.
+        const now = nowOff ? '' : (heard[0] ?? (byFile && (session === null || out.refresh) ? '' : before)) // prettier-ignore
+        if (screen !== null) expect(now).toBe(screen)
+        if (screen === null || (!byFile && screen === before)) expect([heard, nowOff]).toEqual([[], false]) // prettier-ignore
+        if (!fails && (!byFile || session === null)) knows = now
         if (looks) expect(given).toBe(false)
         else {
           expect(given || (session !== null && has === words)).toBe(true)

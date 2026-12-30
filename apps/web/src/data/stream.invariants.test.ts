@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 import { createStreamClient } from './stream.ts'
-import { clients, delta, hello, MockEventSource, setup } from './stream-helpers.ts'
+import { clients, delta, hello, MockEventSource, setup, system } from './stream-helpers.ts'
 
 // EG.8: the replay cursor and the reconnect timing of the stream client.
 test('the resume cursor is the highest seq ever received, whatever order or repeats the frames came in (property-tested)', () => {
@@ -24,6 +24,64 @@ test('the resume cursor is the highest seq ever received, whatever order or repe
       },
     ),
     { numRuns: 40 },
+  )
+})
+
+// DT-26: a browser keeps left pages for the way back, and with them their connections.
+test('a page that was left holds no connection; back again it has exactly one and misses no event (property-tested)', () => {
+  const step = fc.constantFrom('leaves', 'comes back', 'an event', 'hello', 'the line breaks', 'time passes') // prettier-ignore
+  fc.assert(
+    fc.property(fc.array(step, { maxLength: 40 }), (steps) => {
+      vi.useFakeTimers()
+      MockEventSource.instances = []
+      const { client } = setup()
+      const got: number[] = []
+      client.subscribe((event) => got.push(event.seq))
+      const open = () => MockEventSource.instances.filter((one) => !one.closed)
+      let away = false
+      let head = 0
+      /** Up to where each connection was sent: from its cursor on, or from the head at its hello. */
+      const sent = new Map<MockEventSource, number>()
+      let begun: number | null = null
+      /** As the server does: hello, then all after the cursor. */
+      const serve = (isNew = false) => {
+        const [one] = open()
+        if (!one || (!isNew && !sent.has(one))) return
+        if (!sent.has(one)) {
+          const since = new URL(one.url, 'http://score').searchParams.get('since')
+          one.frame({ type: 'stream.hello', data: { epoch: 'one', headSeq: head, mode: 'fake', system } }, 'stream.hello') // prettier-ignore
+          begun ??= head
+          sent.set(one, since === null ? head : Number(since))
+        }
+        for (let seq = sent.get(one)! + 1; seq <= head; seq += 1) delta(one, seq)
+        sent.set(one, head)
+      }
+      for (const now of steps) {
+        if (now === 'leaves') {
+          window.dispatchEvent(new Event('pagehide'))
+          away = true
+        } else if (now === 'comes back') {
+          window.dispatchEvent(new Event('pageshow'))
+          away = false
+        } else if (now === 'an event') {
+          head += 1
+          serve()
+        } else if (now === 'hello') serve(true)
+        else if (now === 'the line breaks') open()[0]?.error()
+        else vi.advanceTimersByTime(20_000)
+        expect(open().length).toBeLessThanOrEqual(away ? 0 : 1)
+      }
+      window.dispatchEvent(new Event('pageshow'))
+      vi.advanceTimersByTime(20_000)
+      expect(open()).toHaveLength(1)
+      serve(true)
+      expect(got).toEqual(Array.from({ length: head - begun! }, (_, n) => begun! + n + 1))
+      clients.splice(0).forEach((one) => one.close())
+      window.dispatchEvent(new Event('pageshow'))
+      expect(open()).toEqual([])
+      vi.useRealTimers()
+    }),
+    { numRuns: 200 },
   )
 })
 

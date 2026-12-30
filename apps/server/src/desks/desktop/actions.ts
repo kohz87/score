@@ -73,6 +73,9 @@ export const stillSeen = (error: DesktopError): boolean =>
 
 export const LOOK_FIRST = 'Look at the desktop first. Points are those of the last picture.'
 export const PERSON_USED = 'A person used this desktop in between. Look at it again.'
+/** The answer of a look says it itself, once: nothing else would tell why the picture is another one (DT-27). */
+export const WAS_USED =
+  'A person used this desktop since your last step, so it may not be as you left it.'
 export const TAKEN =
   'A person took over this desktop meanwhile. Look at it again to see how it is now.'
 /** Before every word that a program of the desktop may have written. */

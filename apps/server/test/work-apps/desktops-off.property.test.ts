@@ -94,7 +94,7 @@ test('it ends every desktop at once, tells the turns, and nothing is on again by
       // The turns go on without it, and are told so.
       expect(await inTime(use(turn, 'look'))).toMatchObject({
         failed: true,
-        text: expect.stringContaining('Go on without it') as string,
+        text: 'A person removed this desktop or switched it off meanwhile. Go on without it.',
       })
       await expect(open()).rejects.toThrow(TURNED_OFF)
       expect(await inTime(turn.end())).toBeUndefined()

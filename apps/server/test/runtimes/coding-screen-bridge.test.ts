@@ -8,6 +8,7 @@ import { AskSocket } from '../../src/runtimes/coding/asks/ask-socket.ts'
 import { claudeDriver } from '../../src/runtimes/coding/claude.ts'
 import { codexDriver } from '../../src/runtimes/coding/codex.ts'
 import { McpSession } from '../../src/runtimes/coding/screen/mcp-session.ts'
+import { DESKTOP_TOOLS } from '../../src/runtimes/coding/screen/desktop-tools.ts'
 import { SCREEN_TOOLS } from '../../src/runtimes/coding/screen/page-tools.ts'
 import type { ScreenAnswer } from '../../src/runtimes/coding/screen/types.ts'
 import { openScreen, screenServer } from '../fixtures/coding/fake-screen.mjs'
@@ -80,6 +81,36 @@ for (const [runtime, args] of Object.entries(argsOf)) {
     expect(screenServer(args(screen, { sessionId: 'abc' }))).toEqual({ command: screen.command, args: screen.args }) // prettier-ignore
   })
 }
+
+// DT-29: it asked for 45 seconds, heard only that the call was odd, and then waited nine times 5 seconds.
+test('a call over a limit is refused with the limit, and the tool says it beforehand', async () => {
+  for (const tools of [SCREEN_TOOLS, DESKTOP_TOOLS]) {
+    const said: string[] = []
+    const heard = async (name: string, input: object) => {
+      const done: unknown[] = []
+      const session = new McpSession(
+        (frame) => {
+          const { result } = (frame as { m: { result: { content: { text: string }[] } } }).m
+          said.push(result.content[0]!.text)
+        },
+        { tools, call: (...call) => (done.push(call), Promise.resolve({ text: 'Fine.' })) },
+        undefined,
+      )
+      session.heard({ t: 'm', m: { id: 1, method: 'tools/call', params: { name, arguments: input } } }) // prettier-ignore
+      await new Promise((resolve) => setImmediate(resolve))
+      return [said.pop(), done.length]
+    }
+    expect(await heard('wait', { seconds: 45 })).toEqual(['This wasn’t done: “seconds” can be at most 30.', 0]) // prettier-ignore
+    expect(await heard('wait', { seconds: 0 })).toEqual(['This wasn’t done: “seconds” can be at least 0.1.', 0]) // prettier-ignore
+    expect(await heard('wait', { seconds: 30 })).toEqual(['Fine.', 1])
+    const report = { title: 'a'.repeat(161), severity: 'low', steps: 'a', should_be: 'b' }
+    expect(await heard('report', report)).toEqual(['This wasn’t done: “title” can be at most 160 characters.', 0]) // prettier-ignore
+    // What isn't over a limit is as odd as before, and a name that nobody knows isn't repeated.
+    expect((await heard('wait', { seconds: 'long' }))[0]).toContain('couldn’t read this call')
+    expect((await heard('wait', { minutes: 99 }))[0]).toContain('couldn’t read this call')
+    expect(tools.find(({ name }) => name === 'wait')!.description).toContain('at most 30 seconds')
+  }
+})
 
 test('Claude Code may use these tools at every level without asking', async () => {
   const { screen } = await lent()

@@ -33,6 +33,8 @@ export const WatchOverviewItemSchema = z.object({
   live: z.boolean(),
   /** The surface of the agent's last frame, for a miniature when there is no screenshot. */
   surface: z.enum(['terminal', 'editor', 'browser']).nullable(),
+  /** That frame was on a Linux desktop (decision 263); its `surface` is `browser` then. */
+  desktop: z.literal(true).optional(),
 })
 export type WatchOverviewItem = z.infer<typeof WatchOverviewItemSchema>
 export const WatchOverviewSchema = z.object({ items: z.array(WatchOverviewItemSchema) })

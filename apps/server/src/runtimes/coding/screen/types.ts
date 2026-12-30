@@ -29,8 +29,8 @@ export interface ScreenTool {
 export interface ScreenTurn {
   tools: readonly ScreenTool[]
   call(name: string, input: unknown, signal: AbortSignal): Promise<ScreenAnswer>
-  /** Nothing of the screen or the app is left afterwards. Any number of times. */
-  end(): Promise<void>
+  /** Nothing of the screen or the app is left afterwards. Any number of times. `why`: the sentence for calls that still come. */
+  end(why?: string): Promise<void>
 }
 
 export interface CodingScreens {

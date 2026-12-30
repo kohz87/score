@@ -75,7 +75,7 @@ export const WORDS: Record<keyof typeof INPUTS, string> = {
   back: 'Goes back to the page before.',
   scroll: 'Scrolls the page.',
   size: 'Shows the open page this wide and high from now on, such as 390 × 844 for a phone. Open a page first.',
-  wait: 'Waits a moment, or until a text stands on the page.',
+  wait: `Waits a moment, or until a text stands on the page: at most ${WAIT_SECONDS} seconds a call.`,
   errors:
     'What went wrong on the pages since you last asked: errors of the console, of scripts and of requests.',
   report:

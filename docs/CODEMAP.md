@@ -640,7 +640,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldScreens.tsx` — the Screens page: its cards (`screens/ScreenCards.tsx`) and who has none (`bold-screens.css`).
 - `apps/web/src/bold/BoldScreen.tsx` — an opened screen: replay position, the one desktop, its notes, and what the ⋯ menu does.
 - `apps/web/src/bold/BoldScreenPage.tsx` — the address `/b/screen/<agent>`: its reads, `?from=`, loading and missing agent.
-- `apps/web/src/bold/BoldScreenReplay.tsx` — ● Live, the slider through the recorded steps and where it stands.
+- `apps/web/src/bold/BoldScreenReplay.tsx` — ● Live (● Last of a screen that is off), the slider through the recorded steps and where it stands.
 - `apps/web/src/bold/BoldLiveScreen.tsx` — the live desktop’s chip, button, picture and the card beside it.
 - `apps/web/src/bold/BoldScreenApproval.tsx` — the request beside a screen (protected), and "Needs you — go live" in a replay.
 - `apps/web/src/bold/BoldScreenHeader.tsx` — the head of an opened screen: way back, title, chip, buttons and ⋯ menu.
@@ -1016,7 +1016,7 @@ likely to be the entry point for a change.
 - `apps/web/src/data/load-failure.test.tsx` — its property over 401, 403, 404, 413, 5xx and no connection.
 - `apps/web/src/components/LoadProblem.tsx` — that sentence on a page, with the way to pair and Try again.
 - `apps/web/src/bold/agent-page/not-paired.test.tsx` — an agent's page without pairing says that its texts and notes are left out.
-- `apps/web/src/data/stream.ts` — resumable browser SSE client.
+- `apps/web/src/data/stream.ts` — resumable browser SSE client; it lets go of its connection when the page is left (`e2e/page-cache.spec.ts`: a Chrome that keeps left pages).
 - `apps/web/src/data/watch-list.ts` — reads a list again at an event of the stream, once for the window (Code's questions, connectors).
 - `apps/web/src/data/unread-approvals.ts` — reads approvals one by one; those this tab is too old to read are skipped and counted.
 - `apps/web/src/data/query-client.ts` — query client and stream context.

@@ -275,6 +275,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         ...{ byFile: driver.instructions === 'file', frame },
         note: [long?.note, box?.note].filter(Boolean).join('\n\n'),
         steps: keepsSteps && driver.stepsAs ? OWN_STEPS[driver.stepsAs] : '',
+        screen: this.screenWords(entry, screen),
         memory: this.deps.memory?.(agent.id) ?? '',
         ...(resume && job ? cliSessionTold(db.sqlite, job, agent.id) : NOTHING_TOLD),
         ...{ resumed: resume !== null, message, temporary },

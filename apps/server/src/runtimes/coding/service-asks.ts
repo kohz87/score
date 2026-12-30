@@ -13,12 +13,13 @@ import type { Asker } from './asks/ask-session.ts'
 import { TurnClock } from './asks/turn-clock.ts'
 import type { driverFor } from './drivers.ts'
 import { helpMismatch } from './help-check.ts'
+import { NO_SCREEN_HERE } from './instructions.ts'
 import type { StopReason } from './process.ts'
 import { McpSession } from './screen/mcp-session.ts'
 import { SCREEN_SERVER, type CodingScreens, type ScreenLaunch } from './screen/types.ts'
 import { CodingRuntimeBox } from './service-box.ts'
 import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
-import type { StoredCodingAgent } from './store.ts'
+import { codingScreen, type StoredCodingAgent } from './store.ts'
 import type { TerminalInfo } from './translate-types.ts'
 import type { ParserNotes } from './unknown-record.ts'
 
@@ -144,6 +145,13 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeBox {
       this.deps.onError?.(error)
       return null
     }
+  }
+
+  /** What this turn is told of the agent's own screen: null when it has it, or when its words were approved as they are. */
+  protected screenWords(entry: ActiveRun, screen: ScreenLaunch | null): string | null {
+    if (screen !== null || entry.owner) return null
+    const kind = codingScreen(this.deps.db.sqlite, entry.agentId)
+    return kind === null ? '' : NO_SCREEN_HERE[kind]
   }
 
   protected closeAsks(): void {
