@@ -72,7 +72,7 @@ export function DesktopSetup({
     (state === 'failed' ? driver.reason : null)
   const [got, all] = [megabytes(driver.got), megabytes(driver.bytes)]
   return (
-    <Frame labelledBy={id} className="bold-ds-window" onClose={onClose}>
+    <Frame labelledBy={id} setsUp onClose={onClose}>
       <form autoComplete="off" onSubmit={submit}>
         <h2 id={id} ref={title} tabIndex={-1}>
           {TITLES[state]}

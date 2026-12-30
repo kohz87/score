@@ -29,6 +29,16 @@ export const securitySettingsCases = [
     { on: 1, max: 3, reached: [{ agentId: '', name: 'builder', hosts: [] }] },
   ],
   [
+    'LinuxDesktopDriverSchema',
+    {
+      ...{ state: 'failed', reason: 'GitHub didn’t answer.', short: 'No answer.', got: 0 },
+      ...{ bytes: 5, version: '0.86.0', source: 'https://example.com', usedBy: ['Builder'] },
+      licences: [{ name: 'MIT', what: 'The program' }],
+    },
+    { state: 'gone', reason: null, short: null, got: 0, bytes: 5, version: '1', source: '' },
+  ],
+  ['GetLinuxDesktopDriverRequestSchema', { password: 'made up' }, { password: '' }],
+  [
     'PairingLinkSchema',
     { url: 'http://10.1.1.199:8741/pair#abc', expiresAt: '2026-10-08T13:00:00.000Z' },
     { url: 'javascript:alert(1)', expiresAt: '2026-10-08T13:00:00.000Z' },

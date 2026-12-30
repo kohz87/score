@@ -44,7 +44,7 @@ export function DesktopRemoval({
     }
   }
   return (
-    <Frame labelledBy={id} className="bold-ds-window" onClose={onClose}>
+    <Frame labelledBy={id} setsUp onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault()

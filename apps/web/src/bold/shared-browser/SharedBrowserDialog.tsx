@@ -19,13 +19,14 @@ export type SharedAct = 'on' | 'off' | 'drive' | 'forget'
 export function Frame({
   labelledBy,
   wide = false,
-  className = '',
+  setsUp = false,
   onClose,
   children,
 }: {
   labelledBy: string
   wide?: boolean
-  className?: string
+  /** One size in every state (`desktop-setup.css`). */
+  setsUp?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -44,9 +45,10 @@ export function Frame({
     <dialog
       ref={dialog}
       open={typeof HTMLDialogElement.prototype.showModal !== 'function'}
-      className={`bold-sb-dialog ${className}`.trimEnd()}
+      className="bold-sb-dialog"
       data-protected="block"
       data-wide={wide || undefined}
+      data-sets-up={setsUp || undefined}
       aria-labelledby={labelledBy}
       onKeyDown={(event) => {
         event.stopPropagation()

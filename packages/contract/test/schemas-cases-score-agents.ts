@@ -40,6 +40,7 @@ const profile = {
   network: false,
   workspace: null,
   screen: false,
+  desktop: false,
   webSearch: true,
 }
 const services = {

@@ -112,6 +112,7 @@ export const codingCases = [
       quotaFloorPercent: 10,
       maySchedule: false,
       browser: false,
+      desktop: false,
       box: { on: true, problem: null },
       cli: { state: 'ready', version: '0.160.1', testedVersions: ['0.160.1'], problem: null },
       heldGroups: [{ runId: 'cr_1', pgid: 4242, canRelease: true }],

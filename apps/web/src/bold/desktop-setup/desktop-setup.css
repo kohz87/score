@@ -36,28 +36,28 @@
   height: 40px;
 }
 
-/* Said twice: it also stands on a card, whose windows are smaller. */
-[data-ui='bold'] .bold-ds-window.bold-ds-window {
+/* It also stands on a card, whose windows are smaller. */
+[data-ui='bold'] .bold-sb-dialog[data-sets-up] {
   box-sizing: border-box;
   width: min(520px, calc(100vw - 32px));
   padding: 32px;
 }
 
-[data-ui='bold'] .bold-ds-window > form {
+[data-ui='bold'] [data-sets-up] > form {
   gap: 0;
 }
 
 /* Settings gives the headings on a card a smaller size. */
-[data-ui='bold'] .bold-ds-window.bold-ds-window > form > h2 {
+[data-ui='bold'] .bold-sb-dialog[data-sets-up] > form > h2 {
   font-size: 18px;
   line-height: 28px;
 }
 
-[data-ui='bold'] .bold-ds-window h2:focus {
+[data-ui='bold'] [data-sets-up] h2:focus {
   outline: none;
 }
 
-[data-ui='bold'] .bold-ds-window .bold-ds-text {
+[data-ui='bold'] [data-sets-up] .bold-ds-text {
   min-height: 44px;
   margin-top: var(--s3);
   color: var(--ink2);
@@ -65,7 +65,7 @@
   line-height: 22px;
 }
 
-[data-ui='bold'] .bold-ds-window .bold-ds-text[data-free] {
+[data-ui='bold'] [data-sets-up] .bold-ds-text[data-free] {
   min-height: 0;
 }
 
@@ -96,13 +96,13 @@
   color: var(--ink);
 }
 
-[data-ui='bold'] .bold-ds-window .bold-ds-small {
+[data-ui='bold'] [data-sets-up] .bold-ds-small {
   color: var(--muted);
   font-size: 13px;
   line-height: 20px;
 }
 
-[data-ui='bold'] .bold-ds-window form > .bold-ds-small {
+[data-ui='bold'] [data-sets-up] form > .bold-ds-small {
   margin-top: var(--s3);
 }
 

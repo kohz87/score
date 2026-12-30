@@ -1,9 +1,9 @@
 import type { DriverKeeper, DriverState } from './keeper.ts'
-import { DRIVER_PIN } from './pin.ts'
 
 // The keeper of a Score that gets no driver: in fake mode one that needs no network, elsewhere one that says why.
 
-const BYTES = DRIVER_PIN.archive.bytes
+/** About as many as the real one, whose pin stays with those that fetch it. */
+const BYTES = 31_000_000
 const nothing = () => Promise.resolve()
 const removeNothing: DriverKeeper['remove'] = async (off) => off?.()
 

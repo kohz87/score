@@ -75,8 +75,8 @@ export async function openStage(
   migrate(db, fileURLToPath(new URL('../../apps/server/migrations/', import.meta.url)))
   db.sqlite
     .prepare(
-      `INSERT INTO coding_agents (id, name, runtime, workspace, permission, color, shape, created_at)
-       VALUES (?, 'Check', 'claude-code', ?, 'workspace-write', '#6B8CFF', 'circle-dot', ?)`,
+      `INSERT INTO coding_agents (id, name, runtime, workspace, permission, color, shape, browser, created_at)
+       VALUES (?, 'Check', 'claude-code', ?, 'workspace-write', '#6B8CFF', 'circle-dot', 1, ?)`,
     )
     .run(agentId, person, new Date().toISOString())
   let faults = 0
