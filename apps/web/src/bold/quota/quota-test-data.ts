@@ -47,6 +47,7 @@ export function codingRecord(overrides: Partial<CodingAgent> = {}): CodingAgent 
     quotaFloorPercent: 10,
     cli: { state: 'ready', version: '1.0.0', testedVersions: ['1.0.0'], problem: null },
     heldGroups: [],
+    box: null,
     createdAt: '2026-10-01T00:00:00.000Z',
     ...overrides,
   }

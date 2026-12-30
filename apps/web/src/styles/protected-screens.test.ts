@@ -13,6 +13,7 @@ const SCREENS: Record<string, string> = {
   'bold-sb-dialog': 'bold/shared-browser/SharedBrowserDialog.tsx',
   'bold-screen-switch': 'bold/agent-page/ScreenSwitch.tsx',
   'bold-lw-card': 'bold/long-work/LongWorkCard.tsx',
+  'bold-box-card': 'bold/agent-page/CommandsCard.tsx',
   'bold-lw-always': 'routes/chat/AlwaysForAgent.tsx',
   'bold-cs': 'bold/coding-screen/CodingScreenCard.tsx',
   // RT.U2-13: what an agent suggests to remember, and what a move or forgetting does, before it happens.

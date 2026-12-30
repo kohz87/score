@@ -41,10 +41,10 @@ export function phoneWords(
   { on, paused, commands }: Pick<LongWorkSettings, 'on' | 'paused' | 'commands'>,
   rules: RulesNow,
 ): { value: 'On' | 'Off' | 'Paused'; says: string } {
-  if (!on) return { value: 'Off', says: 'It stops after 30 minutes and asks before most commands.' }
+  if (!on) return { value: 'Off', says: 'It stops after 30 minutes.' }
   if (paused) return { value: 'Paused', says: WHY_PAUSED[rules] }
-  const some = commands.length === 1 ? '1 command' : `${commands.length || 'no'} commands`
-  return { value: 'On', says: `No time limit. It may run ${some} without asking.` }
+  const some = commands.length === 1 ? '1 command is' : `${commands.length || 'No'} commands are`
+  return { value: 'On', says: `No time limit. ${some} allowed outside the box.` }
 }
 
 export const usedWords = (usedAt: string | null, now = new Date()) =>

@@ -10,6 +10,7 @@
       .bold-sb-driver,
       .bold-screen-switch,
       .bold-lw-card,
+      .bold-box-card,
       .bold-lw-always,
       .bold-cs,
       .kn-mem-asks,
@@ -64,6 +65,7 @@
       .bold-sb-dialog,
       .bold-screen-switch,
       .bold-lw-card,
+      .bold-box-card,
       .bold-lw-always,
       .bold-cs
     )[data-protected]

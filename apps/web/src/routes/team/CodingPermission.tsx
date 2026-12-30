@@ -5,14 +5,19 @@ import { fullTurnsOff, permissionLabels } from './coding-agent-permissions.ts'
 export function ReadAccessWarning({
   runtime,
   brief = false,
+  boxed = false,
 }: {
   runtime: CodingRuntime
   /** Only what the CLI can read: the agent's page shows the "follow instructions" line where it is edited. */
   brief?: boolean
+  /** Its commands run in the closed box, and then its own tools ask as well (decision 266). */
+  boxed?: boolean
 }) {
   const reach =
     runtime === 'claude-code'
-      ? 'Claude Code can read files outside its workspace, but Score blocks your Hermes, Score and SSH folders and .env files.'
+      ? boxed
+        ? 'Claude Code asks you before it reads files outside its folder. Score blocks your Hermes, Score and SSH folders and .env files.'
+        : 'Claude Code can read files outside its workspace, but Score blocks your Hermes, Score and SSH folders and .env files.'
       : runtime === 'codex'
         ? 'Codex can read every file your user can, including the settings and keys of other programs. Score can’t block that.'
         : 'This agent runs as your user.'

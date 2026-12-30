@@ -100,7 +100,7 @@ export function LongWorkCard({ agent }: { agent: AgentDetail }) {
             />
           </label>
           {row('rules', 'Folder rules', now ? RULES_WORD[rules] : '', on && !rulesAllow(rules))}
-          {row('commands', 'Commands without asking', now ? String(now.commands.length) : '')}
+          {row('commands', 'Allowed outside the box', now ? String(now.commands.length) : '')}
         </div>
       )}
       {open && now && (

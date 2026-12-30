@@ -119,7 +119,7 @@ for (const colorScheme of ['dark', 'light'] as const)
             await page.keyboard.press('Escape')
 
             await card(page)
-              .getByRole('button', { name: /^Commands without asking/ })
+              .getByRole('button', { name: /^Allowed outside the box/ })
               .click()
             await dialog.getByRole('button', { name: 'Add a command' }).click()
             await dialog.getByLabel('Command').fill('git push')

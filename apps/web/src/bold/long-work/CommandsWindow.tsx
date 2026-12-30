@@ -7,7 +7,7 @@ import { GONE, usedWords } from './long-work-model.ts'
 import { addLongCommand } from './long-work-queries.ts'
 import { ReadWindow, type LongWindowProps } from './ReadWindow.tsx'
 
-/** The commands an agent may run without asking: each exactly as written, in one folder. */
+/** "Allowed outside the box": what an agent may run on this computer without asking, each exactly as written, in one folder. */
 export function CommandsWindow(props: LongWindowProps) {
   const { agentId, name, now, acts, phone, onClose } = props
   const [adding, setAdding] = useState<'agent' | GoalCommandKind | null>(null)
@@ -22,8 +22,11 @@ export function CommandsWindow(props: LongWindowProps) {
     )
   if (adding !== null) return <AddGoalCommand agentId={agentId} runs={adding} {...back} />
   return (
-    <ReadWindow title="Commands without asking" wide onClose={onClose}>
-      <p>{name} may run exactly these, each in one folder and in Score’s own copies of it.</p>
+    <ReadWindow title="Allowed outside the box" wide onClose={onClose}>
+      <p>
+        {name} may run exactly these on this computer without asking you, each in one folder and in
+        Score’s own copies of it.
+      </p>
       {now.listNote && <p className="bold-lw-warn">{now.listNote}</p>}
       <CommandRows
         rows={now.commands.map(({ folder, usedAt, ...row }) => ({
