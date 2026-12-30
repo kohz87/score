@@ -1333,6 +1333,7 @@ likely to be the entry point for a change.
 - `apps/server/src/phone/` — the door for the Android app (decision 232, `docs/threats/app-door.md`). `door.ts` opens and shuts it; `listener.ts` (TLS, whose key it is), `narrow.ts` (how many bytes before the handshake is done), `gate.ts` (who may begin a handshake; pure), `mark.ts` (the file outside the home that tells a backup), `linking.ts` (the second listener, while a QR code is shown), `proofs.ts` (which bytes are signed; pure), `certificate.ts` and `der.ts` (Score's certificate), `keys.ts`, `identity.ts` (Score's key, sealed), `places.ts` (home or outside), `strangers.ts` (their number), `store.ts` (the phones and the door in the database), `acts.ts` (what phones changed about the agents, for Settings › Devices).
 - `apps/server/src/phone/api/` — the API of the app, `docs/APP-API.md`: `routes.ts` (the list), `app.ts` (the application), `context.ts` (what it needs of Score: the seam; `stillAllowed`, the look before each write), `commands.ts` (which commands a phone may send), `shown-chats.ts` (which chats it sees), `chats.ts`, `sends.ts` (exactly once), `waiting.ts` and `card.ts` (approvals, questions), `tasks.ts`, `task-view.ts` (a task as the app shows it, and which of them wait), `task-moves.ts` (what can be done with a task) and `task-acts.ts` (doing it), `start-card.ts` and `start-tasks.ts` (a signed Start), `files.ts`, `device.ts`, `update.ts` (the app itself, for a phone that wants the newer one), `results.ts` (what was finished lately, for Home), `reports.ts` with `report-view.ts` (the figures of Reports for a phone; the second is pure) and `without-places.ts` (a reason without the addresses and files of the computer), `agents.ts` (pause, resume, model; decision 235), `screens.ts` with `screens-view.ts` and `screen-steps.ts` (the agents' screens, and what a step may say; decision 237) and `screens-stop.ts` (ending the work on one), Knowledge (decision 238): `notes.ts` (reading), `notes-view.ts` (a note as the phone gets it), `note-text.ts` (the shown text and changes to it; pure), `notes-write.ts` (every write), `notes-acts.ts` (what the writes have in common) and `memory.ts` (what agents remember), `quiet.ts`, `stream.ts`, `notices.ts`, `standing.ts` (what still waits, for a phone in the pocket; what only the web answers as notices), `views.ts`.
 - `apps/server/src/app-phone.ts` — puts the door together with the rest of Score; `app-phone-update.ts` — which app lies in Score's folder for the phones; `app-phone-files.ts` — how many files of a task's work its result doesn't show; `app-phone-models.ts` — which models a phone may choose for an agent; `apps/server/src/http/devices.ts` — the routes of Settings › Devices (section 33).
+- `apps/server/src/http/rooms/attachments-for.ts` — a message's documents saved where each agent's turn will work.
 - `apps/server/src/http/rooms/add-mentioned.ts` — `POST …/messages/:id/add`: adds a named agent to the room and passes the message on, once.
 - `apps/server/src/http/rooms/post-message.ts` — `postMessage`: a message of the person, from a page or from Telegram; `stop-message.ts` — stopping what one started.
 - `apps/server/src/domain/work-of-run.ts` — which reply or task a run belongs to, with its title and chat.
@@ -1910,7 +1911,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/turn-pictures.ts` — whether the messages a turn answers have pictures, or nothing else; what is said for engines that get none.
 - `apps/server/src/domain/turn-messages.ts` — which messages of the person a turn answers: into the waiting turn or one of its own, tried again, taken back.
 - `apps/server/src/domain/copy-holds.ts` — which chats' copies something is done to right now, so that no turn begins there, and which copy a run worked in (decision 239).
-- `apps/server/src/domain/turn-folder.ts` — the folder a turn works in, when its message was written in Code.
+- `apps/server/src/domain/turn-folder.ts` — the folder a turn will work in: of its room, or where its message was written in Code.
+- `apps/server/src/domain/run-place.ts` — the folder a run worked in, and the names by which its files are asked for (decision 265).
 - `apps/server/src/domain/waiting-messages.ts` — the person's messages that wait, and for whom.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
@@ -1936,7 +1938,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/chat-results.ts` — what each job of a chat made, some jobs at a time: records of files handed over or written, and the cursor.
 - `apps/server/src/domain/exchanges/typed-pages.ts` — the pages agents typed into a chat, and one block of a message by its number.
 - `apps/server/src/domain/exchanges/command-files.ts` — the files of a job's commands, as records for `chat-files.ts`.
-- `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the maker's own folder, no secret ones.
+- `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the folder its maker worked in, no secret ones.
 - `apps/server/src/domain/exchanges/step-ins.ts` — what a turn has read of the person's messages; one that no turn was made for (Score before RT.U3-17) goes to the lead.
 - `apps/server/src/domain/exchanges/asked-together.ts` — several agents asked in one turn: when all have ended, and the one turn that tells the asker.
 - `apps/server/src/domain/exchanges/who-works.ts` — whether work is going on in a job, and who takes a message there without a lead.
@@ -2548,6 +2550,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/agent-shapes.ts` — the shapes an agent’s face can have.
 - `packages/contract/src/agent-status.ts` — the states of an agent (`AgentStatus`).
 - `packages/contract/src/routines.ts` — an agent's repeating jobs (`RoutineSummary`).
+- `packages/contract/src/work-folder.ts` — the name of a folder where an agent worked, when it isn't its own.
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
 - `packages/contract/src/orchestration-limits.ts` — the decision that changes a run's limits.
 - `packages/contract/src/run-kinds.ts` — the known runtimes, the offered engines and a run's cost kind.

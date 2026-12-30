@@ -98,7 +98,8 @@ export function FilesAndResults({
   )
   const facts = useFileFacts(pages, visible)
   const isGone = ({ agentId, target }: ChatFile) =>
-    target.kind === 'workspace' && facts.get(factKey(agentId, target.path)) === 'gone'
+    target.kind === 'workspace' &&
+    facts.get(factKey(agentId, target.path, target.folder)) === 'gone'
   const goneHere = (here?.files ?? []).filter(isGone)
   const looking = pending || chat.pending
   const shown = all ? rows : rows.slice(0, FILE_ROWS_SHOWN)

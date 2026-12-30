@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { WorkFolderSchema } from './work-folder.ts'
 
 // Contract §8 (Team › agent › Workspace): the agent's working folder, browsed and edited from Score.
 // Paths are POSIX, relative to the workspace root.
@@ -18,12 +19,25 @@ export const WorkspaceEntrySchema = z.object({
 })
 export const WorkspaceTreeSchema = z.object({ entries: z.array(WorkspaceEntrySchema) })
 /** `POST …/workspace/names`: which of the names in an agent's text are files of its folder (RT.U1-22). It changes nothing. */
+const FileName = z.string().min(1).max(4096)
 export const WorkspaceNamesRequestSchema = z.object({
-  names: z.array(z.string().min(1).max(4096)).min(1).max(200),
+  /** With `messageId` the name is looked for where the turn worked that wrote that message, else in the agent's own folder. */
+  names: z
+    .array(z.union([FileName, z.object({ name: FileName, messageId: z.string().min(1).max(200) })]))
+    .min(1)
+    .max(200),
 })
 export const WorkspaceNamesSchema = z.object({
   /** Each name that is an ordinary file there, as it was asked, with its path in the folder. */
-  files: z.array(z.object({ name: z.string(), path: z.string().min(1) })),
+  files: z.array(
+    z.object({
+      name: z.string(),
+      path: z.string().min(1),
+      messageId: z.string().optional(),
+      /** Not in the agent's own folder but in this one. */
+      folder: WorkFolderSchema.optional(),
+    }),
+  ),
 })
 /** `GET …/workspace/file` for anything that is not shown as text, image or PDF. */
 export const WorkspaceBinarySchema = z.object({

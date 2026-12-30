@@ -232,7 +232,7 @@ type MessagePart =
       name: string
       contentType: string
       size: number
-      saved?: { agentId: AgentId; path: string }[]
+      saved?: { agentId: AgentId; path: string; folder?: WorkFolder }[]
     } // an uploaded PDF/DOCX/XLSX/text file (5.30; `file` is taken by changed files)
   | { kind: 'workspace'; agentId: AgentId; path: string } // a reference to a workspace file, not a copy (5.30)
   | { kind: 'approval'; approvalId: string }
@@ -917,8 +917,8 @@ ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/
     a chat by job, the job an agent wrote in last first, `limit` jobs (1–20, default 8) at a time; jobs without a file are
     left out, so an answer may hold fewer, even none, and still have a `nextCursor`. `ChatFile { key; source:
 'handed'|'written'; agentId; name; target; draftId; size; at; fromCommand; removed }`: `handed` = an agent attached it, `written` = only a
-    recorded step names it. Each file is once in its job, `handed` before `written`, then the newest. A path is always one of
-    `agentId`'s own folder; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
+    recorded step names it. Each file is once in its job, `handed` before `written`, then the newest. A path is one of
+    `agentId`'s own folder or, with `target.folder` (a `WorkFolder`, §12), of the folder its turn worked in; files elsewhere are only counted (`outside`), and secret ones (as the workspace tree hides them)
     are left out. At most 500 files of a job (`more`). The content is read through the workspace and media routes, which need
     a paired browser. `404` for an unknown room, `400` for a cursor of another room.
     What commands of Score agents did in their folder is listed too (RT.U1-22), as `written`, found by looking at the folder
@@ -1102,7 +1102,8 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   copy); at most 10 attachments per message. What each addressed agent receives (5.30): text files (TXT, MD, CSV, JSON,
   HTML) inline in the run input, fenced, redacted, up to 64 KB each and 200 KB per message (truncated with a note); PDF,
   DOCX and XLSX saved into that agent's workspace as `attachments/<yyyy-mm-dd>/<safe name>` (never overwriting; if the
-  workspace is unavailable only the name is sent and `notices` says why) with the path named in the run input;
+  workspace is unavailable only the name is sent and `notices` says why) with the path named in the run input. When its turn
+  works in another folder (a room's workspace, decision 265), it is saved there, the path is named in full, and `saved[].folder` says which;
   workspace references are named by path. Images as below. Images on a person's message are sent to each addressed agent's run (the person's
   own message only, never hand-offs between agents): total raw size up to 6 MB per message; images that do not fit
   or are no longer stored are skipped and the run's text gets a short note saying so.
@@ -1697,7 +1698,11 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `~/…` is expanded. The stored value is the resolved real path. Logged.
 - **H** `GET …/workspace/tree?path=` → `WorkspaceTree` `{ entries: { name; kind: 'file'|'dir'|'symlink'; size; mtime; hidden }[] }`
   (one level; folders first; blocked names are never listed; `.git` is listed but not its inside).
-- **H** `POST …/workspace/names` `{ names: string[] }` (1–200) → `{ files: { name; path }[] }` (RT.U1-22): which names in an
+- **Another folder than its own** (decision 265): `tree` and `file` GET accept `?folder=<WorkFolder>`: 64 hex digits, as an answer named
+  the folder, or `of:<message id>`, the folder where the turn that wrote that message worked. Score looks it up among folders it knows and never
+  takes a path. What it doesn't know is `404`, never the file of that name in the agent's own folder. All protections above and below hold there. It is only
+  read: a write with `folder` is `409`. Files of a chat (`target`) and an app's `AppFile` carry `folder` too; without it the agent's own folder is meant.
+- **H** `POST …/workspace/names` `{ names: (string | { name; messageId })[] }` (1–200) → `{ files: { name; path; messageId?; folder? }[] }` (RT.U1-22): which names in an
   agent's text are ordinary files of its folder. A name may be relative, the real path, or of a Score agent `/workspace/…`; `path`
   is always relative. What is missing, a folder, blocked, or outside is left out, without a reason. It changes nothing.
 - **H** `GET …/workspace/file?path=[&download=1][&view=page[&scripts=1]]`
@@ -4256,7 +4261,7 @@ too (`401 not_paired`).
   agent's version that nobody has accepted or declined.
 - `AppDetail` adds `versions` (newest first, at most 50; for a new one the oldest declined one goes, and with none declined it is `409 conflict` with a sentence), `model`, `limits`,
   `today`, `problems` (sentences: what of the page won't work), `dataAt`, `refreshProblem`, `paused` and `scripts`.
-- **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it, or
+- **From a file:** `file` is `{ kind: 'workspace', agentId, path }` or `{ kind: 'document', mediaId }`, as the message names it (`folder?` as in §12), or
   `{ kind: 'typed', messageId, block }` for a page typed into the chat: the code block with that number (section on
   `GET /api/messages/:messageId/blocks/:block`), and `messageId` is that of the request (`400` for another). The server reads the text
   itself; no request holds HTML, an author or a run (`400`). `etag` is the workspace file's as the person saw it (null for an upload

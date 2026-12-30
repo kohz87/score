@@ -66,7 +66,7 @@ export function MessageItem({
   /** The message as a text box (RT.U1-19), in place of its words and its row. */
   editor?: ReactNode
 }) {
-  const here = useMessagePlace(message)
+  const here = useMessagePlace(message, agents)
   const imported = message.id.startsWith('import:')
   const author = message.author
   const agent =

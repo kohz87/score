@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import type { ChatResultsJob } from '@score/contract'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { messageFromRow } from '../../src/domain/rooms.ts'
@@ -11,8 +12,10 @@ import {
   dir,
   finished,
   makeRoom,
+  replies,
   request,
   roomId,
+  say,
   setupCodingRuntime,
   workspace,
 } from './coding-runtime-helpers.ts'
@@ -29,7 +32,9 @@ async function roomWithProject(members?: string[]): Promise<string> {
   await makeRoom()
   const project = join(dir, 'project')
   mkdirSync(project)
-  const { id } = (await request('POST', '/api/workspaces', { name: 'Project', path: project })).json()
+  const { id } = (
+    await request('POST', '/api/workspaces', { name: 'Project', path: project })
+  ).json()
   await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: id })
   if (members) db.sqlite.prepare('UPDATE rooms SET members = ? WHERE id = ?').run(JSON.stringify(members), roomId) // prettier-ignore
   return project
@@ -63,14 +68,20 @@ test('RF-4: an attached document lies where the agent works, and the path it is 
   await finished(1)
   opensThere(project)
   expect(savedOf(id)).toEqual([
-    { agentId: 'coder', path: expect.stringMatching(/^attachments\/.+\/plan\.pdf$/), folder: folderKey(project) },
+    {
+      agentId: 'coder',
+      path: expect.stringMatching(/^attachments\/.+\/plan\.pdf$/),
+      folder: folderKey(project),
+    },
   ])
 })
 
 test('RF-4: also for an agent that is added to the room with the message', async () => {
   const project = await roomWithProject(['lead'])
   const id = await attach()
-  const added = await request('POST', `/api/rooms/${roomId}/messages/${id}/add`, { agentId: 'coder' })
+  const added = await request('POST', `/api/rooms/${roomId}/messages/${id}/add`, {
+    agentId: 'coder',
+  })
   expect(added.statusCode, added.body).toBe(200)
   await finished(1)
   opensThere(project)
@@ -82,7 +93,10 @@ test('RF-4: a file of its own folder is named in full when it works elsewhere; a
   writeFileSync(join(workspace, 'notes.md'), 'mine')
   const ask = () =>
     request('POST', `/api/rooms/${roomId}/messages`, {
-      ...{ text: '@coder read it', attachments: [{ workspace: { agentId: 'coder', path: 'notes.md' } }] },
+      ...{
+        text: '@coder read it',
+        attachments: [{ workspace: { agentId: 'coder', path: 'notes.md' } }],
+      },
     })
   await ask()
   await finished(1)
@@ -96,4 +110,86 @@ test('RF-4: a file of its own folder is named in full when it works elsewhere; a
   await finished(3)
   expect(calls().at(-1)!.prompt).toMatch(/^Attached: attachments\/[\d-]+\/plan\.pdf$/m)
   expect(savedOf(id)[0]).not.toHaveProperty('folder')
+})
+
+test('RF-5: Results names the file where the run worked, and never shows the one of that name in its own folder', async () => {
+  const project = await roomWithProject()
+  writeFileSync(join(workspace, 'hello.txt'), 'the other one')
+  await say('@coder please add a greeting')
+  await finished(1)
+  // The made-up program always names /work; a real one names the folder it runs in.
+  for (const [table, column] of [
+    ['watch_frames', 'payload'],
+    ['tool_calls', 'preview'],
+    ['messages', 'parts'],
+  ])
+    // prettier-ignore
+    db.sqlite.prepare(`UPDATE ${table} SET ${column} = replace(${column}, '/work/', ?)`).run(`${project}/`)
+  const folder = folderKey(project)
+  const results = async () =>
+    (await request('GET', `/api/rooms/${roomId}/results`)).json().jobs[0] as ChatResultsJob
+  const target = { kind: 'workspace', path: 'hello.txt', folder }
+  expect(await results()).toMatchObject({ outside: 0, files: [{ agentId: 'coder', target }] })
+
+  const reply = replies().at(-1)!
+  const file = (query: string) => request('GET', `/api/agents/coder/workspace/file?path=${query}`)
+  writeFileSync(join(project, 'hello.txt'), 'from the project')
+  for (const at of [folder, `of:${reply.id}`])
+    expect((await file(`hello.txt&folder=${at}`)).body).toBe('from the project')
+  expect((await file('hello.txt')).body).toBe('the other one')
+  const full = join(project, 'hello.txt')
+  const messageId = reply.id
+  const names = await request('POST', '/api/agents/coder/workspace/names', {
+    names: ['hello.txt', { name: 'hello.txt', messageId }, { name: full, messageId }],
+  })
+  expect(names.json().files).toEqual([
+    { name: 'hello.txt', path: 'hello.txt' },
+    { name: 'hello.txt', path: 'hello.txt', messageId, folder },
+    { name: full, path: 'hello.txt', messageId, folder },
+  ])
+
+  // It is gone there: that is said, whatever lies in the agent's own folder.
+  rmSync(full)
+  expect((await file(`hello.txt&folder=${folder}`)).statusCode).toBe(404)
+  // The room works elsewhere now: the run stays where it was.
+  await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: null })
+  expect((await results()).files[0]!.target).toEqual(target)
+  db.sqlite.exec('DELETE FROM workspaces')
+  rmSync(project, { recursive: true })
+  expect((await file(`hello.txt&folder=${folder}`)).statusCode).toBe(409)
+})
+
+test('RF-5: the folder is only a name that Score knows, and every rule of the route holds in it', async () => {
+  const project = await roomWithProject()
+  await say('@coder please add a greeting')
+  await finished(1)
+  const folder = folderKey(project)
+  const get = (path: string, at = folder, agent = 'coder') =>
+    request(
+      'GET',
+      `/api/agents/${agent}/workspace/file?path=${encodeURIComponent(path)}&folder=${encodeURIComponent(at)}`,
+    )
+  const outside = join(dir, 'outside.txt')
+  for (const path of [outside, join(project, 'id_rsa'), join(project, 'a.txt')])
+    writeFileSync(path, 'x')
+  symlinkSync(outside, join(project, 'link.txt'))
+  symlinkSync(dir, join(project, 'up'))
+  expect((await get('a.txt')).statusCode).toBe(200)
+  for (const path of ['id_rsa', '../outside.txt', 'link.txt', 'up/outside.txt', outside])
+    expect((await get(path)).statusCode, path).toBeGreaterThanOrEqual(400)
+  // No path, no folder that nobody named, and none by another agent's message.
+  for (const [at, status] of [
+    [project, 400],
+    [folderKey(dir), 409],
+    ['of:', 400],
+  ] as const)
+    // prettier-ignore
+    expect((await get('a.txt', at)).statusCode, at).toBe(status)
+  mkdirSync(join(dir, 'second'))
+  await addAgent({ id: 'second', name: 'Second', workspace: join(dir, 'second') })
+  expect((await get('a.txt', `of:${replies().at(-1)!.id}`, 'second')).statusCode).toBe(404)
+  // It is read there, not changed.
+  const url = `/api/agents/coder/workspace/file?path=a.txt&folder=${folder}`
+  expect((await request('PUT', url, { content: 'y', etag: null })).statusCode).toBe(409)
+  expect(readFileSync(join(project, 'a.txt'), 'utf8')).toBe('x')
 })

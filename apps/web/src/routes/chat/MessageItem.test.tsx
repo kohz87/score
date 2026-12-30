@@ -194,6 +194,7 @@ test('workspace links follow the bold room’s files (its panel) and stay classi
           names: {
             subscribe: () => () => undefined,
             pathOf: (_: string, name: string) => name,
+            folderOf: () => undefined,
             show: () => () => undefined,
           },
           linkFor: (_, target) => `/b?job=j1&work=code&file=${target.path}`,

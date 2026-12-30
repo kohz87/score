@@ -12,3 +12,11 @@ export const WorkFolderSchema = z
 export type WorkFolder = z.infer<typeof WorkFolderSchema>
 /** The folder of the turn that wrote a message. */
 export const folderOfMessage = (messageId: string): WorkFolder => `of:${messageId}`
+/** The message of such a name; the name itself when it is none. */
+export const messageOfFolder = (folder: WorkFolder): string => folder.replace(/^of:/, '')
+
+/** Where a PDF/DOCX/XLSX was saved for an addressed agent: in its own folder, or in `folder` when it works there. */
+export const SavedFileSchema = z.object({
+  path: z.string().min(1),
+  folder: WorkFolderSchema.optional(),
+})

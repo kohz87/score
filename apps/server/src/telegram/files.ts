@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { ownPath } from '../domain/exchanges/chat-files.ts'
 import type { MediaStore } from '../media/store.ts'
 import { redact, withoutKnownSecrets } from '../redact.ts'
@@ -34,9 +35,14 @@ export function fileReader({
   const bytesOf = async ({ from }: FileBody): Promise<Buffer | null> => {
     if ('mediaId' in from) return media.read(from.mediaId)?.bytes ?? null
     const folders = await foldersOf(workspaces, from.agentId)
-    const own = ownPath(from.path, folders)
-    if (typeof own === 'string') return null
-    const read = await (await workspaces.open(from.agentId)).read(own.path, { download: true })
+    // Where its turn worked; only a full path can still be one of the agent's own folder.
+    const at = from.folder ? await workspaces.openNamed(from.agentId, from.folder) : null
+    const there = at && !folders.includes(at.root) ? ownPath(from.path, [at.root]) : null
+    const own = there === null || isAbsolute(from.path) ? ownPath(from.path, folders) : there
+    const file = typeof there === 'object' && there !== null ? there : own
+    if (typeof file === 'string') return null
+    const workspace = file === there ? at! : await workspaces.open(from.agentId)
+    const read = await workspace.read(file.path, { download: true })
     return read.kind === 'download' ? read.bytes : null
   }
   return async (file) => {

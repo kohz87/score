@@ -86,9 +86,14 @@ function agentOfRoom(sqlite: DatabaseSync, roomId: string): string | null {
   return lead ?? (members.length === 1 ? members[0]! : null)
 }
 
-async function fileOf(workspaces: AgentWorkspaces, agentId: string, path: string) {
+async function fileOf(
+  workspaces: AgentWorkspaces,
+  { agentId, path, folder }: { agentId: string; path: string; folder?: string | undefined },
+) {
   try {
-    const workspace = await workspaces.open(agentId)
+    const workspace = await (folder === undefined
+      ? workspaces.open(agentId)
+      : workspaces.openNamed(agentId, folder))
     // As a download: the panel shows text of at most 1 MB, and this gives the bytes.
     const file = await workspace.read(path, { download: true })
     if (file.kind !== 'download') throw refused(ONLY_PAGES)
@@ -113,7 +118,7 @@ export async function readSource(
 
   if (file.kind === 'workspace') {
     if (!/\.html?$/i.test(file.path)) throw refused(ONLY_PAGES)
-    const bytes = await fileOf(workspaces, file.agentId, file.path)
+    const bytes = await fileOf(workspaces, file)
     if (etag !== etagOf(bytes))
       throw new HttpError(
         412,

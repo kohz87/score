@@ -16,7 +16,9 @@ function assemble(sqlite: DatabaseSync, row: z.infer<typeof RowSchema>): SharedW
     .all(row.id)
     .map((r) => z.object({ agent_id: z.string() }).parse(r).agent_id)
   const roomIds = sqlite
-    .prepare(`SELECT r.id FROM rooms r WHERE r.workspace_id = ? AND ${IN_USE} ORDER BY r.name, r.id`)
+    .prepare(
+      `SELECT r.id FROM rooms r WHERE r.workspace_id = ? AND ${IN_USE} ORDER BY r.name, r.id`,
+    )
     .all(row.id)
     .map((r) => z.object({ id: z.string() }).parse(r).id)
   return SharedWorkspaceSchema.parse({ ...row, agentIds, roomIds })
@@ -98,6 +100,10 @@ export const projectFoldersOf = (sqlite: DatabaseSync, agentId: string): string[
     )
     .all(agentId)
     .map((row) => String(row['path']))
+
+/** Whether a folder is a project as it was given. */
+export const isProject = (sqlite: DatabaseSync, path: string): boolean =>
+  sqlite.prepare('SELECT 1 FROM workspaces WHERE path = ?').get(path) !== undefined
 
 /** The folder a copy for long work was made from (decision 239); null: it is no such copy. */
 export function copiedFrom(sqlite: DatabaseSync, root: string): string | null {

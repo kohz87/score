@@ -25,6 +25,11 @@ export interface AgentWorkspaces {
   ): Promise<Workspace>
   /** Another folder that Score itself knows an agent works in, by the same rules. Never a path that somebody sent. */
   openFolder(path: string, onWrite?: (event: WriteEvent) => void): Promise<Workspace>
+  /**
+   * The folder by its name in the contract (`WorkFolderSchema`), and the workspace of the agent when that is the one meant. It throws
+   * 409 for a name Score doesn't know: never a file of the same name from the agent's own folder instead (NEW RF-5).
+   */
+  openNamed(agentId: string, folder: string): Promise<Workspace>
   /** Told of the root after each change made through `open`, whoever opened it. Answers with how to stop that. */
   onChange(listener: (root: string) => void): () => void
 }
@@ -35,6 +40,8 @@ export function createAgentWorkspaces(
   port: EnginePort,
   config: RootPolicyConfig,
   policy: RootPolicy = rootPolicyFor(config),
+  /** `domain/run-place.ts`; left out: no other folder is known. */
+  named: (agentId: string, folder: string) => { own: true } | { path: string } | null = () => null,
 ): AgentWorkspaces {
   const listeners = new Set<(root: string) => void>()
 
@@ -85,6 +92,18 @@ export function createAgentWorkspaces(
     info,
     open,
     openFolder,
+    openNamed(agentId, folder) {
+      const place = named(agentId, folder)
+      if (place === null)
+        return Promise.reject(
+          new HttpError(
+            409,
+            'workspace_unavailable',
+            'Score can’t find the folder this was made in any more.',
+          ),
+        )
+      return 'path' in place ? openFolder(place.path) : open(agentId)
+    },
     alias: (agentId) => folderAlias(port.engines.engineOf(agentId)),
     onChange(listener) {
       listeners.add(listener)

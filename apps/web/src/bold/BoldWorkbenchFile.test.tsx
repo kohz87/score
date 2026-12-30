@@ -175,3 +175,16 @@ test('a picture that fails to draw is asked for once more: its own reason, or th
     cleanup()
   }
 })
+
+test('RF-5: a file of another folder is read there, and has no way to a file of that name in the agent’s own', async () => {
+  const folder = 'a'.repeat(64)
+  const target = { kind: 'workspace' as const, path: 'notes.md', folder }
+  show({ ...draft('notes.md'), target }, 'From the project')
+  expect(await screen.findByText('From the project')).toBeTruthy()
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining(`workspace/file?path=notes.md&folder=${folder}`),
+    expect.anything(),
+  )
+  expect(screen.queryByRole('link', { name: 'Open in Code' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Open in the workspace' })).toBeNull()
+})

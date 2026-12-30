@@ -39,7 +39,7 @@ import { assertChatShown } from './shown-chats.ts'
 export interface FileShown {
   kind: 'file'
   name: string
-  from: { mediaId: string } | { agentId: string; path: string }
+  from: { mediaId: string } | { agentId: string; path: string; folder?: string | undefined }
 }
 /** How a message and a question look outside Score's pages: one set of rules for Telegram and for the app. */
 export interface ShownElsewhere {
@@ -52,6 +52,7 @@ export interface ShownElsewhere {
     this: void,
     parts: readonly MessagePart[],
     agentId: string,
+    messageId?: string,
   ): { files: FileShown[]; inScore: number }
 }
 

@@ -91,32 +91,38 @@ export function useFileFacts(
   visible: boolean,
 ): ReadonlyMap<string, FileFact> {
   const folders = useMemo(() => {
-    const found = new Map<string, { agentId: string; folder: string }>()
+    const found = new Map<string, { agentId: string; folder: string; where: string | undefined }>()
     for (const { files } of jobs)
       for (const { agentId, target } of files) {
         if (target.kind !== 'workspace') continue
         const folder = parentPath(target.path)
-        found.set(factKey(agentId, folder), { agentId, folder })
+        found.set(factKey(agentId, folder, target.folder), {
+          ...{ agentId, folder, where: target.folder },
+        })
       }
     return [...found.values()].slice(0, FACT_FOLDERS)
   }, [jobs])
   const reads = useQueries({
-    queries: folders.map(({ agentId, folder }) => ({
-      ...treeQuery(agentId, folder),
+    queries: folders.map(({ agentId, folder, where }) => ({
+      ...treeQuery(agentId, folder, undefined, where),
       enabled: visible,
     })),
   })
   const read = new Map(
-    folders.map(({ agentId, folder }, index) => [factKey(agentId, folder), reads[index]!]),
+    folders.map(({ agentId, folder, where }, index) => [
+      factKey(agentId, folder, where),
+      reads[index]!,
+    ]),
   )
   const facts = new Map<string, FileFact>()
   for (const { files } of jobs)
     for (const { agentId, target } of files) {
       if (target.kind !== 'workspace') continue
-      const { data, error } = read.get(factKey(agentId, parentPath(target.path))) ?? {}
+      const { data, error } =
+        read.get(factKey(agentId, parentPath(target.path), target.folder)) ?? {}
       const name = target.path.slice(target.path.lastIndexOf('/') + 1)
       const entry = data?.find((one) => one.name === name)
-      const key = factKey(agentId, target.path)
+      const key = factKey(agentId, target.path, target.folder)
       if (isGone(error)) facts.set(key, 'gone')
       else if (entry) facts.set(key, { size: entry.size })
       else if (data) facts.set(key, 'gone')

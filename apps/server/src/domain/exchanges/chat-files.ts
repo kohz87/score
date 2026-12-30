@@ -1,5 +1,8 @@
 import path from 'node:path'
-import type { ChatFile, ChatResultsJob } from '@score/contract'
+import { folderOfMessage, type ChatFile, type ChatResultsJob, type Message } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import { messagePlace, type RunPlace } from '../run-place.ts'
+import { folderKey } from '../../workspace/agent-workspace.ts'
 import { assertAllowedSegments, parseRelativePath } from '../../workspace/policy.ts'
 
 // Which files of a job a person sees as files of the chat (RT.U1-18). Pure: what was recorded goes in, in any order, and
@@ -14,17 +17,26 @@ export type Made =
       draftId: string
       document: { mediaId: string; name: string; size: number }
     }
-  | { source: 'handed'; agentId: string; at: string; draftId: string; path: string }
+  | {
+      source: 'handed'
+      agentId: string
+      at: string
+      draftId: string
+      path: string
+      place?: RunPlace
+    }
   | {
       source: 'written'
       agentId: string
       at: string
       path: string
+      /** Where the run worked; left out when it isn't known: the agent's own folder. */
+      place?: RunPlace
       /** What a command did to it; without this a tool or a message named the file. */
       command?: 'made' | 'changed' | 'removed'
     }
 
-/** The folder an agent works in, as it was written down and as it really is; none when Score can't tell. */
+/** The own folder of an agent, as it was written down and as it really is; none when Score can't tell. */
 export type Folders = ReadonlyMap<string, readonly string[]>
 
 /** Files shown of one job: the newest. */
@@ -61,6 +73,39 @@ export function ownPath(
 }
 
 /**
+ * Where a recorded file is: in the folder in which its run worked, else in the agent's own when its full path says so. A path that
+ * isn't full is never looked for in the agent's own folder when the run worked elsewhere: a file of that name there is another one.
+ */
+export function madePath(
+  recorded: string,
+  place: RunPlace | undefined,
+  own: readonly string[],
+): { path: string; folder?: string } | 'outside' | 'secret' {
+  if (!place || 'own' in place) return ownPath(recorded, own)
+  const there = 'path' in place ? ownPath(recorded, [place.path]) : 'outside'
+  if (typeof there === 'object' && 'path' in place)
+    return { ...there, folder: folderKey(place.path) }
+  return there === 'outside' && path.posix.isAbsolute(recorded.trim())
+    ? ownPath(recorded, own)
+    : there
+}
+
+/** A file that a message handed over, as the page opens it: its path as it was given, and the folder when that isn't the agent's own. */
+export function handedAt(
+  sqlite: DatabaseSync,
+  message: { id: string; author: Message['author'] },
+  part: { agentId: string; path: string },
+): { path: string; folder?: string } {
+  const by = message.author.kind === 'agent' ? message.author.agentId : null
+  if (by !== part.agentId) return { path: part.path }
+  const place = messagePlace(sqlite, by, message.id)
+  if ('own' in place) return { path: part.path }
+  const made = madePath(part.path, place, [])
+  // Nobody finds it: said when it is opened, and never another file of that name.
+  return typeof made === 'object' ? made : { path: part.path, folder: folderOfMessage(message.id) }
+}
+
+/**
  * The files of one job, newest first. A path is one file however often it was handed over or written: the newest hand-over
  * stands for it, else the newest write. An upload is a copy of its own.
  */
@@ -84,16 +129,16 @@ export function filesOf(
         at: one.at,
       }
     } else {
-      const own = ownPath(one.path, folders.get(one.agentId) ?? [])
+      const own = madePath(one.path, one.place, folders.get(one.agentId) ?? [])
       if (own === 'secret') continue
       if (own === 'outside') {
         outside.add(`${one.agentId}:${one.path}`)
         continue
       }
       file = {
-        key: `file:${one.agentId}/${own.path}`,
+        key: `file:${one.agentId}${own.folder ? `@${own.folder}` : ''}/${own.path}`,
         ...{ source: one.source, agentId: one.agentId, name: path.posix.basename(own.path) },
-        target: { kind: 'workspace', path: own.path },
+        target: { kind: 'workspace', ...own },
         draftId: one.source === 'handed' ? one.draftId : null,
         ...{ size: null, fromCommand: false, removed: false },
         at: one.at,
