@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { placeLine } from '@score/contract'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import {
   createAgentBoxes,
@@ -124,7 +125,15 @@ test('a check of the project that wants a person gets its card, also when it spe
     { ...bash('echo looked'), reason: 'The project wants a person to look.' },
     { ...bash('echo two'), reason: 'own' },
   )
-  for (let n = 0; n < 2; n += 1) await answer((await untilAsked())[0]!.id, 'once')
+  for (let n = 0; n < 2; n += 1) {
+    const card = (await untilAsked())[0]!
+    // It stays in the box, and the card says so.
+    expect(card).toMatchObject({ title: 'Run a command in the box', program: { box: 'stays' } })
+    expect(card.choices).toEqual(['once', 'deny'])
+    expect(placeLine(card)).toMatch(/^Runs in the closed box\. Folder: /)
+    expect(card.description).not.toContain('on this computer')
+    await answer(card.id, 'once')
+  }
   await allEnded()
   expect(text()).toContain('0:looked | 0:two')
   expect(left()).toEqual([])

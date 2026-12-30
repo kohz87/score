@@ -2219,8 +2219,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-box.ts` — which turns get a box, and the settings that go with it.
 - `apps/server/src/runtimes/coding/asks/said.ts` — the sentences that a program hears for an answer.
 - `apps/server/src/start-server-coding.ts` — `backendLine`, and `buildAgentBoxes`: the boxes with this computer’s parts.
-- `apps/server/migrations/0181_agent_box.sql` — the choice of an agent, which cards are about the box, which turns had one and which commands left it (decision 266).
-- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
+- `apps/server/migrations/0180_agent_box.sql` — the choice of an agent, which cards are about the box, which turns had one and which commands left it (decision 266).
+- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `judge.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
 - `apps/server/test/runtimes/coding-box-turns.test.ts` — whole turns with the box: what asks, what doesn’t, and what the page is told.
 - `apps/server/src/runtimes/coding/service-recovery.ts` — restart recovery, shutdown and the final `CodingRuntime` class.
 - `apps/server/src/runtimes/coding/claude.ts` — public Claude Code driver import path and re-export facade.

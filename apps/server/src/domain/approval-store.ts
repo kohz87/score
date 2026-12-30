@@ -291,7 +291,7 @@ const AskRow = z.object({
   shown: z.string(),
   words: z.string().nullable(),
   hides: z.int().transform((value) => value === 1),
-  box: z.enum(['leaves', 'downloads']).nullable(),
+  box: z.enum(['leaves', 'downloads', 'stays']).nullable(),
   // What "always for this agent" would add to its list (decision 245).
   command: z.string().nullable(),
   folder: z.string().nullable(),

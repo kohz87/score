@@ -1,3 +1,4 @@
+import { ASKS_FIRST, COMMAND_IN_BOX } from '@score/contract'
 import type { AskedQuestion } from '../asks/ask-session.ts'
 import { folderOf } from '../asks/files.ts'
 import { ruleOn } from '../asks/judge-command.ts'
@@ -40,6 +41,19 @@ function judgeDownload(command: string, description: string): Judged {
   }
 }
 
+/** A check or a rule of the project wants a person to look. The command still runs in the box, so its yes is for nothing else. */
+function judgeInside(question: AskedQuestion, at: Asking): Judged {
+  const judged = judgeQuestion(question, at)
+  if (!judged.ok) return judged
+  return {
+    ...{ ...judged, title: COMMAND_IN_BOX, box: 'stays' },
+    // “On this computer” isn't why this one asks; the check's own words follow.
+    reason: judged.reason.replace(ASKS_FIRST, () => '').trim(),
+    grantKey: sha256(`coding-ask:in-box:v1\n${judged.grantKey}`),
+    digest: sha256(`coding-ask:in-box:v1\n${judged.digest}`),
+  }
+}
+
 export function judgeWithBox(box: QuestionBox, question: AskedQuestion, at: Asking): Judged {
   if (!box.staysIn(question)) {
     const judged = judgeQuestion(question, { ...at, folderOf })
@@ -53,8 +67,7 @@ export function judgeWithBox(box: QuestionBox, question: AskedQuestion, at: Aski
   const { decision } = ruleOn(asked.command, at)
   if (decision.do === 'block') return no(decision.text)
   if (box.wantsDoor(question)) return judgeDownload(asked.command, asked.description)
-  // A check or a rule of the project wants a person to look: it gets its card, and the command still runs in the box.
-  if (question.why && question.why.kind !== 'other') return judgeQuestion(question, at)
+  if (question.why && question.why.kind !== 'other') return judgeInside(question, at)
   return IN_BOX
 }
 
@@ -62,7 +75,7 @@ const IN_BOX: Question = {
   inBox: true,
   ...{
     ok: true,
-    title: 'Run a command in the box',
+    title: COMMAND_IN_BOX,
     text: '',
     hides: false,
     words: null,

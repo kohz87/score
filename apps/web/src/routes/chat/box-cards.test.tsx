@@ -81,6 +81,20 @@ test('who sent it is still said on a download', () => {
   ).toContain('Asked by its own agent “tester”.')
 })
 
+test('a command that stays in the box and that a check asks about says where it runs', () => {
+  const title = 'Run a command in the box'
+  const said = show(
+    card({
+      title,
+      description: `${title}\nA check of this project asks each time. It says: Look first.`,
+      program: { name: 'Claude Code', words: null, hides: false, box: 'stays' },
+    }),
+  ).textContent
+  expect(said).toContain('Runs in the closed box')
+  expect(said).toContain('It says: Look first.')
+  expect(said).not.toMatch(/as you|outside/)
+})
+
 const ended = (choice: 'once' | 'session' | 'deny'): Partial<Approval> => ({
   ...{ phase: 'decided', status: choice === 'deny' ? 'denied' : 'approved', actionable: false },
   ...{ decision: { choice, by: 'you', at: '2026-12-30T03:01:00.000Z' }, delivery: 'applied' },

@@ -28,8 +28,11 @@ export interface Question {
   grantKey: string
   /** Of the tool, all it was given, the folder and the one file it leads to or runs: what a yes is for. */
   digest: string
-  /** What it asks of the box (decision 266). To `downloads` any yes counts for the whole job, also in long work. */
-  box?: 'leaves' | 'downloads'
+  /**
+   * What it asks of the box (decision 266). To `downloads` any yes counts for the whole job, also in long work. `stays`: a check
+   * of the project asks, and the command runs in the box.
+   */
+  box?: 'leaves' | 'downloads' | 'stays'
   /** It stays in the box of its turn, and nobody has to be asked. */
   inBox?: true
 }

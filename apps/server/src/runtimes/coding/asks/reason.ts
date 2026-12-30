@@ -24,7 +24,7 @@ export function withReason(question: Question, why: AskReason | undefined): Ques
   const reason = shown
     ? `${who}. It says: ${escapeUnseen(said)}`
     : `${who}${said === '' ? '' : ', with words that Score can’t show here'}.`
-  return { ...question, reason: `${question.reason} ${reason}`, grant: null }
+  return { ...question, reason: `${question.reason} ${reason}`.trim(), grant: null }
 }
 
 /** So much of the name an agent of the program was given fits into a sentence. */

@@ -696,7 +696,8 @@ work of many agents, use an API key instead: add its endpoint and make agents wi
 - *Commands run in a closed box.* On **Workspace write** a command runs without asking you, in a box where only the folder of the work can be changed. It can't reach your other
   files, other programs, servers on this computer or the internet. **In the box** stands at each such step. The project's `.env` and key files aren't there, and Git's settings and hooks,
   `.claude`, `CLAUDE.md` and `AGENTS.md` can't be changed. A command that has to leave the box, such as a push or a server that you want to open, asks you. The first time it needs packages it asks once for the job, and then only the npm registry can be
-  reached; what is sent there Score can't see. The agent can still change or delete everything in its own folder, so keep Git's history elsewhere too, and look at scripts it wrote before you run them.
+  reached. Two limits remain. After that yes, an install script of a package could send files of the project out, and Score can't see what is sent. And an agent can damage or delete everything in its own project folder, Git's history included,
+  so keep a copy of it elsewhere. Look at scripts it wrote before you run them.
   Each command has its own localhost, and what it started ends with it.
 - *Turning the box off:* on the agent's page, **Commands** › **On this computer, asks each time**. You can do that on a computer, not on a phone. If the box can't start, that card says why and commands ask as before.
 - *It asks you first.* Before a command outside the box, a web page, or reading or changing a file elsewhere it asks, unless
