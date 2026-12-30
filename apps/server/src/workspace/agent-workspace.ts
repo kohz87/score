@@ -23,6 +23,8 @@ export interface AgentWorkspaces {
     onWrite?: (event: WriteEvent) => void,
     checkRoot?: (root: string) => void,
   ): Promise<Workspace>
+  /** Another folder that Score itself knows an agent works in, by the same rules. Never a path that somebody sent. */
+  openFolder(path: string, onWrite?: (event: WriteEvent) => void): Promise<Workspace>
   /** Told of the root after each change made through `open`, whoever opened it. Answers with how to stop that. */
   onChange(listener: (root: string) => void): () => void
 }
@@ -69,16 +71,20 @@ export function createAgentWorkspaces(
         'workspace_unavailable',
         state.reason ?? 'The workspace is unavailable.',
       )
-    const { root } = state
-    checkResolved?.(root)
-    return Workspace.open(root, policy, (event) => {
+    checkResolved?.(state.root)
+    return openFolder(state.root, onWrite)
+  }
+  const openFolder: AgentWorkspaces['openFolder'] = async (path, onWrite) => {
+    const workspace: Workspace = await Workspace.open(path, policy, (event) => {
       onWrite?.(event)
-      for (const listener of listeners) listener(root)
+      for (const listener of listeners) listener(workspace.root)
     })
+    return workspace
   }
   return {
     info,
     open,
+    openFolder,
     alias: (agentId) => folderAlias(port.engines.engineOf(agentId)),
     onChange(listener) {
       listeners.add(listener)

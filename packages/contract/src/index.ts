@@ -14,6 +14,7 @@ export * from './profiles.ts'
 
 export const CONTRACT_VERSION = 3
 export * from './watch.ts'
+export * from './work-folder.ts'
 export * from './workspace.ts'
 export * from './workspaces.ts'
 export * from './runs-on.ts'

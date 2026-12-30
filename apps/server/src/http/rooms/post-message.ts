@@ -3,7 +3,6 @@ import { goalCommand, type CommandResult, type Message } from '@score/contract'
 import type { FastifyBaseLogger } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ServerCode } from '../../start-server-code.ts'
-import { attachmentNote } from '../../domain/attachment-input.ts'
 import { createBrief } from '../../domain/briefs.ts'
 import { markStrangers, STRANGERS_SAID } from '../../domain/connector-sign-in/strangers.ts'
 import { roomMembers } from '../../domain/exchanges/actions.ts'
@@ -25,11 +24,13 @@ import { turnRefusal } from '../../domain/room-agents.ts'
 import { messageFromRow, readRoom, roomRow, storeMessage } from '../../domain/rooms.ts'
 import { routeMessage, modelCommand } from '../../domain/routing.ts'
 import { noteTyped, typedNote, type Typed } from '../../domain/telling/typed.ts'
+import { askedFolder } from '../../domain/turn-folder.ts'
 import { giveMessage } from '../../domain/turn-messages.ts'
 import { editableMessage, markEdited } from '../../domain/versions.ts'
 import { engineCan } from '../../engines/own-work.ts'
 import { HttpError } from '../../errors.ts'
 import { resolveAttachments } from '../message-attachments.ts'
+import { attachmentsFor, copiesOf } from './attachments-for.ts'
 import type { RoomRouteDeps } from './context.ts'
 import { postGoal } from './post-goal.ts'
 import type { MessageBody } from './route-schemas.ts'
@@ -104,7 +105,7 @@ export async function postMessage(
   body: MessageBody,
   from?: WrittenElsewhere,
 ) {
-  const { db, ingest, port, clock, media, workspaces, routing, agents, log } = deps
+  const { db, ingest, port, clock, media, workspaces, routing, agents } = deps
   const { assertNotRewinding } = deps
   db.read((sqlite) => assertRoomFree(sqlite, roomId, 'message.post'))
   assertNotRewinding(roomId)
@@ -237,23 +238,16 @@ export async function postMessage(
   if (attached.documents.length || attached.references.length)
     for (const agentId of recipients) {
       if (from?.still) db.read(from.still)
-      const made = await attachmentNote({
-        agentId,
-        documents: attached.documents,
-        references: attached.references,
-        day,
-        workspace: () => {
-          if (!workspaces) throw new Error('workspaces are not available')
-          return workspaces.open(agentId, (event) =>
-            log.info({ agentId, workspace: event }, 'workspace write'),
-          )
-        },
-      })
+      const asked = { agentId, roomId, jobId: workIn, worksIn: seen?.part.worksIn ?? null }
+      const made = await attachmentsFor(deps, agentId, attached, day, (sqlite) =>
+        askedFolder(sqlite, asked),
+      )
       notes.set(agentId, made.note)
       notices.push(...made.notices)
-      for (const { mediaId, path } of made.saved) {
-        const part = attached.parts.find((p) => p.kind === 'document' && p.mediaId === mediaId)
-        if (part?.kind === 'document') part.saved = [...(part.saved ?? []), { agentId, path }]
+      for (const part of attached.parts) {
+        if (part.kind !== 'document') continue
+        const copies = copiesOf(made.saved, part.mediaId)
+        if (copies.length) part.saved = [...(part.saved ?? []), ...copies]
       }
     }
   // Nobody here can plan it: then the first one outside was asked to.

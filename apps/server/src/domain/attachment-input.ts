@@ -71,7 +71,11 @@ export async function attachmentNote(input: {
   references: readonly WorkspaceReference[]
   day: string
   workspace: () => Promise<AttachmentWorkspace>
+  /** The agent works in another folder than its own, so a path is told in full: `root` is that one, `own` its own. */
+  elsewhere?: { root: string; own: string | null } | null
 }): Promise<{ note: string; notices: string[]; saved: { mediaId: string; path: string }[] }> {
+  const { elsewhere } = input
+  const full = (root: string | null | undefined, path: string) => (root ? `${root}/${path}` : path)
   const blocks: string[] = []
   const notices: string[] = []
   const saved: { mediaId: string; path: string }[] = []
@@ -119,7 +123,7 @@ export async function attachmentNote(input: {
     try {
       const path = await saveDocument(workspace, input.day, file, used)
       saved.push({ mediaId: file.mediaId, path })
-      blocks.push(`Attached: ${path}`)
+      blocks.push(`Attached: ${full(elsewhere?.root, path)}`)
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'it could not be written'
       blocks.push(`Attached (could not be saved to your workspace): ${file.name}`)
@@ -129,7 +133,7 @@ export async function attachmentNote(input: {
   for (const ref of input.references)
     blocks.push(
       ref.agentId === input.agentId
-        ? `Workspace file: ${ref.path}`
+        ? `Workspace file: ${full(elsewhere?.own, ref.path)}`
         : `Workspace file in @${ref.agentId}'s workspace: ${ref.path}`,
     )
   return { note: blocks.length ? `\n\n${blocks.join('\n\n')}` : '', notices, saved }

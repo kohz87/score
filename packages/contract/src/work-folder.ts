@@ -1,0 +1,14 @@
+import { z } from 'zod'
+
+/**
+ * Another folder than an agent's own in which it worked (decision 265): by the hash of its real path, or `of:<message id>`, the
+ * folder of the turn that wrote that message. Only a name: the server looks it up among the folders it knows for that agent
+ * and never takes a path. Left out: the agent's own folder.
+ */
+export const WorkFolderSchema = z
+  .string()
+  .max(300)
+  .regex(/^(?:[0-9a-f]{64}|of:.+)$/)
+export type WorkFolder = z.infer<typeof WorkFolderSchema>
+/** The folder of the turn that wrote a message. */
+export const folderOfMessage = (messageId: string): WorkFolder => `of:${messageId}`
