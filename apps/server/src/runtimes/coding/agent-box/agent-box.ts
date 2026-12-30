@@ -29,6 +29,8 @@ const RUN = fileURLToPath(new URL('./box-run.ts', import.meta.url))
 const HOOK = fileURLToPath(new URL('./box-hook.mjs', import.meta.url))
 /** The kernel takes 107 bytes and a NUL. */
 const SOCKET_PATH_MAX = 107
+/** Of all agents together: with an agent's long name in it the path of a socket would be longer than that. No agent can be called so. */
+const WAYS = '.way'
 const TIDY_MS = 60_000
 const MARK = 'box-'
 
@@ -146,7 +148,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
       ours(top(agentId))
       const cache = ours(join(top(agentId), short(folder)))
       const tmp = ours(join(cache, `tmp-${short(runId)}`))
-      const way = ours(join(cache, `way-${short(runId)}`))
+      const way = ours(join(ours(join(deps.desks(), '.boxes', WAYS)), short(runId)))
       const tools = toolchains(personHome, node)
       const author = deps.author() ?? { name: 'Score', email: 'score@localhost' }
       const corepack = tools.programs.find((path) => path.endsWith('/node/corepack'))
@@ -230,10 +232,11 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
           if (name.startsWith(MARK)) await tidy(join(all, agent.name, name))
       const boxes = join(deps.desks(), '.boxes')
       if (!existsSync(boxes)) return
+      await forget(join(boxes, WAYS))
       for (const agent of readdirSync(boxes))
         for (const cache of readdirSync(join(boxes, agent)))
           for (const name of readdirSync(join(boxes, agent, cache)))
-            if (/^(?:tmp|way)-/.test(name)) await forget(join(boxes, agent, cache, name))
+            if (name.startsWith('tmp-')) await forget(join(boxes, agent, cache, name))
     },
     async forget(agentId) {
       if (existsSync(top(agentId))) await forget(top(agentId))

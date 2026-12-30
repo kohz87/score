@@ -150,6 +150,20 @@ test('packages: one card for the job, and then the door is open for this turn', 
   expect(opened).toHaveLength(2)
 })
 
+test('packages come over the door first, also when the agent asks to leave for them; what fails then may leave', async () => {
+  await start()
+  await does(out('npm install --dry-run; echo "[$SCORE_BOX]"'), out('npm ci --dry-run; echo'))
+  const [card] = await untilAsked()
+  expect(card!.program?.box).toBe('downloads')
+  await answer(card!.id, 'once')
+  const next = (await untilAsked())[0]!
+  expect(next.program?.box).toBe('leaves')
+  await answer(next.id, 'deny')
+  await allEnded()
+  expect(text()).toContain('[1]')
+  expect(left()).toHaveLength(1)
+})
+
 test('reading outside the folder asks, with a yes for that one folder; the program’s own files don’t', async () => {
   await start()
   const [one, two, sub] = [

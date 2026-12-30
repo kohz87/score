@@ -2734,6 +2734,7 @@ likely to be the entry point for a change.
 - `scripts/no-real-programs-static.test.mjs` — every run that starts a Score for a test, a picture or a measurement is kept from the real `claude` and `codex` (RT.CC-5).
 - `scripts/past-programs-static.test.mjs` — a program that left Score is named in one source file and in the tests of old homes (RT.CC-10).
 - `e2e/score-claude-code.spec.ts` — Claude Code: its row in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
+- `e2e/score-claude-code-box.spec.ts` — the choice “Commands” on an agent’s page, a step in the box and the two cards about it, light and dark at four widths (decision 266).
 - `e2e/score-claude-code-asks.spec.ts` — Claude Code's questions as cards: Approve, Don’t, several at once, a long file, the bell, Stop, on a phone too (RT.CC-11).
 - `e2e/score-claude-code-long.spec.ts` — the Long work card, its windows and "Always for this agent", at three widths; nothing beside the card moves (decision 245).
 - `e2e/score-coding-screen.spec.ts` — the Screen card, the app, and a goal in which an agent finds something and sees it repaired, at three widths (decisions 249 to 251).

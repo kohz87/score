@@ -64,8 +64,8 @@ export function person(over: Partial<AgentBoxDeps> = {}) {
   let count = 0
   return {
     ...{ top, at, put, project, boxes },
-    async begin(folder = project): Promise<TurnBox> {
-      const turn = await boxes.begin({ agentId: 'coder', runId: `run-${++count}`, folder })
+    async begin(folder = project, agentId = 'coder'): Promise<TurnBox> {
+      const turn = await boxes.begin({ agentId, runId: `run-${++count}`, folder })
       turns.push(turn)
       return turn
     },

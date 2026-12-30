@@ -44,6 +44,11 @@ export function questionBox(options: {
   }
   const staysIn = (question: AskedQuestion) =>
     commandOf(question) !== null && question.leaves !== true
+  const needsDoor = (question: AskedQuestion) =>
+    staysIn(question) &&
+    door.canOpen &&
+    !door.isOpen() &&
+    wantsPackages(commandOf(question)!, question.from?.folder ?? folder)
   return {
     read(question) {
       const { why, tool } = question
@@ -53,14 +58,12 @@ export function questionBox(options: {
       if (!asksToLeave(tool, question.input)) return plain
       const input = { ...(question.input as Record<string, unknown>) }
       delete input[LEAVE]
-      return { ...plain, input, leaves: true }
+      const stays = { ...plain, input }
+      // Agents ask to leave for packages too. The box has a way for those, so that comes first; what still fails can leave then.
+      return needsDoor(stays) ? stays : { ...stays, leaves: true }
     },
     staysIn,
-    wantsDoor: (question) =>
-      staysIn(question) &&
-      door.canOpen &&
-      !door.isOpen() &&
-      wantsPackages(commandOf(question)!, question.from?.folder ?? folder),
+    wantsDoor: needsDoor,
     openDoor: () => door.open(),
     readsOwn({ tool, input, from }) {
       if (!isReader(tool)) return false

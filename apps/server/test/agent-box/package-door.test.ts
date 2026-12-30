@@ -43,7 +43,8 @@ test('only after the yes, only to the registry, and shut when the turn is over',
       close: (turn) => door.close(turn),
     },
   })
-  const turn = await me.begin()
+  // However long the name of the agent is: the path of a socket has a limit.
+  const turn = await me.begin(undefined, 'a'.repeat(64))
   expect((await run(turn, tunnel('registry.npmjs.org:443'), me.project)).out).toContain(
     'none ECONNREFUSED',
   )

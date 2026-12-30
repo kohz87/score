@@ -89,6 +89,12 @@ test.each([
   ['echo npm install', false],
   ['yarn build', false],
   ['git commit -m "npm install"', false],
+  // As Claude Code really wrote it: too much for Score to take apart.
+  [
+    `npm install is-odd 2>&1; echo "install exit=$?"; node -e "console.log(require('is-odd')(3))" 2>&1; echo "run exit=$?"`,
+    true,
+  ],
+  [`node -e "console.log(require('a')(3))"; echo "exit=$?"`, false],
 ] as const)('%s wants packages: %s', (command, wants) => {
   expect(wantsPackages(command, at().folder)).toBe(wants)
 })

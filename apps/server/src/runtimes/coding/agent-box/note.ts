@@ -11,7 +11,7 @@ export const boxNote = (packages: boolean): string =>
   add your files by their names. git commit works; hooks that a project installs with "npm install" can't be written.
 ${
   packages
-    ? '- Packages: run "npm install" (or pnpm, yarn, npx) as usual. The person is asked once, and then only the npm registry can be reached.'
+    ? '- Packages: run "npm install" (or pnpm, yarn, npx) in the box as usual, without dangerouslyDisableSandbox. The person is asked once, and then only the npm registry can be reached.'
     : '- Packages can’t be downloaded in it.'
 }
 For what needs more (a push, the internet, a database or files elsewhere, a server the person wants to open), run the command with

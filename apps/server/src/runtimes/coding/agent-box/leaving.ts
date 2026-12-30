@@ -71,16 +71,26 @@ const MANAGERS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntri
     bun: 'install i add update x create',
   }).map(([name, words]) => [name, new Set(words.split(' '))]),
 )
+const BY_WORDS = new RegExp(
+  `(?:^|[\\s;&|(])(?:${Object.entries(MANAGERS)
+    .map(([name, words]) => `${name}\\s+(?:${[...words].join('|')})`)
+    .join('|')})(?=$|[\\s;&|)])`,
+)
 const RUNS_ONE = new Set(['npx', 'pnpx', 'bunx'])
 
-/** Whether a command can only work with packages from the registry. One that Score doesn't see through runs without them, and fails. */
+/**
+ * Whether a command can only work with packages from the registry. Of one that Score can't take apart its words count: a card too
+ * many is better than a command that asks to leave the box for want of packages.
+ */
 export function wantsPackages(command: string, folder: string): boolean {
-  let programs: ReturnType<typeof split>['programs']
+  let programs: ReturnType<typeof split>['programs'] = []
   try {
     programs = split(command).programs
   } catch {
-    return false
+    // Its words say what can be said.
   }
+  if (programs.length === 0 || programs.some(({ name }) => name === null))
+    if (BY_WORDS.test(command)) return true
   const has = (name: string) => existsSync(join(folder, 'node_modules', '.bin', name))
   return programs.some(({ name, args }) => {
     if (name === null) return false
