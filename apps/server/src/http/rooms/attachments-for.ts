@@ -35,8 +35,9 @@ export async function attachmentsFor(
   where: (sqlite: DatabaseSync) => TurnFolder,
 ): Promise<{ note: string; notices: string[]; saved: SavedCopy[] }> {
   // Only coding agents ever work in another folder than their own.
-  const folder = db.read((sqlite) => (isCodingId(sqlite, agentId) ? where(sqlite) : { path: null }))
-  const own = folder.path === null ? null : ((await workspaces?.info(agentId))?.root ?? null)
+  const moves = db.read((sqlite) => isCodingId(sqlite, agentId))
+  const folder = moves ? db.read(where) : { path: null }
+  const own = moves ? ((await workspaces?.info(agentId))?.root ?? null) : null
   const open = async () => {
     if (!workspaces) throw new Error('workspaces are not available')
     if ('left' in folder) throw new Error('it no longer works in that project')
@@ -47,13 +48,14 @@ export async function attachmentsFor(
   }
   // Opened now to know its real path; what is wrong with it is said where a file has to be saved.
   const opened = folder.path === null ? null : await open().catch(() => null)
-  const root = opened?.root ?? folder.path
-  const elsewhere = root === null || root === own ? null : { root, own }
+  const root = opened?.root ?? folder.path ?? own
+  // In full also at home: the room can get another folder while the message waits (NEW RF-11).
+  const inFull = root === null ? null : { root, own }
   const made = await attachmentNote({
-    ...{ agentId, documents: files.documents, references: files.references, day, elsewhere },
+    ...{ agentId, documents: files.documents, references: files.references, day, inFull },
     workspace: () => (opened ? Promise.resolve(opened) : open()),
   })
-  const at = elsewhere ? { folder: folderKey(elsewhere.root) } : {}
+  const at = root === null || root === own ? {} : { folder: folderKey(root) }
   return { ...made, saved: made.saved.map((one) => ({ ...one, agentId, ...at })) }
 }
 

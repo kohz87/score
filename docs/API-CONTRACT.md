@@ -1104,8 +1104,8 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   DOCX and XLSX saved into that agent's workspace as `attachments/<yyyy-mm-dd>/<safe name>` (never overwriting; if the
   workspace is unavailable only the name is sent and `notices` says why) with the path named in the run input. When Score makes that
   day's folder inside a Git repository, it puts a `.gitignore` with `*` in it, so nothing there is a change or gets into a commit; a folder that is
-  there already stays as it is. When its turn
-  works in another folder (a room's workspace, decision 265), it is saved there, the path is named in full, and `saved[].folder` says which;
+  there already stays as it is. A coding agent
+  is told every path in full, for its room can get another folder while the message waits. When its turn works in another folder (a room's workspace, decision 265), it is saved there and `saved[].folder` says which;
   workspace references are named by path. Images as below. Images on a person's message are sent to each addressed agent's run (the person's
   own message only, never hand-offs between agents): total raw size up to 6 MB per message; images that do not fit
   or are no longer stored are skipped and the run's text gets a short note saying so.
@@ -1702,7 +1702,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   (one level; folders first; blocked names are never listed; `.git` is listed but not its inside).
 - **Another folder than its own** (decision 265): `tree` and `file` GET accept `?folder=<WorkFolder>`: 64 hex digits, as an answer named
   the folder, or `of:<message id>`, the folder where the turn that wrote that message worked. Score looks it up among folders it knows and never
-  takes a path. What it doesn't know is `404`, never the file of that name in the agent's own folder. All protections above and below hold there. It is only
+  takes a path. What it doesn't know is `409 workspace_unavailable`, never the file of that name in the agent's own folder: a message that isn't there, is
+  somebody else's or was written by no run of a coding agent, a project that is gone, or a link that stands in its place. All protections above and below hold there. It is only
   read: a write with `folder` is `409`. Files of a chat (`target`) and an app's `AppFile` carry `folder` too; without it the agent's own folder is meant.
 - **H** `POST …/workspace/names` `{ names: (string | { name; messageId })[] }` (1–200) → `{ files: { name; path; messageId?; folder? }[] }` (RT.U1-22): which names in an
   agent's text are ordinary files of its folder. A name may be relative, the real path, or of a Score agent `/workspace/…`; `path`

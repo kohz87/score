@@ -37,7 +37,13 @@ export const briefPhone: BriefPhone = {
 
 /** All that the app for phones gets of it (decision 232): the same rules for what may be read and answered away from Score. */
 export const shownElsewhere = (deps: { media: MediaStore; workspaces: AgentWorkspaces }) => ({
-  ...{ answeredOnPhone, callsOnPhone, showsAll, filesIn, readFile: fileReader(deps) },
+  ...{
+    answeredOnPhone,
+    callsOnPhone,
+    showsAll,
+    filesIn,
+    readFile: fileReader({ ...deps, projects: true }),
+  },
 })
 
 const never = () => Promise.reject(new PinnedError('network'))
@@ -80,7 +86,7 @@ export function registerTelegram(
       return after ?? answered
     },
     approvals: () => ({ disabled: disabled() }),
-    readFile: fileReader({ media, workspaces }),
+    readFile: fileReader({ media, workspaces, projects: false }),
     onError: (error) => app.log.error({ err: error }, 'Telegram failed'),
   })
   app.decorate('telegram', service)

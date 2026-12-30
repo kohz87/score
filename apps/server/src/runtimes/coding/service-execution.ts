@@ -155,11 +155,10 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         stopCause(entry.stopBeforeStart),
         stopped(entry.stopBeforeStart),
       ))
-    if (job)
-      this.deps.db.tx((sqlite) => {
-        runWorksIn(sqlite, entry.turnId, checked.real)
-        programWorksIn(sqlite, { jobId: job, folder: checked.real, agentId: agent.id })
-      })
+    this.deps.db.tx((sqlite) => {
+      runWorksIn(sqlite, entry.turnId, checked.real)
+      if (job) programWorksIn(sqlite, { jobId: job, folder: checked.real, agentId: agent.id })
+    })
     const limits = effectiveLimits(db.sqlite, agent.id, translation.subagentJobId)
     const atOnce = atOnceEnv(driver, limits.maxConcurrent)
     const long =

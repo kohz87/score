@@ -3,6 +3,7 @@ import { ownPath } from '../domain/exchanges/chat-files.ts'
 import type { MediaStore } from '../media/store.ts'
 import { redact, withoutKnownSecrets } from '../redact.ts'
 import { foldersOf, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
+import type { Workspace } from '../workspace/workspace.ts'
 import { UPLOAD_MAX } from './api.ts'
 import type { OutBody } from './outbox.ts'
 
@@ -28,22 +29,32 @@ function holdsKey(bytes: Buffer): boolean {
 export function fileReader({
   media,
   workspaces,
+  projects,
 }: {
   media: Pick<MediaStore, 'read'>
   workspaces: AgentWorkspaces
+  /** Whether a file of the project that a run worked in may go: to the person's own app, never through Telegram (decision 265). */
+  projects: boolean
 }): ReadFile {
   const bytesOf = async ({ from }: FileBody): Promise<Buffer | null> => {
     if ('mediaId' in from) return media.read(from.mediaId)?.bytes ?? null
     const folders = await foldersOf(workspaces, from.agentId)
-    // Where its turn worked; only a full path can still be one of the agent's own folder.
-    const at = from.folder ? await workspaces.openNamed(from.agentId, from.folder) : null
-    const there = at && !folders.includes(at.root) ? ownPath(from.path, [at.root]) : null
-    const own = there === null || isAbsolute(from.path) ? ownPath(from.path, folders) : there
-    const file = typeof there === 'object' && there !== null ? there : own
-    if (typeof file === 'string') return null
-    const workspace = file === there ? at! : await workspaces.open(from.agentId)
-    const read = await workspace.read(file.path, { download: true })
-    return read.kind === 'download' ? read.bytes : null
+    const open = async (workspace: Workspace, path: string) => {
+      const read = await workspace.read(path, { download: true })
+      return read.kind === 'download' ? read.bytes : null
+    }
+    // Where its turn worked. Null: nobody knows, or it isn't there any more.
+    const at = from.folder
+      ? await workspaces.openNamed(from.agentId, from.folder).catch(() => null)
+      : undefined
+    if (at !== undefined && !(at && folders.includes(at.root))) {
+      const there = at && ownPath(from.path, [at.root])
+      if (at && typeof there === 'object' && there) return projects ? open(at, there.path) : null
+      // Only a full path can still be one of the agent's own folder.
+      if (!isAbsolute(from.path)) return null
+    }
+    const own = ownPath(from.path, folders)
+    return typeof own === 'string' ? null : open(await workspaces.open(from.agentId), own.path)
   }
   return async (file) => {
     const type = 'mediaId' in file.from ? media.read(file.from.mediaId)?.contentType : undefined

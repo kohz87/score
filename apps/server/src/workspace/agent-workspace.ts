@@ -92,17 +92,18 @@ export function createAgentWorkspaces(
     info,
     open,
     openFolder,
-    openNamed(agentId, folder) {
+    async openNamed(agentId, folder) {
       const place = named(agentId, folder)
-      if (place === null)
-        return Promise.reject(
-          new HttpError(
-            409,
-            'workspace_unavailable',
-            'Score can’t find the folder this was made in any more.',
-          ),
+      if (place !== null && 'own' in place) return open(agentId)
+      const workspace = place && (await openFolder(place.path))
+      // The real path was written down: a link that stands there now leads to other files (NEW RF-12).
+      if (workspace?.root !== place?.path || !workspace)
+        throw new HttpError(
+          409,
+          'workspace_unavailable',
+          'Score can’t find the folder this was made in any more.',
         )
-      return 'path' in place ? openFolder(place.path) : open(agentId)
+      return workspace
     },
     alias: (agentId) => folderAlias(port.engines.engineOf(agentId)),
     onChange(listener) {

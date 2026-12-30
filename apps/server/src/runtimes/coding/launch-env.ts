@@ -1,7 +1,8 @@
 import type { CodingDriver } from './types.ts'
 
 // How many agents of its own a program may run at once (decision 270). It reads the number from its environment; what a person or a
-// project put into the program's own settings under that name would replace it there, so the settings that Score hands over say it too.
+// project put into the program's own settings under that name would replace it there, so the settings that Score hands over in a
+// chat say it too. Those of an orchestration's worker don't: they are a part of what the person approved.
 
 type Env = Readonly<Record<string, string>>
 

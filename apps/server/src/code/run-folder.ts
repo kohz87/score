@@ -10,5 +10,6 @@ import { folderKey } from '../workspace/agent-workspace.ts'
 export function folderOfRun(sqlite: DatabaseSync, agentId: string, runId: string | null): string {
   const place = runPlace(sqlite, agentId, runId)
   if ('gone' in place) return place.gone
+  if ('unknown' in place) return 'unknown'
   return 'path' in place ? folderKey(place.path) : `agent:${agentId}`
 }

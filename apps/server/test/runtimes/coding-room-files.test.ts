@@ -1,9 +1,19 @@
 import type { ChatResultsJob } from '@score/contract'
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { messageFromRow } from '../../src/domain/rooms.ts'
+import { isCodingId } from '../../src/engines/engine-of.ts'
 import { folderKey } from '../../src/workspace/agent-workspace.ts'
+import { insertRow } from '../db-helpers.ts'
 import {
   addAgent,
   app,
@@ -47,11 +57,12 @@ const attach = async () => {
   expect(sent.statusCode, sent.body).toBe(200)
   return sent.json().message.id as string
 }
+const toldPath = () => /^Attached: (.+)$/m.exec(calls().at(-1)!.prompt)![1]!
 /** What the agent was told, opened from where it ran. */
 function opensThere(project: string) {
-  const { cwd, prompt } = calls().at(-1)!
+  const { cwd } = calls().at(-1)!
   expect(cwd).toBe(project)
-  const told = /^Attached: (.+)$/m.exec(prompt)![1]!
+  const told = toldPath()
   expect(isAbsolute(told)).toBe(true)
   expect(readFileSync(told)).toEqual(PDF)
   expect(told.startsWith(`${project}/attachments/`)).toBe(true)
@@ -88,7 +99,7 @@ test('RF-4: also for an agent that is added to the room with the message', async
   expect(savedOf(id)).toMatchObject([{ agentId: 'coder', folder: folderKey(project) }])
 })
 
-test('RF-4: a file of its own folder is named in full when it works elsewhere; at home everything is as it was', async () => {
+test('RF-4: a file of its own folder is named in full when it works elsewhere; at home too', async () => {
   const project = await roomWithProject()
   writeFileSync(join(workspace, 'notes.md'), 'mine')
   const ask = () =>
@@ -105,10 +116,11 @@ test('RF-4: a file of its own folder is named in full when it works elsewhere; a
   await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: null })
   await ask()
   await finished(2)
-  expect(calls().at(-1)!.prompt).toMatch(/^Workspace file: notes\.md$/m)
+  expect(calls().at(-1)!.prompt).toContain(`Workspace file: ${join(workspace, 'notes.md')}`)
   const id = await attach()
   await finished(3)
-  expect(calls().at(-1)!.prompt).toMatch(/^Attached: attachments\/[\d-]+\/plan\.pdf$/m)
+  expect(readFileSync(toldPath())).toEqual(PDF)
+  expect(toldPath().startsWith(`${workspace}/attachments/`)).toBe(true)
   expect(savedOf(id)[0]).not.toHaveProperty('folder')
 })
 
@@ -187,9 +199,87 @@ test('RF-5: the folder is only a name that Score knows, and every rule of the ro
     expect((await get('a.txt', at)).statusCode, at).toBe(status)
   mkdirSync(join(dir, 'second'))
   await addAgent({ id: 'second', name: 'Second', workspace: join(dir, 'second') })
-  expect((await get('a.txt', `of:${replies().at(-1)!.id}`, 'second')).statusCode).toBe(404)
+  expect((await get('a.txt', `of:${replies().at(-1)!.id}`, 'second')).statusCode).toBe(409)
   // It is read there, not changed.
   const url = `/api/agents/coder/workspace/file?path=a.txt&folder=${folder}`
   expect((await request('PUT', url, { content: 'y', etag: null })).statusCode).toBe(409)
   expect(readFileSync(join(project, 'a.txt'), 'utf8')).toBe('x')
+})
+
+/** `hello.txt` as the link of a message opens it, with the status when there is none. */
+const opened = async (name: string) => {
+  const answer = await request(
+    'GET',
+    `/api/agents/coder/workspace/file?path=hello.txt&folder=${name}`,
+  )
+  return answer.statusCode === 200 ? answer.body : answer.statusCode
+}
+/** Coder ran in the project, and both folders have a `hello.txt`. */
+async function ranThere(): Promise<{ project: string; of: string }> {
+  const project = await roomWithProject()
+  await say('@coder please add a greeting')
+  await finished(1)
+  writeFileSync(join(workspace, 'hello.txt'), 'the other one')
+  writeFileSync(join(project, 'hello.txt'), 'from the project')
+  return { project, of: `of:${replies().at(-1)!.id}` }
+}
+
+test('RF-10: the link of an old message leads where its run worked, whatever runs the agent now', async () => {
+  const { project, of } = await ranThere()
+  insertRow(db.sqlite, 'agent_profiles', {
+    ...{ id: 'coder', name: 'Coder', engine: 'hermes', workspace },
+    ...{ created_at: '2026-12-30T00:00:00.000Z', updated_at: '2026-12-30T00:00:00.000Z' },
+  })
+  expect(isCodingId(db.sqlite, 'coder')).toBe(false)
+  for (const name of [of, folderKey(project)]) expect(await opened(name)).toBe('from the project')
+})
+
+test('RF-10: a message that nobody wrote, or somebody else, names no folder; one that ran at home does', async () => {
+  const { of } = await ranThere()
+  const person = db.sqlite.prepare("SELECT id FROM messages WHERE author_kind = 'you'").get()!
+  for (const name of ['of:nobody', `of:${String(person['id'])}`])
+    expect(await opened(name)).toBe(409)
+  const { files } = (
+    await request('POST', '/api/agents/coder/workspace/names', {
+      names: [{ name: 'hello.txt', messageId: 'nobody' }],
+    })
+  ).json()
+  expect(files).toEqual([])
+  // A text of its own that no run wrote doesn't say where it worked.
+  insertRow(db.sqlite, 'messages', {
+    ...{ id: 'posted', room_id: roomId, author_kind: 'agent', author_agent_id: 'coder' },
+    ...{ to: '[]', parts: '[{"kind":"text","text":"hello.txt"}]', refs: '[]', streaming: 0 },
+    ...{ created_at: '2026-12-30T00:00:00.000Z', updated_at: '2026-12-30T00:00:00.000Z' },
+  })
+  expect(await opened('of:posted')).toBe(409)
+  await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: null })
+  await say('@coder once more')
+  await finished(2)
+  const home = replies().find(({ id }) => id !== 'posted' && `of:${id}` !== of)!
+  writeFileSync(join(workspace, 'hello.txt'), 'the other one')
+  expect(await opened(`of:${home.id}`)).toBe('the other one')
+  expect(await opened(of)).toBe('from the project')
+})
+
+test('RF-11: a message that waits while its room gets a workspace still tells a path that opens', async () => {
+  const project = await roomWithProject()
+  const { id } = (await request('GET', '/api/workspaces')).json().workspaces[0]
+  await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: null })
+  await say('@coder first')
+  await attach()
+  await request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId: id })
+  await finished(2)
+  expect(calls().at(-1)!.cwd).toBe(project)
+  expect(isAbsolute(toldPath())).toBe(true)
+  expect(readFileSync(toldPath())).toEqual(PDF)
+})
+
+test('RF-12: a link that stands where the project was is not followed', async () => {
+  const { project, of } = await ranThere()
+  const elsewhere = join(dir, 'elsewhere')
+  mkdirSync(elsewhere)
+  writeFileSync(join(elsewhere, 'hello.txt'), 'a third one')
+  renameSync(project, join(dir, 'moved'))
+  symlinkSync(elsewhere, project)
+  for (const name of [of, folderKey(project)]) expect(await opened(name)).toBe(409)
 })

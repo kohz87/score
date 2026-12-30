@@ -7,11 +7,15 @@ import type { DomainEventDraft } from '../hub/ingest.ts'
 // Subagents' limits and count (decision 173, docs/briefs/SA-subagents.md). An agent has a ceiling; a job can only narrow
 // it, and has a total. The most specific wins, and what's enforced is the narrowest of the two.
 
+/** A number that got into the database some other way counts as the nearest one that a person can choose (NEW RF-13). */
+export const atOnceOf = (stored: number): number =>
+  Math.min(SUBAGENT_LIMITS.maxConcurrent, Math.max(1, stored))
+
 const JobLimitsSchema = z.object({
   id: z.string(),
   room_id: z.string(),
   subagents_enabled: z.int(),
-  subagents_max_concurrent: z.int().nullable(),
+  subagents_max_concurrent: z.int().transform(atOnceOf).nullable(),
   /** Counts only when `subagents_total_chosen` is 1: the column can't hold NULL. */
   subagents_max_total: z.int(),
   /** 1: a person set the total. 0: no limit (decision 197). */
@@ -171,7 +175,7 @@ export function ceilingOf(sqlite: DatabaseSync, profile: string): AgentCeiling {
     .prepare('SELECT enabled, max_concurrent FROM subagent_agents WHERE profile = ?')
     .get(profile) as { enabled: number; max_concurrent: number } | undefined
   return row
-    ? { enabled: row.enabled === 1, maxConcurrent: row.max_concurrent }
+    ? { enabled: row.enabled === 1, maxConcurrent: atOnceOf(row.max_concurrent) }
     : { enabled: true, maxConcurrent: SUBAGENT_LIMITS.defaultConcurrent }
 }
 

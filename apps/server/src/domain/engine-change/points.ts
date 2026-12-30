@@ -48,6 +48,18 @@ export function isBehindChange(
   )
 }
 
+/** The engine the agent had when the message was there already, before the last change in this chat; null: the one it has now. */
+export function engineBefore(
+  sqlite: DatabaseSync,
+  place: { roomId: string; agentId: string; messageId: string },
+): string | null {
+  if (!isBehindChange(sqlite, place)) return null
+  const row = sqlite
+    .prepare('SELECT from_engine FROM engine_changes WHERE room_id = ? AND agent_id = ?')
+    .get(place.roomId, place.agentId)
+  return row === undefined ? null : String(row['from_engine'])
+}
+
 /** Remembers the change in every chat the agent has taken part in, or was to go on with a session from outside. */
 export function markChange(
   sqlite: DatabaseSync,

@@ -98,6 +98,31 @@ test('work on a goal: the chat’s lower number holds in the room of its own tha
   expect(told()).toEqual(['2', '2'])
 }, 60_000)
 
+test('RF-13: a number outside 1 to 16 that stands in the database counts as the nearest one, and the page opens', async () => {
+  await addAgent()
+  await makeRoom()
+  const page = () => request('GET', '/api/agents/coder/subagents')
+  for (const [stored, counts] of [
+    [40, 16],
+    [0, 1],
+    [-3, 1],
+  ] as const) {
+    ceiling(stored)
+    const answer = await page()
+    expect(answer.statusCode, answer.body).toBe(200)
+    expect(answer.json()).toMatchObject({ maxConcurrent: counts })
+  }
+  ceiling(16)
+  const job = jobOf(roomId)
+  narrow(job, 99)
+  const { items } = (await request('GET', `/api/rooms/${roomId}/jobs`)).json()
+  expect(items[0].subagents.maxConcurrent).toBe(16)
+  narrow(job, 0)
+  await say('@coder one')
+  await finished(1)
+  expect(told()).toEqual(['1', '1'])
+}, 60_000)
+
 test('Codex is told nothing, and its launch is as it was', () => {
   expect(atOnceEnv(codexDriver, 4)).toEqual({})
   const settings = { name: 'x.json', content: '{}' }

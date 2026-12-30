@@ -538,7 +538,7 @@ You need a bot of your own:
 Begin with an agent's name, `@builder …`, to write to that agent directly.
 
 Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
-files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from.
+files an agent made in its own folder come back up to 25 MB; a bigger one, and one in the workspace of a room or project, stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from.
 After 30 days (14 for a message of your own) Score no longer knows where it came from: your reply then goes to your usual chat, which says so, and
 a line in Telegram names that chat. `/to`
 changes the chat, `/stop` stops the work there and takes away your messages it hasn't begun, `/status` says what waits.
@@ -607,7 +607,8 @@ Score can't see from inside whether the port is open outside. Try it with the ph
 follows it, which many routers offer. When you change the outside address, link your phones again: they keep the one they were given.
 
 The app reads and writes your chats, shows the task board, gives new tasks, answers questions and sends you notifications. It approves with your fingerprint, one time each.
-What it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and no files of your code.
+What it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and doesn't show the files of your code, but for those
+that an agent's answer hands over or names: you can open these there, also when they lie in the workspace of the room.
 
 A message that begins with a command, such as `/routine`, is refused from the phone, and the answer says where to do it; only `/model` works. The chats of boards stay in Score.
 
