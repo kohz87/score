@@ -68,7 +68,7 @@ export async function realPrograms() {
 }
 
 /** Real desks beside a folder of their own. `proxy` is the test's. */
-export async function realDesks(proxy: DesksDeps['proxy']) {
+export async function realDesks(proxy: DesksDeps['proxy'], more: Partial<DesksDeps> = {}) {
   // A socket needs a short path.
   const base = realpathSync(mkdtempSync(join(DESK_TOP ?? '/tmp', 'desk-')))
   const { units, common } = await realPrograms()
@@ -80,11 +80,12 @@ export async function realDesks(proxy: DesksDeps['proxy']) {
     probed: () => ({ ready: true, reason: null }),
     ...{ sharedAllowed: () => true, inUse: () => false, log: (text) => void said.push(text) },
     clock: { now: Date.now, sleep: (ms, signal) => wait(ms, undefined, { signal }) },
+    ...more,
   })
   await desks.cleanUp()
   const close = async () => {
     await desks.close()
     rmSync(base, { recursive: true, force: true })
   }
-  return { desks, store, said, close }
+  return { desks, store, said, base, units, common, close }
 }

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { isInside } from '../../workspace/policy.ts'
 import {
   confinedCommand,
@@ -20,14 +19,15 @@ import {
 } from '../../runtimes/score/sandbox/start-process.ts'
 import type { DeskPlace } from '../desk-folder.ts'
 import type { DeskStore } from '../desk-store.ts'
-import { DeskError, SHARED_DESK, type DeskId } from '../types.ts'
+import { DeskError, SHARED_DESK, type DeskId, type ScreenKind } from '../types.ts'
 import type { DeskUnits } from './desk-units.ts'
+import { DESK_PROGRAM, desktopConfinement, NO_DRIVER, type DesktopPrograms } from './desktop.ts'
 import { browserArgs, PROXY_PORT, screenArgs } from './switches.ts'
 
 // One box: bwrap without a network, in a unit with limits, and in it `desk.mjs` with one plan. It is held back until its
 // row is stored. What can't be confined or limited isn't started at all.
 
-export const DESK_PROGRAM = fileURLToPath(new URL('./desk.mjs', import.meta.url))
+export { DESK_PROGRAM }
 const HOME = '/home/desk'
 const DISPLAY = ':1'
 const DISPLAYS = '/tmp/.X11-unix'
@@ -51,6 +51,8 @@ export interface BoxDeps {
   /** Every folder no program may see, in all its forms. */
   forbidden: readonly string[]
   programs: DeskPrograms
+  /** Left out, or without a driver: no desktop starts. */
+  desktop?: DesktopPrograms
   store: Pick<DeskStore, 'made'>
   processes: Processes
   units: Pick<DeskUnits, 'ready' | 'wrap' | 'nameOf'>
@@ -60,7 +62,7 @@ export interface BoxDeps {
 
 export interface Box {
   target: LocalProcess
-  /** Its browser answers and its sockets are made. Never settles when it ends before that. */
+  /** Its browser, or what operates its desktop, answers and its sockets are made. Never settles when it ends before that. */
   ready: Promise<void>
   /** Why it isn't there any more, as a sentence. Never rejects. */
   ended: Promise<string>
@@ -122,13 +124,37 @@ const ENDS: Record<number, string> = {
   11: 'The screen ended by itself.',
   12: 'The browser ended by itself.',
   13: 'The connection to the screen broke.',
+  14: 'The desktop’s message bus ended by itself.',
+  15: 'The desktop’s window manager ended by itself.',
 }
-const KILLED =
-  'The screen and its browser were ended from outside, perhaps because they needed too much memory.'
+const DESKTOP_ENDS: Record<number, string> = {
+  ...ENDS,
+  0: 'The desktop was closed.',
+  12: 'The program that operates the desktop ended by itself.',
+}
+const KILLED: Record<ScreenKind, string> = {
+  browser:
+    'The screen and its browser were ended from outside, perhaps because they needed too much memory.',
+  desktop:
+    'The desktop and its programs were ended from outside, perhaps because they needed too much memory.',
+}
+
+function confinementOf(desk: DeskId, place: DeskPlace, deps: BoxDeps, kind: ScreenKind) {
+  if (kind === 'browser') return deskConfinement(desk, place, deps.programs)
+  const { desktop } = deps
+  if (!desktop?.driver) throw new DeskError(NO_DRIVER)
+  return desktopConfinement(place, { ...desktop, driver: desktop.driver })
+}
 const LOG_MAX = 2000
 
 /** Throws `DeskError` when nothing was started; then there is no row either. Nothing is awaited before the start. */
-export function startBox(desk: DeskId, place: DeskPlace, deps: BoxDeps): Box {
+export function startBox(
+  desk: DeskId,
+  place: DeskPlace,
+  deps: BoxDeps,
+  kind: ScreenKind = 'browser',
+): Box {
+  const confinement = confinementOf(desk, place, deps, kind)
   const bwrap = deps.bwrap()
   const python = deps.python()
   if (!bwrap.ok) throw new DeskError(bwrap.reason)
@@ -136,7 +162,7 @@ export function startBox(desk: DeskId, place: DeskPlace, deps: BoxDeps): Box {
   if (!deps.units.ready())
     throw new DeskError('This computer can’t limit how much memory a screen takes.')
   const id = randomUUID()
-  const child = hold(id, bwrap.path, python, deskConfinement(desk, place, deps.programs), deps)
+  const child = hold(id, bwrap.path, python, confinement, deps)
   if (child.identity === null) {
     child.kill()
     throw new DeskError(NOT_BEGUN)
@@ -149,7 +175,7 @@ export function startBox(desk: DeskId, place: DeskPlace, deps: BoxDeps): Box {
     child.kill()
     throw new DeskError('The start of the screen couldn’t be stored, so nothing was started.')
   }
-  return follow(child, target, deps)
+  return follow(child, target, deps, kind)
 }
 
 function hold(
@@ -176,7 +202,7 @@ function hold(
 }
 
 /** Lets it run. */
-function follow(child: HeldChild, target: LocalProcess, deps: BoxDeps): Box {
+function follow(child: HeldChild, target: LocalProcess, deps: BoxDeps, kind: ScreenKind): Box {
   let begun = false
   const said = { out: '', err: '' }
   const { promise: ready, resolve } = Promise.withResolvers<void>()
@@ -203,7 +229,8 @@ function follow(child: HeldChild, target: LocalProcess, deps: BoxDeps): Box {
     ended: child.ended.then((code) => {
       if (!begun && said.err) deps.log(said.err)
       if (inside === null) return NOT_BEGUN
-      return (code === null ? undefined : ENDS[code]) ?? KILLED
+      const ends = kind === 'desktop' ? DESKTOP_ENDS : ENDS
+      return (code === null ? undefined : ends[code]) ?? KILLED[kind]
     }),
     release: () => child.kill(),
   }

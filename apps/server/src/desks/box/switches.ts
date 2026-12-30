@@ -3,7 +3,7 @@
 
 /** On the box's own 127.0.0.1, which only the box can reach. */
 export const PROXY_PORT = 3128
-const SIZE = { width: 1440, height: 900 }
+export const SIZE = { width: 1440, height: 900 }
 
 /** Each with its reason. */
 export const BROWSER_SWITCHES: readonly (readonly [name: string, reason: string])[] = [
@@ -53,3 +53,44 @@ export const screenArgs = (display: string, socket: string): string[] => [
   ...['-rfbport', '-1', '-rfbunixpath', socket, '-rfbunixmode', '0600'],
   ...['-SecurityTypes', 'None', '-nolisten', 'tcp', '-AlwaysShared'],
 ]
+
+/** A desktop's clipboard lives and dies in its box. A browser has no such switch: Score's viewer drops what comes. */
+export const desktopScreenArgs = (display: string, socket: string): string[] => [
+  ...screenArgs(display, socket),
+  ...['-SendCutText=0', '-AcceptCutText=0', '-SendPrimary=0', '-SetPrimary=0'],
+]
+
+/** One bus for the box, by address: what starts there never looks for another one. */
+export const busArgs = (address: string): string[] => [
+  ...['--session', '--nofork', '--nopidfile', `--address=${address}`],
+]
+
+/** Shadows and see-through windows cost memory and show nothing. */
+export const windowsArgs: readonly string[] = ['--compositor=off']
+
+/** MCP on its own stdin and stdout, with one tool for each action. */
+export const driverArgs: readonly string[] = ['mcp', '--legacy-mcp']
+
+/** All that Score calls, and so all that the program may do: no scripts, browser, recording, clipboard or settings. */
+export const DRIVER_TOOLS = [
+  'get_desktop_state',
+  'list_windows',
+  'launch_app',
+  'bring_to_front',
+  'click',
+  'type_text',
+  'press_key',
+  'scroll',
+  'drag',
+] as const
+export type DriverTool = (typeof DRIVER_TOOLS)[number]
+
+/** Its policy file. It reads YAML, of which JSON is a part. */
+export const driverPolicy = JSON.stringify({ allow: { tools: DRIVER_TOOLS } })
+
+export const driverEnv = (policy: string): Record<string, string> => ({
+  CUA_DRIVER_RS_TELEMETRY_ENABLED: 'false',
+  CUA_DRIVER_RS_UPDATE_CHECK: 'false',
+  CUA_DRIVER_DISABLE_RUN_SCRIPT: '1',
+  CUA_DRIVER_POLICY_FILE: policy,
+})

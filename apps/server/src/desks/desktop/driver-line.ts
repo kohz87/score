@@ -1,0 +1,195 @@
+import { randomInt } from 'node:crypto'
+import type { Duplex } from 'node:stream'
+import { z } from 'zod'
+import type { DriverTool } from '../box/switches.ts'
+import { MessageCutter } from '../browser/wire.ts'
+import { DESKTOP_LIMITS, DesktopError } from './types.ts'
+
+// Score's end of the line to the program that operates a desktop: MCP, one message a line, over `control.sock`. The box has said
+// hello to it already (`desk.mjs`). It does one thing at a time and can't be stopped at it, so Score asks one thing at a time, and
+// asks nothing new while an answer is owed: else an action could still run when a person drives.
+
+export type LineLimits = Pick<typeof DESKTOP_LIMITS, 'messageBytes' | 'requestMs'>
+
+export interface DriverAnswer {
+  text: string
+  /** The first picture, as it came. */
+  png: Buffer | null
+  /** Unchecked. */
+  data: unknown
+}
+
+export interface DriverLine {
+  /** Throws `DesktopError`. The signal ends the wait for its turn; what is asked already is waited for. */
+  call(tool: DriverTool, args: object, signal: AbortSignal): Promise<DriverAnswer>
+  close(): void
+}
+
+const GONE = 'The desktop isn’t running any more.'
+const LATE =
+  'The desktop didn’t answer in time. What was asked may still happen: look again before you go on.'
+const UNREADABLE = 'The desktop gave an answer that can’t be read. Look again before you go on.'
+const TOO_LARGE = 'The desktop’s answer is too large.'
+const STOPPED = 'This was stopped before it began.'
+
+const Message = z.object({
+  jsonrpc: z.literal('2.0'),
+  id: z.number().int(),
+  result: z.unknown().optional(),
+  error: z.object({ message: z.string().catch('') }).optional(),
+})
+const Result = z.object({
+  content: z
+    .array(
+      z.discriminatedUnion('type', [
+        z.object({ type: z.literal('text'), text: z.string() }),
+        z.object({ type: z.literal('image'), data: z.string(), mimeType: z.literal('image/png') }),
+      ]),
+    )
+    .max(10),
+  isError: z.boolean().optional(),
+  structuredContent: z.unknown().optional(),
+})
+
+/** Words of a program: on one line, without signs that steer a terminal, and short. */
+export function plainWords(text: string, most: number): string {
+  const words = text
+    .toWellFormed()
+    .replace(/\p{Cc}+/gu, ' ')
+    .trim()
+  return words.length > most ? `${words.slice(0, most - 1).toWellFormed()}…` : words
+}
+
+function read(message: z.infer<typeof Message>): DriverAnswer {
+  const refused = (words: string) =>
+    new DesktopError(
+      'refused',
+      plainWords(words, DESKTOP_LIMITS.wordsLetters) || 'The desktop couldn’t do this.',
+    )
+  if (message.error) throw refused(message.error.message)
+  const result = Result.safeParse(message.result)
+  if (!result.success) throw new DesktopError('unreadable', UNREADABLE)
+  const { content, isError, structuredContent } = result.data
+  const text = content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+  if (isError) throw refused(text)
+  const image = content.find((part) => part.type === 'image')
+  return { text, png: image ? Buffer.from(image.data, 'base64') : null, data: structuredContent }
+}
+
+/** What was asked and isn't answered. */
+interface Owed {
+  id: number
+  /** Null once nobody waits for it any more. */
+  settle: ((answer: () => DriverAnswer) => void) | null
+}
+
+export function createDriverLine(socket: Duplex, limits: LineLimits = DESKTOP_LIMITS): DriverLine {
+  let owed: Owed | null = null
+  let ended = false
+  /** Those that wait for their turn, in order. */
+  const queue: (() => void)[] = []
+  // Another start for each line: an answer owed to the line before can't be taken for one of this.
+  let id = randomInt(2 ** 40)
+
+  const next = () => {
+    if (owed === null) queue.shift()?.()
+  }
+  const over = (answer: () => DriverAnswer) => {
+    const settle = owed?.settle
+    owed = null
+    settle?.(answer)
+    next()
+  }
+  const problem = (error: DesktopError) => () => {
+    throw error
+  }
+
+  const cutter = new MessageCutter(
+    limits.messageBytes,
+    (bytes) => {
+      let message: z.infer<typeof Message>
+      try {
+        const known = Message.safeParse(JSON.parse(bytes.toString('utf8')))
+        if (!known.success) return
+        message = known.data
+      } catch {
+        return
+      }
+      if (message.id === owed?.id) over(() => read(message))
+    },
+    (start) => {
+      const whose = /^\{"jsonrpc":"2\.0","id":(\d{1,15}),/.exec(start.toString('latin1'))?.[1]
+      if (whose !== undefined && Number(whose) === owed?.id)
+        over(problem(new DesktopError('too-large', TOO_LARGE)))
+    },
+    '\n'.charCodeAt(0),
+  )
+
+  const end = () => {
+    if (ended) return
+    ended = true
+    cutter.drop()
+    over(problem(new DesktopError('gone', GONE)))
+    for (const go of queue.splice(0)) go()
+    socket.destroy()
+  }
+  socket.on('data', (chunk: Buffer) => {
+    if (!ended) cutter.push(chunk)
+  })
+  for (const event of ['error', 'end', 'close']) socket.on(event, end)
+
+  /** Until nothing is owed. */
+  function turn(signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const leave = (error: DesktopError) => {
+        off()
+        queue.splice(queue.indexOf(go), 1)
+        reject(error)
+      }
+      const stop = () => leave(new DesktopError('stopped', STOPPED))
+      const timer = setTimeout(() => leave(new DesktopError('late', LATE)), limits.requestMs)
+      const off = () => {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', stop)
+      }
+      const go = () => {
+        off()
+        resolve()
+      }
+      queue.push(go)
+      signal.addEventListener('abort', stop, { once: true })
+    })
+  }
+
+  return {
+    close: end,
+    async call(tool, args, signal) {
+      while (!ended && !signal.aborted && owed !== null) await turn(signal)
+      if (ended) throw new DesktopError('gone', GONE)
+      if (signal.aborted) {
+        // It may just have been given its turn.
+        next()
+        throw new DesktopError('stopped', STOPPED)
+      }
+      return new Promise((resolve, reject) => {
+        id += 1
+        const mine: Owed = { id, settle }
+        const timer = setTimeout(() => {
+          mine.settle = null
+          reject(new DesktopError('late', LATE))
+        }, limits.requestMs)
+        function settle(answer: () => DriverAnswer) {
+          clearTimeout(timer)
+          try {
+            resolve(answer())
+          } catch (error) {
+            reject(error as Error)
+          }
+        }
+        owed = mine
+        const params = { name: tool, arguments: args }
+        socket.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params }) + '\n')
+      })
+    },
+  }
+}

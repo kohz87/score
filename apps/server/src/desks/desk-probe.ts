@@ -1,7 +1,8 @@
 import { accessSync, constants, statSync } from 'node:fs'
-import { confinedCommand, confinementProblem } from '../runtimes/confine/args.ts'
+import { confinedCommand, confinementProblem, type Confinement } from '../runtimes/confine/args.ts'
 import type { FoundBwrap } from '../runtimes/confine/find-bwrap.ts'
 import { probeConfinement, type ProbeDeps } from '../runtimes/confine/probe.ts'
+import { NO_DRIVER, shownToDesktops, type DesktopPrograms } from './box/desktop.ts'
 import { shownToDesks, type DeskPrograms } from './box/start.ts'
 import { SHARED_DESK } from './types.ts'
 
@@ -34,19 +35,51 @@ const canRun = (path: string): boolean => {
   }
 }
 
+const no = (reason: string): DeskReady => ({ ready: false, reason })
+const NO_BROWSER = 'Google Chrome isn’t installed.'
+const NO_SCREEN = 'TigerVNC’s Xvnc isn’t installed.'
+
 /** Never throws. */
-export async function probeDesk(deps: DeskProbeDeps): Promise<DeskReady> {
+export const probeDesk = (deps: DeskProbeDeps): Promise<DeskReady> =>
+  probeBox(
+    deps,
+    [
+      [deps.programs.browser, NO_BROWSER],
+      [deps.programs.screen, NO_SCREEN],
+    ],
+    ['agent', SHARED_DESK].map((desk) => shownToDesks(deps.programs, desk)),
+  )
+
+/** The same for a Linux desktop. Never throws, and starts none of the desktop's programs. */
+export const probeDesktop = async (
+  deps: Omit<DeskProbeDeps, 'programs'> & { programs: DesktopPrograms },
+): Promise<DeskReady> => {
+  const { driver, screen, bus, windows } = deps.programs
+  if (driver === null) return no(NO_DRIVER)
+  const needs: Needs = [
+    [driver, `The Linux desktop isn’t set up: ${driver} isn’t a program that Score may start.`],
+    [screen, NO_SCREEN],
+    [windows, 'The window manager xfwm4 isn’t installed.'],
+    [bus, 'dbus-daemon isn’t installed.'],
+  ]
+  return probeBox(deps, needs, [shownToDesktops(deps.programs)])
+}
+
+type Needs = readonly (readonly [program: string, reason: string])[]
+
+async function probeBox(
+  deps: Omit<DeskProbeDeps, 'programs'> & { programs: { node: string } },
+  needs: Needs,
+  kinds: readonly Partial<Confinement>[],
+): Promise<DeskReady> {
   const { programs, forbidden, isProgram = canRun, probe = probeConfinement } = deps
-  const no = (reason: string): DeskReady => ({ ready: false, reason })
   const bwrap = deps.bwrap()
   if (!bwrap.ok) return no(bwrap.reason)
-  if (!isProgram(programs.browser)) return no('Google Chrome isn’t installed.')
-  if (!isProgram(programs.screen)) return no('TigerVNC’s Xvnc isn’t installed.')
+  for (const [program, reason] of needs) if (!isProgram(program)) return no(reason)
   if (!isProgram(programs.node) || deps.python() === null)
     return no('Score can’t start programs in a way that it can surely end.')
   if (!deps.limited()) return no('This computer can’t limit how much memory a screen takes.')
-  for (const desk of ['agent', SHARED_DESK]) {
-    const shown = shownToDesks(programs, desk)
+  for (const shown of kinds) {
     let problem: string | null = null
     const result = await probe({
       ...{ home: deps.home, runtimeDir: deps.runtimeDir, forbidden, network: false },

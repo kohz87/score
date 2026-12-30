@@ -1,8 +1,9 @@
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test, vi } from 'vitest'
+import { DESKTOP_PROGRAMS, NO_DRIVER } from '../../src/desks/box/desktop.ts'
 import { DESK_PROGRAMS } from '../../src/desks/box/start.ts'
-import { probeDesk, type DeskProbeDeps } from '../../src/desks/desk-probe.ts'
+import { probeDesk, probeDesktop, type DeskProbeDeps } from '../../src/desks/desk-probe.ts'
 import { findBwrap } from '../../src/runtimes/confine/find-bwrap.ts'
 import { localPrograms } from '../../src/runtimes/confine/open-bound.ts'
 import type { probeConfinement } from '../../src/runtimes/confine/probe.ts'
@@ -48,6 +49,37 @@ test('ready only after the box was tested for both kinds of desk, each time with
   expect(probe.mock.calls.map(([asked]) => asked.network)).toEqual([false, false])
 })
 
+const DRIVER = '/srv/driver/it'
+const desktopDeps = (change: Partial<DeskProbeDeps> = {}, driver: string | null = DRIVER) => ({
+  ...deps(change),
+  programs: { node, ...DESKTOP_PROGRAMS, driver },
+})
+
+test.each([
+  [`The Linux desktop isn’t set up: ${DRIVER} isn’t a program that Score may start.`, DRIVER],
+  ['TigerVNC’s Xvnc isn’t installed.', DESKTOP_PROGRAMS.screen],
+  ['The window manager xfwm4 isn’t installed.', DESKTOP_PROGRAMS.windows],
+  ['dbus-daemon isn’t installed.', DESKTOP_PROGRAMS.bus],
+  ['Score can’t start programs in a way that it can surely end.', node],
+])('no desktop: %s', async (reason, missing) => {
+  const isProgram = (path: string) => path !== missing
+  expect(await probeDesktop(desktopDeps({ isProgram }))).toEqual({ ready: false, reason })
+})
+
+test('a desktop: not set up without a driver, and it needs no Chrome; the box is tested, without the network', async () => {
+  const probe = vi.fn(passed)
+  const without = await probeDesktop(desktopDeps({ probe }, null))
+  expect(without).toEqual({ ready: false, reason: NO_DRIVER })
+  expect(probe).not.toHaveBeenCalled()
+  const isProgram = (path: string) => path !== DESK_PROGRAMS.browser
+  const ready = await probeDesktop(desktopDeps({ probe, isProgram }))
+  expect(ready).toEqual({ ready: true, reason: null })
+  expect(probe.mock.calls.map(([asked]) => asked.network)).toEqual([false])
+  const failed = { passed: false as const, reason: 'A wall is missing.', checks: [] }
+  const walls = await probeDesktop(desktopDeps({ probe: () => Promise.resolve(failed) }))
+  expect(walls).toEqual({ ready: false, reason: failed.reason })
+})
+
 describe.skipIf(!findBwrap().ok)('with the real bwrap and made-up programs', () => {
   // Never the real browser or screen: the folder of the made-up one is shown in its place, and nothing in it is started.
   function computer() {
@@ -66,6 +98,16 @@ describe.skipIf(!findBwrap().ok)('with the real bwrap and made-up programs', () 
     const began = performance.now()
     expect(await probeDesk(deps(computer()))).toEqual({ ready: true, reason: null })
     console.info(`probe of a desk: ${Math.round(performance.now() - began)} ms`)
+  })
+
+  test('the same for a desktop, whose driver lies in a folder of its own', async () => {
+    const { programs, ...rest } = computer()
+    const env = '/usr/bin/env'
+    const made = { node, screen: env, bus: env, windows: env, driver: programs.browser }
+    const of = { ...deps(rest), programs: made }
+    expect(await probeDesktop(of)).toEqual({ ready: true, reason: null })
+    const walls = [...rest.forbidden, join(programs.browser, '..')]
+    expect((await probeDesktop({ ...of, forbidden: walls })).reason).toMatch(/must not see/)
   })
 
   test('a browser that lies in a folder no program may see is refused', async () => {

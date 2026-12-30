@@ -1,16 +1,17 @@
 import { chmodSync, linkSync, lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isInside } from '../workspace/policy.ts'
-import { DeskError, type DeskId, type DeskPaths } from './types.ts'
+import { DeskError, type DeskId, type DeskPaths, type ScreenKind } from './types.ts'
 
 // The folder of a desk: `<base>/desks/<id>/`. The box sees `box/` and can change everything in it, also swap a socket for a
 // link to another desk's. So Score never opens a name in there: once the sockets are made, each gets a second name in
 // `sockets/`, which the box can't see. A second name stays with the socket, whatever happens to the first.
 
 export interface DeskPlace {
-  /** All that the box sees. */
+  /** All that the box sees. A desktop has another one than the browser of the same agent, whose sign-ins it must not see. */
   box: string
-  /** The browser's profile: it stays between uses, and so does a sign-in. */
+  kind: ScreenKind
+  /** The browser's profile: it stays between uses, and so does a sign-in. A desktop keeps nothing. */
   profile: string
   /** The sockets' names in the box. */
   inside: { rfb: string; control: string; proxy: string; end: string }
@@ -34,12 +35,17 @@ function own(path: string, narrow = true): void {
 }
 
 /** Where the desk's things are. Makes nothing. */
-export function deskPlace(base: string, id: DeskId, forbidden: readonly string[]): DeskPlace {
+export function deskPlace(
+  base: string,
+  id: DeskId,
+  forbidden: readonly string[],
+  kind: ScreenKind = 'browser',
+): DeskPlace {
   if (!ID.test(id)) throw new DeskError('This agent’s name can’t be the name of a folder.')
   const top = resolve(base, 'desks', id)
   if (forbidden.some((wall) => isInside(wall, top) || isInside(top, wall)))
     throw new DeskError('The folder for screens lies in one that programs must not see.')
-  const box = join(top, 'box')
+  const box = join(top, kind === 'browser' ? 'box' : 'desktop')
   const folder = join(top, 'sockets')
   const paths = {
     folder,
@@ -52,7 +58,7 @@ export function deskPlace(base: string, id: DeskId, forbidden: readonly string[]
       `The path ${folder} is too long for a screen’s sockets. Choose a shorter folder for the agents’ workspaces.`,
     )
   return {
-    box,
+    ...{ box, kind },
     profile: join(box, 'profile'),
     inside: {
       rfb: join(box, 'rfb.sock'),
@@ -76,7 +82,10 @@ export function prepareDesk(base: string, place: DeskPlace): void {
   // Nothing in here is worth keeping, and a link is removed as a link.
   rmSync(place.paths.folder, { recursive: true, force: true })
   for (const path of Object.values(place.inside)) rmSync(path, { recursive: true, force: true })
-  for (const path of [place.paths.folder, place.box, place.profile]) own(path)
+  // Programs and pages wrote in there: a desktop starts empty.
+  if (place.kind === 'desktop') rmSync(place.box, { recursive: true, force: true })
+  for (const path of [place.paths.folder, place.box]) own(path)
+  if (place.kind === 'browser') own(place.profile)
 }
 
 /** Score's proxy listens by its name in `sockets/`; the box gets a second one. */

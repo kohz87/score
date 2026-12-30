@@ -1,0 +1,119 @@
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { DEFAULT_PATH, type Confinement } from '../../runtimes/confine/args.ts'
+import { isInside } from '../../workspace/policy.ts'
+import type { DeskPlace } from '../desk-folder.ts'
+import {
+  busArgs,
+  desktopScreenArgs,
+  driverArgs,
+  driverEnv,
+  driverPolicy,
+  PROXY_PORT,
+  windowsArgs,
+} from './switches.ts'
+
+// A Linux desktop in a desk's box (decision 261): the same box, with a message bus, a window manager and the program that
+// operates it (the "driver") in the browser's place. This is the only file that starts the driver, and only in a box: outside
+// one it would look for the person's own session bus and display.
+
+/** Full real paths, but those of the system: /usr is shown. */
+export interface DesktopPrograms {
+  node: string
+  screen: string
+  bus: string
+  windows: string
+  /** Given by whoever sets the desktop up. Score has none of its own, so without it there is no desktop. */
+  driver: string | null
+}
+export const DESKTOP_PROGRAMS: Omit<DesktopPrograms, 'node'> = {
+  screen: '/usr/bin/Xvnc',
+  bus: '/usr/bin/dbus-daemon',
+  windows: '/usr/bin/xfwm4',
+  driver: null,
+}
+export const NO_DRIVER = 'The Linux desktop isn’t set up: the program that operates it is missing.'
+
+export const DESK_PROGRAM = fileURLToPath(new URL('./desk.mjs', import.meta.url))
+/** In memory, and gone with the box. */
+export const DESKTOP_HOME = '/home/desk'
+const DISPLAY = ':1'
+const DISPLAYS = '/tmp/.X11-unix'
+const BUS = join(DESKTOP_HOME, 'bus')
+export const BUS_ADDRESS = `unix:path=${BUS}`
+const POLICY = join(DESKTOP_HOME, 'policy.yaml')
+const PROXY = `http://127.0.0.1:${PROXY_PORT}`
+
+const line = (message: object) => `${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`
+/** Said once for each box, by the box: whoever takes the line later finds it open. */
+const HELLO = line({
+  id: 0,
+  method: 'initialize',
+  params: {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'score', version: '1' },
+  },
+})
+
+/** What of this computer a desktop sees beside its folder. The probe shows the same. */
+export const shownToDesktops = ({
+  node,
+  driver,
+}: Pick<DesktopPrograms, 'node' | 'driver'>): Required<
+  Pick<Confinement, 'programFolders' | 'browserRules'>
+> => ({
+  programFolders: [
+    ...new Set(
+      [node, DESK_PROGRAM, ...(driver === null ? [] : [driver])].map((path) => dirname(path)),
+    ),
+  ].filter((folder) => !isInside('/usr', folder)),
+  // For a Chrome that the agent opens there.
+  browserRules: 'agent',
+})
+
+export function desktopConfinement(
+  { box, inside }: Pick<DeskPlace, 'box' | 'inside'>,
+  programs: DesktopPrograms & { driver: string },
+): Confinement {
+  const plan = {
+    home: DESKTOP_HOME,
+    display: DISPLAY,
+    displays: DISPLAYS,
+    // Set in the box by `desk.mjs`, for every part of it. No confinement takes the name of a bus from here.
+    env: {
+      // A program that finds none looks for one by itself.
+      DBUS_SESSION_BUS_ADDRESS: BUS_ADDRESS,
+      XDG_RUNTIME_DIR: DESKTOP_HOME,
+      // The way out for programs that ask. The others have no network at all.
+      http_proxy: PROXY,
+      https_proxy: PROXY,
+    },
+    files: [{ path: POLICY, text: driverPolicy }],
+    screen: {
+      file: programs.screen,
+      args: desktopScreenArgs(DISPLAY, inside.rfb),
+      makes: [inside.rfb, join(DISPLAYS, `X${DISPLAY.slice(1)}`)],
+    },
+    bus: { file: programs.bus, args: busArgs(BUS_ADDRESS), makes: [BUS] },
+    windows: { file: programs.windows, args: windowsArgs },
+    driver: { file: programs.driver, args: driverArgs, env: driverEnv(POLICY) },
+    hello: HELLO,
+    // Owed to it after its answer.
+    thanks: line({ method: 'notifications/initialized' }),
+    proxy: { port: PROXY_PORT, socket: inside.proxy },
+    control: inside.control,
+    end: inside.end,
+  }
+  return {
+    program: programs.node,
+    args: [DESK_PROGRAM, JSON.stringify(plan)],
+    ...shownToDesktops(programs),
+    workspace: box,
+    workspaceWritable: true,
+    network: false,
+    resolvConf: null,
+    home: DESKTOP_HOME,
+    env: { PATH: DEFAULT_PATH, LANG: 'C.UTF-8' },
+  }
+}

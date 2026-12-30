@@ -38,7 +38,7 @@ export interface Wire {
 }
 
 /**
- * Cuts the stream at its zero bytes. Text is decoded only as a whole message, so no character is split. A message over the
+ * Cuts the stream at its zero bytes, or at another `mark`. Text is decoded only as a whole message, so no character is split. A message over the
  * limit is not kept: only its first bytes are given, to say whose answer it was.
  */
 export class MessageCutter {
@@ -50,6 +50,7 @@ export class MessageCutter {
     /** The bytes are only valid during the call. */
     private readonly take: (message: Buffer) => void,
     private readonly skip: (start: Buffer) => void,
+    private readonly mark = 0,
   ) {}
 
   /** Bytes of memory held for a message that hasn't ended. */
@@ -60,7 +61,7 @@ export class MessageCutter {
   push(chunk: Buffer): void {
     let from = 0
     while (from < chunk.length) {
-      const end = chunk.indexOf(0, from)
+      const end = chunk.indexOf(this.mark, from)
       const part = chunk.subarray(from, end < 0 ? chunk.length : end)
       // A message that is whole in this chunk is read in place.
       if (end >= 0 && !this.length && !this.tooLong && part.length <= this.limit) {

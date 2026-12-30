@@ -1,8 +1,8 @@
-// The program inside a desk's box, run by Node with one argument: the plan that `start.ts` wrote. It starts the screen and
-// the browser and passes bytes on; it understands none of them. When one part ends, all of it ends, and the code says
+// The program inside a desk's box, run by Node with one argument: the plan that `start.ts` or `desktop.ts` wrote. It starts
+// the screen and the browser, or in its place a desktop and the "driver" that operates it, and passes bytes on; it understands none of them. When one part ends, all of it ends, and the code says
 // which. Nothing is started again in here. (Outside the box nothing runs this but its tests, with made-up programs.)
 import { spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, writeSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, writeFileSync, writeSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
 
 const ENDED = 0
@@ -10,6 +10,8 @@ const NO_PLAN = 10
 const SCREEN = 11
 const BROWSER = 12
 const PASSAGE = 13
+const BUS = 14
+const WINDOWS = 15
 
 const SCREEN_MS = 10_000
 const KEPT = 2000
@@ -31,8 +33,8 @@ function end(code) {
 }
 process.on('uncaughtException', () => end(PASSAGE))
 
-function start({ file, args }, env, pipes, code) {
-  const child = spawn(file, args, { env, stdio: ['ignore', 'ignore', 'pipe', ...pipes] })
+function start({ file, args }, env, stdio, code) {
+  const child = spawn(file, args, { env, stdio })
   children.push(child)
   child.on('error', (error) => {
     said += error.code ?? ''
@@ -50,6 +52,14 @@ function start({ file, args }, env, pipes, code) {
   // They break when the program dies. Unhandled, that would end this program first and hide which one it was.
   for (const stream of child.stdio) stream?.on('error', () => undefined)
   return child
+}
+
+/** Until the files or sockets that a part makes are there. */
+async function made({ makes }, code) {
+  for (const until = Date.now() + SCREEN_MS; !makes.every((path) => existsSync(path));) {
+    if (Date.now() > until) end(code)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
 }
 
 const listen = (server, where) =>
@@ -76,8 +86,11 @@ const toProxy = (socket) =>
     }
   })
 
-/** The browser's control line for one client at a time. Messages end with a NUL, and none is cut by a change of client. */
-function controlLine(toBrowser, fromBrowser) {
+/**
+ * The control line of the browser or the driver for one client at a time. Messages end with one byte, the `mark`, and none
+ * is cut by a change of client.
+ */
+function controlLine(toBrowser, fromBrowser, mark) {
   let client = null
   /** Score closes its line and opens the next at once: that one can be here before the end of the first is heard. */
   let next = null
@@ -86,11 +99,11 @@ function controlLine(toBrowser, fromBrowser) {
   let skip = false
 
   fromBrowser.on('data', (piece) => {
-    halfHeard = piece.at(-1) !== 0
+    halfHeard = piece.at(-1) !== mark
     if (client === null) return
     let rest = piece
     if (skip) {
-      const at = piece.indexOf(0)
+      const at = piece.indexOf(mark)
       if (at < 0) return
       skip = false
       rest = piece.subarray(at + 1)
@@ -104,13 +117,13 @@ function controlLine(toBrowser, fromBrowser) {
     skip = halfHeard
     if (toBrowser.writableNeedDrain) socket.pause()
     socket.on('data', (piece) => {
-      halfSaid = piece.at(-1) !== 0
+      halfSaid = piece.at(-1) !== mark
       if (!toBrowser.write(piece)) socket.pause()
     })
     socket.on('drain', () => fromBrowser.resume())
     socket.on('close', () => {
       client = null
-      if (halfSaid) toBrowser.write('\0')
+      if (halfSaid) toBrowser.write(Buffer.of(mark))
       halfSaid = false
       fromBrowser.resume()
       if (next === null) return
@@ -136,7 +149,11 @@ function controlLine(toBrowser, fromBrowser) {
 function readPlan() {
   try {
     const plan = JSON.parse(process.argv[2])
-    if (process.argv.length === 3 && plan.screen && plan.browser) return plan
+    const desktop = plan.driver && plan.bus && plan.windows
+    // A driver without the box's own bus would look for another one. And where there is one already, this is no box.
+    const bus = 'DBUS_SESSION_BUS_ADDRESS'
+    if (desktop && (!plan.env?.[bus] || process.env[bus] !== undefined)) return end(NO_PLAN)
+    if (process.argv.length === 3 && plan.screen && (plan.browser || desktop)) return plan
   } catch {
     // Told by the code.
   }
@@ -144,36 +161,44 @@ function readPlan() {
 }
 
 const plan = readPlan()
+Object.assign(process.env, plan.env)
 process.umask(0o077)
 mkdirSync(plan.home, { recursive: true })
 mkdirSync(plan.displays, { recursive: true })
 // X wants its folder open to all users. In the box there is only one.
 chmodSync(plan.displays, 0o1777)
 
-start(plan.screen, process.env, [], SCREEN)
-for (const until = Date.now() + SCREEN_MS; !plan.screen.makes.every((path) => existsSync(path));) {
-  if (Date.now() > until) end(SCREEN)
-  await new Promise((resolve) => setTimeout(resolve, 10))
+for (const { path, text } of plan.files ?? []) writeFileSync(path, text, { mode: 0o600 })
+
+const SILENT = ['ignore', 'ignore', 'pipe']
+start(plan.screen, process.env, SILENT, SCREEN)
+await made(plan.screen, SCREEN)
+const env = { ...process.env, DISPLAY: plan.display }
+if (plan.driver) {
+  start(plan.bus, env, SILENT, BUS)
+  await made(plan.bus, BUS)
+  start(plan.windows, env, SILENT, WINDOWS)
 }
 
 await listen(toProxy(plan.proxy.socket), { host: '127.0.0.1', port: plan.proxy.port })
 
-const browser = start(
-  plan.browser,
-  { ...process.env, DISPLAY: plan.display },
-  ['pipe', 'pipe'],
-  BROWSER,
-)
-const line = controlLine(browser.stdio[3], browser.stdio[4])
+const browser = plan.driver
+  ? start(plan.driver, { ...env, ...plan.driver.env }, ['pipe', 'pipe', 'pipe'], BROWSER)
+  : start(plan.browser, env, [...SILENT, 'pipe', 'pipe'], BROWSER)
+const [mark, to, from] = plan.driver
+  ? [10, browser.stdin, browser.stdout]
+  : [0, browser.stdio[3], browser.stdio[4]]
+const line = controlLine(to, from, mark)
 // It is there when it has answered something, whatever it says. A browser that can't start is told apart by that.
-browser.stdio[3].write(plan.hello)
+to.write(plan.hello)
 await new Promise((resolve) => {
-  browser.stdio[4].on('data', function heard(piece) {
-    if (piece.at(-1) !== 0) return
-    browser.stdio[4].off('data', heard)
+  from.on('data', function heard(piece) {
+    if (piece.at(-1) !== mark) return
+    from.off('data', heard)
     resolve()
   })
 })
+if (plan.thanks) to.write(plan.thanks)
 await listen(line, plan.control)
 
 // Whoever connects here asks for a quiet end: the browser gets time to store its sign-ins.

@@ -4,12 +4,18 @@
 export type DeskId = string
 export const SHARED_DESK = 'shared'
 
+/** What an agent sees and operates in its box: one browser, or a Linux desktop for any program (decision 261). */
+export type ScreenKind = 'browser' | 'desktop'
+
 /** The only ways in and out: three sockets as files, mode 0600, in a folder of mode 0700. */
 export interface DeskPaths {
   folder: string
   /** The screen, for the viewer. */
   rfb: string
-  /** The browser's control line: JSON messages, each ended by a NUL character. */
+  /**
+   * The browser's control line: JSON messages, each ended by a NUL character. On a desktop the line of the program that
+   * operates it (`desktop/driver-line.ts`): one message a line.
+   */
   control: string
   /** Score's own web proxy listens here; the desk's browser has no other way out. */
   proxy: string

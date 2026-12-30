@@ -22,6 +22,7 @@ import {
   type DeskPaths,
   type Desks,
   type DeskWhy,
+  type ScreenKind,
 } from './types.ts'
 
 // The desks that run: one box each, a few at once, off when nobody uses them, and the truth about what is left of them. A
@@ -51,8 +52,10 @@ export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
   units: Omit<DeskUnits, 'test'>
   /** Holds `desks/`. Not in Score's home. */
   base(): string
-  /** What `probeDesk` said last. */
-  probed(): DeskReady
+  /** The agent's kind of screen, asked at each start. Left out: a browser. The shared desk is always one. */
+  kindOf?(id: DeskId): ScreenKind
+  /** What `probeDesk`, or `probeDesktop`, said last. */
+  probed(kind: ScreenKind): DeskReady
   /** Question 5 of RT.R6-0: Chrome beside the person's sign-ins, without its own sandbox. */
   sharedAllowed(): boolean
   /** The person has turned it on, with the password. Left out: yes. */
@@ -134,7 +137,10 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
   const ender = createEnder(deps, seenGone)
   const rowsOf = (id: DeskId) => store.open().filter((row) => row.desk === id)
 
-  const placeOf = (id: DeskId) => deskPlace(deps.base(), id, deps.forbidden)
+  const kindOf = (id: DeskId): ScreenKind =>
+    id === SHARED_DESK ? 'browser' : (deps.kindOf?.(id) ?? 'browser')
+  const placeOf = (id: DeskId, kind?: ScreenKind) =>
+    deskPlace(deps.base(), id, deps.forbidden, kind)
   function deskOf(id: DeskId): Desk {
     const found = desks.get(id)
     if (found) return found
@@ -152,7 +158,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     if (closing.signal.aborted) return CLOSED
     const broken = desks.get(id)?.broken
     if (broken) return broken
-    const { ready, reason } = deps.probed()
+    const { ready, reason } = deps.probed(kindOf(id))
     if (!ready) return reason
     if (id === SHARED_DESK && !deps.sharedAllowed()) return SHARED_WAITS
     if (id === SHARED_DESK && deps.sharedOn?.() === false) return SHARED_OFF
@@ -192,14 +198,15 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     const { id } = desk
     try {
       await room(desk, signal)
-      const place = placeOf(id)
+      const kind = kindOf(id)
+      const place = placeOf(id, kind)
       prepareDesk(deps.base(), place)
       let box: Box
       try {
         await deps.proxy.listen(id, place.paths.proxy)
         showProxy(place)
         if (signal.aborted) throw new DeskError(STOPPED)
-        box = startBox(id, place, deps)
+        box = startBox(id, place, deps, kind)
       } catch (error) {
         await deps.proxy.close(id).catch(() => undefined)
         throw error
@@ -325,7 +332,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
       const reason = refusal(id)
       if (reason === null || reason === CLOSED) return null
       if (desks.get(id)?.broken) return 'failed'
-      if (!deps.probed().ready) return 'not_ready'
+      if (!deps.probed(kindOf(id)).ready) return 'not_ready'
       return reason === SHARED_OFF ? 'switched_off' : null
     },
 

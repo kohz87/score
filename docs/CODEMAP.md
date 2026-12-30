@@ -2304,11 +2304,13 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/desks.ts` — `createDesks`: open, wait for a free place, idle, stop, crashes, what an earlier start left.
 - `apps/server/src/desks/desk-folder.ts` — `<base>/desks/<id>/`: `box/` (all the box sees, with the profile) and `sockets/` (Score's names for its sockets).
 - `apps/server/src/desks/desk-store.ts` — `score_desks`: one open row per started box.
-- `apps/server/src/desks/desk-probe.ts` — `probeDesk`: may a desk start here, or the sentence why not.
+- `apps/server/src/desks/desk-probe.ts` — `probeDesk` and `probeDesktop`: may a desk start here, or the sentence why not.
 - `apps/server/src/desks/box/` — one box and what runs in it.
 - `apps/server/src/desks/box/start.ts` — `startBox`: the confinement, the plan, held back until its row is stored.
-- `apps/server/src/desks/box/desk.mjs` — the program inside: screen, browser, the way to the proxy, the control line. Its exit codes are read in `start.ts`.
+- `apps/server/src/desks/box/desk.mjs` — the program inside: screen, browser or desktop, the way to the proxy, the control line. Its exit codes are read in `start.ts`.
 - `apps/server/src/desks/box/switches.ts` — the only place for Xvnc's and Chrome's switches, with reasons; `rules-agent.json` and `rules-shared.json` are Chrome's policy files.
+- `apps/server/src/desks/box/desktop.ts` — a Linux desktop in the box (decision 261): its programs, bus and plan; the only file that starts the driver.
+- `apps/server/src/desks/desktop/` — Score operates a desktop (decision 262): `types.ts` (`Desktop`, limits, `DesktopError`), `desktop.ts` (each action as one call), `driver-line.ts` (MCP on `control.sock`, one at a time), `typing.ts` (parts), `picture.ts` with `read-png.ts` and `jpeg.ts`.
 - `apps/server/src/desks/box/desk-units.ts` — the systemd scope with a desk's, an app's or a connector's limits, and the slice with the common limit of desks and apps (decision 254).
 - `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).
 - `apps/server/src/desks/view/types.ts` — states, takeover, lease, `ScreenSource`, limits.
@@ -2505,6 +2507,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and two gaps that were closed later (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
+- `apps/server/test/desks/desktop/` — the Linux desktop: `made-up-driver.ts` answers well, broken, too long, late or never; `read-pictures.ts` reads JPEG and writes PNG apart from Score’s own; `desktop-real.test.ts` needs `SCORE_TEST_DESKTOP_DRIVER=<path>` and never runs otherwise.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests, `half.property` for the small picture; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.
