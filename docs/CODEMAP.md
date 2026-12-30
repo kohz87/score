@@ -603,6 +603,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/assigned/assigned-model.test.ts` — the Assigned counts, names, task words and next-run text.
 - `apps/web/src/bold/agent-page/AssignedTile.test.tsx` — the agent page's Assigned line: empty, jobs and recipe steps, task count, links and a failed read.
 - `apps/web/src/bold/agent-page/ScoreSafetySection.tsx` — Safety of a Score agent: its place and its Never rules.
+- `apps/web/src/bold/agent-page/CommandsCard.tsx` — “Commands” of a Claude Code agent: in the closed box or on this computer (`commands-card.css`, `commands-card.test.tsx`).
 - `apps/web/src/bold/agent-page/PlaceCard.tsx` — Runs in, Network and Folder in one form with one Save.
 - `apps/web/src/bold/agent-page/NoFolder.tsx` — "Make a folder" in one press where a missing folder is noticed (Files, saving a block), with the password where it is needed (with `no-folder.css`).
 - `apps/web/src/bold/agent-page/place-model.ts` — what changed, whether it needs the password, and the words (pure).
@@ -1046,6 +1047,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
 - `apps/web/src/routes/chat/message-item-types.ts` — file and tool-part types shared by message rendering.
 - `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
+- `apps/web/src/routes/chat/BoxMark.tsx` — “In the box” at a command and its count at a folded run (`box-mark.css`); `BoxWords.tsx` — what only a card about the box says, and its end (`box-words.css`); tests in `box-cards.test.tsx`.
 - `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
 - `apps/web/src/routes/chat/StepPicture.tsx` — the picture an agent took of a page, small in its step and large on a press (`StepPicture.test.tsx`).
@@ -2205,6 +2207,21 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/asks/store.ts` — cards, grants and allows in the database (migration `coding_asks`).
 - `apps/server/src/runtimes/coding/asks/asks.ts` — `CodingAsks`: from a question to its one answer.
 - `apps/server/src/runtimes/coding/asks/turn-clock.ts` — a turn's time, which stands still while a question waits.
+- `apps/server/src/runtimes/coding/agent-box/` — the closed box in which commands of Claude Code run without asking (decision 266).
+- `apps/server/src/runtimes/coding/agent-box/agent-box.ts` — what a turn gets for its box, and what is cleared away after it; `turn-box.ts`: its questions; `note.ts`: what the agent is told.
+- `apps/server/src/runtimes/coding/agent-box/availability.ts` — whether a box can start, and what the agent’s page says.
+- `apps/server/src/runtimes/coding/agent-box/box-run.ts` — the shell that Claude Code is given: starts the box around one command, or runs one that has a pass; `plan.ts`: what it needs, and the walls.
+- `apps/server/src/runtimes/coding/agent-box/passes.ts` — a word that lets one command out, once, and the line that ends a command without its box.
+- `apps/server/src/runtimes/coding/agent-box/names.ts` — names that a command may not read or change; `survey.ts`: which of them a project has, and whether a repository is harmless; `git-settings.ts`: the files that Git’s settings lead to.
+- `apps/server/src/runtimes/coding/agent-box/after.ts` — sets aside what a command left that a program outside would follow; `in-folder.ts`: does so without following a link; `holds.ts`: Score’s empty files in a project.
+- `apps/server/src/runtimes/coding/agent-box/leaving.ts` — which calls leave the box, read outside the folder or want packages; `judge.ts`: what is asked of them; `box-hook.mjs`: makes Claude Code ask.
+- `apps/server/src/runtimes/coding/agent-box/package-door.ts` — the way to the npm registry for one turn; `packages-way.mjs`: its end in the box.
+- `apps/server/src/runtimes/coding/service-box.ts` — which turns get a box, and the settings that go with it.
+- `apps/server/src/runtimes/coding/asks/said.ts` — the sentences that a program hears for an answer.
+- `apps/server/src/start-server-coding.ts` — `backendLine`, and `buildAgentBoxes`: the boxes with this computer’s parts.
+- `apps/server/migrations/0181_agent_box.sql` — the choice of an agent, which cards are about the box, which turns had one and which commands left it (decision 266).
+- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
+- `apps/server/test/runtimes/coding-box-turns.test.ts` — whole turns with the box: what asks, what doesn’t, and what the page is told.
 - `apps/server/src/runtimes/coding/service-recovery.ts` — restart recovery, shutdown and the final `CodingRuntime` class.
 - `apps/server/src/runtimes/coding/claude.ts` — public Claude Code driver import path and re-export facade.
 - `apps/server/src/runtimes/coding/claude-schemas.ts` — Claude Code stream-json schemas and ignore lists.

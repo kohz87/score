@@ -666,7 +666,7 @@ ChatGPT plan, so install Codex first and sign it in (below). A name and a tick f
 options** has the model, the folder and **What it may change**:
 
 - **Read only**: looks at files, changes nothing;
-- **Workspace write**: edits files in its workspace (the default). Claude Code asks you before anything else (below);
+- **Workspace write**: edits files in its workspace (the default). Claude Code runs commands in a closed box and asks you before anything else (below);
 - **Full access**: no sandbox, anything it is told runs as your user. It needs the security password, and so does raising
   an agent to it later.
 
@@ -693,12 +693,18 @@ work of many agents, use an API key instead: add its endpoint and make agents wi
 - *Careful with your plan:* three turns run at a time for all Claude Code agents together; the others say what they wait for. Turns that
   wait for your approval hold two of the three places at most, so others go on. Once you answer, a few more than three can work for a while;
   never are more than six started. A new agent stops taking steps of runs when less than 20 percent of a limit is left.
-- *It asks you first.* On **Workspace write**, Claude Code edits files in its folder. Before a command, a web page or a file elsewhere it asks, unless it
-  only reads or Claude Code's own settings, yours or the folder's, allow it: a
+- *Commands run in a closed box.* On **Workspace write** a command runs without asking you, in a box where only the folder of the work can be changed. It can't reach your other
+  files, other programs, servers on this computer or the internet. **In the box** stands at each such step. The project's `.env` and key files aren't there, and Git's settings and hooks,
+  `.claude`, `CLAUDE.md` and `AGENTS.md` can't be changed. A command that has to leave the box, such as a push or a server that you want to open, asks you. The first time it needs packages it asks once for the job, and then only the npm registry can be
+  reached; what is sent there Score can't see. The agent can still change or delete everything in its own folder, so keep Git's history elsewhere too, and look at scripts it wrote before you run them.
+  Each command has its own localhost, and what it started ends with it.
+- *Turning the box off:* on the agent's page, **Commands** › **On this computer, asks each time**. You can do that on a computer, not on a phone. If the box can't start, that card says why and commands ask as before.
+- *It asks you first.* Before a command outside the box, a web page, or reading or changing a file elsewhere it asks, unless
+  Claude Code's own settings, yours or the folder's, allow it. Without the box it asks before every command that does more than read. A
   card in the chat and under the bell shows the whole of it, and the turn waits. **Approve** allows it once, **Always for this job** allows
-  the very same thing again in this job, for 12 hours at most (for a web page: that site), **Don’t** refuses it and the agent goes on without. What you allow runs
-  on this computer as you, outside any sandbox, so it can reach all your files. Score checks only what is written on the card and can't see everything a command does. After an hour without an answer it is refused.
-- *No “Always” for scripts:* the agent can change the files in its folder, so for `npm test`, `make` or `sh build.sh` you are asked each time.
+  the very same thing again in this job, for 12 hours at most (for a web page: that site), **Don’t** refuses it and the agent goes on without. A command you allow to leave the box runs
+  on this computer as you, so it can reach all your files. Score checks only what is written on the card and can't see everything a command does. After an hour without an answer it is refused.
+- *No “Always” for scripts outside the box:* the agent can change the files in its folder, so for `npm test`, `make` or `sh build.sh` you are asked each time.
   Where one script is named, your yes counts only if that file is still the same.
 - *Never asked:* Score's own folder and that of Hermes, SSH keys, sign-ins, `.env` files, and what Claude Code and Codex go by (settings,
   hooks, servers, skills and sub-agents: all of a `.claude` folder) are refused, and so is anything where a part that isn't just a key would be hidden from you. Score looks for them in
@@ -722,7 +728,7 @@ page, its history and its spend, says **Turned off**, takes no new work, and can
 Claude Code agents then work there, also those you add later, and only in that room. A tick for an agent in **Settings › Workspaces** is for work outside such a room, for example in **Code**.
 
 **What it can read.** The level limits what an agent can **change**, not what it can **read**. Codex can read every file
-your user can, including secrets outside its workspace; Score can't block that. Claude Code can read outside its workspace too, only
+your user can, including secrets outside its workspace; Score can't block that. Claude Code asks you before it reads outside its workspace while its commands run in the box; without the box it can read there, only
 not your Hermes, Score and SSH folders and `.env` files. You tick an acknowledgement before the
 agent is created. Start a job asks you to accept what the coding agents in it can read.
 
@@ -777,7 +783,7 @@ On **Home** the card above the chat shows every chat where an agent works, waits
 while long work wasn't checked with your version of Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
 never run. Score asks them again before every long turn. When a check changes, answers otherwise or is gone, long work pauses and says so; a changed check
 isn't run before you say yes. The window names the files Score watches. It can't see what else a check reads, nor prove what a check does with a real command.
-**Commands without asking** is a list of exact commands, each in one folder and in Score's own copies of it. It says so when Score doesn't know a program:
+**Allowed outside the box** is a list of exact commands that may run on this computer without asking, each in one folder and in Score's own copies of it. It says so when Score doesn't know a program:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
 In the same window, **For “Done when” of goals** lists what Score itself may run after each round, for each project; you can add one from the goal's card too, also for Codex.
 **Before a goal starts** lists what Score runs first in a goal's copy, such as `npm run db:generate`, and again after a round that changed the lock file. Each has 15 minutes; after one that takes longer, none runs again for that goal unless you change the list. **Before the app starts** is the list of the card **Screen**.
