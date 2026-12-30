@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { isInside } from '../../../workspace/policy.ts'
 import type { FoundBwrap } from '../../confine/find-bwrap.ts'
 import { DEFAULT_PATH } from '../../confine/args.ts'
+import { noKeysFilter } from '../../confine/no-keys.ts'
 import type { RunTool } from '../unit-systemd-types.ts'
 import { boxNote } from './note.ts'
 import { toolchains, type BoxPlan } from './plan.ts'
@@ -135,6 +136,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
         return /installed/.test(bwrap.reason)
           ? 'the program bubblewrap is missing on this computer'
           : 'the program bubblewrap on this computer isn’t safe to use'
+      if (noKeysFilter() === null) return 'Score can’t close it on this kind of processor'
       if (deps.python() === null) return 'Python 3 is missing on this computer'
       return deps.problem()
     },
@@ -158,6 +160,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
       const plan: BoxPlan = {
         ...{ folder, home: ours(join(cache, 'home')), tmp, way, passes: join(dir, 'passes') },
         ...{ holds: ours(join(home, 'coding', '.box-holds')), bwrap: bwrap.path, python, node },
+        mark: randomBytes(16).toString('hex'),
         ...{ programs: tools.programs, path: [...tools.path, DEFAULT_PATH].join(':') },
         env: {
           ...{ LANG: 'C.UTF-8', TERM: 'dumb', NO_UPDATE_NOTIFIER: '1' },
@@ -201,7 +204,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
         })),
         note: boxNote(canOpen),
         questions: questionBox({
-          ...{ folder, own, token, passes: plan.passes },
+          ...{ folder, own, token, passes: plan.passes, mark: plan.mark },
           door: {
             canOpen,
             isOpen: () => opened,

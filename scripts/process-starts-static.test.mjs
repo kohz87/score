@@ -26,6 +26,7 @@ const STARTS = {
   'runtimes/coding/agent-box/box-run.ts':
     'bwrap around a command of Claude Code, or the one command that has a pass',
   'runtimes/coding/agent-box/git-settings.ts': 'git, asked what a project’s settings lead to',
+  'runtimes/coding/agent-box/keys-probe.ts': 'bwrap, to test that the keyring is shut in a box',
   'runtimes/coding/agent-box/packages-way.mjs':
     'inside the box: the command, beside the way to the registry',
   'runtimes/coding/cli.ts': 'the locator: version and help probes',

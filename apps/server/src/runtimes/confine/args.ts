@@ -26,6 +26,11 @@ export interface Confinement {
   emptyInside?: readonly string[]
   /** Folders shown in the workspace with every change kept in memory: the folder itself is never written to. */
   layers?: readonly Layer[]
+  /**
+   * No way to the kernel's keyring (`no-keys.ts`): these files of /proc are covered, and bwrap reads the filter from the number behind
+   * the last folder. Only with `handles`.
+   */
+  noKeys?: readonly string[]
   /** The program is a desk's Chrome (RT.R6-3): it finds Score's rules for this kind of desk, and no others. */
   browserRules?: BrowserRules
   network: boolean
@@ -113,6 +118,7 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
   ] as const
   const setenv = variables.flatMap(([name, value]) => ['--setenv', name, value])
   const bind = (option: '--bind' | '--ro-bind', path: string) => [option, path, path]
+  if (c.noKeys && !handles) throw new Error('The filter for the keyring needs an open file.')
   let handle = handles?.folders
   const bindOpen = (option: '--bind' | '--ro-bind', path: string, place = path) =>
     handle === undefined ? [option, path, place] : [`${option}-fd`, String(handle++), place]
@@ -132,6 +138,7 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...['--symlink', 'usr/lib64', '/lib64'],
       ...bind('--ro-bind', '/etc'),
       ...['--proc', '/proc'],
+      ...(c.noKeys ?? []).flatMap((path) => ['--ro-bind', '/dev/null', path]),
       ...['--dev', '/dev'],
       ...(c.tmp === undefined ? ['--tmpfs', '/tmp'] : bindOpen('--bind', c.tmp, '/tmp')),
       ...['--tmpfs', '/home'],
@@ -156,6 +163,7 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
             ...['--remount-ro', RULES_TOP],
           ]
         : []),
+      ...(c.noKeys ? ['--seccomp', String(handle)] : []),
       ...['--chdir', c.workspace],
       '--',
       c.program,

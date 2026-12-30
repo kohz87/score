@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { isInside } from '../../../workspace/policy.ts'
 import { DEFAULT_PATH, type Confinement, type KeptInside } from '../../confine/args.ts'
+import { keyFiles } from '../../confine/no-keys.ts'
 
 // What Score writes down for the box of one turn, and the confinement of one command (decision 266).
 
@@ -22,6 +23,8 @@ export const PlanSchema = z.strictObject({
   /** Programs of the person that commands may start, read-only. */
   programs: z.array(z.string()),
   path: z.string(),
+  /** SCORE_BOX in the box, new for each turn: a command that stays in it looks for exactly this first (`passes.ts`). */
+  mark: z.string(),
   /** What a command finds in its environment, beside PATH and HOME. */
   env: z.record(z.string(), z.string()),
   forbidden: z.array(z.string()),
@@ -97,7 +100,7 @@ export function confinementOf(
   const values = {
     ...plan.env,
     ...{ PATH: [join(plan.folder, 'node_modules', '.bin'), plan.path].join(':') },
-    ...{ HOME: plan.home, TMPDIR: '/tmp', SHELL: '/usr/bin/bash', PWD: cwd, SCORE_BOX: '1' },
+    ...{ HOME: plan.home, TMPDIR: '/tmp', SHELL: '/usr/bin/bash', PWD: cwd, SCORE_BOX: plan.mark },
     ...(isOpen && { HTTPS_PROXY: proxy, https_proxy: proxy, NODE_USE_ENV_PROXY: '1' }),
   }
   const set = Object.entries(values).map(([name, value]) => `${name}=${value}`)
@@ -123,6 +126,7 @@ export function confinementOf(
     workspace: plan.folder,
     workspaceWritable: true,
     keptInside,
+    noKeys: keyFiles(),
     tmp: plan.tmp,
     network: false,
     resolvConf: null,

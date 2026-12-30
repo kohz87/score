@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { AGENT_BOX, createDeskUnits } from '../../../desks/box/desk-units.ts'
 import { isInside } from '../../../workspace/policy.ts'
 import { confinedCommand, confinementProblem } from '../../confine/args.ts'
+import { noKeysFilter } from '../../confine/no-keys.ts'
 import { closeBound, openBound } from '../../confine/open-bound.ts'
 import { PDEATHSIG_SCRIPT } from '../pdeathsig-exec.ts'
 import { tidy, tidyAll } from './after.ts'
@@ -94,6 +95,8 @@ function look(plan: BoxPlan, alone: boolean): Survey {
 
 function inside(plan: BoxPlan, planFile: string, args: string[]): void {
   const cwd = realpathSync(process.cwd())
+  const filter = noKeysFilter()
+  if (!filter) return refuse('Score has no filter for this processor.')
   if (!isInside(plan.folder, cwd)) refuse(`It would begin in ${cwd}, which isn’t in the box.`)
   const hold = holdFolder(plan.holds, plan.folder, (alone) => look(plan, alone))
   const { seen } = hold
@@ -131,13 +134,14 @@ function inside(plan: BoxPlan, planFile: string, args: string[]): void {
     String(process.pid),
     String(GATE),
     '--fds',
-    String(FOLDERS + open.length),
+    // The folders, and the filter behind them.
+    String(FOLDERS + open.length + 1),
     '--',
   ]
   const child = start(
     plan.python,
     [...helper, command.file, ...command.args],
-    ['inherit', 'inherit', 'inherit', 'pipe', ...open],
+    ['inherit', 'inherit', 'inherit', 'pipe', ...open, 'pipe'],
     command.env,
   )
   closeBound(open)
@@ -192,6 +196,10 @@ function inside(plan: BoxPlan, planFile: string, args: string[]): void {
   child.on('error', () => over(NOT_STARTED))
   child.on('exit', (code, signal) => over(code ?? 128 + (signal ? constants.signals[signal] : 0)))
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, end)
+  // bwrap reads it to its end, and starts nothing when it can't read or load it.
+  const filterEnd = child.stdio[FOLDERS + open.length] as Writable | null
+  filterEnd?.on('error', () => undefined)
+  filterEnd?.end(filter)
   const gate = child.stdio[GATE] as Writable | null
   gate?.on('error', () => undefined)
   gate?.end('g')

@@ -35,9 +35,11 @@ export function questionBox(options: {
   /** What Score's hook says as its reason: only then the question is Score's own and no check of the project. */
   token: string
   passes: string
+  /** What only the box of this turn has in its environment. */
+  mark: string
   door: { canOpen: boolean; isOpen(): boolean; open(): Promise<void> }
 }): QuestionBox {
-  const { folder, own, token, passes, door } = options
+  const { folder, own, token, passes, mark, door } = options
   const commandOf = ({ tool, input }: AskedQuestion): string | null => {
     const command = runsCommand(tool) ? (input as { command?: unknown } | null)?.command : null
     return typeof command === 'string' ? command : null
@@ -73,7 +75,7 @@ export function questionBox(options: {
     allow(question) {
       const command = commandOf(question)
       if (command === null) return { behavior: 'allow' }
-      const runs = staysIn(question) ? guarded(command) : withPass(passes, command)
+      const runs = staysIn(question) ? guarded(command, mark) : withPass(passes, command)
       return { behavior: 'allow', input: { ...(question.input as object), command: runs } }
     },
   }

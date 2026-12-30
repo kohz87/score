@@ -73,7 +73,7 @@ const steps = () =>
 test('commands run in the box and nobody is asked', async () => {
   await start()
   await does(
-    bash('npm --version >/dev/null; echo "$SCORE_BOX" > made; cat made'),
+    bash('npm --version >/dev/null; echo "${SCORE_BOX:+1}" > made; cat made'),
     bash(`ls ${home}`),
   )
   await allEnded()
@@ -161,7 +161,7 @@ test('packages: one card for the job, and then the door is open for this turn', 
 
 test('packages come over the door first, also when the agent asks to leave for them; what fails then may leave', async () => {
   await start()
-  await does(out('npm install --dry-run; echo "[$SCORE_BOX]"'), out('npm ci --dry-run; echo'))
+  await does(out('npm install --dry-run; echo "[${SCORE_BOX:+1}]"'), out('npm ci --dry-run; echo'))
   const [card] = await untilAsked()
   expect(card!.program?.box).toBe('downloads')
   await answer(card!.id, 'once')

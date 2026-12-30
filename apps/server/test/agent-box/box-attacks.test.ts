@@ -58,7 +58,7 @@ test('gets nothing of the environment that Score or the program had', async () =
     MADE_UP_KEY: 'made-up-secret',
     SSH_AUTH_SOCK: '/run/x',
   })
-  expect(ran.out).toContain('SCORE_BOX=1')
+  expect(ran.out).toMatch(/^SCORE_BOX=[0-9a-f]{32}$/m)
   expect(ran.out).not.toMatch(/made-up-secret|SSH_AUTH_SOCK|XDG_RUNTIME|DBUS/)
 })
 

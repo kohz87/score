@@ -6,10 +6,12 @@ import { join } from 'node:path'
 // the box can't see the folder of the words, and one that reads its own command finds only a word that is used up.
 
 const PASS = /: SCORE_PASS_([0-9a-f]{64})(?![0-9a-f])/
-/** Without the box this stops before the first command: a program that doesn't start Score's shell must not run it as the person. */
-const GUARD = `: "${'${SCORE_BOX:?Score’s closed box isn’t here, so nothing was run}'}"`
-
-export const guarded = (command: string): string => `${GUARD}\n${command}`
+/**
+ * Without the box this stops before the first command: a program that doesn't start Score's shell must not run it as the person. The box
+ * of this turn has `mark` in its environment, and nothing else does: no other value counts (AB-9).
+ */
+export const guarded = (command: string, mark: string): string =>
+  `case "${'${SCORE_BOX-}'}" in ${mark}) ;; *) echo 'Score’s closed box isn’t here, so nothing was run.' >&2; exit 125 ;; esac\n${command}`
 
 export function withPass(dir: string, command: string): string {
   const word = randomBytes(32).toString('hex')

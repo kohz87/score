@@ -2211,7 +2211,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/agent-box/agent-box.ts` — what a turn gets for its box, and what is cleared away after it; `turn-box.ts`: its questions; `note.ts`: what the agent is told.
 - `apps/server/src/runtimes/coding/agent-box/availability.ts` — whether a box can start, and what the agent’s page says.
 - `apps/server/src/runtimes/coding/agent-box/box-run.ts` — the shell that Claude Code is given: starts the box around one command, or runs one that has a pass; `plan.ts`: what it needs, and the walls.
-- `apps/server/src/runtimes/coding/agent-box/passes.ts` — a word that lets one command out, once, and the line that ends a command without its box.
+- `apps/server/src/runtimes/coding/agent-box/passes.ts` — a word that lets one command out, once, and the line that ends a command without its box; `keys-probe.ts`: the test before the first box that the keyring is shut.
 - `apps/server/src/runtimes/coding/agent-box/names.ts` — names that a command may not read or change; `survey.ts`: which of them a project has, and whether a repository is harmless; `git-settings.ts`: the files that Git’s settings lead to.
 - `apps/server/src/runtimes/coding/agent-box/after.ts` — sets aside what a command left that a program outside would follow; `in-folder.ts`: does so without following a link; `holds.ts`: Score’s empty files in a project.
 - `apps/server/src/runtimes/coding/agent-box/leaving.ts` — which calls leave the box, read outside the folder or want packages; `judge.ts`: what is asked of them; `box-hook.mjs`: makes Claude Code ask.
@@ -2220,7 +2220,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/asks/said.ts` — the sentences that a program hears for an answer.
 - `apps/server/src/start-server-coding.ts` — `backendLine`, and `buildAgentBoxes`: the boxes with this computer’s parts.
 - `apps/server/migrations/0180_agent_box.sql` — the choice of an agent, which cards are about the box, which turns had one and which commands left it (decision 266).
-- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `judge.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
+- `apps/server/test/agent-box/` — the real box: `box-attacks.test.ts`, `box-attacks.property.test.ts` (any commands in any order), `package-door.test.ts`, `leaving.property.test.ts`, `judge.test.ts`, `keyring.test.ts`, `availability.test.ts`; setup in `box-helpers.ts`.
 - `apps/server/test/runtimes/coding-box-turns.test.ts` — whole turns with the box: what asks, what doesn’t, and what the page is told.
 - `apps/server/src/runtimes/coding/service-recovery.ts` — restart recovery, shutdown and the final `CodingRuntime` class.
 - `apps/server/src/runtimes/coding/claude.ts` — public Claude Code driver import path and re-export facade.
@@ -2312,6 +2312,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/long-work-settings.ts` — the routes of all that, with the security password.
 - `packages/contract/src/long-work-settings.ts` — its schemas.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
+- `apps/server/src/runtimes/confine/no-keys.ts` — the filter that shuts the kernel’s keyring, for x86-64 and arm64.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.

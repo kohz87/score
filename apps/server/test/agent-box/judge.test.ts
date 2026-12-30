@@ -7,7 +7,7 @@ import { questionBox } from '../../src/runtimes/coding/agent-box/turn-box.ts'
 
 const folder = '/work/project'
 const box = questionBox({
-  ...{ folder, own: [], token: 'own', passes: '/work/passes' },
+  ...{ folder, own: [], token: 'own', passes: '/work/passes', mark: 'made-up' },
   door: { canOpen: false, isOpen: () => false, open: () => Promise.resolve() },
 })
 const at = {

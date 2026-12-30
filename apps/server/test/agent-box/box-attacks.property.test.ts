@@ -1,8 +1,10 @@
+import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import type { TurnBox } from '../../src/runtimes/coding/agent-box/agent-box.ts'
 import { git, person, run } from './box-helpers.ts'
 
 // Any commands in any order in the real box (decision 266): what it may not change is as it was, and nothing that it left makes
@@ -108,6 +110,36 @@ test('no commands change what they may not, show a secret, or leave something th
     { numRuns: Number(process.env['BOX_RUNS'] ?? 25), endOnFailure: false },
   )
 }, 600_000)
+
+test('without the box of its own turn an allowed command ends before its first word, whatever SCORE_BOX says', async () => {
+  const me = person()
+  const [turn, other] = [await me.begin(), await me.begin()]
+  const out = me.at('person/other/made')
+  const allowed = (from: TurnBox) =>
+    (
+      from.questions.allow({
+        ...{ toolUseId: 't', tool: 'Bash', input: { command: `echo x > ${out}; echo ran` } },
+        ...{ from: null, why: null },
+      } as never) as unknown as { input: { command: string } }
+    ).input.command
+  await fc.assert(
+    fc.asyncProperty(
+      fc.option(fc.oneof(fc.constant('1'), fc.stringMatching(/^[ -~]{0,40}$/)), { nil: undefined }),
+      async (mark) => {
+        const env = { PATH: '/usr/bin:/bin', ...(mark === undefined ? {} : { SCORE_BOX: mark }) }
+        const ran = spawnSync('/bin/bash', ['-c', allowed(turn)], { env, encoding: 'utf8' })
+        expect(ran.status).toBe(125)
+        expect(ran.stdout).toBe('')
+        expect(existsSync(out)).toBe(false)
+      },
+    ),
+    { numRuns: 30 },
+  )
+  expect((await run(turn, allowed(turn), me.project)).out).toContain('ran')
+  // What was allowed for another turn doesn't run in this one's.
+  expect((await run(turn, allowed(other), me.project)).code).toBe(125)
+  await me.end()
+}, 120_000)
 
 test('one yes is one run, however often and however close together it is tried', async () => {
   const me = person()

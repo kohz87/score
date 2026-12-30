@@ -7,6 +7,7 @@ import { codeAuthor } from './http/code-git.ts'
 import { isInstallationId } from './installation-identity.ts'
 import { NODE_DEPS } from './net/pinned-deps.ts'
 import { createAgentBoxes, type AgentBoxes } from './runtimes/coding/agent-box/agent-box.ts'
+import { keysAreShut } from './runtimes/coding/agent-box/keys-probe.ts'
 import type { BackendStatus } from './runtimes/coding/unit-backend.ts'
 import { createPackageDoor } from './runtimes/coding/agent-box/package-door.ts'
 import { pdeathsigSupport } from './runtimes/coding/pdeathsig-exec.ts'
@@ -49,12 +50,15 @@ export function buildAgentBoxes(deps: {
   const runtimeDir = process.env.XDG_RUNTIME_DIR
   const units = createDeskUnits(realRunTool, installationId, runtimeDir, AGENT_BOX)
   const forbidden: string[] = []
+  let keysShut = false
   let tested: number | null = null
   let testing = false
   const test = async () => {
     if (testing) return
     testing = true
     await units.test().catch(onError)
+    const [bwrap, { python }] = [findBwrap(), pdeathsigSupport()]
+    keysShut = bwrap.ok && python !== null && (await keysAreShut(bwrap.path, python))
     testing = false
     tested = Date.now()
   }
@@ -68,9 +72,12 @@ export function buildAgentBoxes(deps: {
     forbidden: () => forbidden,
     problem() {
       if (forbidden.length === 0) return LOOKING
-      if (!units.ready()) {
+      if (!units.ready() || !keysShut) {
         if (tested === null || Date.now() - tested > AGAIN_MS) void test()
-        return tested === null ? LOOKING : 'this computer can’t limit how much memory it takes'
+        if (tested === null) return LOOKING
+        return units.ready()
+          ? 'the test that it keeps the keys of your session closed hasn’t passed'
+          : 'this computer can’t limit how much memory it takes'
       }
       const { networkOff } = confinementState()
       return networkOff.passed ? null : 'the test of its walls hasn’t passed on this computer'
