@@ -62,4 +62,21 @@ export const ownPopups: Place[] = [
       await expect(page.getByRole('dialog').first()).toBeVisible()
     },
   },
+  {
+    // On a phone it is only told.
+    name: 'dialog-desktop-set-up',
+    open: async (page) => {
+      await page.route('**/api/settings/linux-desktop/driver', async (route) => {
+        const answer = await route.fetch()
+        const none = { ...(await answer.json()), state: 'not_set_up', usedBy: [] }
+        await route.fulfill({ response: answer, json: none })
+      })
+      await own(() => '/b/settings/computer')(page)
+      await expect(page.getByText(/^Not set up yet\. It needs Cua Driver/)).toBeVisible()
+      const opener = page.getByRole('button', { name: 'Set up', exact: true })
+      if (!(await opener.count())) return
+      await opener.click()
+      await dialog(page, 'Set up the desktop?')
+    },
+  },
 ]

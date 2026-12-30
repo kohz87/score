@@ -249,6 +249,7 @@ test('set up from an agent’s page: one window through every state, and nothing
       await dialog.getByLabel('Security password').fill('not the password')
       await dialog.getByRole('button', { name: 'Download' }).click()
       await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog.getByLabel('Security password')).toBeFocused()
       expect(await boxOf(page)).toEqual(at)
       await both(page, 'setup-wrong-password')
       standsAs({ state: 'downloading', got: 12_900_000 })

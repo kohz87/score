@@ -47,7 +47,8 @@
   gap: 0;
 }
 
-[data-ui='bold'] .bold-ds-window h2 {
+/* Settings gives the headings on a card a smaller size. */
+[data-ui='bold'] .bold-ds-window.bold-ds-window > form > h2 {
   font-size: 18px;
   line-height: 28px;
 }

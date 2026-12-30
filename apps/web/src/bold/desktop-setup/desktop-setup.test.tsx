@@ -73,6 +73,7 @@ test('from the button to a desktop that is on: asked, a wrong password, on its w
   fireEvent.click(button('Download'))
   expect((await screen.findByRole('alert')).textContent).toBe('That isn’t the security password.')
   expect(field('Security password').value).toBe('')
+  await waitFor(() => expect(document.activeElement).toBe(field('Security password')))
   password(SECRET)
   fireEvent.click(button('Download'))
   const loads = await window_('Setting up the desktop')

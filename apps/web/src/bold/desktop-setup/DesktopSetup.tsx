@@ -44,11 +44,11 @@ export function DesktopSetup({
   const [notStopped, setNotStopped] = useState<string | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const { state } = driver
-  // What had the focus is gone with the last state.
+  // What had the focus is gone with the last state, and a button that can't be pressed any more loses it after a refusal.
   useEffect(() => {
     const field = title.current?.closest('dialog')?.querySelector('input')
     ;(field ?? title.current)?.focus({ preventScroll: true })
-  }, [state])
+  }, [state, form.problem])
   const keep = (now: LinuxDesktopDriver) => client.setQueryData(driverQuery.queryKey, now)
   const asks = state === 'not_set_up' || state === 'failed'
   const ready = asks && !form.busy && form.password !== ''
