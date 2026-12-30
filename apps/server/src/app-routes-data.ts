@@ -34,6 +34,7 @@ import type { ReportLoader } from './http/report-loader.ts'
 import { registerScoreAgentRoutes, type ChangeModel } from './http/score-agents.ts'
 import { registerAgentEngineRoutes } from './http/agent-engine.ts'
 import { registerHermesCopyRoutes } from './http/hermes-copy.ts'
+import { registerLinuxDesktopRoutes } from './http/linux-desktop.ts'
 import { registerSandboxStatusRoute } from './http/sandbox-status.ts'
 import { registerSharedBrowserRoutes } from './http/shared-browser.ts'
 import { registerScreenRoutes } from './http/screens.ts'
@@ -142,6 +143,8 @@ export function registerDataRoutes({
       })
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
   }
+  if (desks)
+    registerLinuxDesktopRoutes(app, { driver: desks.driver, security: getSecurityPassword })
   registerAgentTabRoutes(app, port, ingest, db, clock, knowledge)
   registerRunsOnRoutes(app, port, db, clock)
   registerWorkspaceRoutes(app, port, config, undefined, workspaces)

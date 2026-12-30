@@ -59,6 +59,8 @@ const MAKERS = {
   pinnedRequest: [
     'net/pinned-client.ts',
     {
+      'desks/desktop/driver/keeper.ts':
+        'one known file from GitHub, after a person’s press (decision 264)',
       'net/mcp-conversation.ts': 'talks to MCP servers, for net/mcp-client.ts',
       'net/oauth-fetch.ts': 'services that sign a person in to a connector',
       'net/pinned-fetch.ts': 'model servers a person marked as local, and search services',

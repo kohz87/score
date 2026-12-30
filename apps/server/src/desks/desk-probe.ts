@@ -52,12 +52,18 @@ export const probeDesk = (deps: DeskProbeDeps): Promise<DeskReady> =>
 
 /** The same for a Linux desktop. Never throws, and starts none of the desktop's programs. */
 export const probeDesktop = async (
-  deps: Omit<DeskProbeDeps, 'programs'> & { programs: DesktopPrograms },
+  deps: Omit<DeskProbeDeps, 'programs'> & {
+    programs: DesktopPrograms
+    /** Why the driver that each start gets a copy of isn't there, or null: it is. Left out: that of `programs` counts. */
+    noDriver?: string | null
+  },
 ): Promise<DeskReady> => {
   const { driver, screen, bus, windows } = deps.programs
-  if (driver === null) return no(NO_DRIVER)
+  const { noDriver = driver === null ? NO_DRIVER : null } = deps
+  if (noDriver !== null) return no(noDriver)
+  const isNone = `The Linux desktop isn’t set up: ${driver} isn’t a program that Score may start.`
   const needs: Needs = [
-    [driver, `The Linux desktop isn’t set up: ${driver} isn’t a program that Score may start.`],
+    ...(driver === null ? [] : ([[driver, isNone]] as const)),
     [screen, NO_SCREEN],
     [windows, 'The window manager xfwm4 isn’t installed.'],
     [bus, 'dbus-daemon isn’t installed.'],

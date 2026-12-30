@@ -20,7 +20,7 @@ import {
 } from '../../../src/desks/box/desktop.ts'
 import { DRIVER_TOOLS } from '../../../src/desks/box/switches.ts'
 import { deskPlace, prepareDesk } from '../../../src/desks/desk-folder.ts'
-import { SHARED_DESK, type ScreenKind } from '../../../src/desks/types.ts'
+import { DeskError, SHARED_DESK, type ScreenKind } from '../../../src/desks/types.ts'
 import { confinedCommand } from '../../../src/runtimes/confine/args.ts'
 import { localPrograms } from '../../../src/runtimes/confine/open-bound.ts'
 import { madeUpWorld, never, realSocket, shortFolder } from '../made-up.ts'
@@ -85,7 +85,7 @@ test('the driver may use what Score calls and nothing else', () => {
   expect(DRIVER_TOOLS.filter((tool) => never.test(tool))).toEqual([])
 })
 
-test('LD-6: nothing but the box starts the driver, and Score names no place to get one from', () => {
+test('LD-6: nothing but the box starts the driver, and one file names the place it comes from', () => {
   const root = fileURLToPath(new URL('../../../src/', import.meta.url))
   const files = readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(ts|mjs|json)$/.test(entry.name))
@@ -99,7 +99,8 @@ test('LD-6: nothing but the box starts the driver, and Score names no place to g
   const [desktop, start, switches] = ['desktop', 'start', 'switches'].map((n) => 'desks/box/' + n + '.ts') // prettier-ignore
   expect(holders(/\bdriver(Args|Env)\b/)).toEqual([desktop, switches])
   expect(holders(/\bdesktopConfinement\b/)).toEqual([desktop, start])
-  expect(holders(/trycua|cua-driver/i)).toEqual([])
+  // Decision 264; `scripts/desktop-driver-static.test.mjs` says who may ask for it.
+  expect(holders(/trycua|cua-driver/i)).toEqual(['desks/desktop/driver/pin.ts'])
   expect(DESKTOP_PROGRAMS.driver).toBe(null)
 })
 
@@ -118,6 +119,36 @@ test('without a driver a desktop says that it isn’t set up, starts nothing and
   }
   expect(world.started).toEqual([])
   expect(world.rows.open()).toEqual([])
+})
+
+test('LD-16: each start has a copy of the driver of its own, in a folder that the box can’t write; without one nothing starts', async () => {
+  const world = madeUpWorld(socket.path)
+  const folders: string[] = []
+  let gone = false
+  const { desks } = world.server({
+    ...{ kindOf: () => 'desktop', desktop: { ...desktop, driver: null } },
+    async giveDriver(folder) {
+      if (gone) throw new DeskError('It isn’t as it was.')
+      expect(readdirSync(folder)).toEqual([])
+      folders.push(folder)
+      writeFileSync(join(folder, 'driver'), 'made up', { mode: 0o500 })
+      return Promise.resolve(join(folder, 'driver'))
+    },
+  })
+  await desks.cleanUp()
+  for (let i = 0; i < 2; i += 1) {
+    await world.clock.until(desks.open('builder', never))
+    await world.clock.until(desks.stop('builder'))
+  }
+  const { box, program } = deskPlace(world.base, 'builder', [], 'desktop')
+  expect(folders).toEqual([program, program])
+  expect(relative(box, program)).toBe('../program')
+  gone = true
+  await expect(world.clock.until(desks.open('builder', never))).rejects.toThrow(
+    'It isn’t as it was.',
+  )
+  expect(world.started).toHaveLength(2)
+  expect([world.rows.open(), [...world.listening]]).toEqual([[], []])
 })
 
 test('LD-7: a desktop never sees the profile of the same agent’s browser and starts empty; the shared desk is always a browser', async () => {

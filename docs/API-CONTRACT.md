@@ -4126,6 +4126,13 @@ Score, which asks the same questions as `web_fetch` (section 24).
   `unavailable` with a `reason`. All six need a paired browser for a Score agent, the two that read as well: `401` without one.
 - **A Linux desktop** (`AgentProfile.desktop`, decision 263) takes the browser’s place: `PATCH … { desktop: true }` turns `screen` off and the other way round, both at once is `400`, and `422 not_ready` says why none can start here. Its calls
   (`desktop_look`, `desktop_click` and so on) ask nobody: that box has no network, no sign-in and none of the agent’s files. Its recorded steps carry `browser.desktop: true`.
+- **What operates a Linux desktop** (decision 264; `packages/contract/src/linux-desktop.ts`). Score gets this program only by the `POST`:
+  - **H** `GET /api/settings/linux-desktop/driver` → `LinuxDesktopDriver` `{ state, reason, got, bytes, version, source, licences }`: `state` is
+    `not_set_up`, `downloading` (`got` of `bytes` have come), `ready` or `failed`, and then `reason` is a sentence. `licences` are `{ name, what }[]`, to be
+    shown before the press.
+  - **H** `POST /api/settings/linux-desktop/driver` `{ password }` → `202 LinuxDesktopDriver`: needs the security password each time, and `403` on a
+    phone. It goes on after the answer; ask the `GET` again. While it is on its way, or there, one more changes nothing.
+  - **H** `DELETE /api/settings/linux-desktop/driver` → `LinuxDesktopDriver`: removes it, or stops it on its way. A desktop that is on stays on.
 - Turning `screen` off, a change of engine and the removal end the agent's browser grants, its waiting browser cards and its desk; the
   removal also deletes what the browser kept.
 - The **shared browser**, with the person's own sign-ins, has the same six under `/api/shared-browser` instead of

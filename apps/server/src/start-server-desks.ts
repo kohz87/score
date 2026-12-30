@@ -1,4 +1,3 @@
-import { rmSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -7,11 +6,14 @@ import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import { createAppWays, type AppWay, type AppWays, type OpenAppWays } from './desks/app-ways.ts'
 import { fakeApp } from './desks/browser/fake-app.ts'
+import { createDriverKeeper, type DriverKeeper } from './desks/desktop/driver/keeper.ts'
+import { fakeDriver, noDriver } from './desks/desktop/driver/made-up.ts'
 import { createDeskUnits } from './desks/box/desk-units.ts'
 import { DESKTOP_PROGRAMS } from './desks/box/desktop.ts'
 import { DESK_PROGRAMS } from './desks/box/start.ts'
 import { joinDesks, type DeskJoinDeps, type JoinedDesks } from './desks/desk-join.ts'
 import { DESK_UNTESTED, probeDesk, probeDesktop, type DeskReady } from './desks/desk-probe.ts'
+import { clearAway } from './desks/desk-folder.ts'
 import { createDeskStore } from './desks/desk-store.ts'
 import { askToEnd, createDesks, SHARED_OFF, type DeskKeeper } from './desks/desks.ts'
 import { createFakeDesks } from './desks/fake-desks.ts'
@@ -51,6 +53,8 @@ export interface ServerDesks {
   screens: DeskScreens
   /** For the coding agents' screens alone (decision 249): what such a desk reaches is its one app. */
   apps: AppDesks
+  /** The program that operates a Linux desktop. Only the route that a person presses gets it (decision 264). */
+  driver: DriverKeeper
   /** For the page: which are on, and what each reached since Score started. */
   running(this: void): DeskId[]
   reached(this: void, id: DeskId): SeenHost[]
@@ -102,6 +106,8 @@ export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'view
   /** Before the first desk. */
   begin(cleanUp: () => Promise<void>): Promise<void>
   look(): Promise<void>
+  /** Left out: there is none to get here. */
+  driver?: DriverKeeper
   /** Which hosts were reached; without a way out there are none. */
   hosts?: Pick<SeenHosts, 'list' | 'forget'>
 }
@@ -128,8 +134,7 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
   /** Everything a desk ever kept, beside each folder that was ever the base. */
   const forgetFolders = (id: DeskId): void => {
     if (config.mode === 'fake') return
-    for (const folder of deskFolders(config, db))
-      rmSync(join(folder, id), { recursive: true, force: true })
+    for (const folder of deskFolders(config, db)) clearAway(join(folder, id))
   }
   const stopped = async (id: DeskId): Promise<boolean> => {
     if ((await keeper.stop(id)) !== 'gone') return false
@@ -137,8 +142,9 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
     return keeper.state(id).state !== 'running'
   }
 
+  const driver = kind.driver ?? noDriver(NOT_HERE)
   return {
-    screens,
+    ...{ screens, driver },
     apps: {
       part: joined.appPart((desk) => kind.unready(desk === 'desktop' ? desk : 'browser')),
       lend: (desk, app) => apps.lend(desk, app),
@@ -197,7 +203,10 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
         })
         .catch(onError)
     },
-    close: () => joined.close(),
+    async close() {
+      await driver.close()
+      await joined.close()
+    },
   }
 }
 
@@ -215,9 +224,11 @@ function fakeKind(
     return site === null ? undefined : fakeApp(site)
   }
   const { keeper, connect, screen, hosts } = createFakeDesks({ sharedOn, webOf, kindOf })
+  const driver = fakeDriver()
   return {
     ...{ keeper, connect, hosts, proxy: () => NO_PROXY, viewer: { connect: screen } },
-    ...{ unready: () => null, begin: (cleanUp) => cleanUp(), look: nothing },
+    unready: (kind) => (kind === 'desktop' ? driver.problem() : null),
+    ...{ driver, begin: (cleanUp) => cleanUp(), look: nothing },
   }
 }
 
@@ -231,7 +242,15 @@ function noKind(reason: string): DeskKind {
     stop: () => Promise.resolve('unconfirmed'),
     ...{ close: nothing, cleanUp: nothing, forget: nothing },
   })
-  return { keeper, proxy: () => NO_PROXY, unready: () => reason, begin: nothing, look: nothing }
+  const driver = noDriver(reason)
+  return {
+    driver,
+    keeper,
+    proxy: () => NO_PROXY,
+    unready: () => reason,
+    begin: nothing,
+    look: nothing,
+  }
 }
 
 /** Names and addresses under which a person reaches this Score. */
@@ -259,6 +278,7 @@ function liveKind(
   const { node } = localPrograms()
   const programs = { node, ...DESK_PROGRAMS }
   const desktop = { node, ...DESKTOP_PROGRAMS }
+  const driver = createDriverKeeper({ home: config.home, onError })
   const bwrap = () => findBwrap()
   const python = () => pdeathsigSupport().python
   /** Filled before the first desk; until then `probed` says no. */
@@ -275,7 +295,7 @@ function liveKind(
         const common = { home: config.home, runtimeDir, forbidden, bwrap, python, limited }
         const [browser, linux] = await Promise.all([
           probeDesk({ ...common, programs }),
-          probeDesktop({ ...common, programs: desktop }),
+          probeDesktop({ ...common, programs: desktop, noDriver: null }),
         ])
         probed = { browser, desktop: linux }
       })
@@ -285,6 +305,11 @@ function liveKind(
         probing = null
       })
     return probing
+  }
+  /** The driver comes and goes by a press; all else is as the last probe found it. */
+  const readyOf = (kind: ScreenKind): DeskReady => {
+    const reason = kind === 'desktop' ? driver.problem() : null
+    return reason === null ? probed[kind] : { ready: false, reason }
   }
   const seenHosts = createSeenHosts({ now: clock.now, log: onNote })
 
@@ -301,7 +326,7 @@ function liveKind(
           return base
         },
         ...{ desktop, kindOf: deps.kindOf },
-        probed: (kind) => probed[kind],
+        ...{ probed: readyOf, giveDriver: driver.give },
         // The owner's word of 2026-12-23: also without Chrome's own sandbox. The person still turns it on.
         ...{ sharedAllowed: () => true, sharedOn: deps.sharedOn },
       }),
@@ -310,7 +335,8 @@ function liveKind(
       proxy.onHost((event) => seenHosts.note(event))
       return proxy
     },
-    unready: (kind) => probed[kind].reason,
+    driver,
+    unready: (kind) => readyOf(kind).reason,
     async begin(cleanUp) {
       forbidden.push(...(await forbiddenForms(rootPolicyFor(config))))
       const waits =

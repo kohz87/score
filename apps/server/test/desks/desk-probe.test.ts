@@ -71,6 +71,9 @@ test('a desktop: not set up without a driver, and it needs no Chrome; the box is
   const without = await probeDesktop(desktopDeps({ probe }, null))
   expect(without).toEqual({ ready: false, reason: NO_DRIVER })
   expect(probe).not.toHaveBeenCalled()
+  // Each start gets its own copy of a driver that is there: the rest is looked at.
+  const given = await probeDesktop({ ...desktopDeps({ probe: passed }, null), noDriver: null })
+  expect(given).toEqual({ ready: true, reason: null })
   const isProgram = (path: string) => path !== DESK_PROGRAMS.browser
   const ready = await probeDesktop(desktopDeps({ probe, isProgram }))
   expect(ready).toEqual({ ready: true, reason: null })

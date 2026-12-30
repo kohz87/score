@@ -2311,6 +2311,7 @@ likely to be the entry point for a change.
 - `apps/server/src/desks/box/switches.ts` — the only place for Xvnc's and Chrome's switches, with reasons; `rules-agent.json` and `rules-shared.json` are Chrome's policy files.
 - `apps/server/src/desks/box/desktop.ts` — a Linux desktop in the box (decision 261): its programs, bus and plan; the only file that starts the driver.
 - `apps/server/src/desks/desktop/` — Score operates a desktop (decision 262): `types.ts` (`Desktop`, limits, `DesktopError`), `desktop.ts` (each action as one call), `driver-line.ts` (MCP on `control.sock`, one at a time; bounds on what comes) with `json-size.ts` (entries counted before anything reads them), `typing.ts` (parts), `picture.ts` with `read-png.ts` and `jpeg.ts`, `actions.ts` (what an agent can do there, for every program, and the words), `desktop-lines.ts` (Score’s line to each desk’s), `fake-desktop.ts` (that of fake mode).
+- `apps/server/src/desks/desktop/driver/` — gets the program that operates a desktop (decision 264): `pin.ts` (version, address, sums, licences), `keeper.ts` (download, compare, remove, the copy for each start), `take-file.ts` (one file out of the archive), `made-up.ts` (fake mode). `apps/server/src/http/linux-desktop.ts` — its routes, the only way to it.
 - `apps/server/src/desks/box/desk-units.ts` — the systemd scope with a desk's, an app's or a connector's limits, and the slice with the common limit of desks and apps (decision 254).
 - `apps/server/src/desks/view/` — the screen viewer; it knows no engine (checked by `scripts/engine-boundary.mjs`).
 - `apps/server/src/desks/view/types.ts` — states, takeover, lease, `ScreenSource`, limits.
@@ -2509,6 +2510,7 @@ likely to be the entry point for a change.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and two gaps that were closed later (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
 - `apps/server/test/desks/desktop/` — the Linux desktop: `made-up-driver.ts` answers well, broken, too long, late or never; `desktop-hands.property.test.ts` has a person take it at any moment; `read-pictures.ts` reads JPEG and writes PNG apart from Score’s own; `desktop-real.test.ts` needs `SCORE_TEST_DESKTOP_DRIVER=<path>` and never runs otherwise.
+- `apps/server/test/desks/desktop/driver/` — the download from a made-up server (`made-up-release.ts`); the real release is compared only with `SCORE_TEST_DESKTOP_ARCHIVE=<path>`. `scripts/desktop-driver-static.test.mjs` — who may ask for it, and that the licence list stays.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
 - `apps/server/test/desks/view/` — viewer tests, `half.property` for the small picture; `rfb-stream.ts` builds a screen's bytes.
 - `apps/server/test/desks/take-over-keepers.test.ts`, `take-over.property.test.ts` — the take-over with both keepers, and in random orders; `made-up-screen.ts` is a screen, a desk and both leases.
@@ -2560,6 +2562,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/model-providers.ts` — model providers, their keys' requests and readers, model choices (section 23).
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
 - `packages/contract/src/sandbox.ts` — where a Score agent's tools run, on an approval too, and whether each sandbox is ready (section 24).
+- `packages/contract/src/linux-desktop.ts` — the program that operates a Linux desktop: how it stands, and the press (section 27).
 - `packages/contract/src/approval-lists.ts` — the list on the card of a connector's tool, its answer, and the words for how far it is (section 24).
 - `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
 - `packages/contract/src/connector-program.ts` — connectors that are programs: what is shown, and the requests to add, change, fetch and approve.

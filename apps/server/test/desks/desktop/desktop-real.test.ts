@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect, test } from 'vitest'
@@ -11,6 +12,8 @@ import { probeDesktop } from '../../../src/desks/desk-probe.ts'
 import { openThere } from '../../../src/desks/desktop/actions.ts'
 import { createDesktop } from '../../../src/desks/desktop/desktop.ts'
 import { createDriverLine } from '../../../src/desks/desktop/driver-line.ts'
+import { createDriverKeeper } from '../../../src/desks/desktop/driver/keeper.ts'
+import { DRIVER_PIN } from '../../../src/desks/desktop/driver/pin.ts'
 import type { DesktopWindow } from '../../../src/desks/desktop/types.ts'
 import { createDeskProxy } from '../../../src/desks/proxy/desk-proxy.ts'
 import { NODE_DEPS } from '../../../src/net/pinned-deps.ts'
@@ -33,8 +36,13 @@ test.skipIf(!driver)(
   async () => {
     const programs = { ...DESKTOP_PROGRAMS, node: localPrograms().node, driver: driver! }
     const proxy = { listen: (_id: string, path: string) => Promise.resolve(writeFileSync(path, '')), close: () => Promise.resolve() } // prettier-ignore
+    // As Score has it after a press: in its home, compared and copied at each start.
+    const home = mkdtempSync(join(tmpdir(), 'driver-home-'))
+    mkdirSync(join(home, 'desktop-driver'))
+    copyFileSync(driver!, join(home, 'desktop-driver', 'driver-' + DRIVER_PIN.version))
+    const keeper = createDriverKeeper({ home, onError: console.error })
     const { desks, store, base, units, common, said, close } = await realDesks(proxy, {
-      desktop: programs,
+      ...{ desktop: { ...programs, driver: null }, giveDriver: keeper.give },
       kindOf: () => 'desktop',
     })
     const took = (what: string, from: number) =>
@@ -148,6 +156,7 @@ test.skipIf(!driver)(
     } finally {
       console.info(said)
       await close()
+      rmSync(home, { recursive: true, force: true })
     }
   },
   120_000,

@@ -21,6 +21,8 @@ export interface DeskPlace {
   /** All that the box sees. A desktop has another one than the browser of the same agent, whose sign-ins it must not see. */
   box: string
   kind: ScreenKind
+  /** The copy of the program that operates a desktop. The box sees it read-only. */
+  program: string
   /** The browser's profile: it stays between uses, and so does a sign-in. A desktop keeps nothing. */
   profile: string
   /** The sockets' names in the box. */
@@ -50,7 +52,7 @@ function own(path: string, narrow = true): void {
  * reaches them: so each is unlocked and brought up to the top before its own are looked at. No link is followed, and a name is
  * bytes, for it needn't be text.
  */
-function clear(path: string): void {
+export function clearAway(path: string): void {
   try {
     return rmSync(path, { recursive: true, force: true })
   } catch {
@@ -98,7 +100,7 @@ export function deskPlace(
     )
   return {
     ...{ box, kind },
-    profile: join(box, 'profile'),
+    ...{ program: join(top, 'program'), profile: join(box, 'profile') },
     inside: {
       rfb: join(box, 'rfb.sock'),
       control: join(box, 'control.sock'),
@@ -121,9 +123,13 @@ export function prepareDesk(base: string, place: DeskPlace): void {
   // Nothing in here is worth keeping, and a link is removed as a link.
   rmSync(place.paths.folder, { recursive: true, force: true })
   // Programs and pages wrote in there: a desktop starts empty.
-  if (place.kind === 'desktop') clear(place.box)
+  clearAway(place.program)
+  if (place.kind === 'desktop') {
+    clearAway(place.box)
+    own(place.program)
+  }
   for (const path of [place.paths.folder, place.box]) own(path)
-  for (const path of Object.values(place.inside)) clear(path)
+  for (const path of Object.values(place.inside)) clearAway(path)
   if (place.kind === 'browser') own(place.profile)
 }
 
@@ -148,4 +154,4 @@ export function takeSockets(place: DeskPlace): void {
 }
 
 /** "Forget this browser": only while the desk is off. */
-export const forgetProfile = (place: DeskPlace): void => clear(place.profile)
+export const forgetProfile = (place: DeskPlace): void => clearAway(place.profile)

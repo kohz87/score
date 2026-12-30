@@ -54,6 +54,8 @@ export interface DesksDeps extends Omit<BoxDeps, 'store' | 'units'> {
   base(): string
   /** The agent's kind of screen, asked at each start. Left out: a browser. The shared desk is always one. */
   kindOf?(id: DeskId): ScreenKind
+  /** Puts the program that operates a desktop into this folder and says its path. Left out: that of `desktop`. */
+  giveDriver?(folder: string): Promise<string>
   /** What `probeDesk`, or `probeDesktop`, said last. */
   probed(kind: ScreenKind): DeskReady
   /** Question 5 of RT.R6-0: Chrome beside the person's sign-ins, without its own sandbox. */
@@ -205,8 +207,11 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
       try {
         await deps.proxy.listen(id, place.paths.proxy)
         showProxy(place)
+        const { desktop, giveDriver } = deps
+        const driver = kind === 'desktop' && giveDriver ? await giveDriver(place.program) : null
         if (signal.aborted) throw new DeskError(STOPPED)
-        box = startBox(id, place, deps, kind)
+        const parts = driver && desktop ? { ...deps, desktop: { ...desktop, driver } } : deps
+        box = startBox(id, place, parts, kind)
       } catch (error) {
         await deps.proxy.close(id).catch(() => undefined)
         throw error
