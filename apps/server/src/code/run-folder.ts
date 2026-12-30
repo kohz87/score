@@ -9,7 +9,10 @@ import { folderKey } from '../workspace/agent-workspace.ts'
  */
 export function folderOfRun(sqlite: DatabaseSync, agentId: string, runId: string | null): string {
   const place = runPlace(sqlite, agentId, runId)
-  if ('gone' in place) return place.gone
-  if ('unknown' in place) return 'unknown'
+  if ('unknown' in place) {
+    // The note of a file that it changed was made while it worked there.
+    const row = sqlite.prepare('SELECT folder FROM run_files WHERE run_id = ? LIMIT 1').get(runId)
+    return row === undefined ? 'unknown' : String(row['folder'])
+  }
   return 'path' in place ? folderKey(place.path) : `agent:${agentId}`
 }

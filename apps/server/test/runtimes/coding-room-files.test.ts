@@ -10,9 +10,14 @@ import {
 } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { expect, test } from 'vitest'
+import { readSource } from '../../src/apps/source.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
+import { foldersIn } from '../../src/domain/run-place.ts'
 import { isCodingId } from '../../src/engines/engine-of.ts'
-import { folderKey } from '../../src/workspace/agent-workspace.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { fileReader } from '../../src/telegram/files.ts'
+import { createAgentWorkspaces, folderKey } from '../../src/workspace/agent-workspace.ts'
+import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { insertRow } from '../db-helpers.ts'
 import {
   addAgent,
@@ -21,6 +26,7 @@ import {
   db,
   dir,
   finished,
+  home,
   makeRoom,
   replies,
   request,
@@ -282,4 +288,83 @@ test('RF-12: a link that stands where the project was is not followed', async ()
   renameSync(project, join(dir, 'moved'))
   symlinkSync(elsewhere, project)
   for (const name of [of, folderKey(project)]) expect(await opened(name)).toBe(409)
+})
+
+test('RF-15: a run without a record of its folder leads nowhere once its room works elsewhere; a full path still opens', async () => {
+  const project = await roomWithProject()
+  const { id } = (await request('GET', '/api/workspaces')).json().workspaces[0]
+  const worksIn = (workspaceId: string | null) =>
+    request('PUT', `/api/rooms/${roomId}/workspace`, { workspaceId })
+  await worksIn(null)
+  await say('@coder please add a greeting')
+  await finished(1)
+  const messageId = replies().at(-1)!.id
+  // As a run from before Score wrote it down; the made-up program names /work, a real one may name no folder.
+  const { sqlite } = db
+  sqlite.exec('UPDATE message_runs SET work_copy = NULL')
+  const rename = (from: string, to: string) => {
+    for (const [table, column] of [
+      ['watch_frames', 'payload'],
+      ['tool_calls', 'preview'],
+      ['messages', 'parts'],
+    ])
+      // prettier-ignore
+      sqlite.prepare(`UPDATE ${table} SET ${column} = replace(${column}, ?, ?)`).run(from, to)
+  }
+  rename('/work/hello.txt', 'hello.txt')
+  writeFileSync(join(workspace, 'hello.txt'), 'mine')
+  writeFileSync(join(project, 'hello.txt'), 'another one')
+  const files = async () =>
+    ((await request('GET', `/api/rooms/${roomId}/results`)).json().jobs[0] as ChatResultsJob).files
+  const names = async (...asked: string[]) =>
+    (
+      await request('POST', '/api/agents/coder/workspace/names', {
+        names: asked.map((name) => ({ name, messageId })),
+      })
+    ).json().files
+  expect(await opened(`of:${messageId}`)).toBe('mine')
+  expect(await files()).toMatchObject([{ target: { path: 'hello.txt' } }])
+
+  await worksIn(id)
+  expect(await opened(`of:${messageId}`)).toBe(409)
+  expect(await files()).toEqual([])
+  const [there, home_] = [join(project, 'hello.txt'), join(workspace, 'hello.txt')]
+  const folder = folderKey(project)
+  expect(await names('hello.txt', there, home_)).toEqual([
+    { name: there, path: 'hello.txt', messageId, folder },
+    { name: home_, path: 'hello.txt', messageId },
+  ])
+  rename('hello.txt', there)
+  expect(await files()).toMatchObject([{ target: { path: 'hello.txt', folder } }])
+  // The person's phone, and an app made of such a file.
+  const port = {
+    engines: {
+      workspaceOf: async () => ({ cwd: workspace, backend: null }),
+      engineOf: () => 'codex',
+    },
+  }
+  const config = { home, hermesHome: join(dir, 'hermes') }
+  const workspaces = createAgentWorkspaces(port as unknown as EnginePort, config, defaultRootPolicy([home]), foldersIn(db)) // prettier-ignore
+  const media = app.media!
+  const read = fileReader({ media, workspaces, projects: true })
+  const onPhone = async (path: string) => {
+    const from = { agentId: 'coder', path, folder: `of:${messageId}` }
+    const file = await read({ kind: 'file', name: 'hello.txt', from })
+    return typeof file === 'string' ? file : file.bytes.toString()
+  }
+  expect(await onPhone('hello.txt')).toBe('The file “hello.txt” is in Score.')
+  expect([await onPhone(there), await onPhone(home_)]).toEqual(['another one', 'mine'])
+  writeFileSync(join(project, 'page.html'), '<p>x</p>')
+  const file = {
+    kind: 'workspace',
+    agentId: 'coder',
+    path: 'page.html',
+    folder: `of:${messageId}`,
+  } as const
+  await expect(
+    readSource({ db, media, workspaces }, { roomId, messageId, file, etag: 'x' }),
+  ).rejects.toMatchObject({ code: 'workspace_unavailable' })
+  // The project is gone: where it ran is no clearer.
+  sqlite.exec('DELETE FROM workspace_agents')
+  expect(await opened(`of:${messageId}`)).toBe(409)
 })

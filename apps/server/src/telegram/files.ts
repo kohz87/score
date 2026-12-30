@@ -45,7 +45,7 @@ export function fileReader({
     }
     // Where its turn worked. Null: nobody knows, or it isn't there any more.
     const at = from.folder
-      ? await workspaces.openNamed(from.agentId, from.folder).catch(() => null)
+      ? await workspaces.openNamed(from.agentId, from.folder, from.path).catch(() => null)
       : undefined
     if (at !== undefined && !(at && folders.includes(at.root))) {
       const there = at && ownPath(from.path, [at.root])

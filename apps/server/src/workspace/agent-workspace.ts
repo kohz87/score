@@ -28,8 +28,9 @@ export interface AgentWorkspaces {
   /**
    * The folder by its name in the contract (`WorkFolderSchema`), and the workspace of the agent when that is the one meant. It throws
    * 409 for a name Score doesn't know: never a file of the same name from the agent's own folder instead (NEW RF-5).
+   * `full`: the path that is looked for, which can tell the folder of an old message (NEW RF-15).
    */
-  openNamed(agentId: string, folder: string): Promise<Workspace>
+  openNamed(agentId: string, folder: string, full?: string): Promise<Workspace>
   /** Told of the root after each change made through `open`, whoever opened it. Answers with how to stop that. */
   onChange(listener: (root: string) => void): () => void
 }
@@ -41,7 +42,11 @@ export function createAgentWorkspaces(
   config: RootPolicyConfig,
   policy: RootPolicy = rootPolicyFor(config),
   /** `domain/run-place.ts`; left out: no other folder is known. */
-  named: (agentId: string, folder: string) => { own: true } | { path: string } | null = () => null,
+  named: (
+    agentId: string,
+    folder: string,
+    full?: string,
+  ) => { own: true } | { path: string } | null = () => null,
 ): AgentWorkspaces {
   const listeners = new Set<(root: string) => void>()
 
@@ -92,8 +97,8 @@ export function createAgentWorkspaces(
     info,
     open,
     openFolder,
-    async openNamed(agentId, folder) {
-      const place = named(agentId, folder)
+    async openNamed(agentId, folder, full) {
+      const place = named(agentId, folder, full)
       if (place !== null && 'own' in place) return open(agentId)
       const workspace = place && (await openFolder(place.path))
       // The real path was written down: a link that stands there now leads to other files (NEW RF-12).

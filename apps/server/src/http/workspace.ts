@@ -150,15 +150,16 @@ export function registerWorkspaceRoutes(
         }
         // Where the turn worked that wrote the message (NEW RF-5): one folder is opened once.
         const opened = new Map<string, Promise<typeof own>>()
-        const placeOf = (messageId: string) => {
+        const placeOf = (messageId: string, full?: string) => {
+          const key = `${messageId}\n${full ?? ''}`
           const one =
-            opened.get(messageId) ??
-            openNamed(agentId, folderOfMessage(messageId)).then(
+            opened.get(key) ??
+            openNamed(agentId, folderOfMessage(messageId), full).then(
               (workspace) =>
                 workspace.root === root ? own : { workspace, folders: [workspace.root] },
               () => null,
             )
-          opened.set(messageId, one)
+          opened.set(key, one)
           return one
         }
         for (const asked of names) {
@@ -167,7 +168,9 @@ export function registerWorkspaceRoutes(
             continue
           }
           const { name, messageId } = asked
-          const at = await placeOf(messageId)
+          // Of an old message only a full path can tell.
+          const at =
+            (await placeOf(messageId)) ?? (isAbsolute(name) ? await placeOf(messageId, name) : null)
           if (at === own) await add(own, name, { messageId })
           else if (
             !(await add(at, name, { messageId, folder: folderKey(at?.workspace.root ?? '') }))

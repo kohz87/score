@@ -100,7 +100,8 @@ sent back.
 You write to the team in the box at the bottom. **To:** says who gets the message; with nobody chosen it goes to the
 team lead. `@name` hands it to an agent. The **+** menu attaches files (upload or from a workspace), dictates by voice
 and lists commands. A PDF, Word or Excel file is saved where the agent works, under `attachments` and the day. In a folder with
-Git it is left out of Git, so it is in no commit and Code doesn't list it as a change. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
+Git it is left out of Git, so it is in no commit and Code doesn't list it as a change. The folder of a day that was there before Git was, or
+before this version of Score, isn't left out: look at it before you commit. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
 sends.
 
 ### Start a job
@@ -721,7 +722,7 @@ An agent of a program that this version no longer starts keeps its
 page, its history and its spend, says **Turned off**, takes no new work, and can be removed.
 
 **A folder for a room.** Add the folder under **Settings › Workspaces**, then choose it for the room in the room's menu. The room's Codex and
-Claude Code agents then work there, also those you add later, and only in that room. A tick for an agent in **Settings › Workspaces** is for work outside such a room, for example in **Code**.
+Claude Code agents then work there, also those you add later, and only in that room. A file named in an old message, from before Score noted where its agent worked, opens only by its full path there. A tick for an agent in **Settings › Workspaces** is for work outside such a room, for example in **Code**.
 
 **What it can read.** The level limits what an agent can **change**, not what it can **read**. Codex can read every file
 your user can, including secrets outside its workspace; Score can't block that. Claude Code can read outside its workspace too, only
