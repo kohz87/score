@@ -69,7 +69,7 @@ test('NEW DT-17: after an answer that is too late the line ends, with its reason
   for (const plan of ['late', 'missing'] as const) {
     const driver = madeUpDriver([plan])
     const ends: string[] = []
-    const line = createDriverLine(driver.socket, LIMITS, (why) => ends.push(why))
+    const line = createDriverLine(driver.socket, LIMITS, (why) => ends.push(why ?? 'broke'))
     const says = (n: number) => line.call('click', { n }, never).catch((error: unknown) => error)
     const calls = [says(1), says(2)]
     const settled = line.settled()

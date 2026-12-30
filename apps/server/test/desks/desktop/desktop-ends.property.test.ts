@@ -85,12 +85,24 @@ test('a person who has a browser reaches the web, so the look above would see it
   await s.open()
   expect(await s.asks('builder')).toBe(403)
   await s.until(s.joined.screens.botScreenStatus('builder', 'me'))
-  expect(await s.until(s.joined.screens.botScreenTake('builder', 'me'))).toMatchObject({ ok: true })
+  // Not by the made-up clock: on a busy computer its time would be over before the made-up browser has answered.
+  expect(await s.joined.screens.botScreenTake('builder', 'me')).toMatchObject({ ok: true })
   expect(await s.asks('builder')).toBe(200)
   await s.until(s.joined.close())
 })
 
 const ENDS = ['the line, then the box', 'the box, then the line', 'the box alone', 'the line alone', 'no answer', 'a wanted stop'] as const // prettier-ignore
+
+const DRIVER_DIED = 'The program that operates the desktop ended by itself.'
+const WHY: Record<(typeof ENDS)[number], string | null> = {
+  'the line, then the box': DRIVER_DIED,
+  'the box, then the line': DRIVER_DIED,
+  'the box alone': DRIVER_DIED,
+  'the line alone': 'The desktop ended by itself, or the program that operates it did.',
+  'no answer':
+    'The desktop didn’t answer in time, so Score turned it off. What was open on it is lost.',
+  'a wanted stop': null,
+}
 
 test('NEW DT-15, LD-26: each end of a desktop by itself counts once, whichever part of it is seen first, and a wanted stop never', async () => {
   await fc.assert(
@@ -134,7 +146,8 @@ test('NEW DT-15, LD-26: each end of a desktop by itself counts once, whichever p
           await world.clock.pass(1000)
           const { state, reason } = keeper.state('builder')
           expect([end, state]).toEqual([end, crashes < 3 ? 'off' : 'unavailable'])
-          expect(keeper.endedBecause('builder') === null).toBe(wanted !== null)
+          const why = await keeper.endedBecause('builder')
+          expect([end, why]).toEqual([end, WHY[end]])
           if (crashes < 3) continue
           expect(reason).toContain('third time in ten minutes')
           await expect(s.open()).rejects.toThrow('third time')
@@ -147,3 +160,37 @@ test('NEW DT-15, LD-26: each end of a desktop by itself counts once, whichever p
     { numRuns: 40 },
   )
 }, 120_000)
+
+test('NEW DT-22: when memory ran out, the person who waits and the agent read that, though the line broke first', async () => {
+  const s = joinedDesktops(socket.path, { answers: () => 'missing' })
+  await s.until(s.keeper.cleanUp())
+  await s.open()
+  await s.until(s.joined.screens.botScreenStatus('builder', 'me'))
+  const step = s.look().catch((error: unknown) => error)
+  await wait(5)
+  const take = s.joined.screens.botScreenTake('builder', 'me')
+  await s.world.clock.pass(10)
+  s.drivers[0]!.driver.end()
+  void s.world.clock.after(300).then(() => s.world.running()[0]!.end(137))
+  const memory = expect.stringContaining('needed too much memory') as string
+  expect(await s.until(take)).toMatchObject({ ok: false, message: memory })
+  expect(await s.until(step)).toMatchObject({ why: 'gone', message: memory })
+  await s.until(s.joined.close())
+})
+
+test('NEW DT-23: a person can take over while a program without a window starts, for which the driver waits 20 seconds', async () => {
+  const s = joinedDesktops(socket.path, { answers: () => 'missing' })
+  await s.until(s.keeper.cleanUp())
+  await s.open()
+  await s.until(s.joined.screens.botScreenStatus('builder', 'me'))
+  const start = s.part.operate('builder', s.user, new AbortController().signal, ({ desktop, ...step }) => desktop.open('quiet', [], step)) // prettier-ignore
+  await wait(5)
+  const take = s.joined.screens.botScreenTake('builder', 'me')
+  await s.world.clock.pass(20_000)
+  const { driver, idOf } = s.drivers[0]!
+  driver.write(`{"jsonrpc":"2.0","id":${idOf()},"result":{"content":[]}}\n`)
+  expect(await take).toMatchObject({ ok: true })
+  // It was told to end meanwhile, so the agent hears that a person came.
+  expect(await start).toEqual({ whole: false })
+  await s.until(s.joined.close())
+})

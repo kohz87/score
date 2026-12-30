@@ -245,7 +245,7 @@ function noKind(reason: string): DeskKind {
     open: () => Promise.reject(new DeskError(reason)),
     ...{ pathsOf: () => null, used: () => undefined, tryAgain: () => undefined },
     ...{ running: () => [], whyNot: () => 'not_ready' as const },
-    ...{ lost: nothing, endedBecause: () => null },
+    ...{ lost: nothing, endedBecause: () => Promise.resolve(null) },
     // Nothing is known of what an earlier start left, so nothing may be deleted.
     stop: () => Promise.resolve('unconfirmed'),
     ...{ close: nothing, cleanUp: nothing, forget: nothing },

@@ -130,6 +130,7 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
         same('--ro-bind', '/etc'),
         ['--proc', '/proc'],
         ['--dev', '/dev'],
+        ['--tmpfs', '/dev/shm'],
         ['--tmpfs', '/tmp'],
         ['--tmpfs', '/home'],
         ...(c.network ? [open('--ro-bind', '/run/names/resolv.conf')] : []),
@@ -156,6 +157,9 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
               ['--remount-ro', '/etc/opt'],
             ]
           : []),
+        // Nobody's to write in: what holds all this together.
+        ['--remount-ro', '/dev'],
+        ['--remount-ro', '/'],
         ['--chdir', c.workspace],
       ])
       // Also an argument that looks like an option stays the program's own.

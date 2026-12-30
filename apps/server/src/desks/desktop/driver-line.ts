@@ -42,7 +42,6 @@ const GONE = 'The desktop isn’t running any more.'
 /** Whoever operates it does one thing at a time, so after this it would do nothing more for anybody. */
 const LATE =
   'The desktop didn’t answer in time, so Score turned it off. What was open on it is lost.'
-const BROKE = 'The desktop ended by itself, or the program that operates it did.'
 const JUNK = 'The program that operates the desktop sent too much that nobody asked for.'
 const UNREADABLE = 'The desktop gave an answer that can’t be read. Look again before you go on.'
 const TOO_LARGE = 'The desktop’s answer is too large.'
@@ -102,11 +101,11 @@ interface Owed {
   settle: ((answer: () => DriverAnswer) => void) | null
 }
 
-/** `onEnd`: told once when the line has ended, whoever ended it, and why, as a sentence. */
+/** `onEnd`: told once when the line has ended, whoever ended it, and why, as a sentence; null: it broke, and the desk’s box may know why. */
 export function createDriverLine(
   socket: Duplex,
   limits: LineLimits = DESKTOP_LIMITS,
-  onEnd: (why: string) => void = () => undefined,
+  onEnd: (why: string | null) => void = () => undefined,
 ): DriverLine {
   let owed: Owed | null = null
   let ended = false
@@ -165,7 +164,7 @@ export function createDriverLine(
     '\n'.charCodeAt(0),
   )
 
-  const end = (why: string) => {
+  const end = (why: string | null) => {
     if (ended) return
     ended = true
     cutter.drop()
@@ -180,7 +179,7 @@ export function createDriverLine(
     cutter.push(chunk)
     if (junk.messages > limits.junkMessages || junk.bytes > limits.junkBytes) end(JUNK)
   })
-  for (const event of ['error', 'end', 'close']) socket.on(event, () => end(BROKE))
+  for (const event of ['error', 'end', 'close']) socket.on(event, () => end(null))
 
   /** Until nothing is owed. */
   function turn(signal: AbortSignal): Promise<void> {
@@ -201,7 +200,7 @@ export function createDriverLine(
   }
 
   return {
-    close: () => end(BROKE),
+    close: () => end(null),
     settled: () =>
       new Promise((resolve) => {
         if (owed === null) resolve()

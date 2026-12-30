@@ -57,7 +57,8 @@ const changed =
 const more =
   (options: (c: Confinement) => string[]): Change =>
   (args, c) => {
-    const at = args.indexOf('--chdir')
+    // Before the rest is closed: afterwards bwrap itself could make no place for it.
+    const at = args.lastIndexOf('/dev') - 1
     return [...args.slice(0, at), ...options(c), ...args.slice(at)]
   }
 const show = (path: string, at = path) => more(() => ['--ro-bind', path, at])

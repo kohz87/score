@@ -77,7 +77,7 @@ test('NEW LD-10: nothing of an agent happens on its desktop while a person has i
           expect(back).toMatch(/didn’t answer in time|isn’t running/)
           expect(await long).toMatchObject({ why: 'late' })
           await expect.poll(() => joined.keeper.pathsOf('builder')).toBeNull()
-          expect(joined.keeper.endedBecause('builder')).toContain('didn’t answer in time')
+          expect(await joined.keeper.endedBecause('builder')).toContain('didn’t answer in time')
           hung += 1
           await part.open('builder', user, never)
           continue

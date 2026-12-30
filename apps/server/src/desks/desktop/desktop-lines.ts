@@ -22,8 +22,8 @@ export function createDesktopLines(deps: {
   connect?: ((path: string) => Duplex) | undefined
   /** Tests: shorter ones. */
   limits?: LineLimits | undefined
-  /** The line ended, and Score didn't end it: nobody can operate this desktop any more. */
-  onLost(this: void, id: DeskId, why: string): void
+  /** The line ended, and Score didn't end it: nobody can operate this desktop any more. `why`: see `createDriverLine`. */
+  onLost(this: void, id: DeskId, why: string | null): void
 }): DesktopLines {
   const lines = new Map<DeskId, Desktop>()
   const drop = (id: DeskId) => {

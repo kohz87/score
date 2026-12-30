@@ -28,6 +28,9 @@ export type DeskState = 'off' | 'starting' | 'running' | 'unavailable'
 /** What a person can do about a desk that can't start: turn it on, set this computer up, or let it try again. */
 export type DeskWhy = 'switched_off' | 'not_ready' | 'failed'
 
+/** When its line broke, and its box said nothing better. */
+export const DESKTOP_BROKE = 'The desktop ended by itself, or the program that operates it did.'
+
 /** Its message is a sentence for the person and the agent. */
 export class DeskError extends Error {}
 

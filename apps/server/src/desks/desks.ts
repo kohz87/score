@@ -19,6 +19,7 @@ import type { DeskReady } from './desk-probe.ts'
 import type { DeskStore } from './desk-store.ts'
 import {
   DeskError,
+  DESKTOP_BROKE,
   SHARED_DESK,
   type DeskId,
   type DeskPaths,
@@ -35,6 +36,8 @@ export const IDLE_MS = 15 * 60_000
 const START_MS = 20_000
 /** For the browser to store what it has; then it is killed. */
 const QUIET_END_MS = 5000
+/** For a box whose line broke to say how it ended. */
+const REASON_MS = 1000
 const CRASHES = { max: 3, within: 10 * 60_000 }
 
 const STOPPED = 'The screen was stopped before it was on.'
@@ -89,10 +92,10 @@ export interface DeskKeeper extends Desks {
   running(): DeskId[]
   /** What a person can do about one that can't start; null when waiting is all, or nothing is wrong. */
   whyNot(id: DeskId): DeskWhy | null
-  /** Its line broke, or it no longer answers: it goes off, and that counts as a crash. Nothing for one that is off or was stopped. */
-  lost(id: DeskId, why: string): Promise<void>
+  /** Its line broke (null), or `why`: it goes off, and that counts as a crash. Nothing for one that is off or was stopped. */
+  lost(id: DeskId, why: string | null): Promise<void>
   /** Why the last one ended, when nobody had stopped it; null while it is on, or when nothing went wrong. */
-  endedBecause(id: DeskId): string | null
+  endedBecause(id: DeskId): Promise<string | null>
   /** The person wants it once more, after three crashes. */
   tryAgain(id: DeskId): void
   /** "Forget this browser". Throws `DeskError` while it isn't off. */
@@ -118,6 +121,8 @@ interface Desk {
   crashes: number[]
   /** Of its last end, when it was a crash. */
   why: string | null
+  /** It just broke, and its box may still say why. */
+  learns: Promise<void> | null
   broken: string | null
 }
 
@@ -164,7 +169,7 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     placeOf(id)
     const desk: Desk = {
       ...{ id, start: null, waits: false, on: null, ending: null },
-      ...{ lastUsed: 0, crashes: [], why: null, broken: null },
+      ...{ lastUsed: 0, crashes: [], why: null, learns: null, broken: null },
     }
     desks.set(id, desk)
     return desk
@@ -284,12 +289,14 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     }
   }
 
-  function turnOff(desk: Desk, quietly: boolean): Promise<void> {
+  function turnOff(desk: Desk, quietly: boolean, first?: Promise<void>): Promise<void> {
     const { on } = desk
     if (on === null) return desk.ending ?? Promise.resolve()
     desk.on = null
     on.off.abort()
     const end = async () => {
+      // Ended by Score, a box says only that.
+      await first
       if (quietly) {
         deps.askToEnd(on.place.end)
         await inTime(clock, on.box.ended, QUIET_END_MS)
@@ -370,10 +377,17 @@ export function createDesks(deps: DesksDeps): DeskKeeper {
     async lost(id, why) {
       const desk = desks.get(id)
       if (!desk?.on) return
-      crashed(desk, why)
-      await turnOff(desk, false)
+      if (why !== null) crashed(desk, why)
+      else
+        desk.learns = inTime(clock, desk.on.box.ended, REASON_MS)
+          .then((own) => crashed(desk, own ?? DESKTOP_BROKE))
+          .finally(() => (desk.learns = null))
+      await turnOff(desk, false, desk.learns ?? undefined)
     },
-    endedBecause: (id) => desks.get(id)?.why ?? null,
+    async endedBecause(id) {
+      await desks.get(id)?.learns
+      return desks.get(id)?.why ?? null
+    },
     used(id) {
       const desk = desks.get(id)
       if (desk?.on) desk.lastUsed = clock.now()

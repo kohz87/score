@@ -146,7 +146,7 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...['--proc', '/proc'],
       ...(c.noKeys ?? []).flatMap((path) => ['--ro-bind', '/dev/null', path]),
       ...['--dev', '/dev'],
-      ...(c.roomBytes === undefined ? [] : inMemory('/dev/shm')),
+      ...inMemory('/dev/shm'),
       ...(c.tmp === undefined ? inMemory('/tmp') : bindOpen('--bind', c.tmp, '/tmp')),
       ...inMemory('/home'),
       ...(c.network && c.resolvConf !== null ? bindOpen('--ro-bind', c.resolvConf) : []),
@@ -170,6 +170,8 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
             ...['--remount-ro', RULES_TOP],
           ]
         : []),
+      // What holds the rest together is in memory too, and nobody's to write in: one could fill the memory there (LD-25).
+      ...['--remount-ro', '/dev', '--remount-ro', '/'],
       ...(c.noKeys ? ['--seccomp', String(handle)] : []),
       ...['--chdir', c.workspace],
       '--',

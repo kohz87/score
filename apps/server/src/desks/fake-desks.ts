@@ -10,7 +10,14 @@ import { SCREEN } from './desktop/types.ts'
 import { SHARED_OFF, TURNED_OFF, type DeskKeeper, type DesksDeps } from './desks.ts'
 import { connectFakeScreen } from './fake-screen.ts'
 import { createSeenHosts, type SeenHosts } from './proxy/seen-hosts.ts'
-import { DeskError, SHARED_DESK, type DeskId, type DeskPaths, type ScreenKind } from './types.ts'
+import {
+  DeskError,
+  DESKTOP_BROKE,
+  SHARED_DESK,
+  type DeskId,
+  type DeskPaths,
+  type ScreenKind,
+} from './types.ts'
 
 // The desks of fake mode: a made-up browser and its screen, in this process. Nothing is started, and nobody is asked. The
 // gate, the lease, the take-over and the viewer are the real ones. The viewer looks at who owns a screen's socket, so there
@@ -137,10 +144,10 @@ export function createFakeDesks({
         used: () => undefined,
         async lost(id, why) {
           if (!on.has(id)) return
-          crashed.set(id, why)
+          crashed.set(id, why ?? DESKTOP_BROKE)
           await stop(id)
         },
-        endedBecause: (id) => crashed.get(id) ?? null,
+        endedBecause: (id) => Promise.resolve(crashed.get(id) ?? null),
         stop,
         cleanUp: () => Promise.resolve(),
         tryAgain: () => undefined,

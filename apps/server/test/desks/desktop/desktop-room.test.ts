@@ -15,18 +15,19 @@ import { shortFolder } from '../made-up.ts'
 // NEW DT-14, LD-25: what a program of a desktop writes, from inside its real box, by a made-up one in the place of its Xvnc.
 
 const python = pdeathsigSupport().python!
-/** Tries every folder that it sees, and says where it could write and how much is there. */
+/** Tries every folder that it sees but those of the kernel, and says in which mounts it could write and how much each holds. */
 const WRITES = `#!${python} -I
 import os, sys
-found = []
+found = {}
 for top, folders, _ in os.walk('/'):
-    folders[:] = [one for one in folders if os.path.join(top, one) not in ('/proc', '/sys', '/usr', '/etc')]
+    if top == '/': folders.remove('proc')
     try:
         with open(os.path.join(top, 'made-up-file'), 'w') as file: file.write('x')
-        room = os.statvfs(top)
-        found.append((os.stat(top).st_dev, room.f_blocks * room.f_frsize))
-        print('wrote', top, room.f_blocks * room.f_frsize, file=sys.stderr)
-    except OSError: pass
+    except OSError: continue
+    while not os.path.ismount(top): top = os.path.dirname(top)
+    room = os.statvfs(top)
+    found[top] = room.f_blocks * room.f_frsize
+for top in found: print('wrote', top, found[top], file=sys.stderr)
 `
 
 test.runIf(findBwrap().ok)(
@@ -56,14 +57,8 @@ test.runIf(findBwrap().ok)(
         'desktop',
       )
       expect(await box.ended).toBe('The screen ended by itself.')
-      const wrote = new Map(
-        [...said.matchAll(/^wrote (\S+) (\d+)$/gm)].map(([, path, bytes]) => [
-          path!,
-          Number(bytes),
-        ]),
-      )
-      for (const path of ['/home/desk', '/tmp', '/dev/shm']) expect([path, wrote.get(path)]).toEqual([path, ROOM_BYTES]) // prettier-ignore
-      expect(wrote.has(place.box)).toBe(false)
+      const wrote = [...said.matchAll(/^wrote (\S+) (\d+)$/gm)].map(([, path, bytes]) => [path, Number(bytes)]) // prettier-ignore
+      expect(wrote.sort()).toEqual(['/dev/shm', '/home', '/tmp'].map((path) => [path, ROOM_BYTES]))
       expect(files()).toEqual(before)
     } finally {
       rmSync(base, { recursive: true, force: true })

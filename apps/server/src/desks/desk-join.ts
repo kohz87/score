@@ -15,6 +15,7 @@ import type { BrowserWaits } from './browser/types.ts'
 import type { DeskKeeper, DesksDeps } from './desks.ts'
 import { createDesktopLines } from './desktop/desktop-lines.ts'
 import type { LineLimits } from './desktop/driver-line.ts'
+import { DESKTOP_LIMITS, DesktopError } from './desktop/types.ts'
 import { createAskedHosts } from './proxy/asked-hosts.ts'
 import type { DeskProxyDeps } from './proxy/desk-proxy.ts'
 import { createScoreLease, type Turn } from './score-lease.ts'
@@ -89,6 +90,8 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
   const lease = createScoreLease({
     ...{ clock, running },
     why: (id) => keeper.endedBecause(id),
+    // The start of a program without a window. The driver hears nothing before it is over.
+    longestMs: (id) => (isDesktop(id) ? (deps.desktopLimits ?? DESKTOP_LIMITS).launchMs : 0),
     used: (id) => keeper.used(id),
     letGo: (id) => (isDesktop(id) ? desktops : lines).letGo(id),
     // At once: the page goes on loading, and what it asks for is let out only when Score hears of it.
@@ -193,11 +196,16 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
     ) =>
       hold(id, user, signal, (turn, personWas) => {
         const desktop = desktops.of(id, controlOf(id, 'desktop'))
-        return work({
+        const step = {
           desktop,
           signal: turn.signal,
           personWaits: () => lease.driving(id),
           personWas,
+        }
+        return work(step).catch(async (error: unknown) => {
+          const gone = error instanceof DesktopError && error.why === 'gone'
+          const why = gone ? await keeper.endedBecause(id) : null
+          throw why === null ? error : new DesktopError('gone', why)
         })
       }),
     waitForAgent: (id, signal) => lease.waitForAgent(id, signal),

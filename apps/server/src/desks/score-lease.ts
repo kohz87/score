@@ -29,7 +29,9 @@ export interface ScoreLeaseDeps {
   /** The desk is on. */
   running(id: DeskId): boolean
   /** Why a desk that isn't on went off, when nobody had wanted that; else null. */
-  why?(id: DeskId): string | null
+  why?(id: DeskId): Promise<string | null>
+  /** How long one step may go on that nobody can stop. Left out: a step ends soon after it is told to. */
+  longestMs?(id: DeskId): number
   /** Keeps the desk from going off by itself. */
   used(id: DeskId): void
   /**
@@ -112,8 +114,8 @@ export function createScoreLease(deps: ScoreLeaseDeps): ScoreLease {
       await hold.bell.heard(Math.min(left, LOOK_MS), signal)
     }
   }
-  const off = (id: DeskId) =>
-    ({ ok: false, why: 'unavailable', message: deps.why?.(id) ?? OFF }) as const
+  const off = async (id: DeskId) =>
+    ({ ok: false, why: 'unavailable', message: (await deps.why?.(id)) ?? OFF }) as const
   const isAgents = (hold: Hold) => hold.viewerId === null && !hold.asking
 
   return {
@@ -124,14 +126,16 @@ export function createScoreLease(deps: ScoreLeaseDeps): ScoreLease {
       const hold = holdOf(id)
       if (!deps.running(id)) return off(id)
       if (!isAgents(hold)) return { ok: false, why: 'busy', message: BUSY }
+      const longest = deps.longestMs?.(id) ?? 0
       hold.asking = true
       try {
         if (!(await stepsOver(hold, ACT_MS))) {
           for (const step of hold.steps) step.abort(new DeskError(TAKEN))
-          if (!(await stepsOver(hold, STOP_MS))) return { ok: false, why: 'failed', message: STUCK }
+          if (!(await stepsOver(hold, Math.max(0, longest - ACT_MS) + STOP_MS)))
+            return { ok: false, why: 'failed', message: STUCK }
         }
         const gone = deps.letGo(id).then(() => true, () => false) // prettier-ignore
-        if ((await inTime(clock, gone, LET_GO_MS)) !== true)
+        if ((await inTime(clock, gone, Math.max(LET_GO_MS, longest + STOP_MS))) !== true)
           return { ok: false, why: 'failed', message: STUCK }
         if (!deps.running(id)) return off(id)
         hold.viewerId = viewerId

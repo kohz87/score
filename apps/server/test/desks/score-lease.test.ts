@@ -46,6 +46,27 @@ test('a person waits for the agent’s step; the agent’s next one waits for th
   expect(epochs).toEqual([0, 2])
 })
 
+test('NEW DT-23: a person who waits for a step that nobody can stop gets the screen when it is over', async () => {
+  const clock = new MadeUpClock()
+  const lease = createScoreLease({
+    ...{ clock, running: () => true, used: () => undefined, letGo: () => Promise.resolve() },
+    longestMs: () => 30_000,
+  })
+  for (const [ms, ok] of [
+    [20_000, true],
+    [30_000, true],
+    [40_000, false],
+  ] as const) {
+    // prettier-ignore
+    const step = lease.act('builder', never, () => clock.after(ms))
+    await clock.pass(0)
+    const answer = await clock.until(lease.take('builder', 'desk:a'))
+    expect([ms, answer.ok]).toEqual([ms, ok])
+    if (answer.ok) await lease.handBack('builder', 'desk:a', answer.epoch)
+    await clock.until(step)
+  }
+})
+
 test('a step that takes too long is told to stop; one that doesn’t stop keeps the person out', async () => {
   const { clock, lease } = world()
   const obeys = lease.act('builder', never, async ({ signal }) => clock.sleep(1e9, signal))
