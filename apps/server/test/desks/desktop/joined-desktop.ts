@@ -1,6 +1,7 @@
 import { linkSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import { duplexPair, type Duplex } from 'node:stream'
+import { expect, vi } from 'vitest'
 import { DESKTOP_PROGRAMS } from '../../../src/desks/box/desktop.ts'
 import { joinDesks } from '../../../src/desks/desk-join.ts'
 import type { DeskKeeper } from '../../../src/desks/desks.ts'
@@ -88,6 +89,13 @@ export function joinedDesktops(
   return {
     ...{ world, joined, keeper, part, user, drivers, errors, asks, until, web },
     open: () => until(part.open('builder', user, never)),
+    /**
+     * A person looks at it. Not by `until`: this asks the real disk and no clock, and on a busy computer the made-up time would
+     * run on meanwhile, to the 15 minutes after which an unused desktop goes off.
+     */
+    watch: () => joined.screens.botScreenStatus('builder', 'me'),
+    /** The driver of the first desktop has got a request. */
+    isAsked: () => vi.waitFor(() => expect(drivers[0]?.asked).toHaveLength(1)),
     look: () => part.operate('builder', user, never, ({ desktop, ...step }) => desktop.look(step)),
   }
 }

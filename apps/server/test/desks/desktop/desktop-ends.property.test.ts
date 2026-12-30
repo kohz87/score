@@ -14,6 +14,16 @@ let socket: Awaited<ReturnType<typeof realSocket>>
 beforeAll(async () => void (socket = await realSocket(shortFolder())))
 afterAll(() => socket.close())
 
+// Each look of the viewer at the disk takes a while here, as on a busy computer. The made-up time must not run on meanwhile.
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  const lstat = async (path: string) => {
+    if (path !== '/') await wait(20)
+    return real.lstat(path)
+  }
+  return { ...real, lstat }
+})
+
 const EVENTS = ['a step', 'a person takes it', 'a person gives it back', 'off', 'remove', 'crash', 'its line breaks', 'time', 'on'] as const // prettier-ignore
 
 test('NEW DT-13, LD-24: no order of events opens the web to a desktop, also not while it goes off', async () => {
@@ -37,7 +47,7 @@ test('NEW DT-13, LD-24: no order of events opens the web to a desktop, also not 
       await s.until(keeper.cleanUp())
       await s.open()
       // As the page of a person has it before there is anything to press.
-      await s.until(screens.botScreenStatus('builder', 'me'))
+      await s.watch()
       for (const event of ['a step', ...events]) {
         if (event === 'a step') goes(s.look())
         if (event === 'a person takes it')
@@ -84,7 +94,7 @@ test('a person who has a browser reaches the web, so the look above would see it
   await s.until(s.keeper.cleanUp())
   await s.open()
   expect(await s.asks('builder')).toBe(403)
-  await s.until(s.joined.screens.botScreenStatus('builder', 'me'))
+  await s.watch()
   // Not by the made-up clock: on a busy computer its time would be over before the made-up browser has answered.
   expect(await s.joined.screens.botScreenTake('builder', 'me')).toMatchObject({ ok: true })
   expect(await s.asks('builder')).toBe(200)
@@ -165,11 +175,12 @@ test('NEW DT-22: when memory ran out, the person who waits and the agent read th
   const s = joinedDesktops(socket.path, { answers: () => 'missing' })
   await s.until(s.keeper.cleanUp())
   await s.open()
-  await s.until(s.joined.screens.botScreenStatus('builder', 'me'))
+  await s.watch()
   const step = s.look().catch((error: unknown) => error)
-  await wait(5)
+  await s.isAsked()
   const take = s.joined.screens.botScreenTake('builder', 'me')
-  await s.world.clock.pass(10)
+  // Only one who waits already is told why; to one who comes later the desktop is just off.
+  await vi.waitFor(() => expect(s.part.personDrives('builder')).toBe(true))
   s.drivers[0]!.driver.end()
   void s.world.clock.after(300).then(() => s.world.running()[0]!.end(137))
   const memory = expect.stringContaining('needed too much memory') as string
@@ -182,9 +193,9 @@ test('NEW DT-23: a person can take over while a program without a window starts,
   const s = joinedDesktops(socket.path, { answers: () => 'missing' })
   await s.until(s.keeper.cleanUp())
   await s.open()
-  await s.until(s.joined.screens.botScreenStatus('builder', 'me'))
+  await s.watch()
   const start = s.part.operate('builder', s.user, new AbortController().signal, ({ desktop, ...step }) => desktop.open('quiet', [], step)) // prettier-ignore
-  await wait(5)
+  await s.isAsked()
   const take = s.joined.screens.botScreenTake('builder', 'me')
   // It waits for the program from here on: time that passed before would not count for it.
   await vi.waitFor(() => expect(s.part.personDrives('builder')).toBe(true))
