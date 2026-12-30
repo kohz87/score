@@ -59,6 +59,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'running',
   'score-agents',
   'shared-browser',
+  'linux-desktop',
   'team-rules',
   'triggers',
   'work-status',
