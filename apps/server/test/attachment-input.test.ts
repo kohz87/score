@@ -26,6 +26,8 @@ function memoryWorkspace() {
       if (files.has(path)) throw new WorkspaceError(409, 'exists', 'exists')
       files.set(path, bytes)
     },
+    async remove() {},
+    isInRepository: async () => false,
     async read(path) {
       const bytes = files.get(path)
       return bytes ? { kind: 'download', bytes } : { kind: 'missing' }
@@ -90,6 +92,27 @@ test('binary documents are saved under attachments/<day>/ and reuse identical by
     'attachments/2026-10-09/r-2.pdf',
     'attachments/2026-10-09/r.pdf',
   ])
+})
+
+test('NEW RF-9: when the list for Git can’t be written, no file is saved and the new folder goes again', async () => {
+  const { files, workspace } = memoryWorkspace()
+  const removed: string[] = []
+  const { saved, notices } = await run(
+    [doc('r.pdf', 'application/pdf', Buffer.from('%PDF-'))],
+    async () => ({
+      ...workspace,
+      isInRepository: async () => true,
+      remove: async (path) => void removed.push(path),
+      upload: async (path, bytes) => {
+        if (path.endsWith('.gitignore')) throw new Error('The disk is full')
+        return workspace.upload(path, bytes)
+      },
+    }),
+  )
+  expect(saved).toEqual([])
+  expect(notices[0]).toContain('The disk is full')
+  expect(files.size).toBe(0)
+  expect(removed).toEqual(['attachments/2026-10-09'])
 })
 
 test('an unavailable workspace, or a refused write, sends only the name and a notice', async () => {

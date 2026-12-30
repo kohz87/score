@@ -1,9 +1,9 @@
 import { constants as C } from 'node:fs'
-import { lstat, open, readdir } from 'node:fs/promises'
+import { open, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { isBare, repositoryFrom } from '../../workspace/repository-above.ts'
 import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import { canWrite, gitOf } from '../folders.ts'
-import { isBare } from './look-folder.ts'
 
 // What a folder has of Git, as a goal needs it (decision 258): one clear answer for each. Only names and two small files of `.git`
 // are read, no link is followed, and Git isn't started.
@@ -11,20 +11,6 @@ import { isBare } from './look-folder.ts'
 /** `empty`: a repository in which nothing was ever saved. `cant`: Score can't set it up here; `why` says what the person can do. */
 export type RepositoryState = { state: 'ready' | 'none' | 'empty' } | { state: 'cant'; why: string }
 const cant = (why: string): RepositoryState => ({ state: 'cant', why })
-
-/** As Git sees it: a `.git` with nothing of a repository in it is none. */
-async function isRepository(git: string): Promise<boolean> {
-  const found = await lstat(git).catch(() => null)
-  if (!found?.isDirectory()) return found !== null
-  return isBare(new Set(await readdir(git).catch(() => ['HEAD', 'objects', 'refs'])))
-}
-/** The nearest folder above that has a repository. */
-async function repositoryAbove(root: string): Promise<string | null> {
-  for (let folder = path.dirname(root); ; folder = path.dirname(folder)) {
-    if (await isRepository(path.join(folder, '.git'))) return folder
-    if (path.dirname(folder) === folder) return null
-  }
-}
 
 export async function repositoryOf(root: string): Promise<RepositoryState> {
   const git = await gitOf(root)
@@ -41,7 +27,7 @@ export async function repositoryOf(root: string): Promise<RepositoryState> {
     return cant(
       'This folder is the inside of a Git repository, without files to work on. Choose the folder that has the files.',
     )
-  const above = await repositoryAbove(root)
+  const above = path.dirname(root) === root ? null : await repositoryFrom(path.dirname(root))
   if (above !== null)
     return cant(
       `This folder lies inside another Git repository, ${above}, so it gets none of its own. Choose that folder, or move this one out of it.`,

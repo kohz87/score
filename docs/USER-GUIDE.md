@@ -99,7 +99,8 @@ sent back.
 
 You write to the team in the box at the bottom. **To:** says who gets the message; with nobody chosen it goes to the
 team lead. `@name` hands it to an agent. The **+** menu attaches files (upload or from a workspace), dictates by voice
-and lists commands. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
+and lists commands. A PDF, Word or Excel file is saved where the agent works, under `attachments` and the day. In a folder with
+Git it is left out of Git, so it is in no commit and Code doesn't list it as a change. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
 sends.
 
 ### Start a job

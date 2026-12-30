@@ -1102,7 +1102,9 @@ contentType: string }`. Types come from the bytes: png, jpeg, gif, webp, PDF, DO
   copy); at most 10 attachments per message. What each addressed agent receives (5.30): text files (TXT, MD, CSV, JSON,
   HTML) inline in the run input, fenced, redacted, up to 64 KB each and 200 KB per message (truncated with a note); PDF,
   DOCX and XLSX saved into that agent's workspace as `attachments/<yyyy-mm-dd>/<safe name>` (never overwriting; if the
-  workspace is unavailable only the name is sent and `notices` says why) with the path named in the run input. When its turn
+  workspace is unavailable only the name is sent and `notices` says why) with the path named in the run input. When Score makes that
+  day's folder inside a Git repository, it puts a `.gitignore` with `*` in it, so nothing there is a change or gets into a commit; a folder that is
+  there already stays as it is. When its turn
   works in another folder (a room's workspace, decision 265), it is saved there, the path is named in full, and `saved[].folder` says which;
   workspace references are named by path. Images as below. Images on a person's message are sent to each addressed agent's run (the person's
   own message only, never hand-offs between agents): total raw size up to 6 MB per message; images that do not fit

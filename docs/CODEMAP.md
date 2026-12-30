@@ -1671,6 +1671,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there, but for the agent's own.
 - `apps/server/src/workspace/made-folders.ts` — which folder Score made, for which agent, and whether it is still that one.
 - `apps/server/src/workspace/folder-look.ts` — what is in a folder now, within limits, and the difference between two looks (test `apps/server/test/workspace/folder-look.property.test.ts`).
+- `apps/server/src/workspace/repository-above.ts` — whether a folder, or one above it, has a Git repository; by names only.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
 - `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made.

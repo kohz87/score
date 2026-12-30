@@ -22,6 +22,8 @@ export interface WorkspaceReference {
 export interface AttachmentWorkspace {
   create(path: string, kind: 'dir'): Promise<void>
   upload(path: string, bytes: Buffer): Promise<unknown>
+  remove(path: string, recursive: false): Promise<void>
+  isInRepository(): Promise<boolean>
   read(path: string, options: { download: true }): Promise<{ kind: string; bytes?: Buffer }>
 }
 
@@ -139,16 +141,35 @@ export async function attachmentNote(input: {
   return { note: blocks.length ? `\n\n${blocks.join('\n\n')}` : '', notices, saved }
 }
 
+const unlessThere = (error: unknown): false => {
+  if (error instanceof WorkspaceError && error.code === 'exists') return false
+  throw error
+}
+/**
+ * In a repository the folder that Score makes hides itself from Git with all that is in it, so that no person's file gets into a
+ * commit (docs/bugs/v2.md, NEW RF-9). One that is there already is somebody's, and stays as it is.
+ */
+async function makeDayFolder(workspace: AttachmentWorkspace, day: string): Promise<void> {
+  const make = (dir: string) => workspace.create(dir, 'dir').then(() => true, unlessThere)
+  await make('attachments')
+  const folder = `attachments/${day}`
+  if (!(await make(folder)) || !(await workspace.isInRepository())) return
+  try {
+    await workspace.upload(`${folder}/.gitignore`, Buffer.from('*\n')).catch(unlessThere)
+  } catch (error) {
+    // Without its list the next file would lie open there, so the next one begins anew.
+    await workspace.remove(folder, false).catch(() => undefined)
+    throw error
+  }
+}
+
 async function saveDocument(
   workspace: AttachmentWorkspace,
   day: string,
   file: AttachedDocument & { bytes: Buffer },
   used: Set<string>,
 ): Promise<string> {
-  for (const dir of ['attachments', `attachments/${day}`])
-    await workspace.create(dir, 'dir').catch((error: unknown) => {
-      if (!(error instanceof WorkspaceError && error.code === 'exists')) throw error
-    })
+  await makeDayFolder(workspace, day)
   const name = safeFileName(file.name)
   const dot = name.lastIndexOf('.')
   const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
