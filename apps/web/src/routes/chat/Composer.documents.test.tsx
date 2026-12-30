@@ -125,6 +125,20 @@ test('documents attach by button and are sent with their names; only images get 
   })
 })
 
+test('a picture is sent without words; nothing else is', async () => {
+  mount()
+  const press = () => fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  fireEvent.change(input(), { target: { files: [file('data.csv', 'text/csv')] } })
+  await screen.findByText('data.csv')
+  press()
+  expect(sends()).toHaveLength(0)
+  fireEvent.paste(box(), { clipboardData: { files: [file('shot.png', 'image/png')] } })
+  await screen.findByText('shot.png')
+  press()
+  await waitFor(() => expect(sends()).toHaveLength(1))
+  expect(sentBody(0)).toMatchObject({ text: '', attachments: [{}, { mediaId: 'm2' }] })
+})
+
 test('dropping and pasting files attach them; pasting text does not', async () => {
   mount()
   const form = box().closest('form')!

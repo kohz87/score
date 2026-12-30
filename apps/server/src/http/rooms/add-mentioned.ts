@@ -22,7 +22,7 @@ import { giveMessage } from '../../domain/turn-messages.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { HttpError } from '../../errors.ts'
 import { attachedOf } from '../message-attachments.ts'
-import { attachmentsFor, copiesOf } from './attachments-for.ts'
+import { attachmentsFor, withCopies } from './attachments-for.ts'
 import type { RoomRouteDeps } from './context.ts'
 import { ParamsSchema } from './route-schemas.ts'
 
@@ -156,10 +156,7 @@ export async function addMentioned(
               : `${nameOf(sqlite, agentId)} was added and has this message.`,
             add: { ...part.add, state: 'added' },
           }
-        const copies = part.kind === 'document' && made ? copiesOf(made.saved, part.mediaId) : []
-        return part.kind === 'document' && copies.length
-          ? { ...part, saved: [...(part.saved ?? []), ...copies] }
-          : part
+        return made ? withCopies(part, made) : part
       })
       answer = { ...message, parts }
       drafts.push(...storeParts(sqlite, message, parts, now))

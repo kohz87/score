@@ -151,6 +151,8 @@ export interface DriverRunOptions {
   screen?: ScreenLaunch | null
   /** Long work (LW-2): its input stays open; `asks`: its questions come over the same line. */
   long?: { asks: boolean } | null
+  /** Files of the person's pictures, for a program with an option for them; the prompt names them too. Never of a worker. */
+  pictures?: readonly string[]
   /** 3.14.1 (decision 151): the advisor model on call (Claude Code's `--advisor`); null/absent = none. */
   advisorModel?: string | null
 }

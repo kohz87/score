@@ -8,7 +8,7 @@ import { ComposerMenu } from './ComposerMenu.tsx'
 import { ComposerNotice } from './ComposerNotice.tsx'
 import { ComposerSendControls } from './ComposerSendControls.tsx'
 import { ComposerToPicker } from './ComposerToPicker.tsx'
-import { attachmentKey } from './attachments.ts'
+import { attachmentKey, isPicture } from './attachments.ts'
 import { loadDraft, saveDraft } from './composer-model.ts'
 import { createLocalCommandRunner } from './composer-local-command.ts'
 import { useComposerSend, useOnItsWay, type Send, type SentOnce } from './composer-send.ts'
@@ -353,7 +353,7 @@ export function Composer({
             compactSubject={compactSubject}
             compactSignal={compactSignal}
             writingCount={writing.length}
-            text={text}
+            hasMessage={text.trim() !== '' || attachments.some(isPicture)}
             stopping={stopping}
             hold={hold}
             pending={pending}

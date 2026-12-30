@@ -263,7 +263,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       if (!host?.open) return
       const gone = told.filter((one) => !db.read((sqlite) => stillWaits(sqlite, one)))
       told = told.filter((one) => !gone.includes(one))
-      for (const one of gone) host.say(`${TAKEN_BACK}${one.input}`)
+      for (const one of gone) host.say(`${TAKEN_BACK}${one.told}`)
       for (const one of db.read((sqlite) => liveMessages(sqlite, turnId))) {
         if (told.some(same(one))) continue
         const read = () => {
@@ -274,7 +274,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
             onError?.(error),
           )
         }
-        if (host.say(`${WHILE_YOU_WORK}${one.input}`, read)) told.push(one)
+        if (host.say(`${WHILE_YOU_WORK}${one.told}`, read)) told.push(one)
       }
     }
     const unlisten = ingest.onCommitted((events) => {

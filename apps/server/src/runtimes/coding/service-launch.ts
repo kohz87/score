@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs'
 import { turnFolder } from '../../domain/turn-folder.ts'
+import { withFiles } from '../../domain/attachment-input.ts'
+import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
+import { runWorksIn } from '../../domain/copy-holds.ts'
+import { onlyMissed, turnFiles, type StartingTurn } from '../../domain/turn-pictures.ts'
 import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
 import { spawnCli, SpawnRecordError, type CliRun, type StopReason } from './process.ts'
 import { oneLine, type ActiveRun, type Attempt } from './service-types.ts'
@@ -47,6 +51,36 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
       ...{ agentId: agent.id, roomId: turn.room_id, messageId: turn.parent_message_id },
     })
     return 'left' in folder ? null : (folder.path ?? agent.workspace)
+  }
+
+  /** Saves the files of a turn's messages where it works, as it starts; the app has what that takes. */
+  keepFiles: ((turn: StartingTurn) => Promise<void>) | undefined
+
+  /**
+   * The turn works here from now on, and the files of its messages lie here. Answers with what the person is told when nothing is
+   * left to answer: a message of pictures alone, none of which could be given (decision 271).
+   */
+  protected async beginsIn(
+    entry: ActiveRun,
+    folder: string,
+    jobId: string | null,
+  ): Promise<string | null> {
+    const { db } = this.deps
+    const { turnId, agentId } = entry
+    db.tx((sqlite) => {
+      runWorksIn(sqlite, turnId, folder)
+      if (jobId) programWorksIn(sqlite, { jobId, folder, agentId })
+    })
+    if (entry.owner) return null
+    await this.keepFiles?.({ turnId, agentId, folder })
+    return db.read((sqlite) => onlyMissed(sqlite, turnId))
+  }
+
+  /** The person's pictures as files, and what the agent is told: every word as it was stored, then where its files are now. */
+  protected filesOf(entry: ActiveRun, input: string): { pictures: string[]; message: string } {
+    const files = entry.owner ? [] : turnFiles(this.deps.db.sqlite, entry.turnId)
+    const pictures = files.flatMap(({ picture, path }) => (picture && path ? [path] : []))
+    return { pictures, message: withFiles(input, files) }
   }
 
   protected jobOf(turnId: string): string | null {

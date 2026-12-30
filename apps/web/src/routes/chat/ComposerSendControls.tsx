@@ -13,7 +13,7 @@ export function ComposerSendControls({
   compactSubject,
   compactSignal,
   writingCount,
-  text,
+  hasMessage,
   stopping,
   hold,
   pending,
@@ -28,7 +28,8 @@ export function ComposerSendControls({
   compactSubject: string | null
   compactSignal: number
   writingCount: number
-  text: string
+  /** Words, or a picture: something to send. */
+  hasMessage: boolean
   stopping: boolean
   hold?: string
   pending: boolean
@@ -53,7 +54,7 @@ export function ComposerSendControls({
           ))}
         </div>
       )}
-      {writingCount > 0 && !text.trim() ? (
+      {writingCount > 0 && !hasMessage ? (
         <button
           type="button"
           className="chat-send chat-send--stop"
@@ -70,7 +71,7 @@ export function ComposerSendControls({
         <button
           type="submit"
           className="chat-send"
-          disabled={!text.trim() || Boolean(hold) || pending || uploading > 0}
+          disabled={!hasMessage || Boolean(hold) || pending || uploading > 0}
         >
           {roomMode ? <SendArrow /> : 'Send'}
         </button>

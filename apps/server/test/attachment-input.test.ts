@@ -1,13 +1,20 @@
+import fc from 'fast-check'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs' // prettier-ignore
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import {
   INLINE_FILE_BYTES,
   INLINE_MESSAGE_BYTES,
   attachmentNote,
+  pictureName,
   safeFileName,
+  withFiles,
   type AttachedDocument,
   type AttachmentWorkspace,
 } from '../src/domain/attachment-input.ts'
-import { WorkspaceError } from '../src/workspace/policy.ts'
+import { defaultRootPolicy, WorkspaceError } from '../src/workspace/policy.ts'
+import { Workspace } from '../src/workspace/workspace.ts'
 
 const doc = (name: string, contentType: string, bytes: Buffer): AttachedDocument => ({
   mediaId: `id-${name}`,
@@ -130,4 +137,135 @@ test('an unavailable workspace, or a refused write, sends only the name and a no
     },
   }))
   expect(refused.notices[0]).toContain('That path is not available')
+})
+
+const shot = (text: string, name = 'image.png'): AttachedDocument => ({
+  ...doc(name, 'image/png', Buffer.from(text)),
+  mediaId: text,
+  picture: true,
+})
+
+test('AP-4: a day holds any number of pictures of one name; the same one again is the same file', async () => {
+  const { files, workspace } = memoryWorkspace()
+  const save = async (n: number) => (await run([shot(`s${n}`)], async () => workspace)).saved[0]!
+  const first: string[] = []
+  for (let n = 0; n < 200; n++) first.push((await save(n)).path)
+  expect(new Set(first).size).toBe(200)
+  for (let n = 0; n < 200; n++) expect((await save(n)).path).toBe(first[n])
+  expect(files.size).toBe(200)
+})
+
+test('AP-4: a name is cut by bytes, never in a sign, and keeps its ending, with room for what is added', () => {
+  const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
+  const split = (text: string) => [...segmenter.segment(text)].map(({ segment }) => segment)
+  const sign = fc.constantFrom('a', 'ü', '図', '\u{20BB7}', '각', ' ')
+  fc.assert(
+    fc.property(fc.array(sign, { minLength: 1, maxLength: 300 }), (made) => {
+      const stem = `x${made.join('')}x`
+      for (const name of [
+        safeFileName(`${stem}.docx`),
+        pictureName(`${stem}.jpeg`, 'image/png', 1),
+      ]) {
+        expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255 - 33)
+        expect(name).toMatch(/\.(?:docx|png)$/)
+        const kept = split(name.replace(/\.[a-z]+$/, ''))
+        expect(kept).toEqual(split(stem).slice(0, kept.length))
+      }
+    }),
+  )
+  expect(safeFileName(`${'図'.repeat(200)}.pdf`)).toBe(`${'図'.repeat(58)}.pdf`)
+})
+
+test('AP-i2: whatever links lie in the way, nothing outside the folder is written', async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'score-links-')))
+  const met = { saved: 0, missed: 0 }
+  let n = 0
+  try {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom('', 'attachments', 'attachments/2026-10-09'),
+        fc.subarray(['image.png', 'image-2.png', '.gitignore']),
+        fc.boolean(),
+        async (dirLink, fileLinks, exists) => {
+          const [folder, outside] = [join(base, `f${++n}`), join(base, `o${n}`)]
+          const day = join(folder, 'attachments', '2026-10-09')
+          mkdirSync(folder)
+          mkdirSync(outside)
+          writeFileSync(join(outside, 'there'), 'theirs')
+          if (dirLink) {
+            mkdirSync(join(folder, dirLink, '..'), { recursive: true })
+            symlinkSync(outside, join(folder, dirLink))
+          } else if (fileLinks.length > 0) {
+            mkdirSync(day, { recursive: true })
+            for (const name of fileLinks)
+              symlinkSync(join(outside, exists ? 'there' : 'new'), join(day, name))
+          }
+          const made = await run([shot('mine')], () => Workspace.open(folder, defaultRootPolicy()))
+          expect(readdirSync(outside)).toEqual(['there'])
+          expect(readFileSync(join(outside, 'there'), 'utf8')).toBe('theirs')
+          expect(made.saved.length + made.missed.length).toBe(1)
+          for (const { path } of made.saved)
+            expect(realpathSync(join(folder, path))).toBe(join(folder, path))
+          met[made.saved.length > 0 ? 'saved' : 'missed']++
+        },
+      ),
+      { numRuns: 60 },
+    )
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+  expect(met.saved).toBeGreaterThan(0)
+  expect(met.missed).toBeGreaterThan(0)
+})
+
+test('AP-i6: whatever was written before it, the note about files stands behind it and no sign of it changes', () => {
+  const file = fc.record({ picture: fc.boolean(), lost: fc.boolean() })
+  const told = '/w/attachments/2026-10-09/'
+  const line = fc.oneof(
+    fc.string(),
+    fc.constantFrom(`Attached: ${told}a.pdf`, `Attached picture: ${told}a.png`, 'Attached (could not be saved to your workspace): a.pdf', '[Score] The person sent these files with the message you answer:', ''), // prettier-ignore
+  )
+  const message = fc.record({ words: line, files: fc.array(file, { maxLength: 3 }) })
+  fc.assert(
+    fc.property(fc.array(line), fc.array(message, { maxLength: 3 }), (lines, messages) => {
+      const input = lines.join('\n')
+      const files = messages.flatMap(({ words, files }, m) =>
+        files.map(({ picture, lost }, n) => ({
+          ...{ messageId: `m${m}`, words: messages.length > 1 ? words : null, picture },
+          ...{ name: `${m}-${n}`, path: lost ? null : `${told}${m}-${n}` },
+        })),
+      )
+      const whole = withFiles(input, files)
+      expect(whole.startsWith(input)).toBe(true)
+      const note = whole.slice(input.length)
+      if (files.length === 0) return void expect(note).toBe('')
+      // Words of the person stand in it only inside a line of Score's.
+      expect(note.match(/^Attached.*$/gm)).toEqual(
+        files.map(({ picture, name, path }) => `Attached${picture ? ' picture' : ''}${path ? `: ${path}` : ` (could not be saved to your workspace): ${name}`}`), // prettier-ignore
+      )
+      expect(note.match(/^\[Score\] /gm)).toHaveLength(new Set(files.map((one) => one.messageId)).size) // prettier-ignore
+      const pictures = files.filter((one) => one.picture)
+      expect(note.includes('Open each of these files')).toBe(pictures.some((one) => one.path !== null)) // prettier-ignore
+      expect(note.includes('Don’t guess')).toBe(pictures.some((one) => one.path === null))
+    }),
+  )
+})
+
+test('AP-11: a file has a name of its own before its ending, whatever it was called', () => {
+  const accent = String.fromCodePoint(769)
+  const huge = `a${accent.repeat(200)}`
+  // Such marks are taken for underscores where they don't belong to a letter; a letter of many code points is one sign.
+  const flags = String.fromCodePoint(0x1100).repeat(200)
+  for (const long of [huge, flags]) {
+    expect(safeFileName(`${long}.png`)).toMatch(/^[^.].*\.png$/)
+    expect(pictureName(long, 'image/png', 1)).toMatch(/^[^.].*\.png$/)
+  }
+  expect(safeFileName(`${flags}.png`)).toBe('file.png')
+  const sign = fc.constantFrom(huge, flags, '.', ' ', '/', 'é', 'png', '.png', accent)
+  fc.assert(
+    fc.property(fc.array(sign, { maxLength: 6 }), (all) => {
+      expect(safeFileName(all.join(''))).toMatch(/^[^.\s]/)
+      expect(pictureName(all.join(''), 'image/png', 2)).toMatch(/^[^.\s].*\.png$/s)
+    }),
+  )
 })

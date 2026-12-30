@@ -5,7 +5,7 @@ import { completeRunMessage } from '../../domain/message-runs.ts'
 import { endProgramTools } from '../../domain/open-tools.ts'
 import { CODING_OUTPUT_BYTES, CODING_RESULT_BYTES } from '../../domain/orchestration/ops.ts'
 import { applyCliTtft } from '../../domain/run-speed.ts'
-import { CANT_SEE, picturesSaidTo } from '../../domain/turn-pictures.ts'
+import { notGiven, turnFiles } from '../../domain/turn-pictures.ts'
 import { closeRunQuestions } from '../../domain/questions.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
@@ -94,7 +94,7 @@ export function terminalObservation(
   }
 }
 
-/** What Score says under the reply; with a line about the pictures of the message, for no program gets them. */
+/** What Score says under the reply; with a line about each file of the message that the agent wasn't given. */
 function withPictures(
   sqlite: DatabaseSync,
   runId: string,
@@ -104,7 +104,9 @@ function withPictures(
   if (notice === undefined && status !== 'completed') return undefined
   const turn = sqlite.prepare('SELECT turn_id FROM message_runs WHERE run_id = ?').get(runId)
   const isAnswer = (reply ?? output ?? '').trim() !== ''
-  if (!turn || !isAnswer || picturesSaidTo(sqlite, String(turn['turn_id'])) === 'none')
-    return notice
-  return notice === undefined ? CANT_SEE : `${notice}\n\n${CANT_SEE}`
+  if (!turn || !isAnswer) return notice
+  return (
+    [notice, notGiven(turnFiles(sqlite, String(turn['turn_id'])))].filter(Boolean).join('\n\n') ||
+    notice
+  )
 }

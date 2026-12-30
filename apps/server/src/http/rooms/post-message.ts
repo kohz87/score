@@ -30,7 +30,7 @@ import { editableMessage, markEdited } from '../../domain/versions.ts'
 import { engineCan } from '../../engines/own-work.ts'
 import { HttpError } from '../../errors.ts'
 import { resolveAttachments } from '../message-attachments.ts'
-import { attachmentsFor, copiesOf } from './attachments-for.ts'
+import { attachmentsFor, withCopies } from './attachments-for.ts'
 import type { RoomRouteDeps } from './context.ts'
 import { postGoal } from './post-goal.ts'
 import type { MessageBody } from './route-schemas.ts'
@@ -244,11 +244,7 @@ export async function postMessage(
       )
       notes.set(agentId, made.note)
       notices.push(...made.notices)
-      for (const part of attached.parts) {
-        if (part.kind !== 'document') continue
-        const copies = copiesOf(made.saved, part.mediaId)
-        if (copies.length) part.saved = [...(part.saved ?? []), ...copies]
-      }
+      attached.parts = attached.parts.map((part) => withCopies(part, made))
     }
   // Nobody here can plan it: then the first one outside was asked to.
   const asksToPlan = body.planFirst && (planner ?? route.outside[0])

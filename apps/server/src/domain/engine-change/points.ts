@@ -60,7 +60,7 @@ export function engineBefore(
   return row === undefined ? null : String(row['from_engine'])
 }
 
-/** Remembers the change in every chat the agent has taken part in, or was to go on with a session from outside. */
+/** Remembers the change in every chat the agent has taken part in, a turn that was refused included (AP-12), or was to go on with a session from outside. */
 export function markChange(
   sqlite: DatabaseSync,
   change: { agentId: string; from: string; to: string },
@@ -71,7 +71,7 @@ export function markChange(
       `INSERT INTO engine_changes (room_id, agent_id, after_message_id, from_engine, to_engine, changed_at)
        SELECT r.id, ?1, (SELECT id FROM messages WHERE room_id = r.id ORDER BY rowid DESC LIMIT 1), ?2, ?3, ?4 FROM rooms r
        WHERE EXISTS (SELECT 1 FROM messages WHERE room_id = r.id)
-         AND (EXISTS (SELECT 1 FROM message_runs WHERE room_id = r.id AND agent_id = ?1 AND run_id IS NOT NULL)
+         AND (EXISTS (SELECT 1 FROM message_runs WHERE room_id = r.id AND agent_id = ?1 AND (run_id IS NOT NULL OR state = 'failed'))
               OR EXISTS (SELECT 1 FROM room_sessions WHERE room_id = r.id AND agent_id = ?1 AND mode = 'same_session'))
        ON CONFLICT (room_id, agent_id) DO UPDATE SET after_message_id = excluded.after_message_id,
          from_engine = excluded.from_engine, to_engine = excluded.to_engine, changed_at = excluded.changed_at`,

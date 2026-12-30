@@ -25,6 +25,7 @@ import { registerHomeRoutes } from './http/home.ts'
 import { registerOneJobRoutes } from './http/one-job.ts'
 import { registerOutsideSessionRoutes } from './http/outside-sessions.ts'
 import { registerRoomRoutes } from './http/rooms.ts'
+import { filesInPlace } from './http/rooms/files-in-place.ts'
 import type { RoomRouteDeps } from './http/rooms/context.ts'
 import { registerTriggerRoutes } from './http/triggers.ts'
 import { registerWorkspacesRoutes } from './http/workspaces.ts'
@@ -100,6 +101,7 @@ export function registerCollaborationRoutes({
   )
   const rooms = registerRoomRoutes(app, port, db, ingest, clock, mediaStore, workspaces, knowledge)
   const { routing } = rooms
+  if (coding) coding.keepFiles = (turn) => filesInPlace({ db, ingest, clock, media: mediaStore, workspaces, log: app.log }, turn) // prettier-ignore
   const dispatch = () => routing.kick()
   const resumed = () => {
     dispatch()

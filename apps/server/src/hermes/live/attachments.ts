@@ -40,5 +40,7 @@ export function buildRunInput(
   const note = notes.length ? `\n\n(${notes.join('; ')})` : ''
   if (!parts.length && !note) return text
   if (!parts.length) return `${text}${note}`
-  return [{ role: 'user', content: [{ type: 'text', text: `${text}${note}` }, ...parts] }]
+  // A provider can refuse an empty block, as of a message that is a picture alone.
+  const said = `${text}${note}`.trim() === '' ? [] : [{ type: 'text', text: `${text}${note}` }]
+  return [{ role: 'user', content: [...said, ...parts] }]
 }

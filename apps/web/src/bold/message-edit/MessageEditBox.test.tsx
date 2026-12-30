@@ -102,6 +102,18 @@ test('a message to nobody in particular is corrected with an explicit empty list
   expect(server.bodies[0]).toMatchObject({ text: 'now @builder', to: [], edits: 'mine-3' })
 })
 
+test('AP-2: a message with a picture is sent again without its words', async () => {
+  const items = conversation()
+  const image = { kind: 'image' as const, mediaId: 'm1' }
+  const last = items.at(-1)!
+  const { server } = openChat([...items.slice(0, -1), { ...last, parts: [...last.parts, image] }])
+  await beginEdit('mine-3')
+  typeIn(boxOf('mine-3')!, '')
+  await send('mine-3')
+  await waitFor(() => expect(server.bodies).toHaveLength(1))
+  expect(server.bodies[0]).toMatchObject({ text: '', attachments: [{ mediaId: 'm1' }] })
+})
+
 // audit4-c 9
 test('what is typed below while a correction is being sent stays, and the text being sent can’t change', async () => {
   const { server } = openChat()

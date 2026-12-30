@@ -1,7 +1,5 @@
 import { goalCommand } from '@score/contract'
-import { runWorksIn } from '../../domain/copy-holds.ts'
 import { onlyLooks } from '../../domain/goals/work/gate.ts'
-import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { inputWithoutSession } from '../../domain/routing-admission.ts'
 import { effectiveLimits, subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
@@ -157,10 +155,11 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         stopped(entry.stopBeforeStart),
       ))
     const { real } = checked
-    this.deps.db.tx((sqlite) => {
-      runWorksIn(sqlite, entry.turnId, real)
-      if (job) programWorksIn(sqlite, { jobId: job, folder: real, agentId: agent.id })
-    })
+    const missed = await this.beginsIn(entry, real, job)
+    if (missed !== null)
+      return void (await endUnlaunched('pictures', {
+        ...{ status: 'failed', error: missed, notice: missed, costKind },
+      }))
     const limits = effectiveLimits(db.sqlite, agent.id, translation.subagentJobId)
     const atOnce = atOnceEnv(driver, limits.maxConcurrent)
     const box = await this.boxOf(entry, agent, driver, real)
@@ -270,6 +269,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
           costKind,
         }))
       const frame = frameOf(agent)
+      const { pictures, message } = this.filesOf(entry, input)
       const delivery = deliver({
         ...{ home: this.deps.home, agentId: agent.id, launch: `${entry.runId}-${attempt}` },
         ...{ byFile: driver.instructions === 'file', frame },
@@ -277,7 +277,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         steps: keepsSteps && driver.stepsAs ? OWN_STEPS[driver.stepsAs] : '',
         memory: this.deps.memory?.(agent.id) ?? '',
         ...(resume && job ? cliSessionTold(db.sqlite, job, agent.id) : NOTHING_TOLD),
-        ...{ resumed: resume !== null, message: input, temporary },
+        ...{ resumed: resume !== null, message, temporary },
       })
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
       const advisorModel = driver.runtime === 'claude-code' ? agent.advisorModel : null
@@ -301,6 +301,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         ...(askConfig ? { askConfig } : {}),
         ...(screen ? { screen } : {}),
         ...(long ? { long: { asks: long.asks } } : {}),
+        pictures,
       })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
       // fallback keeps the run going but cannot call it complete either.
@@ -315,7 +316,6 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         if (event.kind !== 'session' && event.kind !== 'result') worked = true
         await ingest.submit(eventObservation(translation, event, index++))
       }
-
       const unit = this.deps.unit?.usable() ? this.deps.unit : undefined
       // Owned runs and long work never take the process-group engine (checked above and at admission).
       if ((owner || long) && !unit)
@@ -388,7 +388,6 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         lost !== null && result?.verdict
           ? { eligible: false, reply: null, reason: lost }
           : result?.verdict
-      const ran = outcome.refusal === null
       const info: TerminalInfo = outcome.stopped
         ? stopped(outcome.stopped)
         : infoOf({
@@ -396,7 +395,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
             ...{ text: text.value, label: driver.label },
           })
       // Plans and hand-offs read only an eligible authoritative reply (design v3 §5).
-      if (ran && info.reply === undefined) info.reply = null
+      if (outcome.refusal === null && info.reply === undefined) info.reply = null
       if (outcome.launchId)
         unit?.noteEligibility(
           outcome.launchId,

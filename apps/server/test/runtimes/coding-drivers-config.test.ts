@@ -62,6 +62,20 @@ test('claude flag mapping per permission level', () => {
   )
 })
 
+test('codex gets the pictures of a message and the tools of its screen in one start, new and resumed', () => {
+  const pictures = ['/work/attachments/one.png', '/work/attachments/two.jpg']
+  const screen = { command: '/usr/bin/node', args: ['screen.mjs'], file: '/run/screen.json', waitMs: 60_000 } // prettier-ignore
+  for (const sessionId of [null, 'abc']) {
+    const args = (extra: object) => codexDriver.buildArgs({ ...base, sessionId, permission: 'workspace-write', ...extra }) // prettier-ignore
+    const both = args({ pictures, screen })
+    const images = pictures.map((path) => `--image=${path}`)
+    expect(both.filter((arg) => arg.startsWith('--image'))).toEqual(images)
+    expect(both.filter((arg) => !images.includes(arg))).toEqual(args({ screen }))
+    expect(both.join(' ')).toContain('mcp_servers.')
+    expect(both.at(-1)).toBe('-')
+  }
+})
+
 test('codex flag mapping per permission level, new and resumed', () => {
   const args = (permission: 'read-only' | 'workspace-write' | 'full', extra = {}) =>
     codexDriver.buildArgs({ ...base, permission, ...extra })

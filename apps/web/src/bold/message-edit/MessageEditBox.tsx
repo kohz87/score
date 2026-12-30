@@ -3,7 +3,7 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { copyText } from '../../data/clipboard.ts'
 import { sendsOnKey } from '../../data/send-key.ts'
-import { attachmentKey, attachmentName, isImage } from '../../routes/chat/attachments.ts'
+import { attachmentKey, attachmentName, isImage, isPicture } from '../../routes/chat/attachments.ts'
 import { ComposerNotice } from '../../routes/chat/ComposerNotice.tsx'
 import { RewindDialog } from '../../routes/chat/RewindDialog.tsx'
 import { neverRewinds } from '../direct-only.ts'
@@ -69,7 +69,7 @@ export function MessageEditBox({
   // Taken back by its own rewind is not gone: that is how a correction starts.
   const lost = !sending && !edit.rewound && edit.rewindKey === null ? gone : null
   const names = edit.message.to.map((id) => agents.find((agent) => agent.id === id)?.name ?? id)
-  const ready = !sending && !lost && edit.text.trim() !== ''
+  const ready = !sending && !lost && (edit.text.trim() !== '' || edit.attachments.some(isPicture))
   const send = () => void sendEdit(messageId, place)
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {

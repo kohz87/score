@@ -1,7 +1,8 @@
+import type { MessagePart } from '@score/contract'
 import type { FastifyBaseLogger } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
-import { attachmentNote } from '../../domain/attachment-input.ts'
+import { attachmentNote, type AttachedNote } from '../../domain/attachment-input.ts'
 import type { TurnFolder } from '../../domain/turn-folder.ts'
 import { isCodingId } from '../../engines/engine-of.ts'
 import { folderKey, type AgentWorkspaces } from '../../workspace/agent-workspace.ts'
@@ -13,6 +14,13 @@ export interface SavedCopy {
   agentId: string
   path: string
   folder?: string
+}
+
+export type GivenFiles = Omit<AttachedNote, 'saved'> & {
+  agentId: string
+  /** As in `SavedCopy`, also where nothing could be saved. */
+  folder?: string
+  saved: SavedCopy[]
 }
 
 /**
@@ -33,7 +41,7 @@ export async function attachmentsFor(
   files: Pick<ResolvedAttachments, 'documents' | 'references'>,
   day: string,
   where: (sqlite: DatabaseSync) => TurnFolder,
-): Promise<{ note: string; notices: string[]; saved: SavedCopy[] }> {
+): Promise<GivenFiles> {
   // Only coding agents ever work in another folder than their own.
   const moves = db.read((sqlite) => isCodingId(sqlite, agentId))
   const folder = moves ? db.read(where) : { path: null }
@@ -51,16 +59,39 @@ export async function attachmentsFor(
   const root = opened?.root ?? folder.path ?? own
   // In full also at home: the room can get another folder while the message waits (NEW RF-11).
   const inFull = root === null ? null : { root, own }
+  // Any other gets the pictures of a message with its turn, or none (decision 236).
+  const documents = moves ? files.documents : files.documents.filter(({ picture }) => !picture)
   const made = await attachmentNote({
-    ...{ agentId, documents: files.documents, references: files.references, day, inFull },
+    ...{ agentId, documents, references: files.references, day, inFull, toldLater: moves },
     workspace: () => (opened ? Promise.resolve(opened) : open()),
   })
   const at = root === null || root === own ? {} : { folder: folderKey(root) }
-  return { ...made, saved: made.saved.map((one) => ({ ...one, agentId, ...at })) }
+  return { ...made, ...at, agentId, saved: made.saved.map((one) => ({ ...one, agentId, ...at })) }
 }
 
-/** The copies of one document, as its part of the message keeps them. */
-export const copiesOf = (saved: readonly SavedCopy[], mediaId: string) =>
-  saved
-    .filter((one) => one.mediaId === mediaId)
-    .map(({ agentId, path, folder }) => ({ agentId, path, ...(folder ? { folder } : {}) }))
+/** A part of the message with what became of its file for this agent: where its copy is, or why there is none. */
+export function withCopies<P extends MessagePart>(
+  part: P,
+  { agentId, saved, missed, folder: here }: GivenFiles,
+): P {
+  if (part.kind !== 'document' && part.kind !== 'image') return part
+  const copies = saved
+    .filter((one) => one.mediaId === part.mediaId)
+    .map(({ path, folder }) => ({ agentId, path, ...(folder ? { folder } : {}) }))
+  const isLost = missed.some((one) => one.mediaId === part.mediaId)
+  // One that couldn't be saved here isn't here, whatever was written down before.
+  const before = (part.saved ?? []).filter(
+    (old) => old.agentId !== agentId || old.folder !== here || !(isLost || copies.some(({ path }) => path === old.path)), // prettier-ignore
+  )
+  const next: Extract<MessagePart, { kind: 'document' | 'image' }> = { ...part }
+  if (copies.length || isLost) next.saved = [...before, ...copies]
+  const others = (next.missed ?? []).filter((one) => one.agentId !== agentId)
+  const now = missed
+    .filter((one) => one.mediaId === part.mediaId)
+    .map(({ name, why }) => ({ agentId, name, why }))
+  if (copies.length === 0 && now.length === 0) return next as P
+  const all = [...others, ...now]
+  if (all.length > 0) next.missed = all
+  else delete next.missed
+  return next as P
+}

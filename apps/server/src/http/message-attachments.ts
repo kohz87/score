@@ -1,5 +1,6 @@
 import type { MessageAttachment, MessagePart } from '@score/contract'
 import {
+  pictureName,
   safeFileName,
   type AttachedDocument,
   type WorkspaceReference,
@@ -15,7 +16,7 @@ export interface ResolvedAttachments {
   mediaIds: string[]
   /** The message parts, in the order the person attached them. */
   parts: MessagePart[]
-  /** Uploads that are not images: handed to each addressed agent as text or as a saved file. */
+  /** Handed to each addressed agent as text or as a saved file; the pictures among them only to coding agents. */
   documents: AttachedDocument[]
   references: WorkspaceReference[]
 }
@@ -42,6 +43,8 @@ export async function resolveAttachments(
       result.mediaIds.push(item.mediaId)
       if (isImageType(stored.contentType)) {
         result.parts.push({ kind: 'image', mediaId: item.mediaId })
+        const n = result.parts.filter((part) => part.kind === 'image').length
+        result.documents.push(pictureOf(media, item.mediaId, n, item.name))
         continue
       }
       const name = safeFileName(item.name ?? 'file')
@@ -106,18 +109,29 @@ const documentOf = (
   ...file,
   load() {
     const bytes = media?.read(file.mediaId)?.bytes
-    if (!bytes) throw new Error('the attachment is no longer stored')
+    if (!bytes) throw new Error('Score no longer has it')
     return bytes
   },
 })
+
+const pictureOf = (media: MediaStore | undefined, mediaId: string, n: number, name?: string) => {
+  const { contentType, size } = media?.info(mediaId) ?? { contentType: 'image/png', size: 0 }
+  const file = { mediaId, name: pictureName(name, contentType, n), contentType, size }
+  return documentOf(media, { ...file, picture: true })
+}
 
 /** The files of a stored message, to hand to one more agent. */
 export function attachedOf(
   parts: readonly MessagePart[],
   media: MediaStore | undefined,
 ): Pick<ResolvedAttachments, 'documents' | 'references'> {
+  let pictures = 0
   return {
     documents: parts.flatMap((part) => {
+      if (part.kind === 'image') {
+        const name = part.saved?.[0]?.path.split('/').pop() ?? part.missed?.[0]?.name
+        return [pictureOf(media, part.mediaId, ++pictures, name)]
+      }
       if (part.kind !== 'document') return []
       const { mediaId, name, contentType, size } = part
       return [documentOf(media, { mediaId, name, contentType, size })]
