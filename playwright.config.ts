@@ -80,10 +80,21 @@ export default defineConfig({
   use: { baseURL, trace: 'on-first-retry', timezoneId: 'UTC' },
   projects: [
     // First, and in this order: a pairing link lives 15 minutes and a whole run takes longer, so the servers with a few
-    // specs each are paired at the start of the run, not after everything else (v2 e2e run, 2026-12-22).
+    // specs each are paired at the start of the run, not after everything else (v2 e2e run, 2026-12-22). The two smallest go
+    // first: behind Score's own agents, whose specs alone take that long by now, their links were over (2026-12-31).
     ...(process.env.SCORE_E2E_DEV
       ? []
       : [
+          {
+            name: 'v2-providers',
+            testMatch: providersSpec,
+            use: { ...devices['Desktop Chrome'], baseURL: providersURL },
+          },
+          {
+            name: 'v2-code-samples',
+            testMatch: samplesSpec,
+            use: { ...devices['Desktop Chrome'], baseURL: samplesURL },
+          },
           {
             name: 'attempts',
             testMatch: attemptsSpec,
@@ -96,16 +107,6 @@ export default defineConfig({
             name: 'score-agent',
             testMatch: scoreAgentSpec,
             use: { ...devices['Desktop Chrome'], baseURL: scoreAgentURL },
-          },
-          {
-            name: 'v2-providers',
-            testMatch: providersSpec,
-            use: { ...devices['Desktop Chrome'], baseURL: providersURL },
-          },
-          {
-            name: 'v2-code-samples',
-            testMatch: samplesSpec,
-            use: { ...devices['Desktop Chrome'], baseURL: samplesURL },
           },
           {
             name: 'v2-code-agent',

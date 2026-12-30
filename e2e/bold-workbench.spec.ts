@@ -224,7 +224,7 @@ for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/b/screen/builder')
-      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'builder’s screen' })).toBeVisible()
 
       const log = page.getByRole('region', { name: 'What builder did' })
       await fullHistory(page)
@@ -260,7 +260,7 @@ for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/b/screen/builder')
-      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'builder’s screen' })).toBeVisible()
 
       const bar = page.getByRole('group', { name: 'Approval needed' })
       await expect(bar).toBeVisible()

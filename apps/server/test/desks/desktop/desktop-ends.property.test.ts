@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { setTimeout as wait } from 'node:timers/promises'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import type { ScreenKind } from '../../../src/desks/types.ts'
 import { engineSuite } from '../../score/engine-helpers.ts'
 import { GOOD, realSocket, shortFolder } from '../made-up.ts'
@@ -186,6 +186,8 @@ test('NEW DT-23: a person can take over while a program without a window starts,
   const start = s.part.operate('builder', s.user, new AbortController().signal, ({ desktop, ...step }) => desktop.open('quiet', [], step)) // prettier-ignore
   await wait(5)
   const take = s.joined.screens.botScreenTake('builder', 'me')
+  // It waits for the program from here on: time that passed before would not count for it.
+  await vi.waitFor(() => expect(s.part.personDrives('builder')).toBe(true))
   await s.world.clock.pass(20_000)
   const { driver, idOf } = s.drivers[0]!
   driver.write(`{"jsonrpc":"2.0","id":${idOf()},"result":{"content":[]}}\n`)

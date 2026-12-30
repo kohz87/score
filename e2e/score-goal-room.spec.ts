@@ -224,8 +224,15 @@ test('coming back after a goal ended shows its end, and one’s own next message
     await stream.hover()
     await page.mouse.wheel(0, -900)
     await expect.poll(left).toBeGreaterThan(400)
+    const answers = stream.getByRole('article', { name: /^Message from (?!You)/ })
+    const before = await answers.count()
     await box.fill('Thank you, that is all for today.')
     await page.getByRole('button', { name: /^Send/ }).first().click() // prettier-ignore
     await expect(stream.getByText('Thank you, that is all for today.')).toBeInViewport()
+    // An agent that still answers can’t be removed.
+    await expect(answers).toHaveCount(before + 1, { timeout: 40_000 })
+    await expect(stream.getByRole('button', { name: /^Stop reply/ })).toHaveCount(0, {
+      timeout: 40_000,
+    })
   })
 })
