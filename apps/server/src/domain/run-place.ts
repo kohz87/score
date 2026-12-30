@@ -9,8 +9,11 @@ import { turnFolder } from './turn-folder.ts'
 // In which folder a run worked, for whoever looks at its files afterwards (docs/bugs/v2.md, NEW RF-5). It is written down when the
 // program starts, for the room can get another workspace, and the chat a copy, a minute later.
 
-/** `gone`: a project that nobody finds any more, by its ref. `unknown`: nothing says where; never taken for the own folder (NEW RF-10). */
-export type RunPlace = { own: true } | { path: string } | { gone: string } | { unknown: true }
+/**
+ * `unknown`: nothing says where; never taken for the own folder (NEW RF-10). `now`: the folder its chat has by now, in which only a
+ * full path is looked for (NEW RF-15).
+ */
+export type RunPlace = { own: true } | { path: string } | { unknown: true; now?: string }
 const OWN = { own: true } as const
 const UNKNOWN = { unknown: true } as const
 
@@ -40,10 +43,12 @@ function placeOf(sqlite: DatabaseSync, agentId: string, row: Row): RunPlace {
   // No other engine works in another folder than the agent's own.
   const before = engineBefore(sqlite, place)
   if (!(before === null ? isCodingId(sqlite, agentId) : isCodingRuntime(before))) return OWN
-  // A run from before this was written down: the folder its chat has now.
+  // From before this was written down. The chat may have got its folder since then, so that is no answer.
   const folder = turnFolder(sqlite, place, false)
-  if (folder.path !== null) return { path: realOf(folder.path) }
-  return 'left' in folder ? { gone: folder.left } : OWN
+  if ('left' in folder) return UNKNOWN
+  if (folder.path === null) return OWN
+  const [now, own] = [realOf(folder.path), ownFolder(sqlite, agentId)]
+  return own !== null && now === realOf(own) ? OWN : { unknown: true, now }
 }
 
 /** A run without a turn of a chat works in the agent's own folder. */
@@ -77,21 +82,24 @@ function withoutRun(sqlite: DatabaseSync, agentId: string, messageId: string): R
 /** For `createAgentWorkspaces`. */
 export const foldersIn =
   (db: ScoreDb | undefined) =>
-  (agentId: string, name: string): ReturnType<typeof folderNamed> =>
-    db ? db.read((sqlite) => folderNamed(sqlite, agentId, name)) : null
+  (agentId: string, name: string, full?: string): ReturnType<typeof folderNamed> =>
+    db ? db.read((sqlite) => folderNamed(sqlite, agentId, name, full)) : null
 
 /**
  * The folder that a name of the contract (`WorkFolderSchema`) stands for. Only one that Score itself wrote down for this agent, or
- * that a project or a copy has: whatever is asked, no path comes from outside. Null: none that Score knows.
+ * that a project or a copy has: whatever is asked, no path comes from outside. Null: none that Score knows. `full`: the path that is
+ * looked for; a full one says itself whether it lies in the folder that the chat has now.
  */
 export function folderNamed(
   sqlite: DatabaseSync,
   agentId: string,
   name: string,
+  full = '',
 ): { own: true } | { path: string } | null {
   if (name.startsWith('of:')) {
     const place = messagePlace(sqlite, agentId, name.slice(3))
-    return 'own' in place || 'path' in place ? place : null
+    if (!('unknown' in place)) return place
+    return place.now !== undefined && full.startsWith(`${place.now}/`) ? { path: place.now } : null
   }
   const known = sqlite
     .prepare(

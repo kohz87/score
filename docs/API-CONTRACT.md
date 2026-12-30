@@ -1704,7 +1704,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
 - **Another folder than its own** (decision 265): `tree` and `file` GET accept `?folder=<WorkFolder>`: 64 hex digits, as an answer named
   the folder, or `of:<message id>`, the folder where the turn that wrote that message worked. Score looks it up among folders it knows and never
   takes a path. What it doesn't know is `409 workspace_unavailable`, never the file of that name in the agent's own folder: a message that isn't there, is
-  somebody else's or was written by no run of a coding agent, a project that is gone, or a link that stands in its place. All protections above and below hold there. It is only
+  somebody else's or was written by no run of a coding agent, one from before Score noted the folder of a run whose chat now has another than the agent's own
+  (`names` still finds a full path there), a project that is gone, or a link that stands in its place. All protections above and below hold there. It is only
   read: a write with `folder` is `409`. Files of a chat (`target`) and an app's `AppFile` carry `folder` too; without it the agent's own folder is meant.
 - **H** `POST …/workspace/names` `{ names: (string | { name; messageId })[] }` (1–200) → `{ files: { name; path; messageId?; folder? }[] }` (RT.U1-22): which names in an
   agent's text are ordinary files of its folder. A name may be relative, the real path, or of a Score agent `/workspace/…`; `path`

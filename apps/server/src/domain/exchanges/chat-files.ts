@@ -82,12 +82,11 @@ export function madePath(
   own: readonly string[],
 ): { path: string; folder?: string } | 'outside' | 'secret' {
   if (!place || 'own' in place) return ownPath(recorded, own)
-  const there = 'path' in place ? ownPath(recorded, [place.path]) : 'outside'
-  if (typeof there === 'object' && 'path' in place)
-    return { ...there, folder: folderKey(place.path) }
-  return there === 'outside' && path.posix.isAbsolute(recorded.trim())
-    ? ownPath(recorded, own)
-    : there
+  const isFull = path.posix.isAbsolute(recorded.trim())
+  const root = 'path' in place ? place.path : isFull ? place.now : undefined
+  const there = root === undefined ? 'outside' : ownPath(recorded, [root])
+  if (typeof there === 'object' && root !== undefined) return { ...there, folder: folderKey(root) }
+  return there === 'outside' && isFull ? ownPath(recorded, own) : there
 }
 
 /** A file that a message handed over, as the page opens it: its path as it was given, and the folder when that isn't the agent's own. */
