@@ -782,7 +782,7 @@ add them there, or on a card with **Always for this agent…**. Push, merge, tag
 In the same window, **For “Done when” of goals** lists what Score itself may run after each round, for each project; you can add one from the goal's card too, also for Codex.
 **Before a goal starts** lists what Score runs first in a goal's copy, such as `npm run db:generate`, and again after a round that changed the lock file. Each has 15 minutes; after one that takes longer, none runs again for that goal unless you change the list. **Before the app starts** is the list of the card **Screen**.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
-**Tools › Own sub-agents** says whether the agent may split up its work.
+**Tools › Own sub-agents** says whether the agent may split up its work, and how many of its helpers may work **At once**: 1 to 16, 4 at first. A chat or a job can lower it, not raise it. A turn that is already at work keeps its number.
 
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:

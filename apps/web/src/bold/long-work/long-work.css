@@ -35,6 +35,22 @@
   color: var(--muted);
 }
 
+/* "At once" of an agent's own sub-agents: a number on a computer, words on a phone, the same line. */
+[data-ui='bold'] .bold-lw-once {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-lw-once[data-off] :is(span, input) {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-lw-once > input {
+  flex: none;
+  width: 72px;
+  min-height: 34px;
+  height: 34px;
+}
+
 [data-ui='bold'] button.bold-lw-row:hover > :first-child {
   text-decoration: underline;
   text-underline-offset: 3px;

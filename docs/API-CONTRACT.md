@@ -3621,8 +3621,8 @@ at each `delegate_task`: no file for a session Score named, or one it can't trus
 
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes, and Score agents, whose `model`, `maxIterations` and `timeoutSeconds` are null), `on_off` (Claude Code) or `none` (others: Score can't turn them off or follow them yet) |
-| `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none`; `422 unsupported` when `model`, `maxIterations` or `timeoutSeconds` is sent for a Score agent, whose helpers use its own model |
+| `GET /api/agents/:agentId/subagents` | | | `AgentSubagents`: `control` is `limits` (Hermes; Score agents and Claude Code, whose `model`, `maxIterations` and `timeoutSeconds` are null) or `none` (others: Score can't turn them off or follow them yet) |
+| `PUT /api/agents/:agentId/subagents` | paired browser | `AgentSubagentsRequest` | `AgentSubagents`. `409 conflict` for `control: none`; `422 unsupported` when `model`, `maxIterations` or `timeoutSeconds` is sent for an agent that isn't Hermes's |
 | `PUT /api/jobs/:jobId/subagents` | paired browser | `JobSubagentsRequest` (`maxConcurrent: null` = the agent's own; `maxTotal: null` = no limit in total) | `Job` |
 
 - `POST /api/rooms/:roomId/jobs` and a run's `topic` take `subagents`; a run's `helpers` may now name `voterIds` with no `agentIds` (old runs keep their helpers; a scan or audit still needs one); `Job.subagents` carries `{ enabled, maxConcurrent, maxTotal, used }`. `maxTotal: int | null`: `null`, the default, is no limit (decision 197); any number a person sends is a limit, 20 too.

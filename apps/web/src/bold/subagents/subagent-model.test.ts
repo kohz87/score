@@ -66,20 +66,14 @@ const limits = (over: Partial<NonNullable<Job['subagents']>>) => ({
   ...over,
 })
 
-test('the control label: off, the agent’s own limit, a lower number, and Claude Code’s on', () => {
+test('the control label: off, the agent’s own limit, a lower number', () => {
   expect(subagentControlLabel(job(limits({ enabled: false })), undefined)).toBe('Subagents: off')
-  expect(subagentControlLabel(job(limits({})), { control: 'limits', maxConcurrent: 4 })).toBe(
-    'Subagents: up to 4',
-  )
+  expect(subagentControlLabel(job(limits({})), { maxConcurrent: 4 })).toBe('Subagents: up to 4')
   expect(
     subagentControlLabel(job(limits({ maxConcurrent: 2 })), {
-      control: 'limits',
       maxConcurrent: 4,
     }),
   ).toBe('Subagents: 2')
-  expect(subagentControlLabel(job(limits({})), { control: 'on_off', maxConcurrent: 4 })).toBe(
-    'Subagents: on',
-  )
 })
 
 const TEXT: Message['parts'] = [{ kind: 'text', text: 'On it.' }]

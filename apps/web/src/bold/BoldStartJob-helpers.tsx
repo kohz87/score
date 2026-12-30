@@ -210,7 +210,7 @@ export const startJobState = {
   teamJobs: [] as Record<string, unknown>[],
   endReply: (() => Response.json({}, { status: 500 })) as () => Response,
   disposers: [] as (() => void)[],
-  subagentControl: 'limits' as 'limits' | 'on_off' | 'none' | 'error', // SA.3: `error` = unreadable
+  subagentControl: 'limits' as 'limits' | 'none' | 'error', // SA.3: `error` = unreadable
   subagentMax: 4,
 }
 

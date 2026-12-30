@@ -95,21 +95,6 @@ test('an invalid total blocks Start with the reason', async () => {
   expect((start as HTMLButtonElement).disabled).toBe(true)
 })
 
-test('Claude Code (on_off): Off and On only, and On sends no count', async () => {
-  state.subagentControl = 'on_off'
-  open('/b?start=job')
-  const dialog = await startDialog()
-  expect(await subagents(dialog).findByRole('radio', { name: 'On' })).toBeDefined()
-  expect(subagents(dialog).queryByRole('radio', { name: '4' })).toBeNull()
-  fireEvent.click(subagents(dialog).getByRole('radio', { name: 'On' }))
-  fireEvent.click(await fillLeadJob(dialog))
-  await waitFor(() => expect(state.orchestrationBodies).toHaveLength(1))
-  expect(state.orchestrationBodies[0]!.topic).toHaveProperty('subagents', {
-    enabled: true,
-    maxConcurrent: null,
-  })
-})
-
 test('a program Score can’t govern says so, and its subagents are sent off', async () => {
   state.subagentControl = 'none'
   open('/b?start=job')

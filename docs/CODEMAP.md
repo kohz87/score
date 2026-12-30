@@ -145,7 +145,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/` — team room shell, loaded-room parts, message stream, needs-you cards, menus, room state and split room styles, with the BoldTeamRoom, RoomMessageStream and RoomRequests test suites.
 - `apps/web/src/bold/subagents/` — subagents on screen (SA.3): the room's rows and limits, the chat status card, the `/subagents` control and styles.
 - `apps/web/src/bold/subagents/subagent-queries.ts` — job and room subagent rows kept live by stream events; the agent's ceiling and the PUT calls.
-- `apps/web/src/bold/subagents/OwnSubagentsCard.tsx` — "Own sub-agents" of a coding agent, one switch on Tools.
+- `apps/web/src/bold/subagents/OwnSubagentsCard.tsx` — "Own sub-agents" of a coding agent on Tools: the switch, and how many at once.
 - `apps/web/src/bold/subagents/subagent-model.ts` — pure helpers: counts, cost and state text, the limit label, and which message each row group belongs to.
 - `apps/web/src/bold/subagents/use-subagent-cards.ts` — the room's subagent rows grouped under the messages that started them.
 - `apps/web/src/bold/subagents/MessageSubagentCard.tsx` — the status card under one message, or nothing when it started no subagents.
@@ -2008,6 +2008,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/routine-targets.ts` — where a repeating job's results go, and posting each result once.
 - `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.
 - `apps/server/src/domain/subagents.ts` — subagents' limits and count: an agent's ceiling, a job's limits, the narrowest of them.
+- `apps/server/src/runtimes/coding/launch-env.ts` — the environment of a coding program's launch, and how many agents of its own it may run at once (decision 270).
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
 - `apps/server/src/domain/open-tools.ts` — ends the tool calls that never said how they ended, once their run is over, and the words people read of them.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
