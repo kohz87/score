@@ -2,6 +2,8 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import {
   AgentDetailSchema,
   AgentsSnapshotSchema,
+  AgentSubagentsSchema,
+  CodingAgentSchema,
   LongWorkSettingsSchema,
 } from '../packages/contract/src/index.ts'
 import { fixtureNow } from './now-fixture.ts'
@@ -94,7 +96,8 @@ const codingDetail = AgentDetailSchema.parse({
   rulesFile: null,
   personality: { excerpt: '', source: 'SOUL.md' },
 })
-const codingAgent = {
+// Read by the contract, so made-up data that got old fails here instead of drawing a card that can't load.
+const codingAgent = CodingAgentSchema.parse({
   id: 'coder',
   name: 'coder',
   role: 'Reviews build scripts',
@@ -109,9 +112,10 @@ const codingAgent = {
   quota: 'Uses your Claude plan quota, shared with your other Claude Code work.',
   quotaFloorPercent: 10,
   cli: { state: 'ready', version: '2.1.302', testedVersions: ['2.1.302'], problem: null },
+  box: { on: true, problem: null },
   heldGroups: [],
   createdAt: '2026-10-16T00:00:00.000Z',
-}
+})
 const agents = AgentsSnapshotSchema.parse({
   ...(visualFixtures['/api/agents'] as object),
   items: [
@@ -178,15 +182,10 @@ const fixtures: Record<string, unknown> = {
   },
   '/api/agents/coder/todos': null,
   // The coding page shows these on its face now (decision 180), so the shot has them loaded.
-  '/api/agents/coder/subagents': {
-    agentId: 'coder',
-    control: 'on_off',
-    enabled: false,
-    maxConcurrent: 1,
-    model: null,
-    maxIterations: null,
-    timeoutSeconds: null,
-  },
+  '/api/agents/coder/subagents': AgentSubagentsSchema.parse({
+    ...{ agentId: 'coder', control: 'limits', enabled: true, maxConcurrent: 4 },
+    ...{ model: null, maxIterations: null, timeoutSeconds: null },
+  }),
   '/api/agents/coder/history': { items: [], nextCursor: null },
   '/api/coding-agents': { items: [codingAgent] },
   '/api/coding-agents/runtimes': {

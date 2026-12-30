@@ -10,17 +10,32 @@ import { allow, bell, cards, request } from './press-bell.ts'
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 
-/** Presses in one spot, with the click count that Chrome gives; how many of them began on an Allow that looked ready. */
+/**
+ * Presses in one spot, with the click count that Chrome gives; how many of them began on an Allow that looked ready. On a
+ * busy computer the card can still be drawn at the next press: one on a request whose answer has left asks for nothing more.
+ */
 async function pressOn(page: Page, gap: number, times: number, button = allow(page)) {
   await page.evaluate(() => {
     const looked: boolean[] = []
-    Object.assign(window, { looked })
+    const left = new Set<string | undefined>()
+    const send = window.fetch
+    const fetch = (...[to, how]: Parameters<typeof send>) => {
+      left.add(
+        /approvals\/([^/]+)\/decision/.exec(to instanceof Request ? to.url : String(to))?.[1],
+      )
+      return send(to, how)
+    }
+    Object.assign(window, { looked, fetch })
     window.addEventListener(
       'pointerdown',
-      ({ clientX, clientY }) => {
-        const under = document.elementFromPoint(clientX, clientY)?.closest('button')
+      ({ target }) => {
+        // What the browser hit, by the last picture: the guard may take the grey away at this very press.
+        const under = target instanceof Element ? target.closest('button') : null
+        const asks = under?.closest('.bold-approval')?.textContent ?? ''
         looked.push(
-          /^(Allow|Approve)$/.test(under?.textContent ?? '') && !under!.closest('[data-settling]'),
+          /^(Allow|Approve)$/.test(under?.textContent ?? '') &&
+            !under!.closest('[data-settling]') &&
+            !left.has(/step-\d+/.exec(asks)?.[0]),
         )
       },
       true,
@@ -161,6 +176,8 @@ for (const { name, open, over } of [
   test(`the same on the page of ${name}`, async ({ page }) => {
     await pair(page)
     const sent = await waiting(page, several(over))
+    // What other specs say in the same chat would move the card away between the pointer's down and up.
+    await page.route('**/api/stream*', () => {})
     if (/Code/.test(name)) {
       await serveCode(page, sampleCode().code)
       await showPart(page, 'agent')
