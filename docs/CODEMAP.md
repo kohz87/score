@@ -2912,6 +2912,7 @@ likely to be the entry point for a change.
 - `e2e/score-programs.spec.ts` — connectors that are programs: add, approve, change, fetch, copy; pictures with `SCORE_CONNECTORS_OUT`.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
+- `e2e/score-context.spec.ts` — how full a Claude Code chat is, “Compact now”, Stop and the line in the chat, at three widths and in both colours.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
 - `e2e/score-memory-folder.spec.ts` — memory in Knowledge with mouse, keyboard and finger: moves in and out, what is read, history and forget; `SCORE_MEMORY_SHOTS=<folder>` takes pictures.
 - `e2e/score-tasks-drag.spec.ts` — cards moved with a real mouse and finger, every column to every other.
