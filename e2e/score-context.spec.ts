@@ -68,9 +68,20 @@ test('how full a chat is, compacting it, and the line where it was shortened', a
     /** Every state has one size and place, and nothing leaves the window. */
     const look = (what: string) =>
       picture(what, async (width) => {
+        const measure = async () => {
+          const at = (await panel.boundingBox())!
+          const [button, below] = [(await press.boundingBox())!, (await meter.boundingBox())!]
+          return [at.x, at.y, at.width, at.height, button.x, button.y, button.width, below.x, below.width].map(Math.round) // prettier-ignore
+        }
+        // The page places the panel anew after the window changed its size: measure where it comes to rest.
+        let size = await measure()
+        await expect(async () => {
+          const before = size
+          await page.waitForTimeout(100)
+          size = await measure()
+          expect(size).toEqual(before)
+        }).toPass({ timeout: 5_000 })
         const at = (await panel.boundingBox())!
-        const [button, below] = [(await press.boundingBox())!, (await meter.boundingBox())!]
-        const size = [at.x, at.y, at.width, at.height, button.x, button.y, button.width, below.x, below.width].map(Math.round) // prettier-ignore
         if (!sizes.has(width)) sizes.set(width, size)
         expect(size, `${what} at ${width}`).toEqual(sizes.get(width))
         expect(at.x).toBeGreaterThanOrEqual(0)
