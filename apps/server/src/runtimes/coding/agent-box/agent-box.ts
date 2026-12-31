@@ -150,7 +150,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
       const cache = ours(join(top(agentId), short(folder)))
       const tmp = ours(join(cache, `tmp-${short(runId)}`))
       const way = ours(join(ours(join(deps.desks(), '.boxes', WAYS)), short(runId)))
-      const tools = toolchains(personHome, node)
+      const tools = toolchains(personHome, node, folder)
       const author = deps.author() ?? { name: 'Score', email: 'score@localhost' }
       const corepack = tools.programs.find((path) => path.endsWith('/node/corepack'))
       const rustup = tools.programs.find((path) => path.endsWith('/.rustup'))
@@ -206,7 +206,7 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
           hooks: [{ type: 'command', command: hook, timeout: 20 }],
         })),
         note: boxNote(canOpen, [
-          ...(tools.browsers.chrome ? [tools.browsers.chrome] : []),
+          ...(tools.browsers.chrome ? [join(tools.browsers.chrome, 'google-chrome')] : []),
           ...(tools.browsers.downloaded ? [`Playwright's in ${tools.browsers.downloaded}`] : []),
         ]),
         questions: questionBox({

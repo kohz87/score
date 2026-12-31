@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
@@ -47,6 +47,31 @@ const SET = 'n=$1; shift; while [ "$n" -gt 0 ]; do export "$1"; shift; n=$((n-1)
 /** Where Chrome's own package puts it. `/usr/bin/google-chrome` only leads there. */
 const CHROME = '/opt/google/chrome'
 
+/** A folder that stands where it says, and not a link to another one, which could be a whole home. */
+function isItself(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory() && realpathSync(path) === path
+  } catch {
+    return false
+  }
+}
+/** The browsers that can be shown to commands in `folder`. */
+function browsersFor(home: string, folder: string, chrome: string) {
+  const downloaded = join(existsSync(home) ? realpathSync(home) : home, '.cache', 'ms-playwright')
+  const isShown = (path: string) => isItself(path) && !isInside(path, folder)
+  const holdsOne = (path: string) => {
+    try {
+      return readdirSync(path).some((name) => /^(chromium|firefox|webkit)/.test(name))
+    } catch {
+      return false
+    }
+  }
+  return {
+    chrome: isShown(chrome) && existsSync(join(chrome, 'google-chrome')) ? chrome : null,
+    downloaded: isShown(downloaded) && holdsOne(downloaded) ? downloaded : null,
+  }
+}
+
 /** Node's folder and its npm. */
 const besideNode = (node: string): string[] => {
   const modules = join(dirname(node), '..', 'lib', 'node_modules')
@@ -60,6 +85,7 @@ const besideNode = (node: string): string[] => {
 export function toolchains(
   home: string,
   node: string,
+  folder: string,
   chrome = CHROME,
 ): {
   programs: string[]
@@ -90,13 +116,8 @@ export function toolchains(
     if (existsSync(show)) found.push({ show, path })
   const real = (path: string) => realpathSync(path)
   // Without a browser every browser test of a project would have to leave the box, and each one asks a person (AB-18).
-  const downloaded = inHome('.cache', 'ms-playwright')
-  const browsers = {
-    chrome: existsSync(join(chrome, 'google-chrome')) ? join(chrome, 'google-chrome') : null,
-    downloaded: existsSync(downloaded) ? real(downloaded) : null,
-  }
-  if (browsers.chrome) found.push({ show: chrome })
-  if (browsers.downloaded) found.push({ show: browsers.downloaded })
+  const browsers = browsersFor(home, folder, chrome)
+  for (const show of [browsers.chrome, browsers.downloaded]) if (show) found.push({ show })
   const programs = [...besideNode(node), ...found.map(({ show }) => real(show))]
   return {
     browsers,

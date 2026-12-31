@@ -17,7 +17,8 @@ ${
     browsers.length > 0
       ? `
 - Browser tests run in the box, too: ${browsers.join(' and ')} can be started there, headless and with --no-sandbox, for the box is the
-  sandbox. If a project looks for its browser under the home folder, name one of these to it. Don't leave the box for that.`
+  sandbox. If a project looks for its browser under the home folder, name one of these to it. Don't leave the box for that. Neither
+  --no-sandbox nor such a path belongs in the project's files.`
       : ''
   }
 For what needs more (a push, the internet, a database or files elsewhere, a server the person wants to open), run the command with

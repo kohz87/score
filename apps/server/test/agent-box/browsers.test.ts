@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
@@ -40,18 +48,36 @@ test('without a downloaded browser nothing is said of one', async () => {
   })
 })
 
-test('Chrome’s folder is shown where its program is there, and not otherwise', () => {
+test('only a real folder with a browser is shown, so that a link or a project in it can’t shut the box', async () => {
+  const none = { chrome: null, downloaded: null }
   const top = realpathSync(mkdtempSync(join(tmpdir(), 'ab-chrome-')))
+  const cache = join(top, '.cache', 'ms-playwright')
+  const found = (folder = join(top, 'project')) =>
+    toolchains(top, process.execPath, folder, join(top, 'chrome'))
   try {
-    const chrome = join(top, 'chrome')
-    mkdirSync(chrome)
-    const found = () => toolchains(top, process.execPath, chrome)
-    expect(found().programs).not.toContain(chrome)
-    expect(found().browsers).toEqual({ chrome: null, downloaded: null })
-    writeFileSync(join(chrome, 'google-chrome'), '', { mode: 0o755 })
-    expect(found().programs).toContain(chrome)
-    expect(found().browsers.chrome).toBe(join(chrome, 'google-chrome'))
+    mkdirSync(join(top, 'chrome'))
+    mkdirSync(cache, { recursive: true })
+    expect(found().browsers).toEqual(none)
+    writeFileSync(join(top, 'chrome', 'google-chrome'), '', { mode: 0o755 })
+    mkdirSync(join(cache, 'chromium-1'))
+    const all = { chrome: join(top, 'chrome'), downloaded: cache }
+    expect(found().browsers).toEqual(all)
+    expect(found().programs).toEqual(expect.arrayContaining(Object.values(all)))
+    expect(found(join(cache, 'project')).browsers).toEqual({ ...all, downloaded: null })
+
+    rmSync(cache, { recursive: true })
+    writeFileSync(cache, '')
+    expect(found().browsers.downloaded).toBeNull()
   } finally {
     rmSync(top, { recursive: true, force: true })
   }
+
+  someone = person()
+  someone.put('person/chromium-notes.txt', 'made-up')
+  mkdirSync(someone.at('person/.cache'))
+  symlinkSync(someone.at('person'), someone.at('person/.cache/ms-playwright'))
+  const turn = await someone.begin()
+  expect(await run(turn, `echo works; ls ${someone.at('person')}`, someone.project)).toMatchObject({
+    out: 'works\nproject\n',
+  })
 })
