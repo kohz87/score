@@ -152,3 +152,19 @@ test('whose a line is, for all of a note at once, is what it is for each', async
     }),
   )
 }) // prettier-ignore
+
+test('an agent far above its share is no reason to refuse the person', async () => {
+  const world = (h = await memoryWorld())
+  for (const letter of 'abcd') await tell(world, letter.repeat(2000), WORK, 'builder')
+  // As it was before there was a share: all of it written by the agent.
+  world.db.sqlite.exec(`UPDATE memory_versions SET author = 'agent:builder'`)
+  const mine = 'p'.repeat(1900)
+  await tell(world, mine, PERSON)
+  expect(lookAt(world)!.always).toContain(mine)
+  await tell(world, mine.replaceAll('p', 'q'), WORK)
+  expect(lookAt(world)!.always).toContain('q'.repeat(1900))
+  await expect(tell(world, 'e', WORK, 'builder', AGENT)).rejects.toMatchObject({ code: 'memory_full' }) // prettier-ignore
+  // The person's own lines have an end too.
+  for (const letter of 'rs') await tell(world, letter.repeat(1900), PERSON)
+  await expect(tell(world, 't'.repeat(1900), PERSON)).rejects.toMatchObject({ code: 'memory_full' })
+})

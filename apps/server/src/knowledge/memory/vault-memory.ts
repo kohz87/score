@@ -157,7 +157,11 @@ export const memoryMethods = {
         .map((file) => withAgents(sqlite, file))
       const changed = withAgents(sqlite, memoryFileOf(rel, next, 0))
       const now = planMemory([...others, changed])
-      const full = [...now.leftOut.values()].includes('no_room')
+      // Too much of an agent's is no reason to refuse the person: their lines come first.
+      const full =
+        typeof author === 'string'
+          ? now.lacksPersons
+          : [...now.leftOut.values()].includes('no_room')
       // What makes it smaller always goes: that is how somebody gets out of a full memory.
       const was = current === null ? null : memoryFileOf(rel, current, 0)
       const shrinks = was?.reads === 'always' && next.length < current!.length

@@ -2,12 +2,12 @@ import { expect, test } from 'vitest'
 import { migrate } from '../src/db/index.ts'
 import { chainTo, insertRow, open, type Row } from './db-helpers.ts'
 
-// Migration program_steps (decision 275): a chat that only a tool of the program itself had marked is free again, with its folder and the
-// chats that this folder marked; whatever may hold text of strangers stays marked.
+// Migration program_steps (decision 275): a chat that only a tool of the program itself had marked counts as one that read
+// the web, so a note there waits for the person. Whatever may hold text of strangers stays marked, and so do the files.
 
 const AT = (n: number) => `2026-12-01T00:00:0${n}.000Z`
 
-test('only what a tool of the program marked is freed', () => {
+test('what only a tool of the program marked becomes the web, and nothing is freed', () => {
   const db = open()
   const { sqlite } = db
   migrate(db, chainTo('program_steps', 'before'))
@@ -28,34 +28,42 @@ test('only what a tool of the program marked is freed', () => {
     add('outside_folders', { job_id: id, folder })
     sqlite.prepare("INSERT INTO outside_words (kind, id, source) VALUES ('job', ?, 'strangers') ON CONFLICT DO NOTHING").run(id)
   }
-  chat('message', ['Read', 'SendMessage'], { folder: '/p/clean' })
-  chat('beside', ['Edit'], { folder: '/p/clean' })
-  file('/p/clean')
-  fromFolder('beside', '/p/clean')
+  chat('message', ['Read', 'Bash', 'SendMessage'], { folder: '/p/clean' })
   chat('screen', ['mcp__score_screen__look'])
   chat('codex', ['subagents.spawn_agent'], { runtime: 'codex' })
   // These stay.
-  chat('mail', ['SendMessage', 'mcp__gmail__get_thread'], { folder: '/p/mail/app' })
-  chat('near', ['Workflow'], { folder: '/p/mail' })
-  file('/p/mail')
-  fromFolder('near', '/p/mail')
+  chat('mail', ['SendMessage', 'mcp__gmail__get_thread'])
   chat('asked', ['SendMessage', 'McpTaskCheck'])
   chat('trigger', ['SendMessage'], { source: '{"kind":"trigger"}' })
   chat('shared', ['SendMessage'], { parts: '[{"kind":"ref"}]' })
   chat('given', ['SendMessage'], { parts: '[{"kind":"text","text":"x","strangers":true}]' })
+  chat('phone', ['SendMessage'], { parts: '[{"kind":"text","text":"","via":"telegram"}]' })
+  chat('phone2', ['SendMessage'])
+  sqlite.exec('DROP TRIGGER telegram_asked_linked')
+  add('telegram_asked', { message_id: 'm-phone2', telegram_id: 1, room_id: 'r-phone2', job_id: 'phone2', at: AT(1) })
   chat('knowledge', ['SendMessage', 'mcp__score__notes_read'])
   chat('hermes', ['workflow'], { runtime: 'hermes' })
   chat('early', ['SendMessage'])
   sqlite.prepare("UPDATE outside_words SET at = ? WHERE id = 'early'").run(AT(0))
+  // The chat that wrote this file may be deleted: only its mark is left.
+  chat('near', ['SendMessage'], { folder: '/p/mail/app' })
+  file('/p/mail')
+  chat('below', ['SendMessage'], { folder: '/p/b' })
+  file('/p/b/c')
+  chat('read', ['SendMessage'], { folder: '/p/r' })
+  fromFolder('read', '/p/x')
   const marked = (source: string) =>
     sqlite.prepare("SELECT id FROM outside_words WHERE kind = 'job' AND source = ? ORDER BY id").all(source).map(({ id }) => id)
-  expect(marked('strangers')).toHaveLength(13)
+  const all = marked('strangers')
+  const files = sqlite.prepare('SELECT * FROM outside_files').all()
+  expect(all).toHaveLength(16)
 
   migrate(db, chainTo('program_steps', 'with'))
-  expect(marked('strangers')).toEqual(['asked', 'early', 'given', 'hermes', 'knowledge', 'mail', 'near', 'shared', 'trigger'])
-  expect(marked('web')).toEqual(['screen'])
-  expect(sqlite.prepare('SELECT folder FROM outside_files').all()).toEqual([{ folder: '/p/mail' }])
-  expect(sqlite.prepare("SELECT name FROM sqlite_schema WHERE name LIKE 'freed%'").all()).toEqual([])
+  // Nothing is free: what only such a tool marked counts as the web.
+  expect(marked('web')).toEqual(['codex', 'message', 'screen'])
+  expect(marked('strangers')).toEqual(all.filter((id) => !marked('web').includes(id)))
+  expect(sqlite.prepare('SELECT * FROM outside_files').all()).toEqual(files)
+  expect(sqlite.prepare("SELECT name FROM sqlite_schema WHERE name = 'only_own_tools'").all()).toEqual([])
 
   // From now on.
   const source = (runtime: string, tool: string, preview: string | null = null) => {
@@ -72,6 +80,7 @@ test('only what a tool of the program marked is freed', () => {
   expect(source('codex', 'score_memory.remember')).toBe('strangers')
   for (const words of ['npm view x', 'pnpm info x', 'yarn npm info x', 'cd a && npm search x'])
     expect(source('codex', 'Bash', words)).toBe('web')
+  expect(source('claude-code', 'Monitor', 'curl https://example.com')).toBe('web')
   expect(source('codex', 'Bash', 'npm install x')).toBeNull()
   // Only of Hermes the whole command was never here.
   expect([source('hermes', 'terminal', 'echo [redacted] x'), source('codex', 'Bash', 'echo [redacted] x')]).toEqual(['web', null])
