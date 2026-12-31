@@ -301,7 +301,7 @@ export class CodingRuntimeExecution extends CodingRuntimeMemory {
         ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
         ...(advisorModel ? { advisorModel } : {}),
         ...(askConfig ? { askConfig } : {}),
-        ...{ ...servers, long: long && { asks: long.asks } },
+        ...{ ...servers, ...(long ? { long: { asks: long.asks } } : {}) },
         pictures,
       })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
