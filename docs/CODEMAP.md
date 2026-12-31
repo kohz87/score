@@ -2320,8 +2320,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/live-messages.ts` — what the person writes while a turn is at work, read by that turn.
 - `apps/server/src/domain/reply-split.ts` — ends the reply so far and lets the turn go on in a new message below what it read (decision 277).
 - `apps/server/src/domain/reply-parts.ts` — the parts of such a reply: which steps are whose, and the whole answer.
-- `apps/server/migrations/0184_reply_parts.sql` — those parts, and `goes_on` of a message.
-- `apps/server/test/domain/reply-below.property.test.ts`, `reply-parts.test.ts` — their order under any mix of events, and who gets the whole answer; `apps/server/test/helpers/reply-below.ts` — their helper.
+- `apps/server/migrations/0184_reply_parts.sql` — those parts, `goes_on` and `began_above` of a message, and which messages a turn read late.
+- `apps/server/test/domain/reply-below.property.test.ts`, `reply-parts.test.ts` — their order under any mix of events, and who gets the whole answer; `reply-below-rest.test.ts`, `reply-below-asked.test.ts`, `code/run-changes-below.test.ts` — its steps, retry, shortenings, notice, files and whoever asked; `apps/server/test/helpers/reply-below.ts`, `go-on-below.ts` — their helpers.
 - `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys; `output-file.ts` — reads it, only from the program's own folder.
 - `apps/server/src/http/running.ts` — its routes: the list, Stop for one, seen.
 - `packages/contract/src/running.ts` — what runs beside the turns of a chat; `packages/contract/test/running.test.ts` — a page and a server of different ages. `apps/server/test/runtimes/coding-long-step.test.ts` — what a sub-agent does now, how often that is told, and which one waits for a yes.

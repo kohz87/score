@@ -225,7 +225,9 @@ export function endedAbove(
 ): DomainEventDraft[] {
   if (runId === null) return []
   return olderParts(sqlite, message_id).flatMap(({ id, parts }): DomainEventDraft[] => {
-    if (!parts.some(isUnderWay)) return []
+    // How much an agent did is told after its end, so one that has ended is looked at too.
+    if (!parts.some((part) => isUnderWay(part) || (part.kind === 'tool' && part.subagent)))
+      return []
     const now = [
       ...activityParts(sqlite, runId, stepsOf(sqlite, id)).parts.map((part) =>
         isOver ? over(part) : part,

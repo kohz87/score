@@ -190,6 +190,38 @@ export async function playLong(args, begun) {
       result(name === 'below' ? last : `About “${asked(one)}”: yes, that is in.`)
       break
     }
+    case 'below-cards': {
+      // It changes a file and starts an agent in the background; a question is read while that one works, and it ends after the next.
+      const says = (text) => blocks('assistant', [{ type: 'text', text }])
+      says('I start with the tests of the import.')
+      const [was, is] = ['import dates later', 'import dates now']
+      const path = join(process.cwd(), 'import-dates.md')
+      writeFileSync(path, `${was}\n`)
+      const edit = { file_path: path, old_string: was, new_string: is }
+      blocks('assistant', [{ type: 'tool_use', id: 'toolu_edit', name: 'Edit', input: edit }])
+      writeFileSync(path, `${is}\n`)
+      answer('toolu_edit', 'The file has been updated.')
+      const of = { task_id: 'helper', tool_use_id: 'toolu_helper' }
+      const about = { description: 'Look for other dates', subagent_type: 'general-purpose' }
+      const input = { ...about, prompt: 'Look for other dates.', run_in_background: true }
+      blocks('assistant', [{ type: 'tool_use', id: of.tool_use_id, name: 'Agent', input }])
+      system('task_started', { ...of, ...about, is_backgrounded: true, task_type: 'local_agent' })
+      answer(of.tool_use_id, 'Async agent launched successfully.')
+      const one = await next(user)
+      life(one.uuid, 'started')
+      says('Yes, the date is in. I wait for the agent that looks for others.')
+      const two = await next(user)
+      system('task_updated', { task_id: 'helper', patch: { status: 'completed' } })
+      system('task_notification', {
+        ...{ ...of, status: 'completed', summary: 'Two more.', output_file: '/tmp/made-up' },
+        usage: { total_tokens: 900, tool_uses: 2, duration_ms: 4000 },
+      })
+      life(two.uuid, 'started')
+      says('It is ready.')
+      for (const line of [one, two]) life(line.uuid, 'completed')
+      result('It is ready.')
+      break
+    }
     case 'below-late': {
       // It reads a question and says nothing more.
       blocks('assistant', [{ type: 'text', text: 'I start with the tests of the import.' }])

@@ -75,8 +75,14 @@ for (const end of ['done', 'failed'] as const)
       type: 'message.updated',
       data: expect.objectContaining({ messageId: id, parts: agents()[0]!.parts }) as object,
     })
+    // What it did is told after its end.
+    at.write((sqlite) => {
+      sqlite.prepare("UPDATE tool_calls SET subagent = json_set(subagent, '$.toolCalls', 2)").run()
+      return liveActivityDraft(sqlite, turn.runId)
+    })
+    expect(first()).toMatchObject({ subagent: { status: end, toolCalls: 2 } })
     finish()
-    expect(first()).toMatchObject({ subagent: { status: end } })
+    expect(first()).toMatchObject({ subagent: { status: end, toolCalls: 2 } })
   })
 
 test.each(['completed', 'cancelled', 'failed', 'interrupted'])(

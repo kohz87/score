@@ -18,6 +18,7 @@ const VIEWS = [
 ]
 const PASSWORD = 'made-up-password-0004'
 const AGENT = 'cc-opus'
+const CARDS = 'cc-cards'
 
 let server: ChildProcess
 let home: string
@@ -81,12 +82,14 @@ test('an answer stands below its question while the agent works, and after a rel
   await page.goto(link)
   await expect(page.getByText('This browser is paired')).toBeVisible()
   await call(page, 'PUT', 'session/security/password', { password: PASSWORD })
-  await call(page, 'POST', 'coding-agents', {
-    ...{ id: AGENT, name: AGENT, runtime: 'claude-code', permission: 'workspace-write' },
-    ...{ acknowledgeReads: true, style: { color: '#19C39A', shape: 'triangle' } },
-  })
-  const { rules } = await call<{ rules: { state: string; triedAt: string | null } }>(page, 'POST', `coding-agents/${AGENT}/long-work/try-rules`, {}) // prettier-ignore
-  await call(page, 'PUT', `coding-agents/${AGENT}/long-work`, { on: true, password: PASSWORD, rules: { state: rules.state, triedAt: rules.triedAt } }) // prettier-ignore
+  for (const id of [AGENT, CARDS]) {
+    await call(page, 'POST', 'coding-agents', {
+      ...{ id, name: id, runtime: 'claude-code', permission: 'workspace-write' },
+      ...{ acknowledgeReads: true, style: { color: '#19C39A', shape: 'triangle' } },
+    })
+    const { rules } = await call<{ rules: { state: string; triedAt: string | null } }>(page, 'POST', `coding-agents/${id}/long-work/try-rules`, {}) // prettier-ignore
+    await call(page, 'PUT', `coding-agents/${id}/long-work`, { on: true, password: PASSWORD, rules: { state: rules.state, triedAt: rules.triedAt } }) // prettier-ignore
+  }
 
   /** Every width and look, for the design check when asked for (SCORE_BELOW_SHOTS=<folder>). */
   const picture = async (what: string) => {
@@ -142,5 +145,33 @@ test('an answer stands below its question while the agent works, and after a rel
   await page.reload()
   await expect(messages).toHaveCount(all.length)
   await inOrder(...all)
+
+  // A file changed and an agent sent off above a question: that one works on up there, and the file’s card stands once, at the end.
+  await page.goto(`/b?with=${CARDS}`)
+  await say(chat, 'Please correct the dates. [long:below-cards]')
+  await expect(messages.filter({ hasText: 'I start with the tests' })).toBeVisible()
+  await say(chat, 'Is the date in it by now?')
+  await expect(messages.filter({ hasText: 'Yes, the date is in.' })).toBeVisible()
+  const above = messages.nth(1).locator('.chat-step-head').first()
+  await expect(above).toContainText('working')
+  await expect(above).toContainText('Look for other dates')
+  const card = chat.getByText('Changed 1 file')
+  await expect(card).toHaveCount(0)
+  await picture('agent-above')
+  await say(chat, 'When is it ready?')
+  await expect(messages.filter({ hasText: 'It is ready.' })).toBeVisible()
+  const oneCardAtTheEnd = async () => {
+    await expect(card).toHaveCount(1)
+    await expect(card).toBeVisible()
+    const [last, its] = [await messages.last().boundingBox(), await card.boundingBox()]
+    expect(its!.y).toBeGreaterThan(last!.y)
+  }
+  await oneCardAtTheEnd()
+  await expect(above).toContainText('done')
+  await picture('files-below')
+  await page.reload()
+  await oneCardAtTheEnd()
+  await chat.getByRole('button', { name: 'Undo these changes' }).click()
+  await expect(chat.getByText('Changes undone')).toBeVisible()
   await page.close()
 })

@@ -262,6 +262,7 @@ type Message = {
     | string
     | null /* streaming replies of Codex and Claude Code (RT.CC-10): the server's time since which the program has sent nothing while no step is open; null while one is, or while the turn waits. The web says "Nothing from Codex for 3 min" once CODING_QUIET_AFTER_MS (2 min) have gone by since, by the server's clock (`Date` of its answers). */
   goesOn?: boolean /* decision 277: this reply ended here, and the same turn went on in a newer message below what the person wrote meanwhile. The web says "Goes on below."; absent on every other message */
+  beganAbove?: boolean /* decision 277: a later part of such a reply; the card of the files its whole turn changed stands under the newest part. Absent on every other message */
   refs: Ref[]
   speed?: {
     ttftMs: number | null

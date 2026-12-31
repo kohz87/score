@@ -805,7 +805,8 @@ On **Home** the card above the chat shows every chat where an agent works, waits
 while long work wasn't checked with your version of Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
 never run. Score asks them again before every long turn. When a check changes, answers otherwise or is gone, long work pauses and says so; a changed check
 isn't run before you say yes. The window names the files Score watches. It can't see what else a check reads, nor prove what a check does with a real command.
-You can ask something while a long turn works. As soon as the agent has read it, the reply so far ends with **Goes on below.**, and the answer and everything after it stand below your question.
+You can ask something while a long turn works. As soon as the agent has read it, the reply so far ends with **Goes on below.**, and the answer and everything after it stand below your question. The files that the whole turn changed, with **Undo these changes**, stand once, under its newest part, and **Try again** there asks all your questions of that turn again.
+If you delete or edit such a question and go back to before it, the parts above it stay in the chat, but the agent is taken back to before the whole turn, if it can be taken back at all.
 **Allowed outside the box** is a list of exact commands that may run on this computer without asking, each in one folder and in Score's own copies of it. It says so when Score doesn't know a program:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
 In the same window, **For “Done when” of goals** lists what Score itself may run after each round, for each project; you can add one from the goal's card too, also for Codex.

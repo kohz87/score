@@ -172,6 +172,22 @@ test('a restart after a message was read and before the first word about it: tha
   expect(agents().map((one) => [one.streaming, one.goesOn === true])).toEqual([[false, true], [false, false]]) // prettier-ignore
 })
 
+test('an agent in the background that began above works on there, ends there, and the changed file stands once', async () => {
+  await begin()
+  await say('@coder [long:below-cards]')
+  await has('I start with')
+  await say('@coder is the date in?')
+  await has('Yes, the date is in.')
+  const helper = () =>
+    agents()[0]!.parts.find((part) => part.kind === 'tool' && part.tool === 'Agent')
+  expect(agents()).toHaveLength(2)
+  expect(helper()).toMatchObject({ status: 'ok', subagent: { status: 'running' } })
+  await say('@coder when is it ready?')
+  await allEnded()
+  expect(helper()).toMatchObject({ subagent: { status: 'done', toolCalls: 2 } })
+  expect(agents().map(({ beganAbove }) => beganAbove ?? false)).toEqual([false, true, true])
+})
+
 test('deleting what stands below takes the line under the part above away', async () => {
   await firstQuestion()
   await stop()

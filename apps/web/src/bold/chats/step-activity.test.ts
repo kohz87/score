@@ -57,8 +57,9 @@ test('a running call in a finished message reads ok; in a streaming one it stays
     message({ id: 'done', streaming: false }, [tool({ status: 'running' })]),
     message({ id: 'live', streaming: true }, [tool({ status: 'running' })]),
     message({ id: 'bad', streaming: false }, [tool({ status: 'error' })]),
+    message({ id: 'above', streaming: false, goesOn: true }, [tool({ status: 'running' })]),
   ])
-  expect(rows.map((row) => row.status)).toEqual(['ok', 'running', 'error'])
+  expect(rows.map((row) => row.status)).toEqual(['ok', 'running', 'error', 'running'])
 })
 
 test('a message with no tool calls gives no rows', () => {
