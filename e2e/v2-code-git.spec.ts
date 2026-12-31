@@ -150,6 +150,10 @@ for (const [width, height] of [
       await look('review-findings')
 
       code.asks.open(score, 'command', { command: 'rm -rf dist', reasons: ['It deletes files.'] })
+      // Only what this test asks: requests that other tests left on the shared server have cards of their own.
+      await page.route(/\/api\/(approvals|questions)(\?|$)/, (route) =>
+        route.fulfill({ json: { asOfSeq: 0, items: [], nextCursor: null } }),
+      )
       await page.goto('/b/needs-you')
       await expect(page.getByText('You started it from Code.')).toBeVisible()
       await look('needs-you')
