@@ -99,12 +99,13 @@ function saidOf({ kind, text, outcome, question, choices }: TaskAnswer): Omit<En
 
 /**
  * How the agent's last reply says that it went, and the words for the card. Only the program's own words count, message by message: the line
- * of its last one, or, when that names no outcome at all, the last line that a message above it ended with. A question that it read and
- * answered meanwhile takes nothing back. The last message is told whole first; what stands above it as far as there is room.
+ * of its last one, or, when that names no outcome at all, the last line that a message above it ended with. Only "done" isn't taken from
+ * above once something was written after it: that may say that more was begun and failed, so the person looks. The last message is told whole first; what stands above it as far as there is room.
  */
 function saidInReply(parts: string[], isOwn: boolean): { said: Said | null; text: string } {
   const at = isOwn ? parts.findLastIndex(namesOutcome) : -1
-  const said = at < 0 ? null : lastLine(parts[at]!)
+  const line = at < 0 ? null : lastLine(parts[at]!)
+  const said = line?.outcome === 'done' && at < parts.length - 1 ? null : line
   if (said?.need === 'question') return { said, text: bothEnds(said.text, REPLY_CHARS) }
   const texts = parts.map((words, n) => {
     if (n === at && said) return said.text

@@ -64,9 +64,10 @@ function turn(id = 'run-1', db = copyOf().db) {
     /** Work status, which has a word of its own for one that was stopped. */
     work: (): State[] =>
       work.value(LATER).agents.map(({ state }) => (state === 'stopped' ? 'failed' : state)),
-    end(status: TerminalInfo['status']) {
+    /** `as`: how a restart of Score knows the run, which may name no job. */
+    end(status: TerminalInfo['status'], as = translation) {
       work.end(LATER, status === 'completed')
-      apply(terminalObservation(translation, { status, output: 'Done.', costKind: 'estimated' }))
+      apply(terminalObservation(as, { status, output: 'Done.', costKind: 'estimated' }))
       return card().map(([, state]) => state)
     },
   }
@@ -141,11 +142,18 @@ test.each([
   expect([it.steps(), it.work()]).toEqual([[state, 'failed'], [state, 'failed']])
 }) // prettier-ignore
 
+test('it ends too when the turn is known by its run alone, as after a restart of Score', () => {
+  const it = turn()
+  it.hear(uses('a'), begins('a', true), answers('a'))
+  expect(it.end('interrupted', newTranslation('run-1', 'builder', null))).toEqual(['failed'])
+  expect(it.steps()).toEqual(['failed'])
+})
+
 test('the end of a turn leaves an agent of another turn at work', () => {
   const one = turn()
   one.hear(uses('a'), begins('a', true), answers('a'))
-  const two = turn('run-2', one.db)
-  two.end('completed')
+  // Also when the name of one run begins like the other's.
+  for (const id of ['run-2', 'run', 'run-10']) turn(id, one.db).end('completed')
   expect(one.card()).toEqual([['a', 'running']])
 })
 

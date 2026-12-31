@@ -115,18 +115,17 @@ export function endSubagentSteps(
  */
 export function endSubagentsOfRun(
   sqlite: DatabaseSync,
-  run: { id: string; jobId: string | null; agentId: string; isWell: boolean },
+  run: { id: string; isWell: boolean },
   now: string,
 ): DomainEventDraft[] {
   const state = run.isWell ? 'done' : 'failed'
   endSubagentSteps(sqlite, run.id, state)
-  if (run.jobId === null) return []
+  // By the run alone: a run of an orchestration names no job. ';' is the sign after ':'.
   return sqlite
     .prepare(
-      `SELECT id FROM subagents WHERE job_id = ?1 AND profile = ?2 AND state = 'running'
-       AND substr(id, 1, length(?3) + 1) = ?3 || ':'`,
+      `SELECT id FROM subagents WHERE state = 'running' AND id >= ?1 || ':' AND id < ?1 || ';'`,
     )
-    .all(run.jobId, run.agentId, run.id)
+    .all(run.id)
     .flatMap(({ id }) => endSubagentRow(sqlite, String(id), state, now))
 }
 

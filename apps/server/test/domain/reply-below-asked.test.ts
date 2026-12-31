@@ -117,10 +117,14 @@ describe('a task', () => {
   ])('is done when its last words say so: %s', async (_, above, below, more, note) => {
     expect(await ended([above], `${below}\nTASK DONE`, more)).toMatchObject({ ...DONE, note })
   }) // prettier-ignore
-  test('went as it said above, when what follows only answers a question', async () => {
+  test.each(['The date is the 3rd.', 'I began the export too, but the build fails.'])(
+    'isn’t done by a line above once something else was written: %s',
+    async (below) => {
+      expect(await ended([`${ABOVE}TASK DONE`], below)).toMatchObject({ need: 'unclear' })
+    },
+  )
+  test('went as it said above, when nothing or no other outcome follows', async () => {
     const answer = 'The date is the 3rd.'
-    const done = await ended([`${ABOVE}TASK DONE`, 'Yes.\n\n'], answer)
-    expect(done).toMatchObject({ ...DONE, note: `${ABOVE}Yes.\n\n${answer}` })
     expect(await ended([`${ABOVE}TASK DONE`], '')).toMatchObject({ ...DONE, note: ABOVE.trim() })
     const partly = await ended([ABOVE, 'TASK PARTLY: the docs are missing'], answer)
     expect(partly.outcome).toBe('partly')
