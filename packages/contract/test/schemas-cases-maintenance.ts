@@ -1,6 +1,11 @@
 import * as contract from '../src/index.ts'
 import * as f from './fixtures.ts'
 
+const shortening = {
+  ...{ id: 's1', agentId: 'builder', at: '2026-12-31T10:00:00.000Z', jobId: 'j1', inGoal: false },
+  ...{ byYou: false, before: 91, after: null, hasSummary: true, messageId: 'm1', textAt: 40 },
+}
+
 export const maintenanceCases = [
   [
     'HermesCheckPartSchema',
@@ -143,6 +148,9 @@ export const maintenanceCases = [
   // PLAN 5.36: compaction and room deletion
   ['CompactRequestSchema', { keepRecent: 3 }, { keepRecent: 0 }],
   ['CompactAcceptedSchema', { commandId: 'c1' }, { commandId: '' }],
+  ['ChatShorteningSchema', shortening, { ...shortening, before: 91.5 }],
+  ['ChatShorteningsSchema', { asOfSeq: 1, items: [shortening] }, { items: [shortening] }],
+  ['ShorteningSummarySchema', { summary: 'The form has four pages.' }, {}],
   ['SessionSizeSchema', { messages: 4, tokens: 900 }, { messages: -1, tokens: 900 }],
   ['CompactFailureReasonSchema', 'no_answer', 'x'],
   [

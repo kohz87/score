@@ -10,8 +10,9 @@ import {
 } from '../../domain/coding-context.ts'
 import { copyKey, heldCopies } from '../../domain/copy-holds.ts'
 import { readRun, runDraft } from '../../domain/engine/run-records.ts'
+import { capabilitiesOf } from '../../engines/engine-of.ts'
+import type { AgentEngine } from '../../engines/registry.ts'
 import { HttpError } from '../../errors.ts'
-import type { CompactSessionResult } from '../../hermes/index.ts'
 import { redactBounded } from '../../redact.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { sizeSaid } from './context-records.ts'
@@ -36,6 +37,8 @@ import {
   type TerminalInfo,
 } from './translate.ts'
 import type { CodingEvent } from './types.ts'
+
+type CompactSessionResult = Awaited<ReturnType<NonNullable<AgentEngine['compactSession']>>>
 
 /** What Claude Code says of a chat that has nothing to sum up yet (2.1.358). */
 const TOO_SHORT = /^Not enough messages to compact/i
@@ -94,7 +97,7 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
     const { db, ingest } = this.deps
     this.assertOpen()
     const agent = getCodingAgent(db.sqlite, agentId)
-    if (agent?.runtime !== 'claude-code') return failed()
+    if (!agent || !capabilitiesOf(db.sqlite, agentId)?.compact) return failed()
     const held = this.holdOf(agent)
     if (held !== null) return failed(held)
     if (this.queues.has(agentId) || heldCopies.has(copyKey(jobId, agentId)))

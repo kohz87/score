@@ -13,7 +13,7 @@ export { ringLevel } from './ContextMeterRing.tsx'
  */
 export function ContextMeter(props: MeterProps) {
   const Source = useContext(StreamContext) ? Streamed : Polled
-  if (props.program?.runtime === 'codex') return <CodexSize name={props.name} />
+  if (props.program?.tellsSize === false) return <CodexSize name={props.name} />
   // What is typed and answered there belongs to one chat of one agent.
   return <Source key={props.program && `${props.agentId}:${props.sessionId}`} {...props} />
 }

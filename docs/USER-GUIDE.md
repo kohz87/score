@@ -206,6 +206,11 @@ A level you set for another model is kept for that one and isn't sent; where thi
 **Context** says how full an agent's memory of the chat is. For a model whose length nobody has told Score it says "not
 known"; you can type it yourself, see **Model providers** in [Settings](#settings).
 
+**Context of a Claude Code agent.** Above the message box "Context 62%" says how full its chat is; 100% is the size up to which
+Claude Code lets a chat grow. At about 92% it sums up the older part by itself and goes on with that; your chat stays as it is.
+Press it for **Compact now**, or send `/compress` with what the summary must keep. A line in the chat shows where it was shortened,
+and **What it kept** opens the summary. Before the first reply it says "Context not known". Codex doesn't tell how full a chat is.
+
 ### Room tools
 
 The **⋯** menu next to the room name depends on the room:

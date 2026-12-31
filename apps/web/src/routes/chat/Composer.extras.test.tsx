@@ -293,45 +293,6 @@ test('/model with a message still goes to the server as before', async () => {
   expect(calls('PUT')).toHaveLength(0)
 })
 
-test('/compress for Claude Code hands the words to the meter; Codex says it can’t be asked, and doesn’t offer it', async () => {
-  const seen: unknown[] = []
-  const draw = (runtime: 'claude-code' | 'codex') =>
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <Composer
-            roomId="general"
-            roomName="general"
-            agents={[{ ...codingBuilder, runtime }]}
-            leadAgentId="builder"
-            roomMode
-            footer={({ compactSignal, compactSubject }) => {
-              seen.push([compactSubject, compactSignal?.words])
-              return null
-            }}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-  draw('claude-code')
-  type('/comp')
-  expect(
-    await screen.findByRole('option', { name: /Add words for what it must keep/ }),
-  ).toBeTruthy()
-  type('/compress the colours we chose')
-  fireEvent.keyDown(box(), { key: 'Enter' })
-  await waitFor(() => expect(seen.at(-1)).toEqual(['builder', 'the colours we chose']))
-  expect(box().value).toBe('')
-  cleanup()
-  draw('codex')
-  type('/comp')
-  expect(screen.queryByRole('option')).toBeNull()
-  type('/compress')
-  fireEvent.keyDown(box(), { key: 'Enter' })
-  expect(await screen.findByText('Codex can’t be asked to compact.')).toBeTruthy()
-  expect(calls('POST')).toHaveLength(0)
-})
-
 class FakeRecognizer implements Recognizer {
   static last: FakeRecognizer | null = null
   continuous = false

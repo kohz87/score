@@ -66,7 +66,7 @@ function mount(runtime: 'claude-code' | 'codex' = 'claude-code') {
         <ContextMeter
           {...{ roomId: 'r', agentId: 'builder', name: 'builder', variant: 'bar' }}
           {...{ sessionId: 'score-r-builder', finishedReplies: 0, confirmSignal: ask }}
-          program={{ runtime, status }}
+          program={{ tellsSize: runtime === 'claude-code', status }}
         />
       </StreamContext>
     </QueryClientProvider>

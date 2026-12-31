@@ -1016,7 +1016,7 @@ costUsd: number | null; contextLength: number | null }` (PLAN 5.25): usage of th
   list, else the provider's own model list as last fetched, else the length the person typed (§23). For a Hermes agent: Hermes's
   model options. `null` when nobody said it (always for a coding program); the page says "not known". Only a Hermes agent needs
   Hermes for this. A coding agent's `tokens` is `null`: its program says what a turn or a
-  session used in all, never how full its context is; its `costUsd` is the total of its session. `404` unknown agent.
+  session used in all, never how full its context is; its `costUsd` is the total of its session (the size of a Claude Code chat comes with its session's context, next). `404` unknown agent.
 - **S** `GET /api/agents/:agentId/sessions/:sessionId/context` → `SessionContext` + `asOfSeq` (a stream-query snapshot) `{ window: number | null; used: number | null;
 measuredAt: string | null; model: string | null; source: ReadingSource | null; parts: { kind; label; tokens }[] | null;
 autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the context meter and its popover show for one room
@@ -1026,7 +1026,12 @@ autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the conte
   (old plugin, no running gateway, coding agent, empty session) the response falls back to the totals of `GET
 /api/agents/:agentId/context` with `parts: null`. Cached up to 30 s per session; the cache is dropped when a run of that agent
   in that room finishes and after a compaction. `404` as for compact.
-- **H** `POST /api/agents/:agentId/sessions/:sessionId/compact` `{ keepRecent?: int 1-20 }` → `202 { commandId }` (PLAN 5.36;
+  **Claude Code** (decision 276): `used` is what the program told with the agent's last message in this chat, `window` the size up to
+  which it lets a chat grow (400,000, or what the model holds when that is less: 100 %), `autoCompactAt` where it shortens it by
+  itself (33,000 before), `parts` `[]`, `source` `provider_usage`. `used` and `window` are `null`, "not known", before the first reply, after a turn of an older Score, with another session of
+  the program and with another model until its first turn ends. While a goal of the chat is at work it is about the goal's room.
+  Codex tells nothing: always `null`. For both `now`: `'working'` (in whichever chat) `| 'compacting' | null`; it can be compacted when null.
+- **H** `POST /api/agents/:agentId/sessions/:sessionId/compact` `{ keepRecent?: int 1-20; keep?: string ≤ 300 }` → `202 { commandId }` (PLAN 5.36;
   schemas in `packages/contract/src/compaction.ts`). Asks Hermes to compact (summarise the older turns of) one of the agent's
   room sessions (`score-<roomId>-<agentId>`, which in an imported room that continues a Hermes session stands for that session;
   the tip of its compression lineage is compacted). The API server ignores `/compress`, so Score asks the agent's gateway through the bridge (`compact` command,
@@ -1036,11 +1041,23 @@ autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the conte
   (`reason`: `bridge_unavailable`, `no_answer`, `session_busy`, `lock_held`, `no_session`, `compact_failed`; `tokens` are Hermes's
   rough request estimates; `nothing` = too short to compact; `memoryNote` (PLAN 8.2, decision 83) = the Knowledge path the summary was
   saved as, see §12 "Memory notes"; null when none was written). Refusals, synchronous: `404` unknown agent or a session that
-  is not one of this agent's room sessions; `409 unsupported` for a coding agent; `409 session_busy` while a message run of
+  is not one of this agent's room sessions; `409 unsupported` for an engine without `compact` (Codex); `409 session_busy` while a message run of
   that agent in that room is `pending` or `active` (Stop first) or the room is being rewound; `409
 orchestration_owned` for a session in a room an orchestration or workflow run owns (owned or draining);
   `409 conflict` when a compaction of that session is already in flight. Compacting changes the agent's Hermes session (a
   compression continuation); the context meter reads the next run's usage. Idempotent per `Idempotency-Key`.
+  **Claude Code** (decision 276): a run of its own in the agent's line (`runs`, without a message; its use is counted), that only
+  looks; messages wait for it and Stop ends it. `keep` is what the summary must keep. `409 session_busy` while the agent works in any
+  chat. In the answer `before` and `after` are `null`; `shortening?: ChatShortening` says what it came to, `said?` the program's own
+  words for a refusal, `why?` Score's reason for not starting it, `stopped?: true` that the person stopped it. No memory note is written.
+- **S** `GET /api/rooms/:roomId/shortenings` → `ChatShortenings` `{ asOfSeq; items: ChatShortening[] }`: where the chats of a Claude
+  Code agent in this room were shortened, by the program itself or on request, the oldest first. `ChatShortening` `{ id; agentId; at; jobId;
+  inGoal; byYou; before; after; hasSummary; messageId; textAt }`: `before` and `after` in percent of the size above, `after` `null` until
+  the agent's next message; `messageId` and `textAt` the reply in the middle of which it happened and after how many characters, `null`
+  between two messages; `inGoal`: it was in the room of a goal of the chat `jobId`. A stream event `session.compacted` whose
+  `commandId` begins with `shortened:` says that there is one more or that more is known of one: read them again. It is no new
+  kind of message part, because older versions and the phone app read those strictly.
+- **S** `GET /api/shortenings/:id` → `{ summary: string }`: what the program kept, redacted. `404` when nothing was told.
 - `POST /api/rooms/:roomId/messages`
 
   ```ts
@@ -1088,7 +1105,8 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   `PUT /api/agents/:agentId/model`) and `/compress` (PLAN 5.36: after a confirmation it calls
   `POST /api/agents/:agentId/sessions/:sessionId/compact` for the room's session of that agent and shows the before/after
   token counts from `session.compacted`; the context meter's **Compact** button does the same). They
-  act on the first "To" chip, else the agent that answered last, else the room lead.
+  act on the first "To" chip, else the agent that answered last, else the room lead. For a Claude Code agent `/compress <words>`
+  opens the window of the meter with those words in it; for Codex it only says that it can't be asked.
 
 - `GET /api/commands` → `{ items: { name: string; usage: string; description: string }[] }` (slash menu: only the
   supported commands)

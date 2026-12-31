@@ -2,6 +2,7 @@ import type { AgentSummary, Message } from '@score/contract'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { useStreamQueryList, useStreamQueryRefetch } from '../../data/query-client.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { programOf } from './program-of.ts'
 import { ShortenedLine } from './ShortenedLine.tsx'
 import { shorteningsQuery, type WithinReplies } from './shortenings.ts'
 
@@ -24,8 +25,7 @@ export function useShortenings({
   first: Message | undefined
 }) {
   const definition = useMemo(() => shorteningsQuery(roomId), [roomId])
-  // Only Claude Code tells it.
-  const asks = agents.some(({ runtime }) => runtime === 'claude-code')
+  const asks = agents.some((agent) => programOf(agent)?.tellsSize)
   const [state] = useStreamQueryList(useMemo(() => (asks ? [definition] : []), [asks, definition]))
   const refetch = useStreamQueryRefetch(definition)
   const stale = state?.data?.stale ?? false

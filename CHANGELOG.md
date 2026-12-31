@@ -31,6 +31,8 @@ The steps are in the README under "Upgrading".
 - **Move to Score** for a Hermes agent: a preview, then a copy of its texts, notes, skills, jobs and tasks. Nothing in Hermes
   changes, and there is a way back.
 - **Sign in Codex from Score** with your ChatGPT account.
+- **How full a Claude Code agent's chat is**, **Compact now** with words for what it must keep, and a line in the chat where it was
+  shortened, with what it kept.
 
 ### Changed
 - **A new look**: a rail with every place, a list of rooms and direct chats, and a side panel that opens to full screen.

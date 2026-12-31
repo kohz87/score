@@ -35,7 +35,7 @@ test('a personal program is offered and works like Codex, with more of the plan 
     // It works for the person only: nothing from outside starts it.
     expect(ENGINE_CAPABILITIES[runtime]).toEqual({
       ...ENGINE_CAPABILITIES.codex,
-      ...{ outside: false, stepsInAnswer: false },
+      ...{ outside: false, stepsInAnswer: false, compact: true },
     })
     expect(defaultQuotaFloor(runtime)).toBe(20)
   }

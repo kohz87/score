@@ -44,6 +44,9 @@ describe('compaction and room deletion contracts (PLAN 5.36)', () => {
     expect(CompactRequestSchema.parse({ keepRecent: 20 })).toEqual({ keepRecent: 20 })
     expect(CompactRequestSchema.safeParse({ keepRecent: 21 }).success).toBe(false)
     expect(CompactRequestSchema.safeParse({ extra: 1 }).success).toBe(false)
+    // What a summary must keep: 300 characters, without the spaces around them.
+    expect(CompactRequestSchema.parse({ keep: ` ${'a'.repeat(300)} ` }).keep).toHaveLength(300)
+    expect(CompactRequestSchema.safeParse({ keep: 'a'.repeat(301) }).success).toBe(false)
     expect(RoomDeleteRequestSchema.safeParse({ confirm: '' }).success).toBe(false)
     const data = {
       commandId: 'c1',

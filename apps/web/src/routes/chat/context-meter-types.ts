@@ -16,7 +16,7 @@ export interface MeterProps {
   /** Opens the popover on the compact confirmation (the `/compress` command). */
   confirmSignal?: CompactAsk | null | undefined
   /** A coding program's: its size and its Compact are the program's own, drawn by `ChatSize`. */
-  program?: (Pick<AgentSummary, 'status'> & { runtime: 'claude-code' | 'codex' }) | undefined
+  program?: (Pick<AgentSummary, 'status'> & { tellsSize: boolean }) | undefined
   /** `bar`: the chat's context bar draws it as "Context ▬ N%" (mock-up board 18) instead of the ring. */
   variant?: 'ring' | 'bar'
 }

@@ -1005,6 +1005,12 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/message-edit/use-message-edits.tsx` — the edited messages in a chat's list (also once hidden) and what became of them elsewhere.
 - `apps/web/src/bold/message-edit/message-edit.css` — the box (`bold-edit-` classes) and the shell while a phone's keyboard is up.
 - `apps/web/src/bold/message-edit/edit-test-helpers.tsx` — a chat and a server for its tests; `message-edit.property.test.tsx` — any order of steps.
+- `apps/web/src/bold/context/` — how full the chat of a coding program is (decision 276).
+- `apps/web/src/bold/context/ChatSize.tsx`, `CodexSize.tsx` — the meter and its window for Claude Code and for Codex; `MeterPanel.tsx` — the frame they share.
+- `apps/web/src/bold/context/chat-size.ts`, `program-of.ts` — its numbers and sentences; which program an agent runs on.
+- `apps/web/src/bold/context/ShortenedLine.tsx` — the line where a chat was shortened, and the window “What it kept”.
+- `apps/web/src/bold/context/shortenings.ts`, `use-shortenings.tsx` — reads those lines and puts them between or within messages.
+- `apps/web/src/bold/context/context.css` — their styles (`cx-` classes).
 - `apps/web/src/bold/room/bold-room-composer.css` — room composer shell, attachments and send controls.
 - `apps/web/src/bold/room/reopen-job.ts` — `reopenJob`: a closed job opened again before a message goes to it (message box and edit).
 - `apps/web/src/bold/room/bold-room-responsive.css` — phone and narrow-screen room layout and touch targets.
@@ -1046,6 +1052,8 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/ContextMeterRing.tsx` — ring level, percentage helper and animated ring face.
 - `apps/web/src/routes/chat/ContextMeterCountdown.tsx` — animated compaction token countdown.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
+- `apps/web/src/routes/chat/Composer.compress.test.tsx` — `/compress` with words for Claude Code, and Codex's answer to it.
+- `apps/web/src/routes/chat/cut-text.ts` — cuts a reply's text between two paragraphs, for a line within it.
 - `apps/web/src/routes/chat/message-item-types.ts` — file and tool-part types shared by message rendering.
 - `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
 - `apps/web/src/routes/chat/BoxMark.tsx` — “In the box” at a command and its count at a folded run (`box-mark.css`); `BoxWords.tsx` — what only a card about the box says, and its end (`box-words.css`); tests in `box-cards.test.tsx`.
@@ -2009,6 +2017,8 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/bridge/translate-subagents.ts` — `subagent_start`/`stop` become the job's count and rows.
 - `apps/server/src/domain/chat-efforts.ts` — an agent's effort in one chat: levels, set, list, and the effort a turn runs at.
 - `apps/server/src/domain/chat-models.ts` — an agent's model in one chat: set, list, and the model a turn runs on.
+- `apps/server/src/domain/coding-context.ts` — how full a Claude Code chat is, where it was shortened and what was kept: the only SQL on these tables; `chat-full.ts` — what 100 % is.
+- `apps/server/src/http/shortenings.ts` — reads where a room's chats were shortened, and one summary.
 - `apps/server/src/domain/recipe-schedules.ts` — a recipe's schedule: set, list, due fires, missed and failed runs.
 - `apps/server/src/domain/recipe-schedule-clock.ts` — puts right the times of a schedule that a wrong clock set (with `apps/server/test/workflows/schedule-clock.property.test.ts`).
 - `apps/server/src/domain/repeating-runner.ts` — each tick: start due recipe runs, post repeating jobs' new results; a close, hold or pause stops it at the next job.
@@ -2199,6 +2209,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-execution.ts` — the per-turn preparation, attempt loop and terminal decision.
 - `apps/server/src/runtimes/coding/service-admission.ts` — idempotent run admission and unresolved-run checks.
 - `apps/server/src/runtimes/coding/service-stops.ts` — Stop controls for live, recorded and queued runs.
+- `apps/server/src/runtimes/coding/service-compact.ts` — “Compact now” of a Claude Code chat: a run of its own, and its size for the meter (decision 276).
+- `apps/server/src/runtimes/coding/program-commands.ts` — commands of the program that no turn may begin with.
 - `apps/server/src/runtimes/coding/service-memory.ts` — an agent’s own notes as a tool of its program (decision 275): which launch has it, and its end.
 - `apps/server/src/runtimes/coding/memory/` — those notes: `turn.ts` (one turn’s calls, by the work of `score/tools/memory-work.ts`), `ticket.ts` (the word for the line, in a pipe), `step.ts` (how a call reads in the chat), `blank-steps.ts` (takes a deleted note’s text out of the steps), `unseen.ts` (what may have come from outside without Score seeing it), `types.ts`; `apps/server/test/runtimes/coding-memory-turns.test.ts` (with `coding-memory-helpers.ts` and the made-up `fake-notes.mjs`), `coding-memory-parts.test.ts`; `docs/threats/agent-notes.md`, `docs/runbooks/AM-real-check.md`.
 - `apps/server/src/runtimes/coding/service-asks.ts` — which turns may ask the person, the program's version check for it, and Stop and answers for a question (RT.CC-11).
@@ -2238,6 +2250,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/claude-schemas.ts` — Claude Code stream-json schemas and ignore lists.
 - `apps/server/src/runtimes/coding/claude-helpers.ts` — Claude Code tool previews/details, result text and sub-agent status helpers.
 - `apps/server/src/runtimes/coding/claude-parser.ts` — Claude Code stream-json parser, loss handling, sub-agents and quota events.
+- `apps/server/src/runtimes/coding/context-records.ts` — what Claude Code tells of the size of its chat and of shortening it; `translate-context.ts` — into Score's tables.
 - `apps/server/src/runtimes/coding/claude-driver.ts` — Claude Code driver configuration, arguments, help checks and deny rules.
 - `apps/server/src/runtimes/coding/codex.ts` — public Codex driver import path and re-export facade.
 - `apps/server/src/runtimes/coding/codex-schemas.ts` — Codex JSONL record schemas and ignore lists.
@@ -2452,6 +2465,7 @@ likely to be the entry point for a change.
 - `apps/server/test/http/step-results.test.ts` — the steps route, and that long results are in no event (`SCORE_MEASURE=1` prints sizes).
 - `apps/server/test/domain/decision-caps.property.test.ts` — choices that ask the spend cap first; which subagent totals pause a talk.
 - `apps/server/test/domain/chat-files.property.test.ts` — each file once in any order; never outside the maker's folder.
+- `apps/server/test/domain/coding-context.test.ts` — the size on the real tables: small and other models, a goal's room, redaction.
 - `apps/server/test/domain/chat-results.property.test.ts` — a chat's jobs page by page, steps that wrote, deleted ones, cursors.
 - `apps/server/test/http/chat-results.test.ts` — the files of a chat over HTTP, and agent folders behind pairing.
 - `apps/server/test/http/typed-block.test.ts` — a block of a message over HTTP: its walls, refusals, download and Results.
@@ -2517,6 +2531,8 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-ask-hidden.property.test.ts`, `coding-ask-guards.property.test.ts` — no code behind something like a key; settings, unknown tools, folders below, scripts; setup in `coding-ask-question-helpers.ts`.
 - `apps/server/test/runtimes/coding-asks-waits.test.ts` — places and notes while cards wait, scripts that change, the end of "always".
 - `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
+- `apps/server/test/fixtures/coding/context/` — cleaned recordings of the real Claude Code shortening its chat; `fake-context.mjs` — how the fake CLI does it.
+- `apps/server/test/runtimes/coding-context-records.test.ts`, `coding-context.test.ts` — those records read; the size, “Compact now”, Stop and the line through the whole app.
 - `apps/server/test/fixtures/coding/long-work/` — cleaned recordings of the real Claude Code 2.1.358 with its input kept open: background commands, messages during a step, stops, hooks, commands at the start of a prompt, the step list, sub-agents side by side and in worktrees (LW-1, `docs/runbooks/LW-1-real-check.md`).
 - `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody; `coding-drivers-work-notices.fixed-bugs.property.test.ts` — records of ordinary work that cost the answer nothing, and what still does (LW1-1 to LW1-4).
 - `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, as a unit (LW-2); `coding-long-cards.test.ts` — what it waits for and asks; `coding-long-host.test.ts` — the host, own agents; `coding-long-guard.test.ts` — what keeps `.claude` closed; `coding-long-bearing.property.test.ts` — no record throws; `coding-long-helpers.ts`, `coding-cards-helpers.ts` — their helpers.
