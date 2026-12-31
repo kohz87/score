@@ -10,10 +10,9 @@ import { MEMORY_SERVER } from './types.ts'
 export const MEMORY_STEP = 'memory'
 const REMEMBERS = 'Remembers: '
 const FORGETS = 'Forgets: '
-/** In place of these, once it is known that the person decides. */
+/** In place of these, when the person decides. What they said isn't told here: the step stays as it is. */
 const SUGGESTS = 'Suggests: '
 const SUGGESTS_LESS = 'Suggests to forget: '
-const WAITS = ' (waits for your yes)'
 const RECALLS = 'Looks in its notes for: '
 /** No text of a call that is longer is noted. */
 const MOST = 10_000
@@ -27,20 +26,17 @@ function shown(text: unknown): string {
 
 /** The same step when it became a suggestion. */
 export const suggestedStep = (preview: string): string =>
-  (preview.startsWith(FORGETS)
+  preview.startsWith(FORGETS)
     ? SUGGESTS_LESS + preview.slice(FORGETS.length)
-    : SUGGESTS + preview.slice(REMEMBERS.length)) + WAITS
+    : SUGGESTS + preview.slice(REMEMBERS.length)
 
 /** What a step noted or suggested, and the same step without it; null: neither. */
 export function notedIn(preview: string): { fact: string; blank(left: string): string } | null {
   if (preview.startsWith(REMEMBERS))
     return { fact: preview.slice(REMEMBERS.length), blank: (left) => REMEMBERS + left }
-  if (!preview.startsWith(SUGGESTS)) return null
-  const text = preview.slice(SUGGESTS.length)
-  return {
-    fact: text.endsWith(WAITS) ? text.slice(0, -WAITS.length) : text,
-    blank: (left) => SUGGESTS + left,
-  }
+  if (preview.startsWith(SUGGESTS))
+    return { fact: preview.slice(SUGGESTS.length), blank: (left) => SUGGESTS + left }
+  return null
 }
 
 /** `tool`: as Claude Code names it. Null: it isn't one of these. */

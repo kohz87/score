@@ -203,6 +203,10 @@ test('what an agent suggests after the web waits for an answer, word for word', 
   }
   mount(WORK)
   const card = await screen.findByRole('region', { name: 'reviewer suggests' })
+  // True for each reason: Score doesn’t keep which one it was.
+  expect(card.textContent).toMatch(
+    /reviewer asks you first\. Words from outside may have reached it.*or it wants to take out a line of yours/,
+  )
   expect(card.dataset.protected).toBe('block')
   expect(within(card).getByText(text)).toBeDefined()
   libraryState.answer = (path, body) => {

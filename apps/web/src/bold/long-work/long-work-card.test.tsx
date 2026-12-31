@@ -89,6 +89,7 @@ test('on needs rules that were tried and passed, and the password; off is one pr
   const asks = screen.getByRole('dialog', { name: 'Let builder work without a time limit?' })
   expect(asks.textContent).toContain('This agent can reach what you can reach on this computer.')
   expect(asks.textContent).toContain('up to 3 at once')
+  expect(asks.textContent).toContain('Work status then also shows the sub-agents it starts')
   type(password(), 'made up')
   expect(button('Switch on').disabled).toBe(true)
   fireEvent.click(button('Try them'))

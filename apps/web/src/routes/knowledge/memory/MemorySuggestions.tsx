@@ -10,8 +10,8 @@ const WORDS: Record<MemorySuggestion['kind'], { asks: string; yes: string; no: s
 }
 
 /**
- * What an agent wants to change in its memory after words from outside reached it: the web, mail, events. They may not be its own, so they are in no prompt
- * until the person takes them.
+ * What an agent wants to change in its memory where the person decides: words from outside may have reached it, or the line is the
+ * person's. It is in no prompt until the person takes it.
  */
 export function MemorySuggestions({
   name,
@@ -35,8 +35,9 @@ export function MemorySuggestions({
   return (
     <section className="kn-mem-asks" data-protected="block" aria-label={`${name} suggests`}>
       <p>
-        <b>{name} had words from outside before it</b>, from the web, mail or events. Check that
-        these are not theirs.
+        <b>{name} asks you first.</b> Words from outside may have reached it, from the web, mail,
+        events or a command that Score can’t follow, or it wants to take out a line of yours. Check
+        that this is what you want kept.
       </p>
       <ul>
         {memory.suggestions.map((item) => (

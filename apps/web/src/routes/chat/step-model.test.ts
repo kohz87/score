@@ -263,12 +263,19 @@ test('property: from the cap on, counting hidden calls, the cut run is the last 
 test('what a coding agent does with its notes reads as one sentence; another program’s memory stays as it was', () => {
   const says = (args: string) =>
     stepSays({ kind: 'tool', callId: 'a', tool: 'memory', args, status: 'ok' } as never, () => '')
-  expect(says('Remembers: Uses: tabs')).toEqual({ verb: 'Remembers:', target: 'Uses: tabs' })
-  const waits = 'Uses tabs (waits for your yes)'
-  expect(says(`Suggests: ${waits}`)).toEqual({ verb: 'Suggests:', target: waits })
-  expect(says(`Suggests to forget: ${waits}`)).toEqual({
+  expect(says('Remembers: Uses: tabs')).toEqual({
+    ...{ verb: 'Remembers:', target: 'Uses: tabs' },
+    uncut: true,
+  })
+  expect(says('Suggests: Uses tabs')).toEqual({
+    verb: 'Suggests:',
+    target: 'Uses tabs',
+    uncut: true,
+  })
+  expect(says('Suggests to forget: Uses tabs')).toEqual({
     verb: 'Suggests to forget:',
-    target: waits,
+    target: 'Uses tabs',
+    uncut: true,
   })
   expect(says('{"action":"add"}')).toEqual({ verb: 'Memory', target: '{"action":"add"}' })
 })

@@ -42,7 +42,7 @@ export function ToolCard({
   const { open, props } = useStepOpen(at, member)
   const status = stepEnd(part, live, agent !== undefined && agentCan(agent, 'ownProviders'))
   const sub = part.subagent
-  const { verb, target } = stepSays(part, nameOf)
+  const { verb, target, uncut } = stepSays(part, nameOf)
   const asked = handOffWords(part, nameOf)?.whole
   const taskLine = sub && part.args
   return (
@@ -54,7 +54,9 @@ export function ToolCard({
         <span className="chat-step-mark" aria-hidden>
           {status === 'running' ? <span className="chat-step-spin" /> : MARK[status]}
         </span>
-        <span className="chat-step-verb">{verb}</span>
+        <span className="chat-step-verb" data-uncut={uncut}>
+          {verb}
+        </span>
         {sub && (
           <>
             {agent && <AgentGlyph agent={agent} size="xs" decorative />}

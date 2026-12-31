@@ -14,7 +14,7 @@ const tool = (name: string, args: string, status: 'ok' | 'error' | 'running') =>
   status,
 })
 
-async function roomWithSteps(page: Page) {
+async function roomWithSteps(page: Page, more: ReturnType<typeof tool>[] = []) {
   const room = await makeRoom(page, 'stps')
   await openBoldRoomById(page, room.id)
   await composerOf(page).fill('markdown demo please')
@@ -56,13 +56,16 @@ async function roomWithSteps(page: Page) {
               },
             },
             { ...tool('Bash', 'ls', 'ok'), callId: 'call-ls', parentCallId: 'call-agent' },
+            ...more,
           ],
         })
       await route.fulfill({ response, json: body })
     },
   )
   await page.reload()
-  await expect(streamOf(page).locator('details.chat-step')).toHaveCount(5, { timeout: 30_000 })
+  await expect(streamOf(page).locator('details.chat-step')).toHaveCount(5 + more.length, {
+    timeout: 30_000,
+  })
 }
 
 for (const width of [1440, 1000, 390])
@@ -73,6 +76,27 @@ for (const width of [1440, 1000, 390])
         colorScheme: scheme,
         hasTouch: width === 390,
         isMobile: width === 390,
+      })
+
+      test('what an agent does with its notes stands whole, and its words are what is cut', async ({
+        page,
+      }) => {
+        test.setTimeout(120_000)
+        await pair(page)
+        const labels = ['Remembers:', 'Suggests:', 'Suggests to forget:']
+        await roomWithSteps(
+          page,
+          labels.map((label) => tool('memory', `${label} ${LONG}`, 'ok')),
+        )
+        for (const label of labels) {
+          const step = streamOf(page).locator('details.chat-step').filter({ hasText: label })
+          const verb = step.locator('.chat-step-verb')
+          await expect(verb).toHaveText(label)
+          expect(await verb.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+          const target = step.locator('.chat-step-target')
+          expect(await target.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+          expect((await target.boundingBox())!.width).toBeGreaterThan(40)
+        }
       })
 
       test('each step is one line, opens by keyboard, and never widens the chat', async ({

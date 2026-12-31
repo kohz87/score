@@ -151,9 +151,13 @@ const OF_NOTES =
   /^((?:Remembers|Forgets|Suggests|Suggests to forget|Looks in its notes for):) (.+)$/s
 
 /** A step in its two columns: what was done, and to what. */
-export function stepSays(part: StepPart, nameOf: NameOf): { verb: string; target: string } {
+export function stepSays(
+  part: StepPart,
+  nameOf: NameOf,
+): { verb: string; target: string; uncut?: true } {
   const [, verb, target] = (part.tool === 'memory' && OF_NOTES.exec(part.args ?? '')) || []
-  if (verb && target) return { verb, target }
+  // "Suggests" cut short would read like a note that was made: these words stand whole.
+  if (verb && target) return { verb, target, uncut: true }
   // Codex sends MCP calls with no arguments: the full name is then the only thing that tells them apart.
   return handOffWords(part, nameOf) ?? { verb: stepVerb(part.tool), target: part.args || part.tool }
 }

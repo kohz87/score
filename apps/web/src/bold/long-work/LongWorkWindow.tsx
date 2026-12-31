@@ -101,6 +101,7 @@ export function LongWorkWindow(props: LongWindowProps & { window: LongWindow }) 
         This agent can reach what you can reach on this computer. Keep it off a computer with live
         client data, or give it its own user.
       </p>
+      <p>Work status then also shows the sub-agents it starts, and what each does.</p>
       {now.background && (
         <p>It may also run commands in the background, up to {now.mostAtOnce} at once.</p>
       )}

@@ -264,7 +264,7 @@ test('without Knowledge it hears so and nothing hangs', async () => {
 
 test('the program’s own tools don’t end its notes, the screen counts as the web, and a server of others ends them', async () => {
   await coder()
-  const own = ['ListAgents', 'ReportFindings', 'PushNotification', 'ScheduleWakeup']
+  const own = ['ReportFindings', 'PushNotification', 'ScheduleWakeup']
   expect(await turn([...own.map((tool) => ({ tool })), remember('One')])).toEqual([NOTED])
   const [asks] = await turn([{ tool: 'SendMessage' }, remember('Two')])
   expect(asks).toContain('Score can’t see everything')
@@ -295,9 +295,13 @@ test('a suggestion doesn’t read like a note, and goes from the step when the l
   const vault = await coder()
   await turn([remember('Uses tabs')])
   await turn([{ run: 'npm test' }, remember('Uses spaces'), { forget: { note: 'About its work', text: 'Uses tabs' } }]) // prettier-ignore
-  const said = ['Suggests: Uses spaces (waits for your yes)', 'Suggests to forget: Uses tabs (waits for your yes)'] // prettier-ignore
+  const said = ['Suggests: Uses spaces', 'Suggests to forget: Uses tabs']
   expect(steps().map((step) => step['preview'])).toEqual(['Remembers: Uses tabs', ...said])
   for (const words of said) expect(JSON.stringify(replies().at(-1)!.parts)).toContain(words)
+  // Which chat it was, not only the room.
+  db.sqlite.exec("UPDATE jobs SET title = 'Tabs or spaces'")
+  const { suggestions } = new PersonMemory({ db, vault }).look('coder')
+  expect(suggestions.map(({ chat }) => chat?.name)).toEqual(['Tabs or spaces', 'Tabs or spaces'])
   const { id } = db.sqlite.prepare("SELECT id FROM memory_suggestions WHERE kind = 'add'").get() as { id: string } // prettier-ignore
   await new PersonMemory({ db, vault }).answer('coder', id, true)
   const look = vault.memoryOf(db.sqlite, 'coder')!

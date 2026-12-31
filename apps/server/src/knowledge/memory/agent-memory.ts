@@ -49,13 +49,15 @@ export const memoryForProgram = (
 
 const RoomRow = z.object({ room_id: z.string(), name: z.string() })
 
+/** By its title: an agent has many chats in one room. */
 function chatOfRun(sqlite: DatabaseSync, runId: string | null) {
   const row =
     runId === null
       ? undefined
       : sqlite
           .prepare(
-            `SELECT r.id AS room_id, r.name FROM message_runs m JOIN rooms r ON r.id = m.room_id WHERE m.run_id = ?`,
+            `SELECT r.id AS room_id, COALESCE(NULLIF(j.title, ''), r.name) AS name FROM message_runs m
+               JOIN rooms r ON r.id = m.room_id LEFT JOIN jobs j ON j.id = m.job_id WHERE m.run_id = ?`,
           )
           .get(runId)
   if (row === undefined) return null
