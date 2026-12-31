@@ -2425,6 +2425,7 @@ likely to be the entry point for a change.
 - `apps/server/test/scripts/v2-home-commands.test.ts` — `look reset` and `installation reset-history` refuse a home of Score 3; the order of the move.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
+- `apps/server/test/program-steps-migration.test.ts` — migration 0182: which steps of Claude Code and Codex bring words from outside, and which marks it takes back.
 - `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/knowledge-tree-migration.test.ts` — migration 0144: an older database’s texts stay findable, also by folder and tag.

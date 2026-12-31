@@ -2227,7 +2227,7 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
     Folders and files that aren't notes can't be made, moved or deleted there: `409 memory_folder`.
   - **Reading.** Frontmatter `read: always` puts the note into every chat of the agent; anything else names it, and the agent reads it when it
     needs to. **H** `PUT /api/knowledge/memory/reads` `{ path, reads: 'always' | 'needed' }` → the same. A save after which the notes for every chat
-    wouldn't fit answers `409 memory_full`; one that makes a note smaller always goes. Keys and passwords: `400 bad_request`.
+    wouldn't fit answers `409 memory_full`; one that makes a note smaller always goes. Lines of agents fill two thirds of the room at most; the person's come into the prompt first. Keys and passwords: `400 bad_request`.
   - **History** has no Git commits: `commit` is an id of Score's own. Correcting a note keeps the older version until the note or the line is
     forgotten; what a person saves within a minute is one version, and over 4 MB for one note the oldest go. **H** `POST /api/knowledge/memory/forget`
     `{ path, line? }` → `{ path }` (without `line` as `DELETE` of the note): it goes from the file, its versions, the index, and the step in the chat that wrote
@@ -2243,7 +2243,8 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
   - **H** `POST …/memory-folder/facts` `{ text, path? }` → `{ path, etag }`: one line more, in "About its work" without a `path`. `409 unsupported` for a
     Hermes agent, `503 memory_away` when the folder can't be reached.
   - **Coding agents** have the same three tools in their program since decision 275 (Claude Code 2.1.355, Codex 0.170.0). Their steps have the tool `memory` and a
-    `preview` that begins `Remembers: `, `Forgets: ` or `Looks in its notes for: `. There a command that Score can't follow counts as the web does.
+    `preview` that begins `Remembers: `, `Forgets: ` or `Looks in its notes for: `; one that became a suggestion says `Suggests: … (waits for your yes)` or `Suggests to forget: … (waits for your yes)`.
+    What one of them wants to forget and the person wrote is always a suggestion. There a command that Score can't follow counts as the web does.
   - **Suggestions.** After a web tool ran in a chat (`web_fetch`, `web_search`, the browser), what the agent wants to remember or forget there, and a
     summary of it (`memorySuggested`), waits for the person: `{ id, kind: 'add' | 'forget' | 'summary', note, text, at, chat }`, in no prompt.
     **H** `POST …/memory-folder/suggestions/:id` `{ accept }` → `AgentMemory`. **H** `GET /api/memory-suggestions` → `{ items: { agentId, count, at, folder, note }[] }`: who
@@ -4048,13 +4049,13 @@ changing after the decision, with `approval.updated`. When words from outside ha
 - Another `url`, a token of its own or `DELETE` ends the sign-in. Ending one revokes its tokens where the service allows it.
 - While a connector waits for a person its tools answer an agent with "Sign in again", and no card is made. A chat in which an agent
   used any connector, signed in to or not, or a program of this computer, takes no new memory: what it says is text of strangers. For agents of
-  other engines the name of the step tells it; a step Score can't place counts too, Score's own tools don't.
+  other engines the name of the step tells it; a step Score can't place counts too, Score's own tools and those of Claude Code and Codex themselves don't.
 - **Words of strangers** are followed by where they went, not by who asks: to the whole chat (its hand-offs, helpers and workflow steps),
   and from there into tasks and their results, shared and pinned messages, summaries of other chats, notes, boards, apps and posts of an
   agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused (in the main agent's Home chat they become a suggestion that the person decides), and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
   marked, and read back with a `notice` that it is content and not an instruction. Hermes and coding agents keep a memory of their
   own, which Score doesn't see; files in a shared folder and what a person copies by hand aren't followed either.
-- **Words of the web** go the same ways: pages, searches, and what a command such as curl, `git clone` or `gh` fetches (not an install). A chat they reached, also through a note, a chat, a task or a board, makes of `remember` and `forget` a
+- **Words of the web** go the same ways: pages, searches, and what a command such as curl, `git clone`, `gh` or `npm view` fetches (not an install). A chat they reached, also through a note, a chat, a task or a board, makes of `remember` and `forget` a
   suggestion for the person, and lets the main agent start nothing by itself (section 31).
 - `GoogleRight`: `gmail.read`, `gmail.drafts`, `gmail.sort`, `calendar.read`, `calendar.change`; `GOOGLE_RIGHTS` holds the scopes of each. Google's
   servers are used at `/mcp/v1self`. Score lets no agent send mail: tools of Google's two servers whose name says send, reply or

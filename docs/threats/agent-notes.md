@@ -10,20 +10,32 @@ goes through its access, the box and the person's questions.
 | Attack or accident | What stands against it | Test |
 |---|---|---|
 | Words of the web become a note | After a web tool in that chat the person decides; the bell shows it | turns "after the web" |
-| A command fetched them (`curl`, a script) | A command outside the closed box that does more than look at files counts as if it had, and so does one too long to judge. In the box there is no internet | parts "what may have come from outside" |
-| A tool server of others brought them (mail, events) | Nothing can be noted in that chat any more | turns "words of strangers" |
+| A command fetched them (`curl`, a script) | A command outside the closed box that does more than look at files counts as if it had, and so does one too long to judge. In the box there is no internet but the stores of packages, when they are allowed | parts "what may have come from outside" |
+| A key in the command hides the rest of it: `echo "password: $(curl …)"` is stored as `[redacted]` | Judged before anything is taken out; what is stored with a gap or cut is never “only looking”, in the box neither | turns "judged as it was", parts "what may have come from outside" |
+| A command that seems to look does more (`/dev/tcp`, `GIT_EXTERNAL_DIFF=…`, a script of `sed`) | Doesn’t count as looking | parts "what may have come from outside" |
+| What a store of packages says about one (`npm view x readme`) | Counts as the web, in the box too | turns "judged as it was", `apps/server/test/program-steps-migration.test.ts` |
+| A page on the screen that Score lends | Counts as the web | turns "the program’s own tools" |
+| Agents of the program whose steps it doesn’t tell read something | The person decides | parts "what may have come from outside" |
+| A tool server of others brought them (mail, events) | Nothing can be noted in that chat any more. The programs’ own tools are known by name, so they don’t end it; a server that calls itself `subagents` isn’t taken for Codex’s own | turns "words of strangers", "the program’s own tools", parts "an agent of Codex" |
 | The program doesn't tell Score of a step before the note | The note's own call has to be seen in the same ordered stream; if it isn't within 3 seconds, the person decides | turns "a call that the program doesn’t tell of" |
 | A sub-agent that read something odd writes the note | Only the agent itself can | turns "a call that the program doesn’t tell of" |
 | An agent writes into another one's notes | The line belongs to one turn of one agent; the tools take no name | turns "whose notes they are", "two agents at once" |
 | A command or another program uses the line | Its word stands in a pipe in a folder that only the person's user can open, can be read once, and is gone when the bridge has it. The box hides that folder | parts "in no file", turns "Stop ends" |
 | A server of somebody else takes the same name | Only a launch that Score gave the tools has steps of that kind; else it counts as words of strangers | parts "only where Score gave it" |
-| So many notes that the rest is crowded out | 10 in a turn, 2,000 characters each, 9,200 characters of notes in a prompt, 60 suggestions | turns "ten in one turn" |
+| So many notes that the rest is crowded out | 10 in a turn, 2,000 characters each, 9,200 characters of notes in a prompt, 60 suggestions. Calls are done one after another, so many at once don’t get past the ten | turns "ten in one turn", "24 calls" |
+| An agent fills the room, so that what the person wrote falls out | The person’s lines come first and stay when a note doesn’t fit; agents fill two thirds at most | `apps/server/test/knowledge/memory-room.test.ts` |
+| An agent takes out a rule that the person wrote | It becomes a suggestion | turns "a line that the person wrote" |
+| A suggestion is taken for a note that was made | The step says “Suggests: …” and that it waits | turns "a suggestion doesn’t read like a note" |
+| A program asks without reading the answers, until Score is full | 256 answers or 32 MB may wait, 10,000 requests in a line; then the line is cut | `apps/server/test/runtimes/coding-screen-bridge.test.ts` |
 | A key is kept or shown | Refused as for Score's own agents; the step says only that a key was left out | turns "a key", parts "plain words" |
 | A turn that was stopped, or an agent that was removed, still writes | Looked at once more right before the file changes | turns "a removed agent", "Stop ends" |
 | The person forgets a line and a step still has it | The step is blanked; one that was cut is blanked whatever it said | turns "the person forgets", "too long for its step" |
 
 **Also:** the notes come into the prompt as quoted facts that aren't instructions. The person sees each one in the chat ("Remembers: …") and in Knowledge, with who wrote it and its history.
 
-**What Score can't know.** Words of strangers in the project's own files, in a package that was installed, or that the person pasted: a note after them is written at once. What the person's own settings
+**What Score can't know.** Words of strangers in the project's own files, in a package that was installed, or that the person pasted: a note after them is written at once. A file outside of the project that the program opened with its own `Read` is one of these too: Score
+sees its path but not who wrote it, so a download is read like the project's files. With the stores of packages allowed, a script in the box can fetch a text from them by itself (`node -e "fetch(…)"`), and that isn't seen.
+**Another program of the same user** can take the word out of the pipe before the bridge does, for it may open whatever the person may. It could then note something in the name of that agent for that turn, and the agent would have no tool; such a note
+needs a step in what the program tells, so without one it only becomes a suggestion. Such a program could also write the files of the notes itself. What the person's own settings
 of Codex let its commands reach isn't known either, so all of its commands but those that look count. A program that lies about its steps isn't what this protects from: it runs as the person's user. What the program keeps of a chat in files of its
 own isn't cleaned when a line is forgotten.
