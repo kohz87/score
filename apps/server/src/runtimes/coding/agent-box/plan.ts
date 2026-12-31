@@ -44,6 +44,9 @@ export const FILE_MAX_BYTES = 8 * 1024 ** 3
 /** Sets what `--setenv` of a confinement doesn't take, then becomes the shell that was asked for. */
 const SET = 'n=$1; shift; while [ "$n" -gt 0 ]; do export "$1"; shift; n=$((n-1)); done; exec "$@"'
 
+/** Where Chrome's own package puts it. `/usr/bin/google-chrome` only leads there. */
+const CHROME = '/opt/google/chrome'
+
 /** Node's folder and its npm. */
 const besideNode = (node: string): string[] => {
   const modules = join(dirname(node), '..', 'lib', 'node_modules')
@@ -54,7 +57,15 @@ const besideNode = (node: string): string[] => {
  * Toolchains in a person's home, by the folders their installers make. Only the programs: a folder beside them often holds a sign-in,
  * like `~/.cargo/credentials.toml`. `path`: what comes into PATH.
  */
-export function toolchains(home: string, node: string): { programs: string[]; path: string[] } {
+export function toolchains(
+  home: string,
+  node: string,
+  chrome = CHROME,
+): {
+  programs: string[]
+  path: string[]
+  browsers: { chrome: string | null; downloaded: string | null }
+} {
   const found: { show: string; path?: string }[] = []
   const inHome = (...names: string[]) => join(home, ...names)
   const versions = (dir: string, bin: string) => {
@@ -78,8 +89,17 @@ export function toolchains(home: string, node: string): { programs: string[]; pa
   ] as [string, string?][])
     if (existsSync(show)) found.push({ show, path })
   const real = (path: string) => realpathSync(path)
+  // Without a browser every browser test of a project would have to leave the box, and each one asks a person (AB-18).
+  const downloaded = inHome('.cache', 'ms-playwright')
+  const browsers = {
+    chrome: existsSync(join(chrome, 'google-chrome')) ? join(chrome, 'google-chrome') : null,
+    downloaded: existsSync(downloaded) ? real(downloaded) : null,
+  }
+  if (browsers.chrome) found.push({ show: chrome })
+  if (browsers.downloaded) found.push({ show: browsers.downloaded })
   const programs = [...besideNode(node), ...found.map(({ show }) => real(show))]
   return {
+    browsers,
     programs: [...new Set(programs)].filter((path) => !isInside('/usr', path)),
     path: [
       dirname(node),

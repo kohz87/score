@@ -175,6 +175,10 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
           },
           ...(corepack ? { COREPACK_HOME: corepack } : {}),
           ...(rustup ? { RUSTUP_HOME: rustup } : {}),
+          // HOME is another one in the box, so Playwright wouldn't find them.
+          ...(tools.browsers.downloaded
+            ? { PLAYWRIGHT_BROWSERS_PATH: tools.browsers.downloaded }
+            : {}),
         },
         forbidden: [...deps.forbidden()],
         unit: deps.unit(),
@@ -201,7 +205,10 @@ export function createAgentBoxes(deps: AgentBoxDeps): AgentBoxes {
           matcher,
           hooks: [{ type: 'command', command: hook, timeout: 20 }],
         })),
-        note: boxNote(canOpen),
+        note: boxNote(canOpen, [
+          ...(tools.browsers.chrome ? [tools.browsers.chrome] : []),
+          ...(tools.browsers.downloaded ? [`Playwright's in ${tools.browsers.downloaded}`] : []),
+        ]),
         questions: questionBox({
           ...{ folder, own, token, passes: plan.passes, mark: plan.mark, configDir },
           door: {

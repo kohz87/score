@@ -1,6 +1,6 @@
 // What an agent is told of its box (decision 266), so that it doesn't try in vain.
 
-export const boxNote = (packages: boolean): string =>
+export const boxNote = (packages: boolean, browsers: readonly string[] = []): string =>
   `Your shell commands run in a closed box, without asking the person. In it:
 - You can change the project folder. Not there: the rest of the home folder, other projects, other programs, this computer's localhost
   and the internet. /tmp is the box's own and lasts for this turn; your file tools don't see it.
@@ -13,7 +13,13 @@ ${
   packages
     ? '- Packages: run "npm install" (or pnpm, yarn, npx) in the box as usual, without dangerouslyDisableSandbox. The person is asked once, and then only the npm registry can be reached.'
     : '- Packages can’t be downloaded in it.'
-}
+}${
+    browsers.length > 0
+      ? `
+- Browser tests run in the box, too: ${browsers.join(' and ')} can be started there, headless and with --no-sandbox, for the box is the
+  sandbox. If a project looks for its browser under the home folder, name one of these to it. Don't leave the box for that.`
+      : ''
+  }
 For what needs more (a push, the internet, a database or files elsewhere, a server the person wants to open), run the command with
 dangerouslyDisableSandbox: true and say why in its description. Then the person is asked. Do that for this one command only, and not for
 what works in the box.
