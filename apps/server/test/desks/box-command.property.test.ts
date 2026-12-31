@@ -127,11 +127,18 @@ test('nobody else writes a browser’s switches or its rules', () => {
       ),
     )
     .map((path) => relative(root, path))
-  expect(holders.sort()).toEqual([
+  // The coding agents' note only tells them how their own browser tests start (AB-18); it starts none.
+  const note = 'runtimes/coding/agent-box/note.ts'
+  expect(holders.filter((path) => path !== note).sort()).toEqual([
     'desks/box/rules-agent.json',
     'desks/box/rules-shared.json',
     'desks/box/switches.ts',
   ])
+  expect(
+    readFileSync(join(root, note), 'utf8')
+      .match(/--[a-z][a-z-]+|URLBlocklist/g)
+      ?.sort(),
+  ).toEqual(['--no-sandbox', '--no-sandbox'])
 })
 
 test('an app may have a quarter of the memory, from 4 to 8 GB in whole ones', () => {
