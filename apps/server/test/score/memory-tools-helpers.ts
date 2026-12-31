@@ -9,7 +9,7 @@ import type { SearchSource } from '../../src/runtimes/score/gate-facts.ts'
 import { memoryForPrompt } from '../../src/knowledge/memory/agent-memory.ts'
 import { factsOf } from '../../src/knowledge/memory/lines.ts'
 import { claimFolder } from '../../src/knowledge/memory/places.ts'
-import { blankNote } from '../../src/runtimes/score/blank-note.ts'
+import { blankAll } from '../../src/start-server-knowledge.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
 import type { Ingest } from '../../src/hub/ingest.ts'
 import { redactKeys } from '../../src/redact-keys.ts'
@@ -58,7 +58,7 @@ export async function vaultOf({ db, ingest }: { db: ScoreDb; ingest: Ingest }) {
         ...{ source: 'knowledge', identity: randomUUID() },
         apply: ({ sqlite }) => apply(sqlite),
       }),
-    blank: blankNote,
+    blank: blankAll,
   })
   vaults.set(db, vault)
   await vault.start()

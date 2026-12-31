@@ -5,9 +5,16 @@ import { join } from 'node:path'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
+import { blankSteps } from './runtimes/coding/memory/blank-steps.ts'
 import { blankNote } from './runtimes/score/blank-note.ts'
 import { KnowledgeVault } from './knowledge/vault.ts'
 import type { ServerLifecycle } from './start-server-lifecycle.ts'
+
+/** A deleted note goes from the steps of every agent that wrote it, whichever program it is. */
+export const blankAll: typeof blankNote = (...note) => [
+  ...blankNote(...note),
+  ...blankSteps(...note),
+]
 
 /** Opens the vault of notes. Undefined when it can't be opened; `vaultIsNew`: it goes away with the server. */
 export async function startKnowledge({
@@ -46,7 +53,7 @@ export async function startKnowledge({
         identity: randomUUID(),
         apply: ({ sqlite }) => apply(sqlite),
       }),
-    blank: blankNote,
+    blank: blankAll,
     seed: vaultIsNew,
     stateDir: join(config.home, 'knowledge'),
   })

@@ -18,7 +18,7 @@ import { registerAgentEngineRoutes } from '../../src/http/agent-engine.ts'
 import { registerScoreAgentRoutes } from '../../src/http/score-agents.ts'
 import type { LocalOffer } from '../../src/runtimes/score/sandbox/local-unit.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
-import { blankNote } from '../../src/runtimes/score/blank-note.ts'
+import { blankAll } from '../../src/start-server-knowledge.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
@@ -110,7 +110,7 @@ export function scoreAgentsSuite({ knowledge = false } = {}): void {
     const vault = knowledge
       ? new KnowledgeVault({
           ...{ vault: join(workspace, 'vault'), stateDir: join(env.home, 'knowledge') },
-          ...{ db: env.db, watch: false, blank: blankNote, emit: () => undefined },
+          ...{ db: env.db, watch: false, blank: blankAll, emit: () => undefined },
           write: (apply) =>
             env.ingest.submit({
               ...{ source: 'knowledge', identity: randomUUID() },

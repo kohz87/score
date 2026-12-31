@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { split } from '../../../domain/engine/command-check/split.ts'
+import { CODING_RUNTIMES_SQL } from '../../../engines/engine-of.ts'
 import { runsCommand } from '../agent-box/leaving.ts'
 import { onlyReads } from '../asks/only-reads.ts'
 
@@ -37,9 +38,8 @@ export function mayHoldOutside(sqlite: DatabaseSync, jobId: string): boolean {
          EXISTS (SELECT 1 FROM coding_box_runs b WHERE b.run_id = t.run_id)
            AND NOT EXISTS (SELECT 1 FROM coding_box_left l WHERE l.run_id = t.run_id AND l.tool_use_id = t.call_id) AS boxed
        FROM message_runs m JOIN runs r ON r.id = m.run_id JOIN tool_calls t ON t.run_id = r.id
-       WHERE m.job_id = ? AND (r.runtime = 'codex' AND t.tool GLOB 'subagents.*'
-         OR r.runtime = 'claude-code' AND t.tool IN ('Workflow', 'SendMessage', 'ListAgents')
-         OR r.runtime IN ('claude-code', 'codex') AND t.tool IN ('Bash', 'Monitor'))`,
+       WHERE m.job_id = ? AND r.runtime IN ${CODING_RUNTIMES_SQL} AND (t.tool GLOB 'subagents.*'
+         OR t.tool IN ('Workflow', 'SendMessage', 'ListAgents', 'Bash', 'Monitor'))`,
     )
     .iterate(jobId)
   for (const step of steps) {
