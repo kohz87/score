@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
 import { factOf } from '../../knowledge/memory/lines.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
-import { MEMORY_STEP, REMEMBERS } from '../coding/memory/step.ts'
+import { MEMORY_STEP, notedIn } from '../coding/memory/step.ts'
 import { stepOf } from './tool-views.ts'
 import { REMEMBER_TOOL } from './tools/names.ts'
 
@@ -89,22 +89,25 @@ function blankSteps(
     .prepare(
       `SELECT t.run_id, t.seq, t.call_id, t.preview FROM tool_calls t JOIN runs r ON r.id = t.run_id
        WHERE r.profile = ? AND r.runtime IN ('claude-code', 'codex') AND t.tool = ? AND t.call_id IS NOT NULL
-         AND substr(t.preview, 1, ?) = ?`,
+         AND t.preview IS NOT NULL`,
     )
-    .all(agentId, MEMORY_STEP, REMEMBERS.length, REMEMBERS)
+    .all(agentId, MEMORY_STEP)
     .map((row) => StepRow.parse(row))
-    .filter(
-      ({ preview }) =>
-        Buffer.byteLength(preview) > WHOLE_BYTES || gone(preview.slice(REMEMBERS.length)),
-    )
-  const preview = REMEMBERS + DELETED
-  for (const { run_id: runId, seq } of rows)
+    .flatMap(({ preview, ...row }) => {
+      const noted = notedIn(preview)
+      return noted ? [{ ...row, preview, noted }] : []
+    })
+    .filter(({ preview, noted }) => Buffer.byteLength(preview) > WHOLE_BYTES || gone(noted.fact))
+  for (const { run_id: runId, seq, noted } of rows)
     sqlite
       .prepare('UPDATE tool_calls SET preview = ? WHERE run_id = ? AND seq = ?')
-      .run(preview, runId, seq)
+      .run(noted.blank(DELETED), runId, seq)
   return [...new Set(rows.map(({ run_id: runId }) => runId))].flatMap((runId) => {
     const steps = rows.filter((row) => row.run_id === runId)
-    const calls = steps.map(({ call_id: callId }) => ({ callId, preview }))
+    const calls = steps.map(({ call_id: callId, noted }) => ({
+      callId,
+      preview: noted.blank(DELETED),
+    }))
     return [...blankMessage(sqlite, runId, calls, MEMORY_STEP), ...liveActivityDraft(sqlite, runId)]
   })
 }

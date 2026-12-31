@@ -146,10 +146,11 @@ export function firstWords(text: string): string {
   return words.slice(0, WORDS_MAX)
 }
 
-/** A step in its two columns: what was done, and to what. */
 /** What a coding program does with its notes comes in words already: "Remembers: Uses tabs". */
-const OF_NOTES = /^((?:Remembers|Forgets|Looks in its notes for):) (.+)$/s
+const OF_NOTES =
+  /^((?:Remembers|Forgets|Suggests|Suggests to forget|Looks in its notes for):) (.+)$/s
 
+/** A step in its two columns: what was done, and to what. */
 export function stepSays(part: StepPart, nameOf: NameOf): { verb: string; target: string } {
   const [, verb, target] = (part.tool === 'memory' && OF_NOTES.exec(part.args ?? '')) || []
   if (verb && target) return { verb, target }

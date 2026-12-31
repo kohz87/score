@@ -16,7 +16,7 @@ import { REMEMBER_TOOL } from '../../score/tools/names.ts'
 import { boundEvent } from '../note.ts'
 import type { ScreenAnswer, ScreenTool } from '../screen/types.ts'
 import { getCodingAgent } from '../store.ts'
-import { MEMORY_STEP, memoryStepOf } from './step.ts'
+import { MEMORY_STEP, memoryStepOf, suggestedStep } from './step.ts'
 import type { CodingMemory } from './types.ts'
 import { mayHoldOutside } from './unseen.ts'
 
@@ -31,6 +31,8 @@ const ANSWER_WITHIN_MS = 30_000
 
 const UNSEEN =
   'Score can’t see everything that was read in this chat, for example by a command outside the closed box, so it isn’t in your memory yet. The person sees it as a suggestion and decides.'
+const PERSONS_LINE =
+  'The person wrote this line, so it is still in the note. The person sees that you want to take it out and decides.'
 const NOT_ITS_OWN =
   'Only the agent that the person talks to keeps notes, not one that it started. Tell it what is worth keeping.'
 const LATE =
@@ -74,7 +76,7 @@ function jobOf(
   return row === undefined || !getCodingAgent(sqlite, agentId) ? null : JobRow.parse(row).job_id
 }
 
-const StepRow = z.object({ seq: z.int(), parent: z.string().nullable() })
+const StepRow = z.object({ seq: z.int(), preview: z.string(), parent: z.string().nullable() })
 
 export function createCodingMemory(deps: Parameters<typeof createMemoryWork>[0]): CodingMemory {
   const { db } = deps
@@ -107,7 +109,7 @@ export function createCodingMemory(deps: Parameters<typeof createMemoryWork>[0])
           const rows = db.read((sqlite) =>
             sqlite
               .prepare(
-                'SELECT seq, parent_call_id AS parent FROM tool_calls WHERE run_id = ? AND tool = ? AND preview = ? ORDER BY seq',
+                'SELECT seq, preview, parent_call_id AS parent FROM tool_calls WHERE run_id = ? AND tool = ? AND preview = ? ORDER BY seq',
               )
               .all(runId, MEMORY_STEP, preview),
           )
@@ -134,6 +136,15 @@ export function createCodingMemory(deps: Parameters<typeof createMemoryWork>[0])
           {
             ...{ agentId, runId, jobOf: (sqlite) => jobOf(sqlite, who) },
             refusal: (sqlite) => memoryRefusal(sqlite, who, jobOf(sqlite, who)),
+            asksForPersons: PERSONS_LINE,
+            // Before the program hears of it, so the end of the step finds it like this.
+            suggested: (sqlite) =>
+              void (
+                step &&
+                sqlite
+                  .prepare('UPDATE tool_calls SET preview = ? WHERE run_id = ? AND seq = ?')
+                  .run(suggestedStep(step.preview), runId, step.seq)
+              ),
             writes: () => writes,
             waits: (sqlite, jobId) =>
               outsideReached(sqlite, { jobId })

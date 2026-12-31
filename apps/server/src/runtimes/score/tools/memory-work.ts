@@ -87,6 +87,10 @@ export interface MemoryTurn {
   writes(sqlite: DatabaseSync): number
   /** Null: only words from inside are in this chat, so it is written at once. Else what the agent is told: the person decides. */
   waits(sqlite: DatabaseSync, jobId: string): string | null
+  /** Said when it wants to forget a line of the person, who then decides. Absent: it may, and the line stays as an older version. */
+  asksForPersons?: string
+  /** In the write that makes a suggestion. */
+  suggested?(sqlite: DatabaseSync): void
 }
 
 /** Names of notes with all of these words in their name, tags or text. */
@@ -164,14 +168,21 @@ export function createMemoryWork(deps: {
         const jobId = db.read(mayWrite)
         if (db.read((sqlite) => turn.waits(sqlite, jobId)) !== null) throw new OutsideCame()
       }
-      const asSuggestion = (kind: 'add' | 'forget', note: string, text: string) =>
+      /** `always`: it is one whatever the chat has read, for this reason. */
+      const asSuggestion = (
+        kind: 'add' | 'forget',
+        note: string,
+        text: string,
+        always: string | null = null,
+      ) =>
         db.tx((sqlite) => {
-          const why = turn.waits(sqlite, mayWrite(sqlite))
+          const why = turn.waits(sqlite, mayWrite(sqlite)) ?? always
           if (why === null) return null
           const ask = { agent_id: agentId, kind, note, text, runId }
-          return suggest(sqlite, ask, new Date(deps.now()).toISOString())
-            ? answer('ok', why)
-            : answer('error', TOO_MANY_WAIT)
+          if (!suggest(sqlite, ask, new Date(deps.now()).toISOString()))
+            return answer('error', TOO_MANY_WAIT)
+          turn.suggested?.(sqlite)
+          return answer('ok', why)
         })
       /** Does it, or makes it a suggestion when words from outside came first: then the person really gets one. */
       const unlessOutsideCame = async (
@@ -205,7 +216,11 @@ export function createMemoryWork(deps: {
           if (!found) return answer('error', 'There is no such line in that note.')
           const { path, hash } = found
           return await unlessOutsideCame('forget', [nameInFolder(path), text], async () => {
-            const done = await vault!.agentForgets(path, hash, author, assertStill)
+            const asks = turn.asksForPersons
+            const done = await vault!.agentForgets(path, hash, author, assertStill, {
+              keepPersons: asks !== undefined,
+            })
+            if (done === 'persons') return asSuggestion('forget', nameInFolder(path), text, asks)!
             return done === 'missing'
               ? answer('error', 'There is no such line in that note.')
               : answer('ok', done === 'kept' ? KEPT : 'Forgotten.')
