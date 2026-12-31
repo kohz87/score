@@ -45,7 +45,7 @@ function fill(turns = TURNS, asked = ASKED): void {
     turn.run(`r${n}`, `m${n}`, `t${n}`, `m${n}`, at)
     if (n % 3 === 1)
       for (const id of [`m${n}`, `m${n - 1}`])
-        sqlite.prepare("INSERT INTO turn_messages VALUES (?, ?, '')").run(`t${n}`, id)
+        sqlite.prepare("INSERT INTO turn_messages (turn_id, message_id, input) VALUES (?, ?, '')").run(`t${n}`, id)
     if (n % every === 0) {
       sqlite.prepare("INSERT INTO telegram_asked VALUES (?, ?, 'room-1', 'job-1', ?)").run(`m${n}`, n, at)
       sqlite.prepare("INSERT INTO telegram_outbox (origin, kind, body, state, sent_at, created_at) VALUES (?, 'text', '{}', 'sent', ?, ?)").run(`answer:r${n}`, at, at)

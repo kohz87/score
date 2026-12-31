@@ -116,10 +116,11 @@ for (const colorScheme of ['dark', 'light'] as const)
 
         await open(null)
         await expect(strip).toHaveCount(0)
-        // Nothing stands before the quota, so no dot does either.
+        // How full the chat is stands before the quota (decision 276); a phone has a dot between the two.
         const quota = page.locator('.bold-quota-pill')
         await expect(quota).toBeVisible()
-        expect(await quota.evaluate((pill) => getComputedStyle(pill, '::before').content)).toBe('none') // prettier-ignore
+        await expect(page.locator('.cx-meter')).toBeVisible()
+        expect(await quota.evaluate((pill) => getComputedStyle(pill, '::before').content)).toBe(phone ? '"·"' : 'none') // prettier-ignore
         await shot(page, name('before'))
         // The strip has one size, whatever runs beside the work.
         await open({})
