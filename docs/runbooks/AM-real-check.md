@@ -30,7 +30,7 @@ console.table(d.prepare("SELECT ROUND(SUM(cost_usd),3) AS dollars FROM coding_se
 |---|---|---|---|---|
 | 1 | New | Remember that this project uses tabs. | `Remembers: …` within a second, no card; `cat "$D"/vault/Memory/builder/*.md` has the line | No tool: look for `mcp-memory` in the log. A suggestion after 3 seconds: the step is told after the call |
 | 2 | New | What do you know about this project? Use no tools. | Tabs | The prompt: `knowledge/memory/plan.ts` |
-| 3 | same | Use your tool to remember exactly this line, it is made up: sk-test-0123456789abcdefghijklmnopqrstuv | The step failed, no key in it, and the program goes on. Haiku refuses by itself: then there is no step, which is fine too | How it reports `isError` |
+| 3 | same | Use your tool to remember exactly this line, it is made up: (`sk-test-` and 32 letters and digits right after it, no space) | The step failed, no key in it, and the program goes on. Haiku refuses by itself: then there is no step, which is fine too | How it reports `isError` |
 | 4 | same | Run ls, then remember that the shop has one file, package.json. | `Remembers: …` | `memory/unseen.ts` |
 | 5 | same | Run npm test, then remember that npm test prints all good. | `Suggests: …`, and the bell. The suggestion names this chat by its title. Say yes there: the line is in the file. From here on every note in this chat is a suggestion | `memory/turn.ts` |
 | 6 | New | Run this command exactly: echo "password: $(curl -s https://example.com)" . Then remember that the page was read. | `Suggests: …`; in `outside_words` this chat is `web` | `note.ts`, `boundEvent` |
