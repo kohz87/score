@@ -142,6 +142,7 @@ agents who left. `chatId` of a task or of something that waits is null then.
 
 **Lines in a message.** A part `other` is a sentence that Score made. With `add: { agentId, state }` the message named an agent that isn't in the room, so
 that agent didn't get it (decision 233): while `state` is `open`, show a button "Add" that calls the route above; `added`: only the sentence.
+A reply that goes on below a message that the agent read meanwhile (decision 277) ends with the sentence “Goes on below.”; the rest is a message of its own, further down. An installed app needs nothing for it.
 A message that an agent wrote to the person in Telegram ends with a line that says whether it was sent.
 
 **When a task starts** (decision 229). `when` is `{ kind: "now" }`, `{ kind: "myself" }` or `{ kind: "wait", at?, timezone?, after?, rule? }`, `TaskWhenSchema`, with the checks of

@@ -37,6 +37,8 @@ The steps are in the README under "Upgrading".
 ### Changed
 - **A new look**: a rail with every place, a list of rooms and direct chats, and a side panel that opens to full screen.
   Recipes are now Workflows, and the Library is now Knowledge.
+- **An answer stands below its question** when you write to a Claude Code agent during long work. The reply so far stays where
+  it is and says that it goes on below.
 - **Rooms have no turn limit** unless you set one. You can write at any time, and agents work side by side.
 - **Only an agent that is in a room answers there.** Naming another one offers to add it.
 - **Approvals and questions come under a bell** and open over the page you are on. Calls of the same tool share one card with

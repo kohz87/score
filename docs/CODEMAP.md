@@ -1028,6 +1028,7 @@ likely to be the entry point for a change.
 - `apps/web/src/data/unread-approvals.ts` — reads approvals one by one; those this tab is too old to read are skipped and counted.
 - `apps/web/src/data/query-client.ts` — query client and stream context.
 - `apps/web/src/data/stream-helpers.ts` — shared fake EventSource, stream fixtures and query-registry setup for the stream tests.
+- `apps/web/src/routes/chat/goes-on.test.tsx` — “Goes on below.”, its live events, one notification, and Try again only on the newest part.
 - `apps/web/src/routes/chat/Composer.tsx` — classic chat composer and send flow.
 - `apps/web/src/routes/chat/page-bound.ts` — how many messages the newest page holds, and which leave it (with `page-bound.property.test.ts`).
 - `apps/web/src/routes/chat/composer-types.ts` — composer props, notice/snapshot types and shared draft types.
@@ -2316,6 +2317,10 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/claude-rules.ts` — Claude Code's deny and write rules; `run-files.ts` — the settings file of one turn.
 - `apps/server/src/runtimes/coding/asks/reason.ts` — why the program asks: a check, a rule or an ordinary question.
 - `apps/server/src/domain/live-messages.ts` — what the person writes while a turn is at work, read by that turn.
+- `apps/server/src/domain/reply-split.ts` — ends the reply so far and lets the turn go on in a new message below what it read (decision 277).
+- `apps/server/src/domain/reply-parts.ts` — the parts of such a reply: which steps are whose, and the whole answer.
+- `apps/server/migrations/0184_reply_parts.sql` — those parts, and `goes_on` of a message.
+- `apps/server/test/domain/reply-below.property.test.ts`, `reply-parts.test.ts` — their order under any mix of events, and who gets the whole answer; `apps/server/test/helpers/reply-below.ts` — their helper.
 - `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys; `output-file.ts` — reads it, only from the program's own folder.
 - `apps/server/src/http/running.ts` — its routes: the list, Stop for one, seen.
 - `packages/contract/src/running.ts` — what runs beside the turns of a chat; `packages/contract/test/running.test.ts` — a page and a server of different ages. `apps/server/test/runtimes/coding-long-step.test.ts` — what a sub-agent does now, how often that is told, and which one waits for a yes.
@@ -2539,6 +2544,7 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, as a unit (LW-2); `coding-long-cards.test.ts` — what it waits for and asks; `coding-long-host.test.ts` — the host, own agents; `coding-long-guard.test.ts` — what keeps `.claude` closed; `coding-long-bearing.property.test.ts` — no record throws; `coding-long-helpers.ts`, `coding-cards-helpers.ts` — their helpers.
 - `apps/server/test/runtimes/coding-long-hours.test.ts` — fourteen hours of long work on a made-up clock; `coding-long-limits.test.ts` — what no longer ends a long turn, three commands at once, a command's output.
 - `apps/server/test/runtimes/coding-long-settings.test.ts` — switching on, the list, folder rules and own sub-agents over the whole server with the stand-in; `long-list-rule.property.test.ts` — odd texts and folders; `long-list-forms.property.test.ts` — the forms of known programs; `coding-long-copies.test.ts` — the list in Score's own copies; `folder-rules.test.ts` — trying checks; `folder-rules-weakened.test.ts` — checks made weaker, gone, or answering otherwise; `folder-rules-real-calls.test.ts` — tries that look like real calls, what a script brings in, Stop; `list-scripts.test.ts` — scripts of a package.json, and programs never on the list.
+- `apps/server/test/runtimes/coding-long-below.test.ts` — answers below their questions, with the made-up Claude Code: read one by one or together, a silent end, Stop.
 - `apps/server/test/runtimes/coding-long-records.property.test.ts`, `coding-long-messages.property.test.ts` — the recordings whole, cut and in any order; messages written meanwhile.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/past-agents.property.test.ts`, `past-agents-home.test.ts` — agents of a past program go whole and once, whatever stops the removal; a whole old home started on this version (RT.CC-10).
@@ -2912,6 +2918,7 @@ likely to be the entry point for a change.
 - `e2e/score-programs.spec.ts` — connectors that are programs: add, approve, change, fetch, copy; pictures with `SCORE_CONNECTORS_OUT`.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
+- `e2e/score-long-below.spec.ts` — questions during long work are answered below them, also after a reload; on a server of its own.
 - `e2e/score-context.spec.ts` — how full a Claude Code chat is, “Compact now”, Stop and the line in the chat, at three widths and in both colours.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
 - `e2e/score-memory-folder.spec.ts` — memory in Knowledge with mouse, keyboard and finger: moves in and out, what is read, history and forget; `SCORE_MEMORY_SHOTS=<folder>` takes pictures.
