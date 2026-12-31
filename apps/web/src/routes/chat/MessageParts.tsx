@@ -11,6 +11,7 @@ import { NamedFile } from './FileLink.tsx'
 import { nameIn } from './hand-off-words.ts'
 import { HandedOn } from './HandedOn.tsx'
 import { Markdown, type WorkspaceLinkContext } from './Markdown.tsx'
+import { PressPicture } from './LargePicture.tsx'
 import { MessagePlaceContext, useRoomFiles } from './message-files.ts'
 import { TypedPlaceContext, useTypedPlace } from './typed-code.ts'
 import { CodeFoldContext } from './use-code-fold.ts'
@@ -175,15 +176,19 @@ export function Part({
           <span className="chat-removed">−{part.removed}</span>
         </div>
       )
-    case 'image':
+    case 'image': {
+      const all = message.parts.filter((one) => one.kind === 'image')
+      const which = all.length > 1 ? ` ${all.indexOf(part) + 1} of ${all.length}` : ''
       return (
-        <img
-          className="chat-image"
+        <PressPicture
           src={`/api/media/${encodeURIComponent(part.mediaId)}`}
-          alt="Attached image"
-          loading="lazy"
+          alt={`Attached image${which}`}
+          label={`Open the attached image${which}`}
+          picture="chat-image"
+          gone={<p className="chat-md-image">Score no longer keeps this picture.</p>}
         />
       )
+    }
     case 'document':
       return (
         <DocumentChip part={part} panelLink={files?.partLink(message, part, previous, folder)} />

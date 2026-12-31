@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 're
 import { copyText } from '../../data/clipboard.ts'
 import { sendsOnKey } from '../../data/send-key.ts'
 import { attachmentKey, attachmentName, isImage, isPicture } from '../../routes/chat/attachments.ts'
+import { AttachedPicture } from '../../routes/chat/LargePicture.tsx'
 import { ComposerNotice } from '../../routes/chat/ComposerNotice.tsx'
 import { RewindDialog } from '../../routes/chat/RewindDialog.tsx'
 import { neverRewinds } from '../direct-only.ts'
@@ -116,7 +117,7 @@ export function MessageEditBox({
           {edit.attachments.map((item) => (
             <li key={attachmentKey(item)}>
               {item.kind === 'upload' && isImage(item.contentType) && (
-                <img src={`/api/media/${encodeURIComponent(item.mediaId)}`} alt="" />
+                <AttachedPicture mediaId={item.mediaId} name={attachmentName(item)} />
               )}
               <span>{item.kind === 'workspace' ? item.path : attachmentName(item)}</span>
               <button

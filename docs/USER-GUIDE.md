@@ -105,6 +105,8 @@ before this version of Score, isn't left out: look at it before you commit. For 
 a picture alone. If an agent didn't get one, its reply says which and why. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
 sends.
 
+Press a picture you attached to see it large, before you send it and after. In the large view a press on the picture, or “Full size”, shows it in its real size to scroll through; “Fit” shows it whole again.
+
 An agent can show pictures in its reply: ask it to. They have to lie in the folder it works in, as PNG, JPEG, WebP or GIF; press one to see it large. Where
 one can't be shown, its words stand there with the reason.
 

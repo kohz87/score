@@ -5,6 +5,7 @@
 @import './chat-markdown.css';
 @import './chat-steps.css';
 @import './chat-run.css';
+@import './chat-large-picture.css';
 @import './chat-step-detail.css';
 @import './chat-composer-controls.css';
 @import './chat-conversations.css';

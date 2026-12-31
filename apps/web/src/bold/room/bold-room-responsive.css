@@ -34,11 +34,11 @@
   [data-ui='bold'] .bold-request-form input,
   [data-ui='bold'] .bold-request-form select,
   [data-ui='bold'] .chat-composer-box--room .chat-attach-list button,
-  [data-ui='bold'] .chat-composer-box--room .chat-attachment > button {
+  [data-ui='bold'] .chat-composer-box--room .chat-attachment > button:not(.chat-picture-press) {
     min-height: 44px;
   }
 
-  [data-ui='bold'] .chat-composer-box--room .chat-attachment > button {
+  [data-ui='bold'] .chat-composer-box--room .chat-attachment > button:not(.chat-picture-press) {
     width: 44px;
     height: 44px;
   }

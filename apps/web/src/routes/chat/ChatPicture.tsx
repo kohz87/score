@@ -2,8 +2,8 @@ import { createContext, useContext, useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import type { WorkspaceLinkContext } from './Markdown.tsx'
 import { pictureAt, type PicturePlace } from './markdown-pictures.ts'
+import { LargePicture } from './LargePicture.tsx'
 import { InLinkContext } from './message-files.ts'
-import { LargePicture } from './StepPicture.tsx'
 
 /** What the pictures of one text need to know of it. By context, so that no new piece of a reply draws them anew. */
 export const PictureContext = createContext<{

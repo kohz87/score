@@ -99,7 +99,7 @@
   object-fit: cover;
 }
 
-[data-ui='bold'] .bold-edit-files button {
+[data-ui='bold'] .bold-edit-files button:not(.chat-picture-press) {
   flex: none;
   width: 36px;
   height: 36px;
@@ -163,7 +163,7 @@
 }
 
 @media (pointer: coarse) {
-  [data-ui='bold'] .bold-edit-files button {
+  [data-ui='bold'] .bold-edit-files button:not(.chat-picture-press) {
     width: 44px;
     height: 44px;
   }
