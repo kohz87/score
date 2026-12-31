@@ -1,15 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { MessagePartSchema, TaskOutcomeSchema } from '@score/contract'
+import { TaskOutcomeSchema } from '@score/contract'
 import { z } from 'zod'
 import { isHermesRuntime, isRemovedAgent } from '../../engines/engine-of.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
-import { isLaterPart, wholeReply } from '../reply-parts.ts'
+import { bothEnds, fitReply, MARK_ROOM, saidParts } from '../said-reply.ts'
 import { closeWork } from '../work/close-work.ts'
 import { giverMayAnswer } from '../main-agent/giver.ts'
 import { openingRun, TURNS_OF, workOpen } from './belongs.ts'
 import { outstanding } from './given-work.ts'
-import { lastLine } from './last-line.ts'
+import { lastLine, namesOutcome, type Said } from './last-line.ts'
 import { readTaskRow, type TaskRow } from './rows.ts'
 import { STOPPED } from './states.ts'
 import { markTask, moveTask, noteWork, type MoveFacts } from './moves.ts'
@@ -23,7 +23,6 @@ export const REMOVED = 'This agent was removed.'
 const GONE = 'The chat this was done in is gone.'
 const FAILED = 'The work failed.'
 const REPLY_CHARS = 4_000
-const TAIL_CHARS = 1_000
 
 /** What `tasks.finish` or `tasks.block` said (`score_tasks.answer`). Without an outcome (before 0159) it says nothing clear. */
 export const AnswerSchema = z.object({
@@ -74,8 +73,6 @@ const handOffStopped = (sqlite: DatabaseSync, task: TaskRow, since: string): boo
     )
     .get(task.job_id, since) !== undefined
 
-const partsOf = (parts: string | null) =>
-  z.array(MessagePartSchema).parse(JSON.parse(parts ?? '[]'))
 const PartsSchema = z.array(z.object({ kind: z.string(), text: z.string().optional() }))
 const textsOf = (parts: string | null): string[] =>
   PartsSchema.parse(JSON.parse(parts ?? '[]')).flatMap((part) =>
@@ -90,14 +87,6 @@ type Ending = { move: 'finish' | 'fail' | 'stop' } & Omit<MoveFacts, 'work'>
 const stopped: Ending = { move: 'stop', text: STOPPED, author: 'you' }
 const failed = (text: string): Ending => ({ move: 'fail', text, need: 'failed' })
 
-/** As much as a card holds: the beginning, and the end, which says how it went. */
-function cut(text: string): string {
-  if (text.length <= REPLY_CHARS) return text
-  const end = text.slice(-TAIL_CHARS).replace(/^[\uDC00-\uDFFF]/, '')
-  const start = text.slice(0, REPLY_CHARS - TAIL_CHARS - 10).replace(/[\uD800-\uDBFF]$/, '')
-  return `${start}\n[…]\n${end}`
-}
-
 /** What the agent said with Score's tools. */
 function saidOf({ kind, text, outcome, question, choices }: TaskAnswer): Omit<Ending, 'author'> {
   if (kind === 'block')
@@ -106,6 +95,30 @@ function saidOf({ kind, text, outcome, question, choices }: TaskAnswer): Omit<En
       : { move: 'fail', text, need: 'couldnt', outcome: 'couldnt' }
   if (outcome === 'done') return { move: 'finish', text, outcome }
   return { move: 'finish', text, outcome, need: outcome ?? 'unclear' }
+}
+
+/**
+ * How the agent's last reply says that it went, and the words for the card. Only the program's own words count, message by message: the line
+ * of its last one, or, when that names no outcome at all, the last line that a message above it ended with. A question that it read and
+ * answered meanwhile takes nothing back. The last message is told whole first; what stands above it as far as there is room.
+ */
+function saidInReply(parts: string[], isOwn: boolean): { said: Said | null; text: string } {
+  const at = isOwn ? parts.findLastIndex(namesOutcome) : -1
+  const said = at < 0 ? null : lastLine(parts[at]!)
+  if (said?.need === 'question') return { said, text: bothEnds(said.text, REPLY_CHARS) }
+  const texts = parts.map((words, n) => {
+    if (n === at && said) return said.text
+    const isDone = n < parts.length - 1 && lastLine(words)?.outcome === 'done'
+    return isDone ? lastLine(words)!.text : words
+  })
+  const from = said?.need ? at : parts.length - 1
+  const join = (some: string[]) => some.filter(Boolean).join('\n\n')
+  const above = join(texts.slice(0, from))
+  const last = bothEnds(
+    join(texts.slice(from)),
+    above === '' ? REPLY_CHARS : REPLY_CHARS - MARK_ROOM,
+  )
+  return { said, text: fitReply({ last, above }, REPLY_CHARS) }
 }
 
 function endingOf(sqlite: DatabaseSync, task: TaskRow): Ending {
@@ -125,23 +138,18 @@ function endingOf(sqlite: DatabaseSync, task: TaskRow): Ending {
   }
   if (last.status === 'completed') {
     // Its first line keeps its place: an indented one is code.
-    // What its program gave as its output is only what it said last: a reply may have begun above a message it read meanwhile.
-    const reply = isLaterPart(sqlite, last.message)
-      ? textsOf(JSON.stringify(wholeReply(sqlite, last.message, partsOf(last.parts)))).join('\n\n')
-      : last.output?.trim()
-        ? last.output.trimEnd()
-        : textsOf(last.parts).join('\n')
+    const reply = last.output?.trim() ? last.output.trimEnd() : textsOf(last.parts).join('\n')
     // Only the task's own agent speaks for it, not a teammate whose turn came last.
-    const said = last.agent === task.assignee ? lastLine(reply) : null
-    if (said?.outcome === 'done')
-      return { move: 'finish', text: cut(said.text), author, outcome: 'done' }
+    const isOwn = last.agent === task.assignee
+    const { said, text } = saidInReply(saidParts(sqlite, last.message, reply), isOwn)
+    if (said?.outcome === 'done') return { move: 'finish', text, author, outcome: 'done' }
     if (said?.need)
       return {
-        ...{ move: 'fail', text: cut(said.text), author, need: said.need },
+        ...{ move: 'fail', text, author, need: said.need },
         ...{ choices: said.choices, outcome: said.outcome ?? undefined },
       }
     // Nobody said how it ended. It may have stopped halfway, so it is no success.
-    return { move: 'finish', text: cut(reply.trim()), author, need: 'unclear' }
+    return { move: 'finish', text: text.trim(), author, need: 'unclear' }
   }
   // Hermes' runs outlive a restart of Score: one that is lost has a reason of its own.
   if (last.status === 'interrupted' && !(isHermesRuntime(last.runtime) && last.error))

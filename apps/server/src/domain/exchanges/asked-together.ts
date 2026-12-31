@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
-import { quote } from './agent-quote.ts'
+import { quoteAnswer } from './agent-quote.ts'
 import { hold, jobLimitFor } from './budget.ts'
 import { makeGive } from './give.ts'
 import { EXCHANGE_SELECT, exchangeRow } from './row-reads.ts'
@@ -38,7 +38,7 @@ function resultOf({
   state,
   ended_reason,
 }: ExchangeRow): string {
-  if (outcome === 'answered') return `${agent} answered:\n${quote(agent, answer ?? '')}`
+  if (outcome === 'answered') return `${agent} answered:\n${quoteAnswer(agent, answer ?? '')}`
   if (state === 'stopped')
     return `${agent} gave no answer: the question was ${ended_reason ?? 'stopped'}.`
   return `${agent} gave no answer: ${ended_reason ?? 'the turn failed'}. The person can have it tried again; you will hear if an answer comes.`

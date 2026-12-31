@@ -126,19 +126,27 @@ test('tried again, the turn is told every message that it answered, once each an
   expect(at.read((sqlite) => instructionOf(sqlite, retried))).toBe(
     'Please begin.\n\nAnd the date?\n\nAnd the docs?',
   )
-  // And once more: still once each.
-  at.write((sqlite) => {
-    sqlite.prepare("UPDATE message_runs SET state = 'completed'").run()
-    sqlite.prepare('UPDATE messages SET streaming = 0').run()
-    return []
-  })
-  const { message_id: id, room_id: roomId } = run()
-  at.write((sqlite, now) => {
+  // And once more: still once each, and without one that was deleted since.
+  const more = () => {
+    at.write((sqlite) => {
+      sqlite.prepare("UPDATE message_runs SET state = 'completed'").run()
+      sqlite.prepare('UPDATE messages SET streaming = 0').run()
+      return []
+    })
+    const { message_id: id, room_id: roomId } = run()
+    at.write((sqlite, now) => {
     sqlite.prepare("INSERT INTO messages (id, room_id, author_kind, author_agent_id, \"to\", parts, refs, streaming, created_at, updated_at) SELECT ?, room_id, 'agent', 'coder', '[]', '[]', '[]', 0, ?, ? FROM messages LIMIT 1").run(id, now, now)
-    retryReply(sqlite, roomId, id, 'more', now)
+    retryReply(sqlite, roomId, id, crypto.randomUUID(), now)
     return []
   }) // prettier-ignore
-  expect(run().admission_input).toBe(TOLD)
+    return run().admission_input
+  }
+  expect(more()).toBe(TOLD)
+  at.write((sqlite) => {
+    sqlite.prepare("UPDATE messages SET deleted_at = 'now' WHERE parts LIKE '%the date%'").run()
+    return []
+  })
+  for (let n = 0; n < 2; n++) expect(more()).toBe('[frame] Please begin.\n\nAnd the docs?')
 })
 
 test('the turn after a second try is told what nobody read, and not what the first try read in the middle', async () => {
@@ -254,6 +262,8 @@ test('a shortening right after a cut counts only what stands below: not what was
 })
 
 test('the phone tells of it once, with the words above when nothing was written after the last message', async () => {
+  text('I look.\n\n')
+  await asks('And the date?')
   text('It is on the 3rd.\n\n')
   await asks('And the docs?')
   const events = finish('completed', 'It is on the 3rd.')
@@ -263,6 +273,7 @@ test('the phone tells of it once, with the words above when nothing was written 
     return at.read((sqlite) => noticeOf(sqlite, event, () => settings as never, Date.now())) ?? []
   })
   expect(notices).toHaveLength(1)
-  expect(notices[0]!.id).toBe(`message:${agents()[1]!.id}`)
+  expect(notices[0]!.id).toBe(`message:${agents()[2]!.id}`)
   expect(JSON.stringify(notices)).toContain('It is on the 3rd.')
+  expect(JSON.stringify(notices)).not.toContain('I look.')
 })

@@ -3,7 +3,8 @@ import type { ExchangeAction } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { redact } from '../../redact.ts'
-import { quote } from './agent-quote.ts'
+import type { SaidReply } from '../said-reply.ts'
+import { answerFor, quote, quoteAnswer } from './agent-quote.ts'
 import { askedTogether } from './asked-together.ts'
 import { hold } from './budget.ts'
 import type { Give } from './give.ts'
@@ -22,7 +23,7 @@ export function answerExchange(
   exchange: ExchangeRow,
   routing: ExchangeAction | undefined,
   marked: ExchangeAction | undefined,
-  reply: string,
+  said: SaidReply,
   give: Give,
   now: string,
 ): DomainEventDraft[] {
@@ -34,7 +35,7 @@ export function answerExchange(
     case 'ask': {
       // A nested question keeps this one open until its answer comes back.
       if (routing?.action === 'ask') return []
-      const answer = marked?.action === 'reply' ? marked.text : reply
+      const answer = marked?.action === 'reply' ? marked.text : answerFor(said)
       // Its asker waits for the others too (`tellAsker`).
       if (askedTogether(sqlite, exchange.id).length > 1)
         return updateExchange(
@@ -44,7 +45,7 @@ export function answerExchange(
           now,
         )
       const parent = exchange.parent_id ? exchangeRow(sqlite, exchange.parent_id) : null
-      const back = `${me} answered your question.\n\n${quote(me, answer)}`
+      const back = `${me} answered your question.\n\n${quoteAnswer(me, answer)}`
       // The asker can't take it (retired, being removed): the answer waits for the person (§4.6).
       if (!agentAdmits(sqlite, author))
         return hold(

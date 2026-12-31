@@ -17,7 +17,7 @@ export const ANSWERS = (turn: string, message: string): string =>
 
 /**
  * SQL: the turn `t` was told what the turn `first` was, both aliases of message_runs. A retry is, with what `first` read later put behind it
- * (`toldLate`); one that asks for another answer has another `input`, and is told the chat anew.
+ * (`toldAgain`); one that asks for another answer has another `input`, and is told the chat anew.
  */
 export const TOLD_THE_SAME = (first: string, t: string): string =>
   `(${first}.admission_input = ${t}.admission_input OR (${first}.input = ${t}.input
@@ -103,22 +103,37 @@ export function giveMessage(sqlite: DatabaseSync, ask: Ask, now: string): boolea
 }
 
 /** What a turn read while it was at work, in that order: its first input doesn't say it. Without what was deleted since. */
-export const toldLate = (sqlite: DatabaseSync, turnId: string): string =>
+const toldLate = (sqlite: DatabaseSync, turnId: string, marks: readonly number[]): string =>
   sqlite
     .prepare(
       `SELECT g.input FROM turn_messages g JOIN messages m ON m.id = g.message_id AND m.deleted_at IS NULL
-       WHERE g.turn_id = ? AND g.read_late = 1 ORDER BY g.rowid`,
+       WHERE g.turn_id = ? AND g.read_late IN (SELECT value FROM json_each(?)) ORDER BY g.rowid`,
     )
+    .all(turnId, JSON.stringify(marks))
+    .map((row) => `\n\n${String(row['input'])}`)
+    .join('')
+
+/**
+ * What a further attempt of the turn is told, from its first input. That of a second attempt says already, at its end, what the first one read
+ * in the middle (`read_late` 2): that is told anew, so that one that was deleted meanwhile goes.
+ */
+export function toldAgain(sqlite: DatabaseSync, turnId: string, admission: string): string {
+  const said = sqlite
+    .prepare('SELECT input FROM turn_messages WHERE turn_id = ? AND read_late = 2 ORDER BY rowid')
     .all(turnId)
     .map((row) => `\n\n${String(row['input'])}`)
     .join('')
+  return admission.endsWith(said)
+    ? admission.slice(0, admission.length - said.length) + toldLate(sqlite, turnId, [1, 2])
+    : admission + toldLate(sqlite, turnId, [1])
+}
 
 /** A further attempt of a turn answers the same messages, without one that was deleted since. */
 export function copyMessages(sqlite: DatabaseSync, from: string, to: string): void {
   sqlite
     .prepare(
-      `INSERT OR IGNORE INTO turn_messages (turn_id, message_id, input)
-       SELECT ?, g.message_id, g.input FROM turn_messages g JOIN messages m ON m.id = g.message_id AND m.deleted_at IS NULL
+      `INSERT OR IGNORE INTO turn_messages (turn_id, message_id, input, read_late)
+       SELECT ?, g.message_id, g.input, iif(g.read_late IS NULL, NULL, 2) FROM turn_messages g JOIN messages m ON m.id = g.message_id AND m.deleted_at IS NULL
        WHERE g.turn_id = ? ORDER BY g.rowid`,
     )
     .run(to, from)

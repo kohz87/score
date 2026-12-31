@@ -12,9 +12,10 @@ import { activityParts, endedAbove, toolsSummary } from './message-runs-cards.ts
 import { clampReply, flushHeld, readPending } from './message-runs-stream.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
 import { parsePlanSteps, planPart } from './plan.ts'
-import { isLaterPart, olderParts, stepsOf, wholeReply } from './reply-parts.ts'
+import { isLaterPart, olderParts, stepsOf } from './reply-parts.ts'
 import { toolsIn } from './reply-split.ts'
 import { messageFromRow, updateMessage } from './rooms.ts'
+import { saidReply } from './said-reply.ts'
 import { sanitizeSummaryText } from './room-summaries.ts'
 import { runSpeedJson } from './run-speed.ts'
 import { markStaleSummaries, visibleSummaries } from './summary-stale.ts'
@@ -126,6 +127,10 @@ export function completeRunMessage(
   message.parts = message.parts.map((part) =>
     part.kind === 'text' ? { ...part, text: redact(part.text) } : part,
   )
+  // The agent's own words, without what Score adds.
+  const written = message.parts
+    .flatMap((part) => (part.kind === 'text' ? [part.text] : []))
+    .join('\n')
   // A run that did not complete would otherwise end as an empty or truncated bubble with no explanation.
   if (notice !== undefined || status !== 'completed')
     message.parts.push({ kind: 'text', text: notice ?? failureNotice(status, error, exitReason) })
@@ -166,13 +171,6 @@ export function completeRunMessage(
         drafts.push(...closeIfAnswered(sqlite, mapping.job_id, mapping.turn_id, now))
     }
   } else if (exchangeRoom(sqlite, mapping)) {
-    // Who asked for the work gets all that was written, also above what was read meanwhile.
-    const whole = () =>
-      status === 'completed' && isLaterPart(sqlite, message.id)
-        ? wholeReply(sqlite, message.id, message.parts)
-            .flatMap((part) => (part.kind === 'text' ? [redact(part.text).trim()] : []))
-            .join('\n\n')
-        : undefined
     // Agent actions route the work here; a prose @mention hands nothing off (PLAN 11.1b).
     const text =
       reply !== undefined
@@ -181,11 +179,16 @@ export function completeRunMessage(
             .filter((part) => part.kind === 'text')
             .map((part) => redact(part.text))
             .join('\n')
+    // Who asked for the work hears also what stands above a message that was read meanwhile.
+    const said =
+      status === 'completed' && isLaterPart(sqlite, message.id)
+        ? saidReply(sqlite, message.id, text.trim() ? text : written)
+        : { last: text, above: '' }
     const settled = settleExchangeTurn(
       sqlite,
       mapping,
       message.id,
-      { status, reply: text, whole: whole(), coding: codingRun(sqlite, runId) },
+      { status, reply: text, said, coding: codingRun(sqlite, runId) },
       now,
     )
     const plain = settled.unasked ? withPlainAnswer(message.parts) : null

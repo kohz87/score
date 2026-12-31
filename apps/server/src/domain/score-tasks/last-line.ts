@@ -37,6 +37,10 @@ export const cleanChoices = (texts: readonly string[]): string[] =>
     ...new Set(texts.map((text) => text.trim().slice(0, CHOICE_CHARS).trim()).filter(Boolean)),
   ].slice(0, MAX_CHOICES)
 
+/** Whether anything in it looks like such a line, also one that doesn't count. */
+export const namesOutcome = (reply: string): boolean =>
+  reply.split(/\r?\n/).some((line) => LOOKS_LIKE.test(line))
+
 /** Null: the reply doesn't say how it ended. Two such lines contradict each other, so they say nothing either. */
 export function lastLine(reply: string): Said | null {
   const lines = reply.trimEnd().split(/\r?\n/)

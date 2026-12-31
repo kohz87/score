@@ -1,5 +1,6 @@
 import { markedLines, openingWords, type OpeningPart } from '@score/contract'
 import { modelName } from '../../runtimes/score/tools/names.ts'
+import { bothEnds } from '../said-reply.ts'
 import { TOLD_LINE } from './last-line.ts'
 
 /** How a task's agent says that it is done, or that it can't go on (`tools.ts`). */
@@ -39,10 +40,7 @@ export interface Opening {
 
 const BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g
 const clipped = (text: string, most = MAX_NOTE): string =>
-  text
-    .slice(0, Math.max(0, most))
-    .replace(/[\uD800-\uDBFF]$/, '')
-    .replace(BREAK, '\n')
+  bothEnds(text, Math.max(0, most)).replace(BREAK, '\n')
 /** Every line marked, so that nothing in a note reads as Score's or the person's own words. */
 export const quoted = (text: string, most = MAX_NOTE): string => markedLines(clipped(text, most))
 

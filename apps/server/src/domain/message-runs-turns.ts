@@ -11,7 +11,7 @@ import { ensureJobSession } from './job-sessions.ts'
 import { messageTurnId } from './routing.ts'
 import { storeMessage } from './rooms.ts'
 import { isLaterPart } from './reply-parts.ts'
-import { copyMessages, toldLate } from './turn-messages.ts'
+import { copyMessages, toldAgain } from './turn-messages.ts'
 
 export const MessageRunSchema = z.object({
   alternative_of: z.string().nullable().default(null),
@@ -203,7 +203,7 @@ export function retryReply(
       ...(parsed.plan_first ? { planFirst: true } : {}),
       retryNonce: nonce,
       ...(sameEngine && parsed.admission_input !== null && !options.another
-        ? { admissionInput: parsed.admission_input + toldLate(sqlite, parsed.turn_id) }
+        ? { admissionInput: toldAgain(sqlite, parsed.turn_id, parsed.admission_input) }
         : {}),
       ...(options.group === false ? {} : { alternativeOf }),
     },

@@ -11,8 +11,8 @@ import { findGoal } from '../../domain/goals/store.ts'
 import { chatName, nameOf } from '../../domain/plain-names.ts'
 import { readQuestionRow } from '../../domain/questions.ts'
 import { plainReply } from '../../domain/exchanges/plain-reply.ts'
-import { wholeReply } from '../../domain/reply-parts.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
+import { saidReply } from '../../domain/said-reply.ts'
 import { readProjectedTask } from '../../domain/tasks.ts'
 import { withoutSteps } from '../../domain/work-status/answer-text.ts'
 import { isOldReview, lineOf, saidOf, waitingRows } from '../../domain/what-waits.ts'
@@ -119,7 +119,7 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
         all.flatMap((part) => (part.kind === 'text' ? [plainReply(part.text)] : [])).join(' ')
       // Nothing may follow the last message that was read: then what stands above it is the reply.
       const own = wordsOf(parts)
-      const said = own.trim() ? own : wordsOf(wholeReply(sqlite, messageId, parts))
+      const said = own.trim() ? own : plainReply(saidReply(sqlite, messageId, own).last)
       const news = withoutSteps(sqlite, messageId, said)
       if (author.kind !== 'agent' || streaming || !said.trim()) return null
       const who = nameOf(sqlite, author.agentId)

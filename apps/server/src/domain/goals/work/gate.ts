@@ -78,9 +78,8 @@ export function settleGoalTurn(
   step: StepRow,
   said: {
     status: string
+    /** Its last reply alone, as its prompt promises (`backInput`): not what stands above a message that it read meanwhile. */
     reply: string
-    /** The same with what stands above a message that was read meanwhile. */
-    whole: string
     coding: boolean
     staged: () => ExchangeAction[]
   },
@@ -98,7 +97,7 @@ export function settleGoalTurn(
     .prepare(
       "UPDATE goal_steps SET state = 'ended', status = ?, reply = ?, actions = ?, ended_at = ? WHERE n = ? AND state = 'going'",
     )
-    .run(said.status, redact(said.whole), withoutKeys(actions), now, step.n)
+    .run(said.status, redact(said.reply), withoutKeys(actions), now, step.n)
   return {
     events: [goalEvent(goalRow(sqlite, step.goal_id))],
     ignored: block?.kind === 'invalid' ? block.notice : null,

@@ -24,7 +24,7 @@ import {
 } from './comment-store.ts'
 import { codeEvents, refsOf, storeCode } from './events.ts'
 import { isClosed, type ClosedFolder, type CodeFolders, type OpenFiles } from './folders.ts'
-import { followReplies, repliesTo, shortAnswer, type Follower } from './replies.ts'
+import { followReplies, repliesTo, type Follower } from './replies.ts'
 import { storeForAgent, teamToAsk } from './to-agent.ts'
 
 // What a person writes on a line (RT.U4-6). It hangs on the text of the line; it goes to an agent once, as a message in its
@@ -224,18 +224,20 @@ function answersOf(
   refs: readonly FolderRef[],
 ): DomainEventDraft[] {
   const [agentId, roomId] = [row.to_agent!, row.room_id!]
-  return repliesTo(sqlite, row.message_id!, agentId).flatMap(({ messageId, state, text }) => {
-    if (state !== 'answered' || text === '' || isStored(sqlite, messageId)) return []
-    const id = randomUUID()
-    insertComment(
-      sqlite,
-      { ref: row.ref, key: row.folder },
-      {
-        ...{ id, path: row.path, anchor: anchorOf(row), by: { kind: 'agent', id: agentId } },
-        ...{ text: shortAnswer(text), at: new Date().toISOString(), answerTo: row.id },
-        sent: { agentId, roomId, messageId },
-      },
-    )
-    return codeEvents('line-comment.upserted', id, refs)
-  })
+  return repliesTo(sqlite, row.message_id!, agentId).flatMap(
+    ({ messageId, state, text, short }) => {
+      if (state !== 'answered' || text === '' || isStored(sqlite, messageId)) return []
+      const id = randomUUID()
+      insertComment(
+        sqlite,
+        { ref: row.ref, key: row.folder },
+        {
+          ...{ id, path: row.path, anchor: anchorOf(row), by: { kind: 'agent', id: agentId } },
+          ...{ text: short, at: new Date().toISOString(), answerTo: row.id },
+          sent: { agentId, roomId, messageId },
+        },
+      )
+      return codeEvents('line-comment.upserted', id, refs)
+    },
+  )
 }

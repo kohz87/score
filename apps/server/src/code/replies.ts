@@ -3,7 +3,7 @@ import { MessagePartSchema, type StreamEvent } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { ACTIVE_RUN_STATUSES } from '../domain/brief-status.ts'
-import { wholeReply } from '../domain/reply-parts.ts'
+import { fitReply, saidReply, type SaidReply } from '../domain/said-reply.ts'
 import type { DeepReadonly, Ingest } from '../hub/ingest.ts'
 
 // What became of a message that Code sent to an agent (RT.U4-6): read from the runs which that message started, never from what
@@ -29,18 +29,18 @@ export interface Reply {
   state: 'asked' | 'reading' | 'answered' | 'failed'
   /** Of a finished answer: its words, without what is addressed to Score. */
   text: string
+  /** The same for the line of a comment: the end of the answer whole, and what stands above it as far as there is room. */
+  short: string
 }
 
 /** A coding agent hands work on with such a block. It isn't for people. */
 const FOR_SCORE = /```score-action[^]*?(?:\n```|$)/g
 
-function wordsOf(sqlite: DatabaseSync, messageId: string, stored: string | null): string {
+function wordsOf(sqlite: DatabaseSync, messageId: string, stored: string | null): SaidReply {
   const parts = z.array(MessagePartSchema).parse(JSON.parse(stored ?? '[]'))
-  return wholeReply(sqlite, messageId, parts)
-    .flatMap((part) => (part.kind === 'text' ? [part.text] : []))
-    .join('\n')
-    .replace(FOR_SCORE, '')
-    .trim()
+  const own = parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n')
+  const { last, above } = saidReply(sqlite, messageId, own)
+  return { last: last.replace(FOR_SCORE, '').trim(), above: above.replace(FOR_SCORE, '').trim() }
 }
 
 /** The oldest first. */
@@ -64,10 +64,11 @@ export function repliesTo(sqlite: DatabaseSync, messageId: string, agentId: stri
             : over && !going
               ? 'failed'
               : 'reading'
+      const said = answered ? wordsOf(sqlite, row.message_id, row.parts) : { last: '', above: '' }
       return {
-        messageId: row.message_id,
-        state,
-        text: answered ? wordsOf(sqlite, row.message_id, row.parts) : '',
+        ...{ messageId: row.message_id, state },
+        text: [said.above, said.last].filter(Boolean).join('\n\n'),
+        short: fitReply({ ...said, last: shortAnswer(said.last) }, ANSWER_MAX_CHARS),
       }
     })
 }

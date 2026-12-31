@@ -14,13 +14,16 @@ import { sessionFor } from '../job-sessions.ts'
 import { reserveMessageRun } from '../message-runs.ts'
 import { roomMembers } from '../exchanges/actions.ts'
 import { latestMessage } from '../exchanges/store.ts'
-import { wholeReply } from '../reply-parts.ts'
+import { fitReply, saidReply } from '../said-reply.ts'
 import { assertReportsBack } from './trigger-target.ts'
 
 // Report-back (PLAN 11.1d, docs/briefs/11.0-bold.md §7, F8). Score never holds the app's credential: the app's tool is
 // one of the lead's Hermes tools. Score renders the exact arguments, asks the lead in a constrained turn to call exactly
 // that tool with exactly them, and calls it reported back only when the bridge's record of that turn's session (for one of
 // Score's own agents: Score's record of the turn's own calls) has the tool with the same argument digest and success. Anything else is "not confirmed" with Try again.
+
+/** What an app is told of the work, at most. */
+const SUMMARY_CHARS = 4_000
 
 const StoredSchema = z.object({
   state: z.literal('sending'),
@@ -180,6 +183,26 @@ function triggerOf(sqlite: DatabaseSync, jobId: string) {
   }
 }
 
+/** The job's last reply, for an app's tool. Its end is always whole; what stands above a message read meanwhile goes in front. */
+export function summaryOf(sqlite: DatabaseSync, jobId: string): string {
+  const summary = sqlite
+    .prepare(
+      // What it wrote to the person's phone on the way (decision 231) is not its result.
+      `SELECT id, parts FROM messages WHERE job_id = ? AND author_kind = 'agent' AND deleted_at IS NULL AND streaming = 0
+           AND instr(parts, '"toTelegram"') = 0 ORDER BY created_at DESC, id DESC LIMIT 1`,
+    )
+    .get(jobId) as { id: string; parts: string } | undefined
+  const lastReply = summary
+    ? z
+        .array(MessagePartSchema)
+        .parse(JSON.parse(summary.parts))
+        .flatMap((part) => (part.kind === 'text' ? [part.text] : []))
+        .join('\n')
+    : ''
+  const said = saidReply(sqlite, summary?.id ?? '', redact(lastReply))
+  return fitReply({ ...said, last: said.last.slice(0, SUMMARY_CHARS) }, SUMMARY_CHARS)
+}
+
 /** Asks the room lead to report back now (the person's "Send the result back", or Try again). */
 export function startReportBack(sqlite: DatabaseSync, jobId: string, now: string): void {
   const job = triggerOf(sqlite, jobId)
@@ -203,24 +226,12 @@ export function startReportBack(sqlite: DatabaseSync, jobId: string, now: string
   if (!lead) throw new HttpError(409, 'no_lead', 'There is nobody left here to report back.')
   // The agent may run on another program by now, one whose tool calls Score can't see.
   assertReportsBack(sqlite, { agent_id: lead, team_room_id: null }, true)
-  const summary = sqlite
-    .prepare(
-      // What it wrote to the person's phone on the way (decision 231) is not its result.
-      `SELECT id, parts FROM messages WHERE job_id = ? AND author_kind = 'agent' AND deleted_at IS NULL AND streaming = 0
-           AND instr(parts, '"toTelegram"') = 0 ORDER BY created_at DESC, id DESC LIMIT 1`,
-    )
-    .get(jobId) as { id: string; parts: string } | undefined
-  const lastReply = summary
-    ? wholeReply(sqlite, summary.id, z.array(MessagePartSchema).parse(JSON.parse(summary.parts)))
-        .flatMap((part) => (part.kind === 'text' ? [part.text] : []))
-        .join('\n')
-    : ''
   const args = renderArgs(mode.args, {
     'source.ref': job.source.ref,
     'source.title': job.source.title ?? '',
     'source.link': job.source.link ?? '',
     'job.title': job.title,
-    'job.summary': redact(lastReply).slice(0, 4000),
+    'job.summary': summaryOf(sqlite, jobId),
   })
   const json = canonicalJson(args)
   const parent = latestMessage(sqlite, jobId)
