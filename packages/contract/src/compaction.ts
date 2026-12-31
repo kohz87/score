@@ -150,7 +150,10 @@ export const SessionContextSchema = z.object({
   autoCompactAt: z.int().positive().nullable(),
   /** Compactions of this session Score has seen answered. */
   compactions: z.int().nonnegative(),
-  /** Coding agents only: whether the agent works now, in whichever chat, or sums up this one. Its chat can be compacted when null. */
+  /**
+   * `compacting`: an answer to a compact request of this session still comes, or a coding agent sums up this chat. `working`, coding
+   * agents only: the agent works now, in whichever chat. Its chat can be compacted when null.
+   */
   now: z.enum(['working', 'compacting']).nullable().optional(),
 })
 export type SessionContext = z.infer<typeof SessionContextSchema>
