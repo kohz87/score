@@ -71,6 +71,21 @@ test('of two open steps the one that still runs, though the later one is over; a
   expect(shown().now).toBe('Bash: pnpm test')
 })
 
+test('one whose end was never told gives way to what began much later; the time of one that is over isn’t told', () => {
+  const jobId = chat('untold')
+  turn('run', jobId)
+  const shown = () => read(jobId).agents[0]!
+  const at = (minutes: number) => new Date(Date.parse(NOW) + minutes * 60_000).toISOString()
+  step('run', 'Bash', 'pnpm test', { status: 'running', started_at: at(0) })
+  step('run', 'Read', 'a.md', { status: 'ok', started_at: at(2) })
+  expect(shown()).toMatchObject({ now: 'Bash: pnpm test', nowSince: at(0) })
+  step('run', 'Edit', 'b.ts', { status: 'ok', started_at: at(3) })
+  expect(shown()).toMatchObject({ now: 'Edit: b.ts', nowSince: null })
+  expect(home().lines).toMatchObject([{ now: 'Edit: b.ts', nowSince: null }])
+  step('run', 'Write', 'c.ts', { status: 'running', started_at: at(4) })
+  expect(shown()).toMatchObject({ now: 'Write: c.ts', nowSince: at(4) })
+})
+
 test('whether a command is told in the model’s words is said, and since when it does that', () => {
   const jobId = chat('said')
   turn('run', jobId)
@@ -79,7 +94,11 @@ test('whether a command is told in the model’s words is said, and since when i
   step('run', 'Bash', 'Rscript count.R')
   expect(shown()).not.toHaveProperty('nowSaid')
   const since = tick()
-  step('run', 'Bash', 'Rscript count.R', { says: 'Count the orders', started_at: since })
+  step('run', 'Bash', 'Rscript count.R', {
+    says: 'Count the orders',
+    started_at: since,
+    status: 'running',
+  })
   expect(shown()).toMatchObject({ now: 'Bash: Count the orders', nowSaid: true, nowSince: since })
   expect(home().lines).toMatchObject([{ nowSaid: true, nowSince: since }])
 })
@@ -177,7 +196,7 @@ test('after thousands of steps, also of its sub-agents, the newest and the one t
   })
   expect(newestStep(watched, 'run')?.now).toBe('Read: own.md')
   expect(plans).toEqual([
-    'SEARCH tool_calls USING INDEX tool_calls_own_running (run_id=?)',
     'SEARCH tool_calls USING INDEX tool_calls_own (run_id=?)',
+    'SEARCH tool_calls USING INDEX tool_calls_own_running (run_id=?)',
   ])
 })

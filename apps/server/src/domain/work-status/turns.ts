@@ -80,6 +80,7 @@ const StepSchema = z.object({
   ...{ tool: z.string(), preview: z.string().nullable(), says: z.string().nullable() },
   ...{ status: z.string(), startedAt: z.string(), endedAt: z.string().nullable() },
 })
+const BEGIN_TOGETHER_MS = 2 * 60_000
 /** What an agent does now. `nowSaid`: its command is told in the words of the model. `nowSince`: null when nobody knows. */
 export type Now = { now: string; nowSaid?: true; nowSince: string | null }
 
@@ -95,19 +96,24 @@ export function newestStep(sqlite: DatabaseSync, runId: string): Now | null {
          WHERE run_id = ? AND parent_call_id IS NULL ${which} AND tool NOT IN ${NO_STEP} ORDER BY seq DESC LIMIT 1`,
       )
       .get(runId)
-  // Of several at once a later one may be over already.
-  const step = StepSchema.safeParse(find("AND status = 'running'") ?? find('')).data
-  if (!step) return null
+  const newest = StepSchema.safeParse(find('')).data
+  if (!newest) return null
+  // Of several at once a later one may be over already. They begin together: one that others followed much later has ended untold.
+  const runs = StepSchema.safeParse(find("AND status = 'running'")).data
+  const isBeside =
+    runs && Date.parse(newest.startedAt) - Date.parse(runs.startedAt) <= BEGIN_TOGETHER_MS
+  const step = isBeside ? runs : newest
   // It was refused or went wrong, and what the agent makes of that isn't known yet.
   if (step.status === 'error') return { now: THINKING, nowSince: step.endedAt }
-  const { tool, preview, says, startedAt } = step
+  const { tool, preview, says, status, startedAt } = step
   // "Linear: list_issues: {…}" is a tool of a connector. What another tool was given never looks like one.
   const given = tool.includes(': ') ? preview : preview?.replace(/^([\w.-]+): (?=[{[])/, '$1 : ')
   const about = says ?? given
   return {
     now: plainLine(about ? `${tool}: ${about}` : tool, WORDS_BYTES),
     ...(says === null ? {} : { nowSaid: true as const }),
-    nowSince: startedAt,
+    // Of one that is over the time would go on counting while the agent thinks or writes.
+    nowSince: status === 'running' ? startedAt : null,
   }
 }
 

@@ -65,4 +65,7 @@ test('emoji, Persian, Hindi and Hebrew stay as they were written', () => {
   const hebrew = [0x5e9, 0x5dc, 0x5d5, 0x5dd].map(cp).join('')
   const text = [family, heart, persian, hindi, hebrew, 'Größe'].join(' ')
   expect(plainLine(text, 480)).toBe(text)
+  // Signs over an Arabic number and at the end of a verse: Unicode counts them with the hidden ones.
+  const signs = `${String.fromCodePoint(0x601)}12 ${String.fromCodePoint(0x6dd)}3`
+  expect(plainLine(signs, 480)).toBe(signs)
 })
