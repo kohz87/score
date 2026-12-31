@@ -174,10 +174,13 @@ function boundDetail(detail: ToolDetail): ToolDetail {
   }
 }
 
-/** Nobody writes such a command by hand, and reading it would hold up the stream. */
-const MAX_JUDGED = 64 * 1024
+/** Reading a longer one word by word would hold up everything else: 16 KB take a tenth of a second. */
+const MAX_JUDGED = 4 * 1024
+/** Then it is enough that such a command is named in it. No note is written after a long one without the person anyway (`memory/unseen.ts`). */
+const NAMES_FETCHER =
+  /(?:^|[^\w.-])(?:(?:curl|wget|xh|aria2c|lynx|w3m|elinks|yt-dlp|gh|glab)\s|git\s[^\n;|&]{0,200}?\b(?:clone|fetch|pull)\b|(?:npm|pnpm|yarn)\s[^\n;|&]{0,200}?\b(?:view|info|show|search)\b)/
 const fetches = (command: string): boolean =>
-  command.length > MAX_JUDGED || kindsOfCommand(command).fetches
+  command.length > MAX_JUDGED ? NAMES_FETCHER.test(command) : kindsOfCommand(command).fetches
 
 /** One event with every free-form value bounded; redaction of CLI metadata happens where it is stored. */
 export function boundEvent(event: CodingEvent): CodingEvent {

@@ -1,3 +1,4 @@
+import { boundEvent } from '../../src/runtimes/coding/note.ts'
 import { kindsOfCommand } from '../../src/runtimes/score/actions/commands.ts'
 import fc from 'fast-check'
 import { execFileSync } from 'node:child_process'
@@ -172,4 +173,16 @@ test('what a store of packages is asked counts as words of the web, an install a
     'yarn add search',
   ])
     expect([command, fetches(command)]).toEqual([command, false])
+})
+
+test('a long command is judged too, and 128 of them hold nothing up', () => {
+  const start = (preview: string) =>
+    boundEvent({ kind: 'tool_start', callId: 'a', tool: 'Bash', preview })
+  const long = 'x'.repeat(16_000)
+  for (const command of ['curl https://example.com', 'git -C a pull', 'npm --json view x'])
+    expect(start(`echo ${long}; ${command}`)).toMatchObject({ fetches: true })
+  expect(start(`echo ${long}; git add .; npm test`)).not.toHaveProperty('fetches')
+  const from = performance.now()
+  for (let n = 0; n < 128; n += 1) start(long)
+  expect(performance.now() - from).toBeLessThan(3_000)
 })
