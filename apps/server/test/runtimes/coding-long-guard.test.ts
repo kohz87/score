@@ -128,6 +128,19 @@ test('looking is no writing, unless it writes too', () => {
     'printf "%s" "$HOME"',
     "sed -n -E 's|a/b|c|gp' .claude/settings.json",
     'git log --oneline -3',
+    "rg -g '*.{ts,tsx}' foo",
+    "rg 'a{1,3}'",
+    "sed -n '10,20p;30,40p' a",
+    'sed -n "/x/p" a',
+    "sed -n '$p' a",
+    'sed "s/a$/b/;/^#/d" a',
+    'LC_ALL=C sort a',
+    '(cd src && git diff HEAD~2) | head',
+    'cat $HOME/a "$PWD" ${HOME}',
+    'find "$HOME/a" -name "*.ts"',
+    "cat <<'E'\n$(cp x .claude)\nE",
+    'cat <<E\nplain\nE',
+    'rg foo \\\n  src # why',
   ])
     expect(onlyReads(command), command).toBe(true)
   for (const command of [
@@ -172,6 +185,27 @@ test('looking is no writing, unless it writes too', () => {
     "sed -n 1p -e '1e nc h 80' a",
     'sed "w link/x" a',
     'GIT_EXTERNAL_DIFF=./x git diff',
+    // What the shell works out, wherever it stands (AM-9).
+    "cat <<< ${x:='a[$(cp y .claude/z)]'}$((x))",
+    'cat <<E\n${x:=a[\\$(cp y .claude/z)]}$((x))\nE',
+    'sed "s|.*|cp y .claude/z$(printf \'\\174e\\n#\')|" a',
+    'cat <<< $HOME',
+    'cat < $HOME',
+    'sed -n "$X" a',
+    'cat {a,b}',
+    'cat *.ts',
+    '((cat))',
+    // A carriage return is a space to some readers, and a part of the word to bash.
+    'echo a \r# ; cp x .claude/z',
+    // Names that the command itself fills.
+    'echo -delete; find . "$_"',
+    "find . -name 'x -delete' $BASH_COMMAND",
+    'printf %s%n .claude PATH; cat a',
+    'LC_ALL=-delete; find . $LC_ALL',
+    'tree -R -L 1 -H x .claude',
+    "sed '/a/w .claude/x' a",
+    "sed 's/[/]/e' a",
+    "sed 'p;e cp x .claude' a",
     'cat "a',
     '',
   ])
@@ -211,6 +245,10 @@ test('Claude Code itself is told no before the call, also where it wouldn’t as
     'find . {-exec,cp,x,.claude/skills,\\;}',
   ])
     expect(hooks('Bash', { command }), command).toEqual(['ok', 'deny'])
+  // The longest that Linux may start, and one that nobody reads.
+  const long = (bytes: number) => 'echo '.padEnd(bytes, 'a')
+  expect(hooks('Bash', { command: long(128 * 1024) })).toEqual(['ok', 'ok'])
+  expect(hooks('Bash', { command: long(128 * 1024 + 1) })).toEqual(['ok', 'deny'])
   for (const tool of ['Write', 'Edit', 'MultiEdit'])
     expect(hooks(tool, { file_path: join(dir, '.claude', 'unheard-of') })).toEqual(['deny'])
   expect(hooks('NotebookEdit', { notebook_path: join(dir, 'link', 'a.ipynb') })).toEqual(['deny'])

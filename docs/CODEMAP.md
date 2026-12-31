@@ -2211,7 +2211,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/asks/shown.ts` — a text with its keys hidden, or null when more than a key would be hidden.
 - `apps/server/src/runtimes/coding/asks/scripts.ts` — whether a command runs files the agent can change: then there is no "always".
 - `apps/server/src/runtimes/coding/asks/files.ts` — where a path leads and what stands in a script, read from the disk.
-- `apps/server/src/runtimes/coding/asks/only-reads.ts` — whether a command only looks, for long work.
+- `apps/server/src/runtimes/coding/asks/only-reads.ts` — whether a command only looks, for long work and notes; `plain-words.ts` takes apart the commands that need no shell to be understood, and refuses all others.
 - `apps/server/src/runtimes/coding/asks/at-once.ts` — what is answered without the person: the list of commands, a grant, and own agents that are switched off.
 - `apps/server/src/runtimes/coding/asks/protected.ts` — the files Score keeps from every agent and the settings none may write, found in paths and in commands.
 - `apps/server/src/runtimes/coding/asks/store.ts` — cards, grants and allows in the database (migration `coding_asks`).

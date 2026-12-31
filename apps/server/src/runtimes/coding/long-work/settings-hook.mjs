@@ -22,21 +22,32 @@ const word = (value) => {
   return value
 }
 
-const { tool_name: tool, tool_input: input, cwd } = JSON.parse(text)
-const folder = realOf(word(cwd))
-const command = tool === 'Bash' ? word(input.command) : null
-const touches =
-  command === null
-    ? keptPath(word(input.file_path ?? input.notebook_path), folder, kept)
-    : !onlyReads(command) && keptInCommand(command, folder, kept) !== null
-if (touches)
+/** Linux starts no program with a longer word, so no such command runs; reading it could take until the hook is given up. */
+const LONGEST_BYTES = 128 * 1024
+/** @param {string} reason */
+const deny = (reason) =>
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: 'deny',
-        permissionDecisionReason:
-          'Score keeps a project’s own settings from every agent: .claude, .mcp.json and .codex, but for the copies in .claude/worktrees/<name>. Don’t look for another way. Say in your answer what you would change.',
+        permissionDecisionReason: reason,
       },
     }),
+  )
+
+const { tool_name: tool, tool_input: input, cwd } = JSON.parse(text)
+const folder = realOf(word(cwd))
+const command = tool === 'Bash' ? word(input.command) : null
+const tooLong = command !== null && Buffer.byteLength(command) > LONGEST_BYTES
+const touches =
+  !tooLong &&
+  (command === null
+    ? keptPath(word(input.file_path ?? input.notebook_path), folder, kept)
+    : !onlyReads(command) && keptInCommand(command, folder, kept) !== null)
+if (tooLong)
+  deny('Score runs no command of more than 128 KB. Put the text in a file, or do it in parts.')
+if (touches)
+  deny(
+    'Score keeps a project’s own settings from every agent: .claude, .mcp.json and .codex, but for the copies in .claude/worktrees/<name>. Don’t look for another way. Say in your answer what you would change.',
   )
