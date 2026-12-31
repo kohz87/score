@@ -66,6 +66,8 @@ const anyRun = fc
   )
 const second = ({ rows, two }: Section) =>
   two ? rows.filter((row) => row.kind === 'run' && hasStep(row.item)).length : 0
+const asksIn = (rows: Section['rows']) =>
+  rows.filter((row) => row.kind === 'run' && row.item.asks === true).length
 const linesOf = (sections: Section[]) =>
   sections.reduce((sum, section) => sum + section.rows.length + 1 + second(section), 0)
 const anyPause = fc.record({
@@ -91,8 +93,13 @@ test('whatever the list: never more lines than the card has room for, and each h
           const all = sections.reduce((sum, one) => sum + second(one), 0)
           expect(all).toBeLessThanOrEqual(steps > 2 ? 0 : 2)
           const now = sections.find(({ name }) => name === 'now')
+          // There is always room for it.
+          expect(now !== undefined).toBe(parts.now.length > 0)
           if (!now) continue
           expect(now.rows.length).toBeLessThanOrEqual(SMALL_ROWS)
+          // Who asks is left out only for others who ask.
+          const asking = asksIn(parts.now)
+          expect(asksIn(now.rows)).toBe(Math.min(asking, now.rows.length))
           // None is left out while there is room for it.
           const shown = second({ ...now, two: true })
           const before = linesOf(sections.slice(0, sections.indexOf(now)))
@@ -131,6 +138,21 @@ test('a failure is never left out for something that still runs', () => {
   )
   const [now] = cardFor([agentOf('builder', steps('> a', 'b'))], items)
   expect(said([now!])[0]).toEqual(['now 5/10', 'a', 'pnpm 0', 'pnpm 1', 'pnpm 2', 'pnpm 8']) // prettier-ignore
+})
+
+test('of six sub-agents the sixth asks: it is on the card, with a list and without', () => {
+  const items = [1, 2, 3, 4, 5, 6].map((n) =>
+    itemOf(String(n), {
+      ...{ kind: 'agent', name: `do ${n}`, step: null },
+      ...(n === 5 ? { state: 'failed' } : n === 6 ? { asks: true } : {}),
+    }),
+  )
+  const parts = (list: string[]) =>
+    partsOf({ agents: [agentOf('builder', steps(...list))], pauses: [] }, items, 'room-1')
+  expect(said(cardOf(parts(['> a', 'b'])))[0]).toEqual(['now 5/7', 'a', 'do 1', 'do 2', 'do 5', 'do 6']) // prettier-ignore
+  const small = smallOf({ ...parts([]), now: parts([]).now.filter(({ kind }) => kind === 'run') }, 0) // prettier-ignore
+  expect(said(small.sections)[0]).toEqual(['now', 'do 1', 'do 2', 'do 3', 'do 5', 'do 6'])
+  expect(small.more).toBe(1)
 })
 
 const sub = (id: string, over: Parameters<typeof itemOf>[1] = {}) =>

@@ -155,6 +155,21 @@ test('a burst of news is one reading; a page out of sight reads once when it is 
   expect(asked.length).toBe(before + 3)
 })
 
+test('a clock that is set back puts off no reading', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const { asked } = serve({ work: workOf([agentOf('builder', LIST)]) })
+  const view = open('away')
+  await card()
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  act(() => view.emit(changed(2)))
+  await pass(SOON_MS + 50)
+  const before = asked.length
+  vi.setSystemTime(Date.now() - 3_600_000)
+  act(() => view.emit(changed(3)))
+  await pass(EVERY_MS + 50)
+  expect(asked.length).toBe(before + 1)
+})
+
 const Open = () => {
   useChatOpened('room-1', 'job')
   return null

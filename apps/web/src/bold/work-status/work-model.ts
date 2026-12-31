@@ -194,8 +194,15 @@ export function partsOf(
   return parts
 }
 
-/** Steps before what runs beside them, and of that a failure first: it waits until it is opened. */
-const weight = (row: Row) => (row.kind === 'step' ? 0 : row.item.state === 'failed' ? 1 : 2)
+/**
+ * Who waits for the person before all others: work stands still until the answer. Then steps before what runs beside them, and of that a
+ * failure first: it waits until it is opened.
+ */
+const weight = (row: Row) => {
+  if (row.kind === 'step') return 1
+  if (row.item.state === 'failed') return 2
+  return row.item.asks ? 0 : 3
+}
 function mostOf(rows: readonly Row[], most: number): Row[] {
   if (rows.length <= most) return [...rows]
   const kept = new Set([...rows].sort((a, b) => weight(a) - weight(b)).slice(0, Math.max(0, most)))

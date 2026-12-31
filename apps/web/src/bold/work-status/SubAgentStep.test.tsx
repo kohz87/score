@@ -82,6 +82,22 @@ test('nothing reads the steps out, and the same line changes its words', () => {
   expect(before.textContent).toBe('Writes two.md')
 })
 
+test('a clock that is set back holds no step', () => {
+  const view = render(show(now([sub('1', { step: 'a' })])))
+  vi.setSystemTime(Date.now() - 3_600_000)
+  view.rerender(show(now([sub('1', { step: 'b' })])))
+  act(() => vi.advanceTimersByTime(STEADY_MS))
+  expect(second('1')!.textContent).toBe('b')
+})
+
+test('that one waits, and that it goes on, is shown at once', () => {
+  const view = render(show(now([sub('1', { step: 'a' })])))
+  view.rerender(show(now([sub('1', { step: 'a', asks: true })])))
+  expect(second('1')!.textContent).toBe('Waits for your yes')
+  view.rerender(show(now([sub('1', { step: 'a' })])))
+  expect(second('1')!.textContent).toBe('a')
+})
+
 test('however fast the steps come: at most one change in two seconds, and the newest is reached', () => {
   // In tenths of a second, as the test looks so often.
   const news = fc.array(

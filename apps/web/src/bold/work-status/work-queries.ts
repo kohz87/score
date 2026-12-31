@@ -42,12 +42,13 @@ function follow(
     timer = undefined
     missed = document.visibilityState === 'hidden'
     if (missed) return
-    last = Date.now()
+    // Not by this device's clock: set back, it would put off the next reading for as long.
+    last = performance.now()
     again()
   }
   const soon = () => {
     if (document.visibilityState === 'hidden') missed = true
-    else timer ??= setTimeout(read, Math.max(SOON_MS, last + EVERY_MS - Date.now()))
+    else timer ??= setTimeout(read, Math.max(SOON_MS, last + EVERY_MS - performance.now()))
   }
   const seen = () => {
     if (missed && timer === undefined) read()
