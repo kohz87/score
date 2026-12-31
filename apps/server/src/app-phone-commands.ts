@@ -1,7 +1,7 @@
 import { approvalReasons, UNTIL_TURN_ENDS, type Approval } from '@score/contract'
 import { checkCommand } from './domain/engine/command-check/check.ts'
-import { isReadable } from './domain/engine/command-check/names.ts'
-import { isAlike, otherSigns } from './phone/api/alike.ts'
+import { isReadable, MAX_SIGNS, messagesOf } from './domain/engine/command-check/names.ts'
+import { isAlike, isAscii, otherSigns } from './phone/api/alike.ts'
 import { answeredOnPhone, isCommand } from './telegram/approval-text.ts'
 import { isPlainCommand, namesRights } from './telegram/plain-command.ts'
 
@@ -39,7 +39,25 @@ const placeFirst = (lines: string[] | null) => lines && [...lines.slice(-1), ...
 
 /** What stands under a command in the app. Null: it is answered on a computer. What is no command keeps the rule it had. */
 export function commandOnPhone(approval: Approval): string[] | null {
+  try {
+    return linesOf(approval)
+  } catch {
+    // Whatever goes wrong here is about this one card: the others are still to be answered.
+    return null
+  }
+}
+
+/** Looks like another one: in it, or in the message of a commit, where only the names of files may have other letters. */
+function mayDeceive(command: string): boolean {
+  if (isAscii(command)) return false
+  const messages = messagesOf(command)
+  const rest = messages.reduce((left, message) => left.replace(message, () => ' '), command)
+  return isAlike(rest) || messages.some((message) => isAlike(message, true))
+}
+
+function linesOf(approval: Approval): string[] | null {
   if (!isCommand(approval)) return placeFirst(answeredOnPhone(approval))
+  if (approval.command.length > MAX_SIGNS) return null
   const { command, program } = approval
   // All else that the card needs, and how long it may be: asked with a command as long as this one, which is surely plain.
   const same = { ...approval, command: 'x'.repeat(Buffer.byteLength(command)) }
@@ -49,7 +67,7 @@ export function commandOnPhone(approval: Approval): string[] | null {
   // What Score never runs; and where its reading broke off, nobody knows whether it is one of those.
   if (check.kind === 'blocked' || (check.kind === 'match' && check.partial)) return null
   // Other rights are given at the computer only: this yes would be for all of it.
-  if (namesRights(command) || !isReadable(command) || isAlike(command)) return null
+  if (namesRights(command) || !isReadable(command) || mayDeceive(command)) return null
   if (program?.box !== 'downloads') return [place, ...cares(approval), ...facts]
   const [where, howLong] = isForTurn(approval)
     ? [place.replace('For this job.', () => UNTIL_TURN_ENDS), FOR_THE_TURN]

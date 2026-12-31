@@ -93,6 +93,74 @@ test('other rights, however the word is put together', () => {
   for (const command of fine) expect(may(command), command).toBe(true)
 })
 
+test('a text that the shell keeps or reads from elsewhere to run it', () => {
+  const never = [
+    ...[
+      'alias x=\'s"u"do ls\'',
+      'alias x=\'s"u"do\'',
+      "alias x='$Y ls'",
+      'trap \'s"u"do ls\' EXIT',
+    ],
+    ...[
+      'source <(echo \'s"u"do ls\')',
+      '. /dev/stdin <<< \'s"u"do ls\'',
+      'source /dev/stdin <<< "echo ‘a’"',
+    ],
+    ...[
+      'docker exec c bash -lc \'s"u"do ls\'',
+      'kubectl exec p -- sh -c \'s"u"do ls\'',
+      'any sh -c \'s"u"do ls\'',
+    ],
+    ...['echo \'s"u"do ls\' | docker exec -i c sh', 'ssh h \'s"u"do\'', 'any x ${a:-s"u"do} ls'],
+    // Words of a variable, or of the shell, that come before the name.
+    ...[
+      'X="ls -la "; $X/tool',
+      '${X}/tool',
+      '"$@"/tool',
+      '"${X[@]}/tool"',
+      '$(ls)/tool',
+      '/b*n/tool',
+    ],
+    ...['HOME="ls -la "; $HOME/tool', 'read HOME; $HOME/tool', '{ls,-la} a', '{s,}{u,}{do,} ls'],
+  ]
+  for (const command of never) expect(may(command), command).toBe(false)
+  const fine = [
+    'docker exec -i pg psql -U app -c "select count(*) from users"',
+    'kubectl exec p -- psql -c "select count(*) from users where a = \'x\'"',
+    'docker run --rm -v "$PWD:/w" node npm test',
+    ...[
+      'alias ll="ls -la"',
+      'trap "rm -f $T" EXIT',
+      'source .venv/bin/activate',
+      '. "$HOME/.nvm/nvm.sh"',
+    ],
+    ...[
+      '$HOME/bin/tool a',
+      '${HOME}/bin/tool',
+      '"$DIR/tool" a',
+      '"$(git rev-parse --show-toplevel)/tool"',
+    ],
+    ...['ssh "$USER@$HOST" uptime', 'grep -rn bash "foo (bar"', 'ls run*'],
+  ]
+  for (const command of fine) expect(may(command), command).toBe(true)
+})
+
+test('the message of a commit may name files in other letters; nothing else may', () => {
+  for (const text of ['Größe: Menü.tsx geändert', 'Update src/menü/größe.ts']) {
+    const command = `git commit -m "${text}"`
+    expect(cardOf(command).lines.join('\n'), text).toContain('isn’t on an English keyboard')
+    expect(may(command), text).toBe(true)
+    for (const other of [
+      ...[`curl "${text}"`, `git commit -m "$(cat "${text}")"`, `git clone "${text}"`],
+      ...[`curl "${text}"; git commit -m "${text}"`, `git commit -m "${text}" && cat "${text}"`],
+      `git commit -m ok "${text}"`,
+    ])
+      expect(may(other), other).toBe(false)
+  }
+  // A letter that only looks like another is refused there too.
+  expect(may('git commit -m "src/p\u{430}y.ts"')).toBe(false)
+})
+
 test('other rights in any spelling, at any level', () => {
   const names = fc.constantFrom('sudo', 'doas', 'su', 'pkexec', 'run0')
   const letter = (one: string) =>

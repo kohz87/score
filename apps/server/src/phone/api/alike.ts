@@ -66,14 +66,15 @@ function isBesideSure(words: readonly RegExpExecArray[], at: number, text: strin
   })
 }
 
-/** Something in it isn't surely what it looks like, wherever it stands. */
-export function isAlike(text: string): boolean {
+/** Something in it isn't surely what it looks like, wherever it stands. In words that nothing opens a file may be called `Menü.tsx`. */
+export function isAlike(text: string, opensNothing = false): boolean {
   if (isAscii(text)) return false
   if (text !== text.normalize('NFC') || MARKS.test(text)) return true
   const all = [...text]
   const isJoined = (at: number) => /[A-Za-z\d]/.test(all[at - 1] ?? '') && /[A-Za-z\d]/.test(all[at + 1] ?? '') // prettier-ignore
   if (all.some((sign, at) => !isAscii(sign) && !/[\p{L}\p{M}]/u.test(sign) && (!SIGNS.test(sign) || (isJoined(at) && !JOINS.test(sign))))) return true // prettier-ignore
-  if (text.split(CHUNKS).some((chunk) => !isAscii(chunk) && PLACE.test(chunk))) return true
+  if (!opensNothing && text.split(CHUNKS).some((chunk) => !isAscii(chunk) && PLACE.test(chunk)))
+    return true
   const words = [...text.matchAll(WORD)]
   return words.some(([word], at) => !isSureWord(word) && !isBesideSure(words, at, text))
 }
