@@ -1,4 +1,4 @@
-import type { GoalWork } from '@score/contract'
+import { folderOfMessage, type GoalWork } from '@score/contract'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { holdPlace } from '../../routes/chat/hold-place.ts'
@@ -28,7 +28,7 @@ export function GoalAnswer({
   return (
     <div className="goal-answer">
       {answer && title && <h3>{title}</h3>}
-      {answer && <Answer text={answer.text} />}
+      {answer && <Answer answer={answer} />}
       {chat && (
         <Link className="link goal-whole-work" to={boldRoomLink(chat.roomId, `goal:${goalId}`)}>
           Read the whole work
@@ -38,7 +38,8 @@ export function GoalAnswer({
   )
 }
 
-function Answer({ text }: { text: string }) {
+function Answer({ answer }: { answer: NonNullable<GoalWork['answer']> }) {
+  const { text, agentId, messageId } = answer
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const words = useRef<HTMLDivElement>(null)
@@ -58,7 +59,12 @@ function Answer({ text }: { text: string }) {
     <>
       <div id={id} ref={box} className={long && !whole ? 'goal-answer-folded' : undefined}>
         <div ref={words}>
-          <Markdown text={text} />
+          <Markdown
+            text={text}
+            pictures={
+              agentId && messageId ? { agentId, folder: folderOfMessage(messageId) } : undefined
+            }
+          />
         </div>
       </div>
       {long && (

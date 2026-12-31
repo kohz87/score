@@ -135,7 +135,7 @@ test('RF-5: a file that a coding agent names opens where its turn worked, anothe
   )
   expect(files).toEqual(['coder@of:m1/a.html', `coder@${'f'.repeat(64)}/b.html`, 'reviewer/c.html'])
   expect(drawn.querySelector('img.chat-md-picture')?.getAttribute('src')).toBe(
-    '/api/agents/coder/workspace/file?path=d.png&folder=of%3Am1',
+    '/api/agents/coder/workspace/picture?path=d.png&folder=of%3Am1',
   )
 })
 

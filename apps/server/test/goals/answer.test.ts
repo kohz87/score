@@ -36,9 +36,14 @@ test('the starter’s last words count: not another agent’s, not a block alone
     round: 1,
     text: TEXT,
     agentId: 'atlas',
+    messageId: expect.any(String) as string,
   })
   await w.endGoal()
-  expect(seen(w).work.answer).toEqual({ round: 1, text: TEXT })
+  // Whose message it was, for the pictures it names (decision 273).
+  const { answer } = seen(w).work
+  expect(answer).toEqual({ round: 1, text: TEXT, agentId: 'atlas', messageId: answer!.messageId })
+  const by = `SELECT s.reply FROM goal_steps s JOIN message_runs m ON m.turn_id = s.turn_id WHERE m.message_id = ?`
+  expect(String(w.sqlite.prepare(by).get(answer!.messageId!)!['reply'])).toContain('Line one')
 })
 
 test('the phone shows the same text under the end of the goal', async () => {

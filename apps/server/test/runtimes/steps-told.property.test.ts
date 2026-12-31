@@ -6,9 +6,11 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { deliver } from '../../src/runtimes/coding/run-files.ts'
 import {
+  blockHash,
   NO_SCREEN_HERE,
   OWN_STEPS,
   SCREEN_SWITCHED_OFF,
+  SHOW_PICTURES,
 } from '../../src/runtimes/coding/instructions.ts'
 import { cliSessionFor, cliSessionTold, NOTHING_TOLD, rememberCliInstructions, rememberCliSession } from '../../src/runtimes/coding/store.ts' // prettier-ignore
 
@@ -53,6 +55,11 @@ test.each([true, false])('by a file for each launch: %s', (byFile) => {
         const file = out.file !== null && (session === null || out.refresh) ? readFileSync(out.file, 'utf8') : '' // prettier-ignore
         const said = byFile ? file : out.prompt
         const given = said.includes('When the work takes several steps')
+        // How to show a picture goes with the steps, but not again with other words on them.
+        if (looks) expect(said).not.toContain(SHOW_PICTURES)
+        else if (byFile || session === null || has === null)
+          expect(said.includes(SHOW_PICTURES)).toBe(given)
+        else expect(said).not.toContain(SHOW_PICTURES)
         const heard = Object.values(NO_SCREEN_HERE).filter((one) => said.includes(one))
         const nowOff = said.includes(SCREEN_SWITCHED_OFF)
         const before = session === null ? '' : knows
@@ -78,3 +85,25 @@ test.each([true, false])('by a file for each launch: %s', (byFile) => {
     }),
   )
 })
+
+// Decision 273: a session from before this was said has the words on its steps already.
+test.each([OWN_STEPS.items, `${OWN_STEPS.items}\n\n${NO_SCREEN_HERE.desktop}`])(
+  'a session that runs already hears of pictures once, and nothing else again',
+  (before) => {
+    const screen = before === OWN_STEPS.items ? '' : NO_SCREEN_HERE.desktop
+    const turn = (byFile: boolean, stepsSent: string) =>
+      deliver({
+        ...{ home, agentId: 'b', launch: 'x', byFile, frame: '', memory: '', sent: '' },
+        ...{ steps: OWN_STEPS.items, screen, stepsSent, resumed: true, message: 'go' },
+        temporary: [],
+      })
+    const first = turn(false, blockHash(before))
+    expect(first.prompt).toContain(SHOW_PICTURES)
+    for (const known of [OWN_STEPS.items, NO_SCREEN_HERE.desktop]) expect(first.prompt).not.toContain(known) // prettier-ignore
+    expect(turn(false, first.told.steps!).prompt).toBe('go')
+    // Claude Code reads its file in each turn, the very same text: what is cached of it stays good.
+    const texts = [1, 2].map(() => readFileSync(turn(true, blockHash(before)).file!, 'utf8'))
+    expect(texts[0]).toContain(SHOW_PICTURES)
+    expect(texts[1]).toBe(texts[0])
+  },
+)

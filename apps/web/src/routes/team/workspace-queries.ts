@@ -35,6 +35,10 @@ export const fileUrl = (
 ) =>
   `/api/${withPath(agentId, 'file', path, `${inFolder(folder)}${download ? '&download=1' : ''}`, root)}`
 
+/** A picture by its name as an agent wrote it; the server says whether it may be shown (decision 273). */
+export const pictureUrl = (agentId: string, name: string, folder?: string) =>
+  `/api/${withPath(agentId, 'picture', name, inFolder(folder))}`
+
 export function useWorkspace(agentId: string) {
   return useQuery({
     queryKey: workspaceKey(agentId),

@@ -71,20 +71,26 @@ for it, say so if you are asked to use it, and don't look for the person's own b
 export const SCREEN_SWITCHED_OFF =
   'The person switched your own screen off. You have none now, in long work neither.'
 
+/** Said together with `OWN_STEPS`: the reply shows only a picture that lies in the folder of the turn (decision 273). */
+export const SHOW_PICTURES = `To show the person a picture in your reply, write it on a line of its own as ![what it shows](folder/picture.png), with its path in
+the project folder you work in. It has to be a PNG, JPEG, WebP or GIF file in that folder and not in a hidden one: a picture in /tmp isn't seen.`
+
 /** What Score adds to the role and instructions of a turn, as one text. */
-const ownWords = (steps: string, screen: string): string =>
-  [steps, screen].filter(Boolean).join('\n\n')
+const ownWords = (steps: string, screen: string, pictures: string): string =>
+  [steps, screen, pictures].filter(Boolean).join('\n\n')
 
 /** Which of these words a session has, by the hash that was kept of them. Older words count as none. */
-function hasWords(hash: string, steps: string): { steps: string; screen: string } {
+function hasWords(hash: string, steps: string) {
   for (const one of [steps, ...Object.values(OWN_STEPS), ''])
     for (const screen of ['', ...Object.values(NO_SCREEN_HERE)])
-      if (blockHash(ownWords(one, screen)) === hash) return { steps: one, screen }
-  return { steps: '', screen: '' }
+      for (const pictures of [SHOW_PICTURES, ''])
+        if (blockHash(ownWords(one, screen, pictures)) === hash)
+          return { steps: one, screen, pictures }
+  return { steps: '', screen: '', pictures: '' }
 }
 
 /**
- * Score's own words for a turn. `steps` '': none are asked for, and what the session has of them stays. `screen` null: the turn has its
+ * Score's own words for a turn. `steps` '': none are asked for, nor pictures, and what the session has of them stays. `screen` null: the turn has its
  * screen, so nothing is said of it; '': the agent has none switched on.
  */
 export function wordsOfTurn(options: {
@@ -96,15 +102,20 @@ export function wordsOfTurn(options: {
   const { steps, screen, sent } = options
   const has = hasWords(sent, steps)
   const screenNews = screen === null || screen === has.screen ? '' : screen || SCREEN_SWITCHED_OFF
-  const news = ownWords(steps === has.steps ? '' : steps, screenNews)
+  const pictures = steps === '' ? '' : SHOW_PICTURES
+  const news = ownWords(
+    steps === has.steps ? '' : steps,
+    screenNews,
+    pictures === has.pictures ? '' : pictures,
+  )
   return {
-    all: ownWords(steps, screen ?? ''),
+    all: ownWords(steps, screen ?? '', pictures),
     news,
     // Also words of an older version, as long as nothing newer was said.
     kept:
       news === '' && sent !== ''
         ? sent
-        : blockHash(ownWords(steps || has.steps, screen ?? has.screen)),
+        : blockHash(ownWords(steps || has.steps, screen ?? has.screen, pictures || has.pictures)),
   }
 }
 

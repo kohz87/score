@@ -58,6 +58,34 @@
   font-style: italic;
   color: var(--ink-muted);
 }
+.chat-md-image-why {
+  color: var(--ink-muted);
+  font-size: 0.9em;
+}
+/* Decision 273: a picture in a reply. The frame has its height before the picture is there, so nothing moves when it comes. */
+.chat-md-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 560px;
+  height: min(320px, 68vw);
+  margin: 0 0 10px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--subtle);
+}
+button.chat-md-frame {
+  cursor: zoom-in;
+}
+.chat-md-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  background: #fff;
+}
 .chat-md-table {
   overflow-x: auto;
   margin: 0 0 10px;

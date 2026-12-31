@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { OWN_STEPS } from '../../src/runtimes/coding/instructions.ts'
+import { OWN_STEPS, SHOW_PICTURES } from '../../src/runtimes/coding/instructions.ts'
 import {
   addAgent,
   app,
@@ -84,7 +84,7 @@ test('8.8: a resumed Claude Code session renders the system prompt again so an e
   await say('@coder third')
   await finished(3)
   const third = logged()[2]!
-  expect(third.appended!.content).toBe(OWN_STEPS.tools)
+  expect(third.appended!.content).toBe(`${OWN_STEPS.tools}\n\n${SHOW_PICTURES}`)
   expect(third.args).toEqual(expect.arrayContaining(['--system-prompt-snapshot', 'off']))
   // Empty and unchanged since: nothing to drop.
   await say('@coder fourth')
