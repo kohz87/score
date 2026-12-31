@@ -55,10 +55,14 @@ test('only Settings › Devices and the app that joins them reach the door', () 
   expect(reach.filter(outside)).toEqual([
     // The type of what the app carries.
     `${ROOT}/app-options.ts`,
+    // Which commands the app may approve (decision 273): it takes the look at letters, and nothing of the door.
+    `${ROOT}/app-phone-commands.ts`,
     `${ROOT}/app-phone-files.ts`,
     `${ROOT}/app-phone.ts`,
     `${ROOT}/http/devices.ts`,
   ])
+  const rule = read.get(`${ROOT}/app-phone-commands.ts`).imports.map(({ name }) => name)
+  expect(rule.filter((name) => name.startsWith(HOME))).toEqual([`${HOME}api/alike.ts`])
   const joined = naming(({ imports }) =>
     imports.some(({ name }) => [`${ROOT}/app-phone.ts`, `${ROOT}/http/devices.ts`].includes(name)),
   )
