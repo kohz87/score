@@ -141,7 +141,8 @@ export function createNotificationRouter({ prefs, hidden, nameOf, writesSteps }:
         case 'message.completed': {
           const author = writing.get(event.data.messageId)
           writing.delete(event.data.messageId)
-          if (!author) return null
+          // Its agent is still at it, further down.
+          if (!author || event.data.goesOn) return null
           return reply(
             event.data.messageId,
             author.roomId,

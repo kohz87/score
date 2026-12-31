@@ -207,6 +207,11 @@ export function MessageItem({
           </div>
         )}
         {writing && <ReplyStatus message={message} program={program} />}
+        {message.goesOn && !message.streaming && (
+          <p className="chat-goes-on" role="note">
+            Goes on below.
+          </p>
+        )}
         {!readOnly && message.streaming && !you && !message.id.startsWith('pending-') && (
           <StopReply message={message} name={name} ofProgram={program !== null} />
         )}

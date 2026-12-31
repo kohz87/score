@@ -45,6 +45,8 @@ export function retryableIds(messages: Message[]): Set<string> {
     if (message.author.kind === 'agent') {
       // Score's own line about a goal: no agent said it, so none can say it again.
       if (message.parts.some(({ kind }) => kind === 'goal_note')) continue
+      // The turn is asked again on the part it ended in. That one may be hidden: then this one can't be, as the server says.
+      if (message.goesOn) continue
       // The server says (3.5.0); older messages fall back to the walk.
       if (message.retryable ?? lastOther.get(job) === 'you') ids.add(message.id)
     } else lastOther.set(job, message.author.kind)

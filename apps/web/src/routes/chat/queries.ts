@@ -133,6 +133,7 @@ export function reduceMessages(
               ...item,
               ...(event.data.editedBy !== undefined ? { editedBy: event.data.editedBy } : {}),
               ...(event.data.parts ? { parts: event.data.parts } : {}),
+              ...(event.data.goesOn !== undefined ? { goesOn: event.data.goesOn } : {}),
             }
           : item,
       ),
@@ -179,6 +180,7 @@ export function reduceMessages(
           streaming: false,
           ...(update.data.parts ? { parts: update.data.parts } : {}),
           ...(update.data.speed ? { speed: update.data.speed } : {}),
+          ...(update.data.goesOn ? { goesOn: true } : {}),
         }
       const parts = [...message.parts]
       const index = parts.findLastIndex((part) => part.kind === 'text')
