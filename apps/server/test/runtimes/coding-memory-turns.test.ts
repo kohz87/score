@@ -92,10 +92,12 @@ test('a call that the program doesn’t tell of waits for the person, and one of
 test('ten in one turn, however many come at once', async () => {
   await coder()
   const seven = (from: number) => ({
-    all: Array.from({ length: 7 }, (_, n) => remember(`Fact ${from + n}`)),
+    all: Array.from({ length: 7 }, (_, n) =>
+      remember(`Fact ${from + n}`, { note: `Note ${from + n}` }),
+    ),
   })
   const said = await turn([seven(0), seven(7)])
-  expect(said.filter((one) => one === NOTED)).toHaveLength(10)
+  expect(said.filter((one) => one.startsWith('Noted in'))).toHaveLength(10)
   expect(said.filter((one) => one.startsWith('Only 10'))).toHaveLength(4)
   expect(await facts()).toHaveLength(10)
   expect(await turn([remember('Next turn')])).toEqual([NOTED])
@@ -203,14 +205,30 @@ test.each(programs)('%s: a session hears of its notes once, and one that runs al
   expect(heard()).toBe(true)
 }) // prettier-ignore
 
-test('a step of a job has no such tool', async () => {
+test.each(programs)('%s: a line noted in an open chat, in the next turn of it', async (program) => {
+  await coder(program)
+  await turn([remember('Uses tabs')])
+  await turn([])
+  const { prompt, appended } = calls().at(-1)! as { prompt: string; appended?: { content: string } }
+  // Claude Code reads its system text anew; an open session of Codex has the call itself, and a new one gets the line.
+  expect((prompt + (appended?.content ?? '')).includes('Uses tabs')).toBe(program === 'claude-code')
+})
+
+test('a step of a job has no such tool; the same turn is asked for one when a person began it', async () => {
   await coder()
-  script([remember('One')])
-  const input = { agentId: 'coder', input: '[notes]', turnId: handedTurn('coder', 'person') }
-  await coding.startRun({ ...input, owner: 'orchestration' })
+  const began: string[] = []
+  coding.ownMemory = { begin: ({ agentId }) => (began.push(agentId), null) }
+  const start = (owner?: 'orchestration') =>
+    coding.startRun({
+      ...{ agentId: 'coder', input: 'Hello', turnId: handedTurn('coder', 'person') },
+      ...(owner ? { owner } : {}),
+    })
+  await start('orchestration')
   await finished()
-  expect(await facts()).toEqual([])
-  expect(JSON.stringify(calls())).not.toContain('score_memory')
+  expect(began).toEqual([])
+  await start()
+  await finished(2)
+  expect(began).toEqual(['coder'])
 })
 
 test('the person forgets the line in Knowledge: the step doesn’t keep it', async () => {

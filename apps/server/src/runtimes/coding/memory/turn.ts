@@ -160,7 +160,7 @@ export function createCodingMemory(deps: Parameters<typeof createMemoryWork>[0])
               resolve({ text: stop.aborted ? TURN_STOPPED : LATE, failed: true }),
             ),
           )
-          // One at a time, so that calls sent together can't go over the limit of a turn.
+          // One at a time: how much was written is counted after each.
           const done = queue.then(() => act(name as MemoryToolName, input, signal))
           queue = done.catch(() => undefined)
           return Promise.race([done, late])

@@ -29,7 +29,7 @@ export abstract class CodingRuntimeMemory extends CodingRuntimeLong {
     entry.endMemory?.()
     delete entry.endMemory
     // What a step of an orchestration is started with was approved as it is.
-    if (entry.owner || entry.unattended || !driver.memory || !this.ownMemory) return null
+    if (entry.unattended || !driver.memory || !this.ownMemory) return null
     const { version } = await this.deps.locator.detect(driver)
     if (version === null || !isAtLeast(version, driver.memory.since)) return null
     const { agentId, runId, turnId } = entry
