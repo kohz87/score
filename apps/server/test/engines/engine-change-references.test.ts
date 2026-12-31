@@ -268,7 +268,7 @@ const NONE =
   knowledge_rights knowledge_rights_before phone_begun knowledge_tags
     mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility
     orc_checks orc_generations orc_global orc_inquiries orc_votes outside_files outside_folders outside_windows
-    passkeys plan_start_runs price_versions program_folders refused_gives remote_sessions request_receipts
+    passkeys plan_start_runs price_versions program_folders refused_gives remote_sessions reply_parts request_receipts
     rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted routine_targets
     run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links
     search_services sessions share_media outside_words task_openings task_rooms team_paused_briefs team_paused_tasks

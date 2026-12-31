@@ -106,6 +106,8 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
     case 'message.created':
     case 'message.completed': {
       if ('streaming' in event.data && event.data.streaming) return null
+      // Its agent is still at it, further down.
+      if ('goesOn' in event.data && event.data.goesOn) return null
       const { roomId } = event.data
       const messageId = 'id' in event.data ? event.data.id : event.data.messageId
       const row = sqlite.prepare('SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL').get(messageId) // prettier-ignore

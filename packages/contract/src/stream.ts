@@ -54,6 +54,8 @@ export const MessageCompletedSchema = z.object({
   parts: z.array(MessagePartSchema).optional(),
   /** 3.10.0: the speed of the run behind the reply, known only once it ended. */
   speed: MessageSpeedSchema.nullish(),
+  /** The agent goes on in a message further down (`Message.goesOn`): this is not the end of its turn. */
+  goesOn: z.boolean().optional(),
 })
 export type MessageCompleted = z.infer<typeof MessageCompletedSchema>
 
@@ -72,6 +74,8 @@ export const MessageUpdatedSchema = z.object({
   editedBy: z.string().min(1).nullable().optional(),
   /** The message's new parts (a summary edited or marked stale, PLAN 7.4a); they replace the cached parts. */
   parts: z.array(MessagePartSchema).optional(),
+  /** `false`: what stood further down of this reply is gone. Absent when the update does not concern it. */
+  goesOn: z.boolean().optional(),
 })
 export type MessageUpdated = z.infer<typeof MessageUpdatedSchema>
 

@@ -8,6 +8,7 @@ import { agentText, picturesSaid } from '../message-text.ts'
 import { earlierPictures } from '../turn-pictures.ts'
 import { HAS_GOAL, HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
+import { isLaterPart } from '../reply-parts.ts'
 import { summaryContext } from '../room-summaries.ts'
 import { guestOf, OF_THIS_GOAL } from '../goals/work/guest.ts'
 import { answersQuestion, routesWork } from './actions.ts'
@@ -117,21 +118,42 @@ function* lines(rows: Iterable<unknown>, pictures: SaysPictures): Generator<stri
 /**
  * The end of this agent's last finished turn in the job: its newest reply among its last few turns. A turn of Score's own
  * runtime that ended without a reply doesn't count: its transcript leaves that turn out, so the messages it was given are told
- * again. Hermes and the coding programs keep them in their session.
+ * again. Hermes and the coding programs keep them in their session. A reply that went on further down counts from where it began.
  */
 export function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string) {
-  return sqlite
+  const last = sqlite
     .prepare(
-      `SELECT m.created_at, m.id FROM messages m WHERE m.id IN (
-         SELECT message_id FROM message_runs INDEXED BY message_runs_job
+      `SELECT m.created_at, m.id, t.turn_id FROM (
+         SELECT message_id, turn_id FROM message_runs INDEXED BY message_runs_job
          WHERE job_id = ? AND agent_id = ? AND turn_id != ? AND state = 'completed' AND purpose IS NULL
            AND NOT EXISTS (SELECT 1 FROM runs
                            WHERE id = message_runs.run_id AND runtime = 'score' AND output IS NULL)
-         ORDER BY rowid DESC LIMIT 20)
+         ORDER BY rowid DESC LIMIT 20) t JOIN messages m ON m.id = t.message_id
        ORDER BY m.created_at DESC, m.id DESC LIMIT 1`,
     )
-    .get(jobId, turn.agent_id, turn.turn_id) as { created_at: string; id: string } | undefined
+    .get(jobId, turn.agent_id, turn.turn_id) as LastReply | undefined
+  if (!last || !isLaterPart(sqlite, last.id)) return last
+  // Its first message, also when nothing was in it and it went.
+  const first = sqlite
+    .prepare('SELECT created_at, id FROM messages WHERE id = ?')
+    .get(`reply:${last.turn_id}`) as Omit<LastReply, 'turn_id'> | undefined
+  return first ? { ...first, turn_id: last.turn_id } : last
 }
+interface LastReply {
+  created_at: string
+  id: string
+  turn_id: string
+}
+
+/** What stands between the parts of a turn's reply and is known to its agent: those parts, and the messages it read meanwhile. */
+const knownFrom = (sqlite: DatabaseSync, turnId: string): string[] =>
+  sqlite
+    .prepare(
+      `SELECT message_id AS id FROM reply_parts WHERE turn_id = ?1
+       UNION SELECT message_id FROM turn_messages WHERE turn_id = ?1 AND EXISTS (SELECT 1 FROM reply_parts WHERE turn_id = ?1)`,
+    )
+    .all(turnId)
+    .map((row) => String(row['id']))
 
 /**
  * The job's messages since this agent's last turn in the job, or a fresh session's view of it: the newest that fit.
@@ -146,7 +168,10 @@ function jobMessages(
   const last = fresh ? undefined : lastReply(sqlite, turn, jobId)
   const guest = guestOf(sqlite, turn)
   // A turn the person started carries their message as its instruction; a hand-over keeps the other agent's reply.
-  const repeated = turn.hop === 0 ? messagesOf(sqlite, turn) : []
+  const repeated = [
+    ...(turn.hop === 0 ? messagesOf(sqlite, turn) : []),
+    ...(last ? knownFrom(sqlite, last.turn_id) : []),
+  ]
   // `+`: read along the job's own index, so another job's messages in the room are never gone through.
   const visible = `+room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0
     AND id NOT IN (SELECT value FROM json_each(?)) AND NOT (${HAS_SUMMARY}) AND NOT ${HAS_GOAL} AND NOT EXISTS (SELECT 1 FROM message_runs q WHERE q.job_id = messages.job_id AND q.state = 'pending'
@@ -158,7 +183,7 @@ function jobMessages(
   ]
   const NEWEST = 'ORDER BY created_at DESC, id DESC'
   if (last) {
-    const missed = missedByLastTurn(sqlite, jobId, last)
+    const missed = missedByLastTurn(sqlite, jobId, last.turn_id)
     const since = missed
       ? `FROM messages WHERE ${visible} AND created_at >= ?
            AND ((created_at, id) > (?, ?) OR id IN (SELECT value FROM json_each(?)))`

@@ -82,6 +82,7 @@ export function messageView(
       if (answer) parts.push({ kind: 'text', text: answer, fromOthers: false })
     }
   }
+  if (message.goesOn) parts.push({ kind: 'other', text: 'Goes on below.' })
   const told = message.parts.find((part) => part.kind === 'text' && part.toTelegram)
   if (told?.kind === 'text')
     parts.push({ kind: 'other', text: `${TO_TELEGRAM[told.toTelegram!]}.` })

@@ -10,7 +10,8 @@ import {
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redact, redactBounded } from '../redact.ts'
-import { MessageRunSchema } from './message-runs-turns.ts'
+import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
+import { EVERY, olderParts, stepsOf, type StepRange } from './reply-parts.ts'
 import { messageFromRow, storeMessage } from './rooms.ts'
 import { RESULT_PREVIEW_BYTES } from './step-results.ts'
 import { mediaIdOf } from './watch-store.ts'
@@ -114,6 +115,8 @@ function readSources(stored: string | null): WebSource[] {
 export function activityParts(
   sqlite: DatabaseSync,
   runId: string,
+  /** Those of one part of a reply (reply-parts.ts). */
+  { after, until }: StepRange = EVERY,
 ): { parts: MessagePart[]; overflow: boolean } {
   const rows = z.array(ActivityRowSchema).parse(
     sqlite
@@ -127,10 +130,10 @@ export function activityParts(
            -- Decision 266: every command of such a turn, but those that asked to leave.
            tool IN ('Bash', 'Monitor') AND EXISTS (SELECT 1 FROM coding_box_runs b WHERE b.run_id = c.run_id)
              AND NOT EXISTS (SELECT 1 FROM coding_box_left l WHERE l.run_id = c.run_id AND l.tool_use_id = c.call_id) AS in_box
-         FROM tool_calls c WHERE run_id = ?1
-         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0 FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
+         FROM tool_calls c WHERE run_id = ?1 AND seq > ?2 AND seq <= ?3
+         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0 FROM run_thinking WHERE run_id = ?1 AND seq > ?2 AND seq <= ?3 ORDER BY seq`,
       )
-      .all(runId),
+      .all(runId, after, until),
   )
   const parts: MessagePart[] = []
   let tools = 0
@@ -184,9 +187,11 @@ export function liveActivityDraft(sqlite: DatabaseSync, runId: string): DomainEv
     sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(mapping.message_id),
   )
   if (!message.streaming) return []
-  const { parts } = activityParts(sqlite, runId)
-  if (parts.length === 0) return []
+  const drafts = endedAbove(sqlite, mapping)
+  const { parts } = activityParts(sqlite, runId, stepsOf(sqlite, message.id))
+  if (parts.length === 0) return drafts
   return [
+    ...drafts,
     {
       type: 'message.updated',
       data: {
@@ -196,4 +201,22 @@ export function liveActivityDraft(sqlite: DatabaseSync, runId: string): DomainEv
       },
     },
   ]
+}
+
+/** A step that began in an older part of the reply ends there, however much stands below it by then. */
+export function endedAbove(
+  sqlite: DatabaseSync,
+  { room_id: roomId, message_id, run_id: runId }: MessageRun,
+): DomainEventDraft[] {
+  if (runId === null) return []
+  return olderParts(sqlite, message_id).flatMap(({ id, parts }): DomainEventDraft[] => {
+    if (!parts.some((part) => part.kind === 'tool' && part.status === 'running')) return []
+    const now = [
+      ...activityParts(sqlite, runId, stepsOf(sqlite, id)).parts,
+      ...parts.filter((part) => part.kind !== 'tool' && part.kind !== 'thinking'),
+    ]
+    if (JSON.stringify(now) === JSON.stringify(parts)) return []
+    sqlite.prepare('UPDATE messages SET parts = ? WHERE id = ?').run(JSON.stringify(now), id)
+    return [{ type: 'message.updated', data: { roomId, messageId: id, parts: now } }]
+  })
 }

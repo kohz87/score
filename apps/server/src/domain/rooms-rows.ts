@@ -53,6 +53,7 @@ export const MessageRowSchema = z.object({
   model: z.string().nullish(),
   reply_kind: z.enum(['person', 'handoff']).nullish(),
   speed: z.string().nullish(),
+  goes_on: z.number().nullish(),
 })
 
 /** `#tag` words after the first word of a room's name ("#launch #q4 #urgent"), lower-case and valid only. */

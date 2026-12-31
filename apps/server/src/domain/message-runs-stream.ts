@@ -4,6 +4,7 @@ import { ORCH_LIMITS } from '@score/contract'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redact, withoutCutSecret } from '../redact.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
+import { isLaterPart } from './reply-parts.ts'
 import { updateMessage } from './rooms.ts'
 import { markFirstOutput } from './run-speed.ts'
 
@@ -67,12 +68,54 @@ function unseal(value: string): string | null {
 // "!" marks a reply whose held text was lost to a restart: later chunks then leave an interior gap that only the
 // run's final output can repair. "!" is not base64, so it can't collide with sealed text.
 const LOST = '!'
-export function readPending(value: string): { text: string; lost: boolean } {
+// "~12:" before the sealed text: its first 12 characters stand at the end of the part above already (reply-split.ts). They are kept
+// for what they say about the text that follows.
+const SHOWN = /^~(\d+):/
+export function readPending(value: string): { text: string; lost: boolean; shown: number } {
   const lost = value.startsWith(LOST)
-  const text = unseal(lost ? value.slice(1) : value)
-  return { text: text ?? '', lost: lost || text === null }
+  const mark = SHOWN.exec(value)
+  const text = unseal(lost ? value.slice(1) : value.slice(mark?.[0].length ?? 0))
+  return { text: text ?? '', lost: lost || text === null, shown: text ? Number(mark?.[1] ?? 0) : 0 }
 }
-const writePending = (text: string, lost: boolean) => (lost ? LOST : '') + seal(text)
+const writePending = (text: string, lost: boolean, shown = 0) =>
+  (lost ? LOST : shown > 0 && text ? `~${shown}:` : '') + seal(text)
+
+/** What is to be shown of `text`, whose first `shown` characters are already: taken from the whole, so that a value is hidden as such. */
+function unseen(text: string, shown: number, hide = redact): string {
+  const all = hide(text)
+  if (shown === 0) return all
+  const before = redact(text.slice(0, shown))
+  let same = 0
+  while (same < before.length && before[same] === all[same]) same++
+  return all.slice(same)
+}
+
+/** The reply goes on in another message: what was held for the one before is shown there, and says what follows here. */
+export function holdAgain(sqlite: DatabaseSync, { turn_id, pending }: MessageRun): void {
+  const held = readPending(pending)
+  sqlite
+    .prepare('UPDATE message_runs SET pending = ? WHERE turn_id = ?')
+    .run(writePending(held.text, held.lost, held.text.length), turn_id)
+}
+
+/** A new part of a reply doesn't begin with the empty line that would set its text off from the one above. */
+function show(
+  sqlite: DatabaseSync,
+  { room_id: roomId, message_id: id }: MessageRun,
+  piece: string,
+  now: string,
+): DomainEventDraft[] {
+  const begins =
+    /^\s/.test(piece) &&
+    isLaterPart(sqlite, id) &&
+    sqlite
+      .prepare(
+        `SELECT 1 FROM messages, json_each(parts) p WHERE messages.id = ? AND json_extract(p.value, '$.kind') = 'text'`,
+      )
+      .get(id) === undefined
+  const text = begins ? piece.replace(/^(?:[^\S\n]*\n)+/, '') : piece
+  return text ? updateMessage(sqlite, roomId, id, text, now) : []
+}
 
 const REPLY_MARK = '\n[reply truncated]'
 
@@ -127,10 +170,12 @@ export function appendRunMessage(
   const text = held.text + append
   // A finished block shows its last word at once: what follows settles that much, a new line being the first thing it adds.
   const sure = settledLength(text)
-  const cut =
+  const settled =
     whole && !waitsForValue(text) && !waitsForValue(text.slice(sure))
       ? Math.max(sure, Math.min(text.length, settledLength(`${text}\n\n`)))
       : sure
+  // Before that there is nothing to show, and what stands there still says what follows.
+  const cut = settled > held.shown ? settled : 0
   // Too much unsettled text (an unterminated key block, a label whose value never ends): publishing it would lose the
   // context that marks it secret, and later chunks would follow unredacted. Fail closed: publish the settled part,
   // then nothing more until the run's final output arrives and is redacted whole (the "lost" path).
@@ -139,20 +184,14 @@ export function appendRunMessage(
       .prepare('UPDATE message_runs SET pending = ? WHERE message_id = ?')
       .run(writePending('', true), mapping.message_id)
     return cut > 0
-      ? updateMessage(
-          sqlite,
-          mapping.room_id,
-          mapping.message_id,
-          clampReply(sqlite, mapping, redact(text.slice(0, cut))),
-          now,
-        )
+      ? show(sqlite, mapping, clampReply(sqlite, mapping, unseen(text.slice(0, cut), held.shown)), now) // prettier-ignore
       : []
   }
   sqlite
     .prepare('UPDATE message_runs SET pending = ? WHERE message_id = ?')
-    .run(writePending(text.slice(cut), held.lost), mapping.message_id)
-  const piece = cut > 0 ? clampReply(sqlite, mapping, redact(text.slice(0, cut))) : ''
-  return piece ? updateMessage(sqlite, mapping.room_id, mapping.message_id, piece, now) : []
+    .run(writePending(text.slice(cut), held.lost, cut === 0 ? held.shown : 0), mapping.message_id)
+  const piece = cut > 0 ? clampReply(sqlite, mapping, unseen(text.slice(0, cut), held.shown)) : ''
+  return piece ? show(sqlite, mapping, piece, now) : []
 }
 
 export function flushHeld(
@@ -163,14 +202,13 @@ export function flushHeld(
   { mayBeCut = false }: { mayBeCut?: boolean } = {},
 ): DomainEventDraft[] {
   if (!mapping.pending) return []
-  const held = readPending(mapping.pending).text
+  const { text: held, shown } = readPending(mapping.pending)
   sqlite
     .prepare("UPDATE message_runs SET pending = '' WHERE message_id = ?")
     .run(mapping.message_id)
-  const piece = held
-    ? clampReply(sqlite, mapping, redact(mayBeCut ? withoutCutSecret(held) : held))
-    : ''
-  return piece ? updateMessage(sqlite, mapping.room_id, mapping.message_id, piece, now) : []
+  const hide = (text: string) => redact(mayBeCut ? withoutCutSecret(text) : text)
+  const piece = held.length > shown ? clampReply(sqlite, mapping, unseen(held, shown, hide)) : ''
+  return piece ? show(sqlite, mapping, piece, now) : []
 }
 
 /**

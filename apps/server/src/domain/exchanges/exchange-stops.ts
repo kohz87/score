@@ -4,6 +4,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { roomMembers } from './actions.ts'
 import { hold } from './budget.ts'
+import { newestPart } from '../reply-parts.ts'
 import { jobState } from './job-state.ts'
 import { askedTogether } from './asked-together.ts'
 import {
@@ -195,9 +196,11 @@ const StopAskedSchema = z.object({ stop_requested_at: z.string().nullable() })
  */
 export function stopReply(
   sqlite: DatabaseSync,
-  { roomId, messageId }: { roomId: string; messageId: string },
+  { roomId, messageId: pressed }: { roomId: string; messageId: string },
   now: string,
 ): { drafts: DomainEventDraft[]; running: { agentId: string; runId: string }[] } {
+  // A page that hasn't heard yet that the reply goes on below asks for the part above.
+  const messageId = newestPart(sqlite, pressed)
   const found = sqlite
     .prepare(
       `SELECT mr.turn_id, mr.state, mr.run_id, mr.agent_id, mr.job_id, mr.exchange_id, mr.stop_requested_at

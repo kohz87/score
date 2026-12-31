@@ -1,7 +1,6 @@
 import { isCodingRuntime } from '../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Message, MessagePart } from '@score/contract'
-import { z } from 'zod'
 import { settleFolders } from './connector-sign-in/outside-files.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redact, redactBounded } from '../redact.ts'
@@ -9,10 +8,12 @@ import { jobState, settleExchangeTurn } from './exchanges/apply.ts'
 import { jobEvent, updateJob } from './exchanges/store.ts'
 import { withPlainAnswer } from './exchanges/unasked-answer.ts'
 import { handOn } from './mention-handoffs.ts'
-import { activityParts, toolsSummary } from './message-runs-cards.ts'
+import { activityParts, endedAbove, toolsSummary } from './message-runs-cards.ts'
 import { clampReply, flushHeld, readPending } from './message-runs-stream.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
 import { parsePlanSteps, planPart } from './plan.ts'
+import { isLaterPart, olderParts, stepsOf } from './reply-parts.ts'
+import { toolsIn } from './reply-split.ts'
 import { messageFromRow, updateMessage } from './rooms.ts'
 import { sanitizeSummaryText } from './room-summaries.ts'
 import { runSpeedJson } from './run-speed.ts'
@@ -91,7 +92,14 @@ export function completeRunMessage(
     // Held text lost to a restart leaves an interior gap, so the streamed text is no prefix of the output: the
     // authoritative output then replaces it (hand-offs after the gap would otherwise be missed). Without a
     // known loss a differing output is just a different summary and the streamed text stays.
-    if (lostHeld && streamed && !text.startsWith(streamed) && !streamed.startsWith(text))
+    const saidAbove = isSaidAbove(sqlite, message.id, text)
+    if (
+      lostHeld &&
+      !saidAbove &&
+      streamed &&
+      !text.startsWith(streamed) &&
+      !streamed.startsWith(text)
+    )
       message.parts = [
         { kind: 'text', text },
         ...message.parts.filter((part) => part.kind !== 'text'),
@@ -99,7 +107,13 @@ export function completeRunMessage(
     const rest = clampReply(
       sqlite,
       mapping,
-      !streamed ? text : text.startsWith(streamed) ? text.slice(streamed.length) : '',
+      !streamed
+        ? saidAbove
+          ? ''
+          : text
+        : text.startsWith(streamed)
+          ? text.slice(streamed.length)
+          : '',
     )
     if (rest) {
       drafts.push(...updateMessage(sqlite, mapping.room_id, message.id, rest, now))
@@ -117,13 +131,11 @@ export function completeRunMessage(
     message.parts.push({ kind: 'text', text: notice ?? failureNotice(status, error, exitReason) })
   if (mapping.purpose === 'summary')
     return [...drafts, ...finishSummaryRun(sqlite, mapping, message, status, now)]
-  const tools = z
-    .array(z.object({ tool: z.string() }))
-    .parse(sqlite.prepare('SELECT tool FROM tool_calls WHERE run_id = ? ORDER BY seq').all(runId))
-  const activity = activityParts(sqlite, runId)
+  drafts.push(...endedAbove(sqlite, mapping))
+  const activity = activityParts(sqlite, runId, stepsOf(sqlite, message.id))
   message.parts = [...activity.parts, ...message.parts]
   // Past the card limit (or with no card at all) the compact summary stays, as it is for messages from before 5.25.
-  const summary = toolsSummary(tools.map(({ tool }) => tool))
+  const summary = toolsSummary(toolsIn(sqlite, runId, message.id))
   if (summary && (activity.overflow || !activity.parts.some((part) => part.kind === 'tool')))
     message.parts.push({ kind: 'tools', summary, runId })
   // A plan-first turn only proposes: the checklist becomes a plan part, and nothing is handed off until the
@@ -185,6 +197,12 @@ export function completeRunMessage(
       message.parts = withPlainAnswer(message.parts) ?? message.parts
     message.parts.push(...handOn(sqlite, mapping, message.id, text, now))
   }
+  // What was read last must not look as if nobody saw it.
+  if (
+    isLaterPart(sqlite, message.id) &&
+    !message.parts.some((part) => part.kind === 'text' && part.text.trim() !== '')
+  )
+    message.parts.push({ kind: 'notice', code: 'work_back', text: READ_ONLY })
   sqlite
     .prepare('UPDATE messages SET parts = ?, speed = ? WHERE id = ?')
     .run(
@@ -201,6 +219,16 @@ export function completeRunMessage(
     // Who is busy in the job changed (PLAN 11.2).
     ...(mapping.job_id ? jobEvent(sqlite, mapping.job_id) : []),
   ]
+}
+
+const READ_ONLY = 'The agent read this and wrote nothing more.'
+
+/** The program's last words can stand above the message that it read after them. They may be cut at their end. */
+function isSaidAbove(sqlite: DatabaseSync, messageId: string, output: string): boolean {
+  const start = output.trim().slice(0, 4000)
+  return olderParts(sqlite, messageId).some(({ parts }) =>
+    parts.some((part) => part.kind === 'text' && part.text.includes(start)),
+  )
 }
 
 /** A turn of a room that routes with exchanges (orchestration attempts never do: their executor routes them). */

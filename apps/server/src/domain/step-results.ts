@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { redact, redactBounded } from '../redact.ts'
 import { chargeObservation } from './orchestration/ops-storage.ts'
+import { newestPart } from './reply-parts.ts'
 import { tailBytes } from './watch-output.ts'
 
 // What a step of a reply gave back. The message and its events carry the first 500 bytes; a longer one is kept apart, up to
@@ -66,11 +67,11 @@ export function readResult(
   const row = sqlite
     .prepare(
       `SELECT t.text FROM message_runs r
-         JOIN messages m ON m.id = r.message_id AND m.deleted_at IS NULL
+         JOIN messages m ON m.id = ? AND m.deleted_at IS NULL
          JOIN tool_results t ON t.run_id = r.run_id
        WHERE r.room_id = ? AND r.message_id = ? AND t.seq = ?`,
     )
-    .get(roomId, messageId, seq) as { text: string } | undefined
+    .get(messageId, roomId, newestPart(sqlite, messageId), seq) as { text: string } | undefined
   // Again on the way out: a key Score learned of later is known now.
   return row ? redact(row.text) : null
 }

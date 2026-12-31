@@ -203,6 +203,7 @@ export const TABLES = [
   'recipe_schedules',
   'refused_gives',
   'remote_sessions',
+  'reply_parts',
   'request_receipts',
   'review_comments',
   'rewind_holds',

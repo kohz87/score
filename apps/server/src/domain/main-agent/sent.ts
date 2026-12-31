@@ -1,6 +1,7 @@
-import type { HomeSent } from '@score/contract'
+import { MessagePartSchema, type HomeSent } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { wholeReply } from '../reply-parts.ts'
 import { ANSWERS } from '../turn-messages.ts'
 import { withoutSteps } from '../work-status/answer-text.ts'
 
@@ -15,7 +16,7 @@ export function noteSent(sqlite: DatabaseSync, messageId: string, agentId: strin
     .run(messageId, agentId, at)
 }
 
-const PartsSchema = z.array(z.object({ kind: z.string(), text: z.string().optional() }))
+const PartsSchema = z.array(MessagePartSchema)
 const Parts = z.string().transform((text) => PartsSchema.parse(JSON.parse(text)))
 const RowSchema = z.object({
   messageId: z.string(),
@@ -48,7 +49,14 @@ export function sentFromHome(sqlite: DatabaseSync): HomeSent[] {
   return rows
     .map(({ parts, state, answerId, answer, ...row }): HomeSent => {
       const over = state === 'completed' || state === 'failed'
-      const words = over && answerId && answer ? withoutSteps(sqlite, answerId, textOf(answer)) : ''
+      const words =
+        over && answerId && answer
+          ? withoutSteps(
+              sqlite,
+              answerId,
+              textOf(wholeReply(sqlite, answerId, answer, row.messageId)),
+            )
+          : ''
       return {
         ...row,
         text: textOf(parts),

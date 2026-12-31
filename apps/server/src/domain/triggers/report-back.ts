@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   JobSourceSchema,
+  MessagePartSchema,
   ReportBackSchema,
   type JobReportBack,
   type ReportBack,
@@ -13,6 +14,7 @@ import { sessionFor } from '../job-sessions.ts'
 import { reserveMessageRun } from '../message-runs.ts'
 import { roomMembers } from '../exchanges/actions.ts'
 import { latestMessage } from '../exchanges/store.ts'
+import { wholeReply } from '../reply-parts.ts'
 import { assertReportsBack } from './trigger-target.ts'
 
 // Report-back (PLAN 11.1d, docs/briefs/11.0-bold.md §7, F8). Score never holds the app's credential: the app's tool is
@@ -201,21 +203,16 @@ export function startReportBack(sqlite: DatabaseSync, jobId: string, now: string
   if (!lead) throw new HttpError(409, 'no_lead', 'There is nobody left here to report back.')
   // The agent may run on another program by now, one whose tool calls Score can't see.
   assertReportsBack(sqlite, { agent_id: lead, team_room_id: null }, true)
-  const summary = (
-    sqlite
-      .prepare(
-        // What it wrote to the person's phone on the way (decision 231) is not its result.
-        `SELECT parts FROM messages WHERE job_id = ? AND author_kind = 'agent' AND deleted_at IS NULL AND streaming = 0
+  const summary = sqlite
+    .prepare(
+      // What it wrote to the person's phone on the way (decision 231) is not its result.
+      `SELECT id, parts FROM messages WHERE job_id = ? AND author_kind = 'agent' AND deleted_at IS NULL AND streaming = 0
            AND instr(parts, '"toTelegram"') = 0 ORDER BY created_at DESC, id DESC LIMIT 1`,
-      )
-      .get(jobId) as { parts: string } | undefined
-  )?.parts
+    )
+    .get(jobId) as { id: string; parts: string } | undefined
   const lastReply = summary
-    ? z
-        .array(z.object({ kind: z.string(), text: z.string().optional() }).loose())
-        .parse(JSON.parse(summary))
-        .filter((part) => part.kind === 'text')
-        .map((part) => part.text ?? '')
+    ? wholeReply(sqlite, summary.id, z.array(MessagePartSchema).parse(JSON.parse(summary.parts)))
+        .flatMap((part) => (part.kind === 'text' ? [part.text] : []))
         .join('\n')
     : ''
   const args = renderArgs(mode.args, {

@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { readAgent } from '../domain/agents.ts'
 import { plainReply } from '../domain/exchanges/plain-reply.ts'
+import { wholeReply } from '../domain/reply-parts.ts'
 import { messageFromRow } from '../domain/rooms.ts'
 import { redact } from '../redact.ts'
 import { FIRST_TURNS, FROM_TELEGRAM } from './chains.ts'
@@ -72,9 +73,10 @@ export function filesIn(parts: readonly MessagePart[], agentId: string, messageI
 export function lookForAnswers(sqlite: DatabaseSync, now: string): boolean {
   const rows = z.array(RowSchema).parse(sqlite.prepare(FINAL).all())
   for (const { message_id: id, job_id: jobId, direct } of rows) {
-    const { author, parts, roomId } = messageFromRow(
+    const { author, parts: newest, roomId } = messageFromRow(
       sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id),
-    )
+    ) // prettier-ignore
+    const parts = wholeReply(sqlite, id, newest)
     const agentId = author.kind === 'agent' ? author.agentId : ''
     const said = parts
       .flatMap((part) => (part.kind === 'text' ? [plainReply(part.text)] : []))

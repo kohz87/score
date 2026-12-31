@@ -14,7 +14,8 @@ const HOUR = 60 * 60_000
 const IS_OVER = `NOT EXISTS (SELECT 1 FROM runs
   WHERE id = run_texts.run_id AND status IN ('queued', 'running', 'waiting_for_approval'))`
 /** Those without a message any more, or whose message was deleted for longer than a person thinks about it. */
-const WITHOUT_CHAT = `WHERE ${IS_OVER} AND NOT EXISTS (SELECT 1 FROM message_runs mr JOIN messages m ON m.id = mr.message_id
+const WITHOUT_CHAT = `WHERE ${IS_OVER} AND NOT EXISTS (SELECT 1 FROM message_runs mr JOIN messages m
+      ON m.id = mr.message_id OR m.id IN (SELECT message_id FROM reply_parts WHERE turn_id = mr.turn_id)
     WHERE mr.run_id = run_texts.run_id AND (m.deleted_at IS NULL OR m.deleted_at > ?))`
 
 export interface RunTextsTidyDeps {

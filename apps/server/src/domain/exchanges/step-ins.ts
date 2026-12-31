@@ -79,10 +79,9 @@ function postedAfter(sqlite: DatabaseSync, jobId: string, { pos, at }: Point): s
 export function missedByLastTurn(
   sqlite: DatabaseSync,
   jobId: string,
-  last: { id: string; created_at: string },
+  turnId: string,
 ): { from: string; ids: string[] } | null {
-  const turn = sqlite.prepare('SELECT turn_id FROM message_runs WHERE message_id = ?').get(last.id)
-  const point = turn && readUpTo(sqlite, z.object({ turn_id: z.string() }).parse(turn).turn_id)
+  const point = readUpTo(sqlite, turnId)
   if (!point) return null
   const ids = postedAfter(sqlite, jobId, point)
   return ids.length ? { from: point.at, ids } : null

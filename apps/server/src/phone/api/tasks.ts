@@ -17,6 +17,7 @@ import { z } from 'zod'
 import { isScoreTask } from '../../domain/ownership.ts'
 import { checksByDefault } from '../../domain/score-tasks/check-default.ts'
 import { readFirst } from '../../domain/score-tasks/read-first.ts'
+import { wholeReply } from '../../domain/reply-parts.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import { projectedTasks, readProjectedTask, taskWithApproval } from '../../domain/tasks.ts'
 import { HttpError } from '../../errors.ts'
@@ -60,7 +61,9 @@ function replyOf(sqlite: DatabaseSync, task: TaskDetail): Message | null {
        WHERE t.run_id = ? AND m.deleted_at IS NULL AND m.streaming = 0 LIMIT 1`,
     )
     .get(run)
-  return row === undefined ? null : messageFromRow(row)
+  if (row === undefined) return null
+  const reply = messageFromRow(row)
+  return { ...reply, parts: wholeReply(sqlite, reply.id, reply.parts) }
 }
 export function readTask(sqlite: DatabaseSync, id: string, now: number): TaskDetail {
   const task = readProjectedTask(sqlite, id)

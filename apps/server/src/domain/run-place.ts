@@ -4,6 +4,7 @@ import { codingFolderOf, isCodingId, isCodingRuntime } from '../engines/engine-o
 import { realOf } from '../runtimes/coding/asks/files.ts'
 import { folderKey } from '../workspace/agent-workspace.ts'
 import { engineBefore } from './engine-change/points.ts'
+import { newestPart } from './reply-parts.ts'
 import { turnFolder } from './turn-folder.ts'
 
 // In which folder a run worked, for whoever looks at its files afterwards (docs/bugs/v2.md, NEW RF-5). It is written down when the
@@ -56,7 +57,7 @@ export const runPlace = (sqlite: DatabaseSync, agentId: string, runId: string | 
   byRow(sqlite, agentId, `${RUN} run_id = ?`, runId) ?? OWN
 /** The same by the message that the run wrote. */
 export const messagePlace = (sqlite: DatabaseSync, agentId: string, messageId: string): RunPlace =>
-  byRow(sqlite, agentId, `${RUN} message_id = ?`, messageId) ??
+  byRow(sqlite, agentId, `${RUN} message_id = ?`, newestPart(sqlite, messageId)) ??
   withoutRun(sqlite, agentId, messageId)
 
 function byRow(sqlite: DatabaseSync, agentId: string, sql: string, id: string | null) {

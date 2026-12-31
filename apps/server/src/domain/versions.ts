@@ -16,6 +16,7 @@ import { IMPORTED_ID_PREFIX } from './outside-sessions.ts'
 import { defaultJobId, sessionFor } from './job-sessions.ts'
 import { jobEvent } from './exchanges/store.ts'
 import { GOAL_AT_WORK, goalAtWork } from './goals/at-work.ts'
+import { endsAbove } from './reply-parts.ts'
 import { markStaleSummaries } from './summary-stale.ts'
 import { ANSWERS, takeBack } from './turn-messages.ts'
 import {
@@ -298,6 +299,7 @@ export function createVersion(
         type: 'message.deleted' as const,
         data: { roomId, messageId },
       })),
+      ...endsAbove(sqlite, ids),
       ...markStaleSummaries(sqlite, roomId, now),
       ...roomChanged(sqlite, roomId, now, before),
       // The job's count, unread and summary line changed (PLAN 11.2).

@@ -461,10 +461,8 @@ export const MessageSchema = z.object({
   /** The job (thread) the message belongs to (PLAN 11.1b). Always set on messages Score sends; when storing, absent
    * means the room's default job. */
   jobId: z.string().min(1).nullish(),
-  /**
-   * 2.4.0: on a reply written again for the same message (Retry, Try another): the id of the first reply of the group.
-   * The room shows the group as one message with its versions.
-   */
+  /** 2.4.0: on a reply written again for the same message (Retry, Try another): the id of the first reply of the group.
+   * The room shows the group as one message with its versions. */
   alternativeOf: z.string().min(1).nullish(),
   effort: z.string().nullish(),
   /** Decision 182, agent replies: the model the turn was asked to run on when it wasn't the agent's own (a chat's
@@ -478,6 +476,8 @@ export const MessageSchema = z.object({
   retryable: z.boolean().optional(),
   /** 3.10.0, finished agent replies: the speed of the run behind it. Absent/null = not measured. */
   speed: MessageSpeedSchema.nullish(),
+  /** The agent read what the person wrote meanwhile, and goes on in a message further down. Absent: a whole reply, or its last part. */
+  goesOn: z.boolean().optional(),
 })
 export type Message = z.infer<typeof MessageSchema>
 

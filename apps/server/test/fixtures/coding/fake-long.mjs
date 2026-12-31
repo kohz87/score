@@ -167,6 +167,29 @@ export async function playLong(args, begun) {
       result(`read: ${line.message.content}`)
       break
     }
+    case 'below':
+    case 'below-quiet': {
+      // Words and a step; one question is read, answered with words and a step; then two are read together. `quiet`: nothing after them.
+      const says = (text) => blocks('assistant', [{ type: 'text', text }])
+      const reads = (line) => life(line.uuid, 'started')
+      const asked = (line) => line.message.content.split('\n').at(-1).replace('@coder ', '')
+      says('I start with the tests of the import.')
+      use('toolu_one', 'pnpm test import')
+      const one = await next(user)
+      answer('toolu_one', 'passed')
+      reads(one)
+      says(`About “${asked(one)}”: yes, that is in.`)
+      use('toolu_two', 'pnpm build')
+      const [two, three] = [await next(user), await next(user)]
+      answer('toolu_two', 'built')
+      reads(two)
+      reads(three)
+      const last = `To “${asked(two)}” and “${asked(three)}”: after the build.`
+      if (name === 'below') says(last)
+      for (const line of [one, two, three]) life(line.uuid, 'completed')
+      result(name === 'below' ? last : `About “${asked(one)}”: yes, that is in.`)
+      break
+    }
     case 'unread':
       // It ends without having read what was written.
       use('toolu_front', 'pnpm test')

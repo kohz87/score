@@ -74,13 +74,21 @@ export function blankMessage(
   steps: readonly { callId: string; preview: string }[],
   tool = REMEMBER_TOOL,
 ): DomainEventDraft[] {
-  const found = sqlite
+  return sqlite
     .prepare(
-      `SELECT m.id, m.room_id, m.parts FROM message_runs r JOIN messages m ON m.id = r.message_id
+      `SELECT m.id, m.room_id, m.parts FROM message_runs r JOIN messages m
+         ON m.id = r.message_id OR m.id IN (SELECT message_id FROM reply_parts WHERE turn_id = r.turn_id)
        WHERE r.run_id = ? AND m.deleted_at IS NULL`,
     )
-    .get(runId)
-  if (!found) return []
+    .all(runId)
+    .flatMap((found) => blankIn(sqlite, found, steps, tool))
+}
+function blankIn(
+  sqlite: DatabaseSync,
+  found: unknown,
+  steps: readonly { callId: string; preview: string }[],
+  tool: string,
+): DomainEventDraft[] {
   const { id: messageId, room_id: roomId, parts: stored } = MessageSchema.parse(found)
   const parts = PartsSchema.parse(JSON.parse(stored))
   let changed = false

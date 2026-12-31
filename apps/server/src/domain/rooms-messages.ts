@@ -8,6 +8,7 @@ import type { DomainEventDraft } from '../hub/ingest.ts'
 import { markStaleSummaries } from './summary-stale.ts'
 import { jobEvent } from './exchanges/store.ts'
 import { GOAL_AT_WORK, isGoalMessageAtWork } from './goals/at-work.ts'
+import { endsAbove } from './reply-parts.ts'
 import { readRoom } from './rooms-read.ts'
 import { MessageRowSchema, roomRow } from './rooms-rows.ts'
 import { roomChanged } from './rooms-write.ts'
@@ -46,6 +47,7 @@ export function messageFromRow(value: unknown): Message {
     ...(row.model ? { model: row.model } : {}),
     ...(row.reply_kind ? { retryable: row.reply_kind === 'person' } : {}),
     ...(speedOf(row.speed) ? { speed: speedOf(row.speed) } : {}),
+    ...(row.goes_on === 1 ? { goesOn: true } : {}),
   })
 }
 
@@ -191,6 +193,7 @@ export function updateMessage(
             roomId,
             ...(parts ? { parts: message.parts } : {}),
             ...(message.speed ? { speed: message.speed } : {}),
+            ...(message.goesOn ? { goesOn: true } : {}),
           },
         },
       ]
@@ -238,6 +241,7 @@ export function deleteMessage(
   const { job, given } = hideMessage(sqlite, messageId, now)
   return [
     { type: 'message.deleted', data: { roomId, messageId } },
+    ...endsAbove(sqlite, [messageId]),
     ...given,
     ...markStaleSummaries(sqlite, roomId, now),
     ...roomChanged(sqlite, roomId, now, before),

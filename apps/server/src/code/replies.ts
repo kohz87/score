@@ -3,6 +3,7 @@ import { MessagePartSchema, type StreamEvent } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { ACTIVE_RUN_STATUSES } from '../domain/brief-status.ts'
+import { wholeReply } from '../domain/reply-parts.ts'
 import type { DeepReadonly, Ingest } from '../hub/ingest.ts'
 
 // What became of a message that Code sent to an agent (RT.U4-6): read from the runs which that message started, never from what
@@ -33,9 +34,9 @@ export interface Reply {
 /** A coding agent hands work on with such a block. It isn't for people. */
 const FOR_SCORE = /```score-action[^]*?(?:\n```|$)/g
 
-function wordsOf(stored: string | null): string {
+function wordsOf(sqlite: DatabaseSync, messageId: string, stored: string | null): string {
   const parts = z.array(MessagePartSchema).parse(JSON.parse(stored ?? '[]'))
-  return parts
+  return wholeReply(sqlite, messageId, parts)
     .flatMap((part) => (part.kind === 'text' ? [part.text] : []))
     .join('\n')
     .replace(FOR_SCORE, '')
@@ -63,7 +64,11 @@ export function repliesTo(sqlite: DatabaseSync, messageId: string, agentId: stri
             : over && !going
               ? 'failed'
               : 'reading'
-      return { messageId: row.message_id, state, text: answered ? wordsOf(row.parts) : '' }
+      return {
+        messageId: row.message_id,
+        state,
+        text: answered ? wordsOf(sqlite, row.message_id, row.parts) : '',
+      }
     })
 }
 

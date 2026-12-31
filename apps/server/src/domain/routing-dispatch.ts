@@ -52,7 +52,7 @@ export class RoutingDispatcher {
     this.troubles = new Troubles(onError)
     this.unsubscribe = ingest.onCommitted((events) => {
       const completed = events.flatMap((event) =>
-        event.type === 'message.completed' ? [event.data.messageId] : [],
+        event.type === 'message.completed' && !event.data.goesOn ? [event.data.messageId] : [],
       )
       // Not returned: a pass lasts as long as agents talk, and every later batch of events would wait for it in memory.
       if (completed.length)

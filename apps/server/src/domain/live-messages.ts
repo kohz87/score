@@ -6,6 +6,7 @@ import { createBrief } from './brief-links.ts'
 import { emitBriefChange } from './brief-status.ts'
 import { jobEvent } from './exchanges/store.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
+import { goOnBelow } from './reply-split.ts'
 import { giveAgain } from './turn-messages.ts'
 import { folderNow, isInPlace, turnFiles } from './turn-pictures.ts'
 
@@ -99,7 +100,7 @@ export const stillWaits = (sqlite: DatabaseSync, { messageId, input }: Row): boo
     )
     .get(messageId, input) !== undefined
 
-/** The program has read it: the turn at work answers it, and none that waits. */
+/** The program has read it: the turn at work answers it, and none that waits. What it writes from now on stands below it. */
 export function messageRead(
   sqlite: DatabaseSync,
   turnId: string,
@@ -122,6 +123,7 @@ export function messageRead(
   const rest = rowsOf(sqlite, from.turn_id).filter((row) => row.messageId !== messageId)
   sqlite.prepare('DELETE FROM message_runs WHERE turn_id = ?').run(from.turn_id)
   return [
+    ...goOnBelow(sqlite, at, now),
     ...(rest.length === 0 ? [] : giveAgain(sqlite, from, rest, messageId, now)),
     ...createBrief(sqlite, { id: messageId, roomId: at.room_id, text: input }, now),
     ...emitBriefChange(sqlite, from.chain_id),
