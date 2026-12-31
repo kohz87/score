@@ -39,6 +39,8 @@ export const LongWorkAgentSchema = z.object({
   state: LongWorkEndSchema,
   /** What it did last, in the program's words. */
   doing: Text.nullable(),
+  /** The program named this one as who asks, and it waits for the person's yes. */
+  asks: z.boolean().optional(),
   tokens: Count.nullable(),
   /** Its tool calls so far. */
   calls: Count.nullable(),

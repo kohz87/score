@@ -23,6 +23,13 @@ export const RunningItemSchema = z.object({
   canStop: z.boolean(),
   /** The turn itself is done and waits for this one only. */
   only: z.boolean(),
+  /**
+   * What an own agent that runs does now, in the program's words; null: it hasn't begun a step. Not there: nothing tells of it, as of a
+   * command. An older page or server leaves out this and `asks` and goes on.
+   */
+  step: z.string().max(500).nullable().optional(),
+  /** This own agent waits for the person's yes. Only when the program itself named it, never a guess. */
+  asks: z.boolean().optional(),
 })
 export type RunningItem = z.infer<typeof RunningItemSchema>
 

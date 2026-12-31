@@ -239,6 +239,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
             long: {
               tell: (text) => void host?.say(text),
               open: (open) => host?.cardsOpen(open),
+              asks: (id, waits) => keeper.asks(id, waits),
               rulesHold: () => holds(this.rules.read(folder)),
             },
           })

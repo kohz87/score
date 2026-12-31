@@ -134,6 +134,8 @@ export class WorkState {
   private readonly did = new Map<string, string[]>()
   /** Ends that were told before their beginning. */
   private readonly early = new Map<string, Early>()
+  /** Who waits for the person, and at how many questions. */
+  private readonly asking = new Map<string, number>()
   private listed: string[] = []
   private session: 'running' | 'requires_action' | 'idle' = 'running'
   private now: string | null = null
@@ -153,6 +155,15 @@ export class WorkState {
   /** The program names it as open in the background: only such a one it can end alone. */
   canStop(id: string): boolean {
     return !this.over && this.listed.includes(id)
+  }
+
+  /** An own agent begins or ends to wait for the person's yes. Whether that changed what is shown. */
+  asks(id: string, waits: boolean): boolean {
+    const before = this.asking.get(id) ?? 0
+    const now = Math.max(0, before + (waits ? 1 : -1))
+    if (now > 0) this.asking.set(id, now)
+    else this.asking.delete(id)
+    return now > 0 !== before > 0 && this.agents.get(id)?.state === 'running'
   }
 
   /** Where the program says a command of this turn writes to. */
@@ -190,7 +201,10 @@ export class WorkState {
   value(at: string): LongWork {
     const [steps, stepsLeft] = newest([...this.steps.values()], LONG_WORK_MOST.steps)
     const [commands, commandsLeft] = newest(shown(this.commands), LONG_WORK_MOST.commands)
-    const [agents, agentsLeft] = newest(shown(this.agents), LONG_WORK_MOST.agents)
+    const [some, agentsLeft] = newest(shown(this.agents), LONG_WORK_MOST.agents)
+    const agents = some.map((one) =>
+      one.state === 'running' && this.asking.has(one.id) ? { ...one, asks: true } : one,
+    )
     const sent = new Set([...commands, ...agents].map((one) => one.id))
     const failedLeft = [...this.commands.values(), ...this.agents.values()]
       .filter((one) => one.state === 'failed' && !sent.has(one.id))

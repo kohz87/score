@@ -62,16 +62,19 @@ export function chatRunning(
       })
     const tasks = [
       ...work.commands.map((one) => ({ ...one, kind: 'command' as const, name: one.text })),
-      ...work.agents.map((one) => ({ ...one, kind: 'agent' as const, exitCode: null })),
+      ...work.agents.map((one) => ({ ...one, kind: 'agent' as const, exitCode: null, own: one })),
     ]
     const opened = new Set(seen.all(runId).map((one) => String(one['task_id'])))
     missing += (work.failedLeft ?? []).filter((id) => !opened.has(id)).length
     const alone = state === 'waiting' && tasks.filter((one) => one.state === 'running').length === 1
-    for (const { id, kind, name, state: its, exitCode, startedAt, endedAt } of tasks) {
+    for (const task of tasks) {
+      const { id, kind, name, state: its, exitCode, startedAt, endedAt } = task
       const runs = its === 'running'
+      const own = runs && 'own' in task ? task.own : null
       const item = {
         ...{ runId, id, agentId, kind, name, state: its, exitCode, startedAt, endedAt },
         ...{ canStop: runs && canStop(runId, id), only: runs && alone },
+        ...(own && { step: own.doing, ...(own.asks ? { asks: true } : {}) }),
       }
       if (!runs && (endedAt ?? startedAt) >= since) over.push(item)
       if (runs || (its === 'failed' && !opened.has(id))) open.push(item)

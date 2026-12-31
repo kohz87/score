@@ -73,6 +73,8 @@ export interface LongAsks {
   tell(text: string): void
   /** Whether a card stays open that nobody waits at. */
   open(open: boolean): void
+  /** One of the program's own agents begins or ends to wait at a card. The program named it itself. */
+  asks?(id: string, waits: boolean): void
   /** The checks of its folder are as they were tried: without that the list of commands allows nothing (decision 245). */
   rulesHold(): boolean
 }
@@ -263,6 +265,11 @@ export class CodingAsks {
     turn.waits?.(turn.clock.waits)
     let seen: Seen = 'stopped'
     let notNow = false
+    let told = false
+    const tellFrom = (waits: boolean) => {
+      if (question.from && told !== waits) turn.long?.asks?.(question.from.id, waits)
+      told = waits
+    }
     try {
       const waitMs = Math.min(this.deps.waitMs ?? APPROVAL_WAIT_MS, turn.clock.mayWait)
       // Not by the computer's clock: set back, it would make this longer.
@@ -292,6 +299,7 @@ export class CodingAsks {
           there = drafts.length > 0
           return drafts
         })
+      if (there) tellFrom(true)
       while (there) {
         woken = false
         if (over()) break
@@ -323,6 +331,7 @@ export class CodingAsks {
     } finally {
       this.waiting.delete(approvalId)
       signal.removeEventListener('abort', onWake)
+      tellFrom(false)
       // Before the clock goes on: from here an answer to the card finds somebody again.
       if (notNow) this.keep(turn, card)
       turn.clock.resume()

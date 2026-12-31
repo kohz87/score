@@ -94,7 +94,7 @@ export function workOfRow(found: unknown): LongWork {
   return LongWorkSchema.parse({
     ...{ ...work, state: 'ended', now: null },
     commands: work.commands.map(over),
-    agents: work.agents.map((agent) => ({ ...over(agent), doing: null })),
+    agents: work.agents.map((agent) => ({ ...over(agent), doing: null, asks: undefined })),
   })
 }
 
@@ -109,7 +109,8 @@ export function readOutput(
   return row ? { text: row.text, cut: row.cut === 1 } : null
 }
 
-const SAVE_EVERY_MS = 2_000
+/** Every open page reads the chat again each time. */
+export const SAVE_EVERY_MS = 2_000
 
 export interface WorkSink {
   submit(apply: (sqlite: DatabaseSync, now: string) => DomainEventDraft[]): Promise<unknown>
@@ -148,6 +149,11 @@ export class WorkKeeper {
     else this.timer ??= setTimeout(() => this.save(), SAVE_EVERY_MS)
     this.beside = beside
     return true
+  }
+
+  /** One of its own agents waits for the person's yes, or no more: written down at once, as its card is. */
+  asks(id: string, waits: boolean): void {
+    if (this.state.asks(id, waits)) this.save()
   }
 
   /** What a command of this turn wrote so far, or what an own agent did. */
