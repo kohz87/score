@@ -7,7 +7,10 @@ import { SCREEN_SERVER, type ScreenAnswer, type ScreenTurn } from './types.ts'
 const MAX_OPEN = 8
 const MAX_CALLS = 2000
 const TOO_MANY = 'Too many calls at once. Wait for the answers first.'
-const ENOUGH = 'This turn has used the screen too often. End it, or go on without the screen.'
+const SCREEN = {
+  name: SCREEN_SERVER,
+  enough: 'This turn has used the screen too often. End it, or go on without the screen.',
+}
 const ODD = 'Score couldn’t read this call. Look at what the tool takes.'
 /** Which limit a call went over, by name: an agent that only hears that it was wrong asks in many small steps instead (DT-29). */
 function overLimit({ issues }: z.ZodError): string | null {
@@ -52,6 +55,8 @@ export class McpSession {
     private readonly send: (frame: object) => void,
     private readonly turn: Pick<ScreenTurn, 'tools' | 'call'>,
     private readonly onError: ((error: unknown) => void) | undefined,
+    /** What the server is called, and what is said after too many calls. */
+    private readonly about: { name: string; enough: string } = SCREEN,
   ) {}
 
   /** False: this isn't the bridge talking, so the line is cut. */
@@ -69,7 +74,7 @@ export class McpSession {
       this.answer(id, {
         protocolVersion: VersionSchema.safeParse(params).data?.protocolVersion ?? '2025-11-25',
         capabilities: { tools: {} },
-        serverInfo: { name: SCREEN_SERVER, version: '1' },
+        serverInfo: { name: this.about.name, version: '1' },
       })
     else if (method === 'tools/list')
       this.answer(id, {
@@ -97,7 +102,7 @@ export class McpSession {
     const tool = data && this.turn.tools.find(({ name }) => name === data.name)
     if (!tool || this.open.has(id)) return refuse(ODD)
     if (this.open.size >= MAX_OPEN) return refuse(TOO_MANY)
-    if (++this.calls > MAX_CALLS) return refuse(ENOUGH)
+    if (++this.calls > MAX_CALLS) return refuse(this.about.enough)
     const input = tool.input.safeParse(data.arguments ?? {})
     if (!input.success) return refuse(overLimit(input.error) ?? ODD)
     const ended = new AbortController()

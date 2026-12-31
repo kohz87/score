@@ -1,7 +1,7 @@
-// What a coding program starts to use the screen Score lends it (decision 249): it passes whole messages between the program and
-// Score's private socket, and decides nothing. Without the line every request gets an error, so no call waits for ever.
-// Usage: node screen-bridge.mjs <the launch's ticket file>. Node built-ins only: it runs beside the program, not in Score.
-import { readFileSync } from 'node:fs'
+// What a coding program starts to use the screen Score lends it (decision 249), or the notes of its agent: it passes whole messages
+// between the program and Score's private socket, and decides nothing. Without the line every request gets an error, so no call waits
+// for ever. Usage: node screen-bridge.mjs <the launch's ticket> [memory]. Node built-ins only: it runs beside the program, not in Score.
+import { closeSync, constants, openSync, readSync } from 'node:fs'
 import net from 'node:net'
 
 /** Score takes no longer frame (`MAX_FRAME_BYTES` in ask-session.ts). */
@@ -9,8 +9,22 @@ const MAX_FRAME_BYTES = 1024 * 1024
 /** From Score, with a picture in it. */
 const MAX_ANSWER_CHARS = 8 * 1024 * 1024
 
-const GONE = 'The screen isn’t there any more.'
-const TOO_LONG = 'This is too long for the screen.'
+const [, , TICKET, WHAT] = process.argv
+const [GONE, TOO_LONG] =
+  WHAT === 'memory'
+    ? ['Score can’t be reached any more, so nothing was noted.', 'This is too long for a note.']
+    : ['The screen isn’t there any more.', 'This is too long for the screen.']
+
+/** A file, or a pipe that gives it once: an empty one fails here instead of being waited for. */
+function readTicket() {
+  const at = openSync(TICKET, constants.O_RDONLY | constants.O_NONBLOCK)
+  try {
+    const bytes = Buffer.alloc(4096)
+    return JSON.parse(bytes.toString('utf8', 0, readSync(at, bytes)))
+  } finally {
+    closeSync(at)
+  }
+}
 
 /** Calls `each` for every whole line. False: a line without an end got too long. */
 function lines(max, each) {
@@ -58,7 +72,7 @@ function lost() {
 }
 
 try {
-  const ticket = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+  const ticket = readTicket()
   socket = net.connect(ticket.socket)
   socket.setEncoding('utf8')
   socket.on('connect', () =>
