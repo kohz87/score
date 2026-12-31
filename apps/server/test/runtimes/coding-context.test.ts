@@ -95,7 +95,7 @@ test('Compact now: a run of its own without a message, the size before and after
     ...{ status: 'compacted', memoryNote: null, before: null, after: null },
     shortening: {
       byYou: true,
-      before: 2,
+      before: 62,
       after: 18,
       hasSummary: true,
       messageId: null,

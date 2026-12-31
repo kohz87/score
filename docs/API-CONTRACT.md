@@ -1050,8 +1050,8 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   looks; messages wait for it and Stop ends it. `keep` is what the summary must keep. `409 session_busy` while the agent works in any
   chat. In the answer `before` and `after` are `null`; `shortening?: ChatShortening` says what it came to, `said?` the program's own
   words for a refusal, `why?` Score's reason for not starting it, `stopped?: true` that the person stopped it. No memory note is written.
-- **S** `GET /api/rooms/:roomId/shortenings` → `ChatShortenings` `{ asOfSeq; items: ChatShortening[] }`: where the chats of a Claude
-  Code agent in this room were shortened, by the program itself or on request, the oldest first. `ChatShortening` `{ id; agentId; at; jobId;
+- **S** `GET /api/rooms/:roomId/shortenings` → `ChatShortenings` `{ asOfSeq; several: boolean; items: ChatShortening[] }`: where the chats of a Claude
+  Code agent in this room were shortened, by the program itself or on request, the oldest first (`several`: more than one agent is in it). `ChatShortening` `{ id; agentId; at; jobId;
   inGoal; byYou; before; after; hasSummary; messageId; textAt }`: `before` and `after` in percent of the size above, `after` `null` until
   the agent's next message; `messageId` and `textAt` the reply in the middle of which it happened and after how many characters, `null`
   between two messages; `inGoal`: it was in the room of a goal of the chat `jobId`. A stream event `session.compacted` whose

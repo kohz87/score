@@ -10,6 +10,8 @@ import { defineStreamQuery } from '../../data/resync.ts'
 
 export interface Shortenings {
   items: ChatShortening[]
+  /** Several agents are in the room, so a line names its own. */
+  several: boolean
   /** Something was told of one: they have to be read again. */
   stale: boolean
 }
@@ -19,10 +21,10 @@ export const shorteningsQuery = (roomId: string) =>
   defineStreamQuery<Shortenings>({
     key: ['chat', 'shortenings', roomId],
     async fetch(signal) {
-      const { asOfSeq, items } = ChatShorteningsSchema.parse(
+      const { asOfSeq, ...told } = ChatShorteningsSchema.parse(
         await apiFetch(`rooms/${encodeURIComponent(roomId)}/shortenings`, { signal }),
       )
-      return { asOfSeq, data: { items, stale: false } }
+      return { asOfSeq, data: { ...told, stale: false } }
     },
     types: ['session.compacted'],
     // One in the room of a goal belongs to the goal's chat too, so every one counts.

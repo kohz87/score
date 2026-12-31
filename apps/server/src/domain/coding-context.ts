@@ -282,6 +282,13 @@ export const shorteningsOf = (sqlite: DatabaseSync, roomId: string): ChatShorten
       )
       .all(roomId),
   )
+/** Whether the lines of a room have to say whose chat it was. */
+export const hasSeveralAgents = (sqlite: DatabaseSync, roomId: string): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM rooms WHERE id = ? AND kind <> 'direct' AND json_array_length(members) > 1`,
+    )
+    .get(roomId) !== undefined
 /** What this run came to; null when it shortened nothing. */
 export function shorteningOfRun(sqlite: DatabaseSync, runId: string): ChatShortening | null {
   const row = sqlite

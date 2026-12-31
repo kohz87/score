@@ -2,7 +2,7 @@ import type { ChatShortenings, ShorteningSummary } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
-import { shorteningsOf, shorteningSummary } from '../domain/coding-context.ts'
+import { hasSeveralAgents, shorteningsOf, shorteningSummary } from '../domain/coding-context.ts'
 import { HttpError } from '../errors.ts'
 import { headSeq } from '../hub/snapshot.ts'
 
@@ -12,7 +12,11 @@ const Id = z.string().min(1).max(128)
 export function registerShorteningRoutes(app: FastifyInstance, { db }: { db: ScoreDb }): void {
   app.get('/api/rooms/:roomId/shortenings', (request): ChatShortenings => {
     const { roomId } = z.object({ roomId: Id }).parse(request.params)
-    return db.read((sqlite) => ({ asOfSeq: headSeq(sqlite), items: shorteningsOf(sqlite, roomId) }))
+    return db.read((sqlite) => ({
+      asOfSeq: headSeq(sqlite),
+      several: hasSeveralAgents(sqlite, roomId),
+      items: shorteningsOf(sqlite, roomId),
+    }))
   })
   app.get('/api/shortenings/:id', (request): ShorteningSummary => {
     const { id } = z.object({ id: Id }).parse(request.params)

@@ -33,6 +33,7 @@ export function useShortenings({
     if (stale) void refetch()
   }, [refetch, stale])
   const items = state?.data?.items
+  const several = state?.data?.several ?? false
   const since = first?.createdAt ?? ''
   return useMemo(() => {
     if (!items?.length) return NONE
@@ -46,7 +47,7 @@ export function useShortenings({
           key={item.id}
           item={item}
           name={agent ? agentDisplayName(agent) : item.agentId}
-          isNamed={item.inGoal || (onlyJobId === null && agents.length > 1)}
+          isNamed={item.inGoal || several}
         />
       )
       if (item.messageId !== null) {
@@ -55,5 +56,5 @@ export function useShortenings({
       } else if (item.at >= since) between.push({ id: item.id, at: item.at, node })
     }
     return { between, within }
-  }, [agents, items, onlyJobId, since])
+  }, [agents, items, onlyJobId, several, since])
 }

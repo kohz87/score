@@ -149,7 +149,11 @@ export const maintenanceCases = [
   ['CompactRequestSchema', { keepRecent: 3 }, { keepRecent: 0 }],
   ['CompactAcceptedSchema', { commandId: 'c1' }, { commandId: '' }],
   ['ChatShorteningSchema', shortening, { ...shortening, before: 91.5 }],
-  ['ChatShorteningsSchema', { asOfSeq: 1, items: [shortening] }, { items: [shortening] }],
+  [
+    'ChatShorteningsSchema',
+    { asOfSeq: 1, several: true, items: [shortening] },
+    { items: [shortening] },
+  ],
   ['ShorteningSummarySchema', { summary: 'The form has four pages.' }, {}],
   ['SessionSizeSchema', { messages: 4, tokens: 900 }, { messages: -1, tokens: 900 }],
   ['CompactFailureReasonSchema', 'no_answer', 'x'],

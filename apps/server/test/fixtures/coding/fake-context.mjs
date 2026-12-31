@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 // How full Claude Code's chat is, made up from what the real one printed (context/*.jsonl). A turn: `[size:N]` in the message ends with
 // N tokens; with `[shortens]` it shortens its chat in the middle, from N tokens to 88,000. `/compact` sums up, unless its words hold
-// `[short]`, `[refused]` or `[slow]` (waits to be stopped); `/context` says 72k.
+// `[short]`, `[refused]` or `[slow]` (waits to be stopped); It had 248,000 tokens then, and `/context` says 72k.
 const here = dirname(fileURLToPath(import.meta.url))
 const MODEL = 'claude-opus-5-6'
 const print = (record) => process.stdout.write(`${JSON.stringify(record)}\n`)
@@ -48,10 +48,12 @@ export async function playContext(prompt, args) {
                 'Not enough messages to compact.',
                 'Error during compaction',
               )
-            : JSON.stringify(line).replaceAll(
-                'Remember the word',
-                `Keep: ${words.replaceAll('"', '')}. Remember the word`,
-              ),
+            : JSON.stringify(line)
+                .replace(/"pre_tokens":\d+/, '"pre_tokens":248000')
+                .replaceAll(
+                  'Remember the word',
+                  `Keep: ${words.replaceAll('"', '')}. Remember the word`,
+                ),
         ),
       )
     return

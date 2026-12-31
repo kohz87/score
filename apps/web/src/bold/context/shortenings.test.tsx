@@ -28,7 +28,12 @@ const talk = [
   said('b', 3, 'All tests pass.'),
 ]
 
-function mount(items: ChatShortening[], who: AgentSummary[] = [builder], messages = talk) {
+function mount(
+  items: ChatShortening[],
+  who: AgentSummary[] = [builder],
+  messages = talk,
+  several = false,
+) {
   const live = stubLiveStream({ pages: { 'job-1': messages } })
   const now = { items }
   const plain = globalThis.fetch
@@ -37,7 +42,7 @@ function mount(items: ChatShortening[], who: AgentSummary[] = [builder], message
     const path = new URL(String(input), 'http://x').pathname
     asked.push(path)
     if (path === '/api/rooms/room-1/shortenings')
-      return Promise.resolve(jsonResponse({ asOfSeq: 1, items: now.items }))
+      return Promise.resolve(jsonResponse({ asOfSeq: 1, several, items: now.items }))
     if (path === '/api/shortenings/s1')
       return Promise.resolve(jsonResponse({ summary: '## Asked for\n\nThe start page.' }))
     return plain(input, init)
@@ -57,7 +62,11 @@ const chat = () => document.querySelector('.bold-stream')!.textContent
 const lines = () => [...document.querySelectorAll('.cx-line')].map((line) => line.textContent)
 
 test('the line stands between the messages where it happened, in the words of who did it', async () => {
-  mount([it, { ...it, id: 's2', byYou: true, after: null, hasSummary: false }])
+  // The page knows the whole team, whoever is in this chat.
+  mount(
+    [it, { ...it, id: 's2', byYou: true, after: null, hasSummary: false }],
+    [builder, agents[0]!],
+  )
   await screen.findByText('All tests pass.')
   expect(lines()).toEqual([
     'The conversation was shortened here · 91% → 22% · What it kept',
@@ -77,7 +86,7 @@ test('within a reply it stands between two paragraphs, and the text stays whole'
 })
 
 test('where several agents write, and for what was done in the room of a goal, the agent is named', async () => {
-  mount([it], [builder, agents[0]!])
+  mount([it], [builder, agents[0]!], talk, true)
   await screen.findByText('All tests pass.')
   expect(lines()[0]).toContain('builder: the conversation was shortened here')
 })

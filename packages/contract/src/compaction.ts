@@ -62,6 +62,8 @@ export type ChatShortening = z.infer<typeof ChatShorteningSchema>
 /** `GET /api/rooms/:roomId/shortenings`. */
 export const ChatShorteningsSchema = z.object({
   asOfSeq: z.int().nonnegative(),
+  /** Several agents are in the room, and each has a chat of its own: a line says whose it was. */
+  several: z.boolean(),
   items: z.array(ChatShorteningSchema),
 })
 export type ChatShortenings = z.infer<typeof ChatShorteningsSchema>

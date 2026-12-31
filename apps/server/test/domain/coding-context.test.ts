@@ -4,6 +4,7 @@ import {
   beginCompaction,
   chatOfSession,
   chatSize,
+  hasSeveralAgents,
   noteShortened,
   noteSize,
   noteSummary,
@@ -26,7 +27,7 @@ const session = (jobId: string) =>
 const size = (runId: string, jobId: string, used: number) =>
   noteSize(sqlite, its(runId, jobId), { used, model: 'm' })
 const lines = (roomId: string) =>
-  ChatShorteningsSchema.parse({ asOfSeq: 0, items: shorteningsOf(sqlite, roomId) }).items
+  ChatShorteningsSchema.shape.items.parse(shorteningsOf(sqlite, roomId))
 
 test('a model that holds less than 400,000 is full where it ends', () => {
   const job = chat('a')
@@ -125,4 +126,15 @@ test('a shortening that you asked for is told once by its answer, not beside it'
     ...noteWindow(sqlite, its('c1', job), 1_000_000),
   ]).toEqual([])
   expect(lines('a')).toMatchObject([{ byYou: true, before: 62, after: 18, hasSummary: true }])
+})
+
+test('a line says whose chat it was only where several agents are', () => {
+  chat('one', { members: '["coder"]' })
+  chat('two', { members: '["coder","lead"]' })
+  chat('own', { members: '["coder","lead"]', kind: 'direct' })
+  expect(['one', 'two', 'own'].map((id) => hasSeveralAgents(sqlite, id))).toEqual([
+    false,
+    true,
+    false,
+  ])
 })
