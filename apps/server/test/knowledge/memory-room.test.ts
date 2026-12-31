@@ -1,7 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
 import { memoryForPrompt } from '../../src/knowledge/memory/agent-memory.ts'
+import { hashOfFact } from '../../src/knowledge/memory/lines.ts'
+import { addVersion, isPersonsLine, linesOfAgents } from '../../src/knowledge/memory/versions.ts'
 import { MEMORY_ROOM, MORE_LINE, planMemory } from '../../src/knowledge/memory/plan.ts'
 import { memoryFileOf } from '../../src/knowledge/memory/read-folder.ts'
 import { forgetKnownSecret, registerKnownSecret } from '../../src/redact.ts'
@@ -94,3 +97,58 @@ test('a file that is too large, not text or a link is named with its reason, and
   expect(look.leftOut.get('Memory/builder/Large.md')).toBe('large')
   expect(look.files.map(({ name }) => name)).not.toContain('Link')
 })
+
+const AGENT = { agentId: 'builder' }
+test('agents fill two thirds at most, and the person always has the rest', async () => {
+  const world = (h = await memoryWorld())
+  await tell(world, 'The person wrote this')
+  for (const letter of 'abc') await tell(world, letter.repeat(1900), WORK, 'builder', AGENT)
+  await expect(tell(world, 'd'.repeat(1900), WORK, 'builder', AGENT)).rejects.toThrow('two thirds')
+  await expect(tell(world, 'd'.repeat(1900), PERSON, 'builder', AGENT)).rejects.toThrow('two thirds') // prettier-ignore
+  await tell(world, 'p'.repeat(2000), PERSON)
+  await tell(world, 'd'.repeat(1900), 'Own', 'builder', AGENT)
+  // One of its lines goes: there is room again.
+  const look = lookAt(world)!
+  const hash = world.vault.memoryFact(look, WORK, 'a'.repeat(1900))!
+  await world.vault.agentForgets(`Memory/builder/${WORK}.md`, hash, AGENT, () => {})
+  await tell(world, 'd'.repeat(1800), WORK, 'builder', AGENT)
+})
+
+test('what the person wrote stands in the prompt whatever agents wrote before, in the note or beside it', () => {
+  const note = (name: string, person: string[], agent: string[]) => ({
+    ...memoryFileOf(`Memory/builder/${name}.md`, `---\nread: always\n---\n${[...agent, ...person].map((one) => `- ${one}\n`).join('')}`, 0), // prettier-ignore
+    agents: new Set(agent.map(hashOfFact)),
+  })
+  const line = (n: number) => fc.integer({ min: 1, max: 1500 }).map((size) => `${n} ${'x'.repeat(size)}`)
+  const lines = (from: number) => fc.tuple(line(from), line(from + 1), line(from + 2)).chain((all) => fc.subarray(all))
+  const noteArb = (n: number) => fc.record({ name: fc.constantFrom('a', 'm', 'z').map((one) => one + n), person: lines(n * 10), agent: lines(n * 10 + 5) })
+  fc.assert(
+    fc.property(noteArb(1), noteArb(2), noteArb(3), (...notes) => {
+      const persons = notes.flatMap(({ person }) => person)
+      fc.pre(persons.join('').length + 600 < MEMORY_ROOM)
+      const plan = planMemory(notes.map(({ name, person, agent }) => note(name, person, agent)))
+      for (const one of persons) expect(plan.always).toContain(one)
+      expect(plan.used).toBeLessThanOrEqual(MEMORY_ROOM)
+      expect(Array.from(plan.always)).toHaveLength(plan.used)
+      for (const { name, person, agent } of notes)
+        if (plan.inPrompt.has(`Memory/builder/${name}.md`))
+          for (const one of [...person, ...agent]) expect(plan.always).toContain(one)
+    }),
+    { numRuns: 300 },
+  )
+}) // prettier-ignore
+
+test('whose a line is, for all of a note at once, is what it is for each', async () => {
+  h = await memoryWorld()
+  const author = fc.constantFrom('you' as const, 'outside' as const, AGENT)
+  fc.assert(
+    fc.property(fc.array(fc.tuple(author, fc.subarray(['One', 'Two', 'Three'])), { maxLength: 8 }), (all) => {
+      const { sqlite } = h!.db
+      sqlite.exec('DELETE FROM memory_versions')
+      for (const [n, [by, says]] of all.entries())
+        addVersion(sqlite, { path: 'a.md', at: `2026-01-01T00:00:0${n}.000Z`, author: by, hash: String(n), text: says.map((one) => `- ${one}\n`).join('') }) // prettier-ignore
+      for (const one of ['One', 'Two', 'Three'])
+        expect(linesOfAgents(sqlite, 'a.md').has(hashOfFact(one))).toBe(!isPersonsLine(sqlite, 'a.md', hashOfFact(one))) // prettier-ignore
+    }),
+  )
+}) // prettier-ignore

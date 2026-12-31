@@ -16,9 +16,16 @@ import {
   SUMMARIES,
   unreachable,
 } from './places.ts'
-import { MEMORY_ROOM, planMemory, type MemoryPlan, type MemoryFile } from './plan.ts'
+import {
+  AGENTS_ROOM,
+  filledByAgents,
+  MEMORY_ROOM,
+  planMemory,
+  type MemoryPlan,
+  type MemoryFile,
+} from './plan.ts'
 import { memoryFileOf, MEMORY_NOTE_BYTES, readMemoryFolder } from './read-folder.ts'
-import { keepVersion, versionsOf } from './versions.ts'
+import { keepVersion, linesOfAgents, versionsOf } from './versions.ts'
 import { excludeFolders } from './git-look.ts'
 
 // The vault's side of memory (RT.U2-13): what an agent's folder holds now, and every write into one. All under the vault's lock.
@@ -46,6 +53,12 @@ const refused = (message: string) => new HttpError(400, 'bad_request', message)
 export const NO_KEYS = 'Keys and passwords are not kept in memory.'
 const FULL =
   'This doesn’t fit into what the agent reads in every chat. Shorten or forget something there first, or keep it in a note that is read when it is needed.'
+const AGENTS_FULL =
+  'What agents write may fill two thirds of what is read in every chat, and that is full. Shorten or forget one of those lines first, or keep this in a note that is read when it is needed.'
+
+/** With whose lines are whose. Only notes in every chat share a room. */
+const withAgents = (sqlite: DatabaseSync, file: MemoryFile): MemoryFile =>
+  file.reads === 'always' ? { ...file, agents: linesOfAgents(sqlite, file.path) } : file
 
 /** The two notes about work and person are read in every chat from the start; every other note when it is needed. */
 const startsAs = (note: string): 'always' | 'needed' =>
@@ -78,7 +91,8 @@ export const memoryMethods = {
     if (files === null) return null
     // Notes that were there a moment ago, and now not one of them: the disk is gone, not the memory.
     if (files.length === 0 && folder !== null && this.expectsNotes(sqlite, folder)) return null
-    return { folder, files, ...planMemory(files) }
+    const known = files.map((file) => withAgents(sqlite, file))
+    return { folder, files: known, ...planMemory(known) }
   },
 
   /** The agent whose memory this place is in; null for none. */
@@ -138,13 +152,24 @@ export const memoryMethods = {
       if (memoryFileOf(rel, next, 0).reads !== 'always') return
       const files = readMemoryFolder(this.root, folderOfAgent(sqlite, reader!)!)
       if (files === null) throw unreachable()
-      const others = files.filter((file) => file.path !== rel)
-      const now = planMemory([...others, memoryFileOf(rel, next, 0)])
+      const others = files
+        .filter((file) => file.path !== rel)
+        .map((file) => withAgents(sqlite, file))
+      const changed = withAgents(sqlite, memoryFileOf(rel, next, 0))
+      const now = planMemory([...others, changed])
       const full = [...now.leftOut.values()].includes('no_room')
       // What makes it smaller always goes: that is how somebody gets out of a full memory.
       const was = current === null ? null : memoryFileOf(rel, current, 0)
       const shrinks = was?.reads === 'always' && next.length < current!.length
       if (full && !shrinks) throw new HttpError(409, 'memory_full', FULL)
+      if (typeof author === 'string' || shrinks) return
+      const had = new Set(current === null ? [] : factsOf(current).map(hashOfFact))
+      const fresh = factsOf(next)
+        .map(hashOfFact)
+        .filter((hash) => !had.has(hash))
+      const mine = { ...changed, agents: new Set([...(changed.agents ?? []), ...fresh]) }
+      if (filledByAgents([...others, mine]) > AGENTS_ROOM)
+        throw new HttpError(409, 'memory_full', AGENTS_FULL)
     })
   },
 

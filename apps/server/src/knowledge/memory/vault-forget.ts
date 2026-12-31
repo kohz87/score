@@ -124,7 +124,9 @@ export const forgetMethods = {
     hash: string,
     author: KnowledgeAuthor,
     assertStill: () => void,
-  ): Promise<'forgotten' | 'kept' | 'missing'> {
+    /** A line of the person isn't touched, only told of. */
+    { keepPersons = false } = {},
+  ): Promise<'forgotten' | 'kept' | 'missing' | 'persons'> {
     return this.serial(async () => {
       const { abs, stat } = await this.lookup(rel.split('/'))
       if (!this.inMemory(rel) || !stat?.isFile()) return 'missing'
@@ -133,6 +135,7 @@ export const forgetMethods = {
       await this.completeHistory(rel)
       this.keepNow(rel, raw)
       if (this.options.db.read((sqlite) => isPersonsLine(sqlite, rel, hash))) {
+        if (keepPersons) return 'persons'
         const content = withoutFact(raw, hash)
         await this.save({ rel, content, current: raw, author, assertStill }, null)
         return 'kept'

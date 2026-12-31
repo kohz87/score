@@ -1,12 +1,15 @@
 import { redactKeys } from '../../redact-keys.ts'
 import { promptLine } from '../../visible-text.ts'
-import { linesOf } from './lines.ts'
+import { factOf, hashOfFact, linesOf } from './lines.ts'
 
 // What of an agent's folder stands in every prompt of it (RT.U2-13). One function for the prompt and the page, so that the page
 // shows what the prompt holds, and counts it in the same way.
 
 /** In characters of the finished text, marks and titles included: no more than sixty short facts took before. */
 export const MEMORY_ROOM = 9200
+
+/** How much of that agents may fill with lines of their own: the rest is the person's (decision 275). */
+export const AGENTS_ROOM = Math.floor((MEMORY_ROOM * 2) / 3)
 
 export type Problem = 'key' | 'large' | 'unreadable' | 'no_room' | 'unlisted'
 
@@ -18,6 +21,8 @@ export interface MemoryFile {
   tags: readonly string[]
   /** Without the properties. */
   body: string
+  /** The lines in it that an agent wrote, by `hashOfFact`; absent: none. */
+  agents?: ReadonlySet<string>
   mtimeMs: number
   /** 1 to 5; a note with more stands before others in the list. */
   weight: number
@@ -66,24 +71,58 @@ export const title = (name: string): string => redactKeys(promptLine(name)).repl
 
 const byName = (a: MemoryFile, b: MemoryFile) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
 
-/** `room`: characters; the notes that are read in every chat come first, whole ones only. */
+/** The note without the lines of one side; what is empty stands for the layout and stays. */
+const linesBy = ({ body, agents }: MemoryFile, side: 'person' | 'agent'): string =>
+  linesOf(body)
+    .filter((line) => {
+      const fact = factOf(line)
+      return fact === '' || (agents?.has(hashOfFact(fact)) ?? false) === (side === 'agent')
+    })
+    .join('\n')
+
+const saysNothing = (text: string): boolean => /^[>\s]*$/.test(text)
+/** The note as it stands in the prompt; '' when it says nothing, so it takes nothing. */
+const pieceOf = ({ name }: MemoryFile, body: string): string => {
+  const text = quoted(body)
+  return saysNothing(text) ? '' : `\n\nNote “${title(name)}”:\n${text}`
+}
+
+/** What agents fill of the room with lines of their own. */
+export function filledByAgents(files: readonly MemoryFile[]): number {
+  const text = files
+    .filter(({ reads, problem }) => reads === 'always' && problem === null)
+    .map((file) => pieceOf(file, linesBy(file, 'agent')))
+    .join('')
+  return text === '' ? 0 : lengthOf(HEAD + text)
+}
+
+/**
+ * `room`: characters; the notes that are read in every chat come first, whole ones only. Notes with lines of the person stand before
+ * those that an agent wrote alone, and where one doesn't fit, the lines of the person in it still do: an agent can't push them out.
+ */
 export function planMemory(files: readonly MemoryFile[], room: number = MEMORY_ROOM): MemoryPlan {
   const inPrompt = new Set<string>()
   const leftOut = new Map<string, Problem>()
+  const wanted = files
+    .filter(({ reads }) => reads === 'always')
+    .flatMap((file) => {
+      if (file.problem) leftOut.set(file.path, file.problem)
+      return file.problem
+        ? []
+        : [{ file, all: pieceOf(file, file.body), persons: pieceOf(file, linesBy(file, 'person')) }]
+    })
+    .sort((a, b) => Number(a.persons === '') - Number(b.persons === '') || byName(a.file, b.file))
   let always = ''
-  for (const file of files.filter(({ reads }) => reads === 'always').sort(byName)) {
-    if (file.problem) leftOut.set(file.path, file.problem)
-    else {
-      const text = quoted(file.body)
-      const next = `${always || HEAD}\n\nNote “${title(file.name)}”:\n${text}`
-      // An empty note says nothing, so it takes nothing.
-      if (text === '>') inPrompt.add(file.path)
-      else if (lengthOf(next) > room) leftOut.set(file.path, 'no_room')
-      else {
-        always = next
-        inPrompt.add(file.path)
-      }
-    }
+  let kept = wanted.reduce((sum, { persons }) => sum + lengthOf(persons), 0)
+  for (const { file, all, persons } of wanted) {
+    const size = lengthOf(always || HEAD)
+    kept -= lengthOf(persons)
+    // Only lines of an agent make room for the person's lines that come after.
+    const fits = size + lengthOf(all) + (all === persons ? 0 : kept) <= room
+    if (all === '' || fits) inPrompt.add(file.path)
+    else leftOut.set(file.path, 'no_room')
+    const text = fits ? all : persons !== all && size + lengthOf(persons) <= room ? persons : ''
+    if (text !== '') always = (always || HEAD) + text
   }
   const used = lengthOf(always)
   const rest = files

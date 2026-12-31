@@ -203,6 +203,45 @@ export function isPersonsLine(sqlite: DatabaseSync, path: string, hash: string):
   return !was || persons
 }
 
+const agentsLines = new WeakMap<
+  DatabaseSync,
+  Map<string, { mark: string; lines: ReadonlySet<string> }>
+>()
+const MAX_NOTES_SEEN = 2000
+
+/**
+ * The lines, by `hashOfFact`, that an agent put into this note: as `isPersonsLine`, for all of them at once. Every turn asks, so what
+ * was found stays until there is another version.
+ */
+export function linesOfAgents(sqlite: DatabaseSync, path: string): ReadonlySet<string> {
+  const { n, id, thinned } = sqlite
+    .prepare(
+      'SELECT COUNT(*) AS n, MAX(id) AS id, SUM(thinned) AS thinned FROM memory_versions WHERE path = ?',
+    )
+    .get(path)!
+  const mark = `${n} ${id} ${thinned}`
+  const seen = agentsLines.get(sqlite) ?? new Map<string, { mark: string; lines: Set<string> }>()
+  agentsLines.set(sqlite, seen)
+  const known = seen.get(path)
+  if (known?.mark === mark) return known.lines
+  /** Of the version before: whether an agent brought it. */
+  let before = new Map<string, boolean>()
+  for (const { text, author, thinned: isFirst } of versionsOf(sqlite, path)) {
+    const by = authorFromColumn(author)
+    const byAgent = isFirst !== 1 && by !== null && typeof by !== 'string'
+    before = new Map(
+      factsOf(text).map((fact) => {
+        const hash = hashOfFact(fact)
+        return [hash, before.get(hash) ?? byAgent]
+      }),
+    )
+  }
+  const lines = new Set([...before].flatMap(([hash, byAgent]) => (byAgent ? [hash] : [])))
+  if (seen.size >= MAX_NOTES_SEEN) seen.clear()
+  seen.set(path, { mark, lines })
+  return lines
+}
+
 /** A version's id in the form the page has for one of Git. */
 const shownId = (id: number): string => id.toString(16).padStart(8, '0')
 
