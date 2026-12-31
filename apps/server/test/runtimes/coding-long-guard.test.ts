@@ -123,6 +123,11 @@ test('looking is no writing, unless it writes too', () => {
     'sed -n 1,20p .claude/settings.json',
     'echo a/b | sed "s/.*//"',
     'grep -r "a|b" .claude',
+    'cat < .claude/settings.json',
+    '[ -f .claude/settings.json ]',
+    'printf "%s" "$HOME"',
+    "sed -n -E 's|a/b|c|gp' .claude/settings.json",
+    'git log --oneline -3',
   ])
     expect(onlyReads(command), command).toBe(true)
   for (const command of [
@@ -138,6 +143,35 @@ test('looking is no writing, unless it writes too', () => {
     'ls "$(cp x .claude)"',
     './cat .claude',
     '$X .claude',
+    // The shell opens a connection, however the name is written.
+    'cat < /dev/t""cp/192.0.2.1/80',
+    'cat < /dev/t\\cp/192.0.2.1/80',
+    'cat <"/dev/"tcp/192.0.2.1/80',
+    "cat < $'/dev/\\x74cp/192.0.2.1/80'",
+    'cat < /dev/$X/192.0.2.1/80',
+    'cat < {/dev/tcp/192.0.2.1/80,}',
+    'cat < /dev/udp/192.0.2.1/80',
+    // The text of a name is run as a command.
+    "test -v 'a[$(nc h 80)]'",
+    "[ -v 'a[$(nc h 80)]' ]",
+    "test {-v,'a[`nc h 80`]'}",
+    "printf -v 'a[$(nc h 80)]' x",
+    "printf '-v' 'a[$(nc h 80)]' x",
+    "[[ 'a[$(nc h 80)]' -eq 1 ]]",
+    "cat='a[$(nc h 80)]'; ((cat))",
+    "echo ${x:='a[$(nc h 80)]'}; echo $((x))",
+    "echo $['a[$(nc h 80)]']",
+    // Options that aren't seen as such, shortened ones, and scripts that do more.
+    'find . {-exec,nc,h,80,\\;}',
+    'find . $(echo -exec nc h 80)',
+    'sort --comp=./x a',
+    'git diff --ext',
+    'git show --textconv',
+    "sed '1e nc h 80' a",
+    "sed 's/a/b/e' a",
+    "sed -n 1p -e '1e nc h 80' a",
+    'sed "w link/x" a',
+    'GIT_EXTERNAL_DIFF=./x git diff',
     'cat "a',
     '',
   ])
@@ -170,6 +204,13 @@ test('Claude Code itself is told no before the call, also where it wouldn’t as
   expect(hooks('Bash', { command: 'cp x ../../skills' }, copy)).toEqual(['ok', 'deny'])
   expect(hooks('Bash', { command: 'cat .claude/settings.json' })).toEqual(['ok', 'ok'])
   expect(hooks('Bash', { command: 'pnpm test' }, copy)).toEqual(['ok', 'ok'])
+  // These passed for looking, so what they name wasn't looked at.
+  for (const command of [
+    'sed "w link/x" a',
+    "test -v 'a[$(cp x .claude/skills)]'",
+    'find . {-exec,cp,x,.claude/skills,\\;}',
+  ])
+    expect(hooks('Bash', { command }), command).toEqual(['ok', 'deny'])
   for (const tool of ['Write', 'Edit', 'MultiEdit'])
     expect(hooks(tool, { file_path: join(dir, '.claude', 'unheard-of') })).toEqual(['deny'])
   expect(hooks('NotebookEdit', { notebook_path: join(dir, 'link', 'a.ipynb') })).toEqual(['deny'])

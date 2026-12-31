@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { keptResult } from '../../domain/step-results.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { kindsOfCommand } from '../score/actions/commands.ts'
+import { runsCommand } from './agent-box/leaving.ts'
 import type { CodingEvent, LineParser, ToolDetail } from './types.ts'
 
 /**
@@ -191,7 +192,7 @@ export function boundEvent(event: CodingEvent): CodingEvent {
         callId: boundId(event.callId),
         tool: redactNote(event.tool, MAX_TOOL_NAME_BYTES),
         preview: safeCut(event.preview, MAX_PREVIEW_BYTES),
-        ...(event.tool === 'Bash' && fetches(event.preview) ? { fetches: true as const } : {}),
+        ...(runsCommand(event.tool) && fetches(event.preview) ? { fetches: true as const } : {}),
         ...(event.detail ? { detail: boundDetail(event.detail) } : {}),
       }
     case 'tool_end':

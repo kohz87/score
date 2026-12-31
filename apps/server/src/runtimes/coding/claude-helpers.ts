@@ -1,3 +1,4 @@
+import { runsCommand } from './agent-box/leaving.ts'
 import { redact } from '../../redact.ts'
 import type { ToolDetail } from './types.ts'
 
@@ -24,7 +25,7 @@ export function preview(tool: string, input: unknown): string {
   if (input === null || typeof input !== 'object') return ''
   const record = input as Record<string, unknown>
   const pick = (key: string) => (typeof record[key] === 'string' ? (record[key] as string) : null)
-  if (tool === 'Bash') return pick('command') ?? ''
+  if (runsCommand(tool)) return pick('command') ?? ''
   // A sub-agent's card says what it was asked to do, in a few words, not the whole prompt (PLAN 8.7).
   if (tool === 'Agent' || tool === 'Task') {
     const description = pick('description')
