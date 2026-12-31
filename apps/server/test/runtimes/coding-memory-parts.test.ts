@@ -1,3 +1,4 @@
+import { kindsOfCommand } from '../../src/runtimes/score/actions/commands.ts'
 import fc from 'fast-check'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
@@ -148,4 +149,27 @@ test('an agent of Codex isn’t taken for a server of somebody who called it the
   const call = (type: string, more: object) => ({ type: 'item.started', item: { id: 'a', type, tool: 'read_mail', status: 'in_progress', ...more } }) // prettier-ignore
   expect(started(parser(), call('collab_tool_call', {}))?.tool).toBe('subagents.read_mail')
   expect(started(parser(), call('mcp_tool_call', { server: 'subagents' }))?.tool).toBe('mcp.subagents.read_mail') // prettier-ignore
+})
+
+test('what a store of packages is asked counts as words of the web, an install and a script of the project don’t', () => {
+  const fetches = (command: string) => kindsOfCommand(command).fetches
+  for (const command of [
+    'npm view x',
+    'npm s x',
+    'npm --registry https://example.com show x',
+    'pnpm info x',
+    'yarn info x',
+    'yarn npm info x',
+    "bash -lc 'npm search x'",
+  ])
+    // prettier-ignore
+    expect([command, fetches(command)]).toEqual([command, true])
+  for (const command of [
+    'npm install view',
+    'npm run show',
+    'npm test',
+    'pnpm add info',
+    'yarn add search',
+  ])
+    expect([command, fetches(command)]).toEqual([command, false])
 })

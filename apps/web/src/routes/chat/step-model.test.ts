@@ -264,5 +264,11 @@ test('what a coding agent does with its notes reads as one sentence; another pro
   const says = (args: string) =>
     stepSays({ kind: 'tool', callId: 'a', tool: 'memory', args, status: 'ok' } as never, () => '')
   expect(says('Remembers: Uses: tabs')).toEqual({ verb: 'Remembers:', target: 'Uses: tabs' })
+  const waits = 'Uses tabs (waits for your yes)'
+  expect(says(`Suggests: ${waits}`)).toEqual({ verb: 'Suggests:', target: waits })
+  expect(says(`Suggests to forget: ${waits}`)).toEqual({
+    verb: 'Suggests to forget:',
+    target: waits,
+  })
   expect(says('{"action":"add"}')).toEqual({ verb: 'Memory', target: '{"action":"add"}' })
 })
