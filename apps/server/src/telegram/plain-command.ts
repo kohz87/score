@@ -35,9 +35,22 @@ const SYSTEM = /^(?:[^/]*|\/(?:usr\/(?:local\/)?)?s?bin\/[^/]*)$/
 /** `$'\x73udo'`, and what printf and some echos make of `\163`. */
 const ESCAPED_WORD = /\$'(?:[^'\\]|\\[^xuU0-7cC])*\\[xuU0-7cC]/
 const ESCAPED_TEXT = /\\(?:x[0-9a-f]|[0-7]|u|c)/i
-/** `${PATH:=x}`, `$((PATH=1))`, `$[…]`, `exec {fd}>x`: a variable is set where nobody looks for it. */
-const SETS =
-  /\$\{!?\w+(?:\[[^\]]*\])?:?=|\(\([^)]*[A-Za-z_]\w*(?:\[[^\]]*\])?\s*(?:[-+*/%&|^]|<<|>>)?=(?!=)|\(\([^)]*(?:\+\+|--)|\$\[|(?:^|\s)\{\w+\}[<>]/
+/** `${PATH:=x}`, `$[…]`, `exec {fd}>x`: a variable is set where nobody looks for it. */
+const SETS = /\$\{!?\w+(?:\[[^\]]*\])?:?=|\$\[|(?:^|\s)\{\w+\}[<>]/
+/** `PATH=1`, `x[1]+=1`, `x++`, wherever one begins. */
+const CHANGED = /(?=[A-Za-z_]\d*(?:\[[^\]]*\])?\s*(?:[-+*/%&|^]|<<|>>)?=(?!=)|\+\+|--)/g
+/**
+ * `$((PATH=1))`: one of them behind `((`, with no `)` between. As one expression it took the cube of the length: half a second for
+ * 1,400 signs (PA-5).
+ */
+export function setsInFormula(text: string): boolean {
+  if (!text.includes('((')) return false
+  for (const { index } of text.matchAll(CHANGED)) {
+    const open = text.indexOf('((', index > 0 ? text.lastIndexOf(')', index - 1) + 1 : 0)
+    if (open >= 0 && open + 2 <= index) return true
+  }
+  return false
+}
 
 // eslint-disable-next-line no-control-regex -- the letters of every keyboard
 const isAscii = (text: string) => /^[\x00-\x7f]*$/.test(text)
@@ -127,7 +140,7 @@ export function isPlainCommand(command: string): boolean {
   const check = checkCommand(command)
   if (check.kind === 'blocked') return false
   if (check.kind === 'match' && (check.partial || check.keys.includes(TOO_COMPLEX))) return false
-  if (SETS.test(command) || namesRights(command)) return false
+  if (SETS.test(command) || setsInFormula(command) || namesRights(command)) return false
   const { commands } = split(command)
   if (calculates(command, commands)) return false
   if (commands.length === 0 || !commands.every(isPlain)) return false

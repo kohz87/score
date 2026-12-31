@@ -613,7 +613,9 @@ Score can't see from inside whether the port is open outside. Try it with the ph
 follows it, which many routers offer. When you change the outside address, link your phones again: they keep the one they were given.
 
 The app reads and writes your chats, shows the task board, gives new tasks, answers questions and sends you notifications. It approves with your fingerprint, one time each.
-What it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and doesn't show the files of your code, but for those
+It takes any command that it can show whole and exactly as it is. When the card says **Score can’t tell everything that this command starts**, read it as carefully as you would at the computer. Commands with `sudo` and the like, with a program whose name stands in a variable, with a hidden or misleading sign,
+over 4,000 signs long, or that Score never runs are answered at the computer. A yes to **May download packages** counts for the whole job, unless a check wanted you to see that very command; the card says which.
+What else it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and doesn't show the files of your code, but for those
 that an agent's answer hands over or names: you can open these there, also when they lie in the workspace of the room.
 
 A message that begins with a command, such as `/routine`, is refused from the phone, and the answer says where to do it; only `/model` works. The chats of boards stay in Score.

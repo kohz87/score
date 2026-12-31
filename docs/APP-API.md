@@ -190,6 +190,9 @@ says its size and SHA-256 and vouches for nothing else. The app compares both, a
 An approval is a card, `AppApprovalSchema`. The phone shows **all** of it: agent, title, the whole command, every line. When `onlyInScore` is a
 sentence, show that instead of Approve. "Refuse" is always possible and needs no fingerprint: `{ "choice": "refuse" }`.
 
+A command can be approved when it is shown whole and as it is, also one that Score can't judge (decision 274). Then `lines` say why care is needed, before all else whether it leaves
+the closed box: show them where they are read before Approve.
+
 To approve:
 
 1. Make the digest from what stands on the screen, and compare it with `digest`: hex of SHA-256 over canonical(`score approval card v1`, id, agentId,

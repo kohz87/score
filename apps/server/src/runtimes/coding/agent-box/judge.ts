@@ -1,4 +1,4 @@
-import { ASKS_FIRST, COMMAND_IN_BOX } from '@score/contract'
+import { ASKS_FIRST, COMMAND_IN_BOX, UNTIL_TURN_ENDS } from '@score/contract'
 import type { AskedQuestion } from '../asks/ask-session.ts'
 import { folderOf } from '../asks/files.ts'
 import { ruleOn } from '../asks/judge-command.ts'
@@ -63,7 +63,7 @@ function judgeSeenDownload(question: AskedQuestion, at: Asking): Judged {
   if (!judged.ok) return judged
   return {
     ...{ ...judged, title: DOWNLOADS, box: 'downloads', grant: null },
-    reason: `Until this turn ends. The command stays in the box. ${judged.reason}`.trim(),
+    reason: `${UNTIL_TURN_ENDS} The command stays in the box. ${judged.reason}`.trim(),
     digest: sha256(`coding-ask:seen-download:v1\n${judged.digest}`),
   }
 }

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { BuildAppOptions } from './app-options.ts'
+import { commandOnPhone } from './app-phone-commands.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import { decideApproval } from './domain/approval-decision.ts'
 import type { BriefPhone } from './domain/looking/phone.ts'
@@ -15,7 +16,7 @@ import { PinnedError, type PinnedDeps } from './net/pinned-client.ts'
 import type { ScoreParts } from './start-server-score.ts'
 import type { TellPhone } from './domain/telling/phone.ts'
 import { filesIn } from './telegram/answers.ts'
-import { answeredOnPhone, callsOnPhone, showsAll } from './telegram/approval-text.ts'
+import { callsOnPhone, showsAll } from './telegram/approval-text.ts'
 import { fileReader } from './telegram/files.ts'
 import { putOutbox } from './telegram/outbox.ts'
 import { asWritten, pieces } from './telegram/split.ts'
@@ -35,10 +36,10 @@ export const briefPhone: BriefPhone = {
   },
 }
 
-/** All that the app for phones gets of it (decision 232): the same rules for what may be read and answered away from Score. */
+/** All that the app for phones gets of it (decision 232): the same rules as Telegram's, but for commands (decision 274). */
 export const shownElsewhere = (deps: { media: MediaStore; workspaces: AgentWorkspaces }) => ({
   ...{
-    answeredOnPhone,
+    commandOnPhone,
     callsOnPhone,
     showsAll,
     filesIn,
