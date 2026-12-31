@@ -6,6 +6,7 @@ import {
 } from '@score/contract'
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
+import { commandOnPhone } from '../../src/app-phone-commands.ts'
 import { insertProgram, programRow } from '../../src/connector-programs/store.ts'
 import { createJob } from '../../src/domain/exchanges/job-store.ts'
 import type { ProgramView } from '../../src/domain/needs-elsewhere.ts'
@@ -13,7 +14,7 @@ import { phoneOf } from '../../src/phone/store.ts'
 import { noticeOf } from '../../src/phone/api/notices.ts'
 import { otherNotices, standingOf } from '../../src/phone/api/standing.ts'
 import { waitingOf } from '../../src/phone/api/waiting.ts'
-import { answeredOnPhone, callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
+import { callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
 import { insertRow } from '../db-helpers.ts'
 import { rowsOf, say, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
@@ -95,7 +96,7 @@ const programOf: ProgramView = (sqlite, id) => {
   const row = programRow(sqlite, id)
   return row && ({ state: row.approved ? 'ready' : 'approve', changedAt: row.changed_at } as ReturnType<ProgramView>) // prettier-ignore
 }
-const deps = { clock: () => Date.parse(T), disabled: () => [], answeredOnPhone, callsOnPhone, showsAll, programOf } // prettier-ignore
+const deps = { clock: () => Date.parse(T), disabled: () => [], commandOnPhone, callsOnPhone, showsAll, programOf } // prettier-ignore
 function put({ server }: Joined, what: (typeof WHAT)[number], n: number): StreamEvent {
   const { sqlite } = server.db
   const run = `run${n}`

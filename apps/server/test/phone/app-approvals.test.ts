@@ -1,9 +1,10 @@
 import { AppChatsSchema, AppWaitingSchema, type AppApproval } from '@score/contract'
 import { randomUUID, sign } from 'node:crypto'
 import { afterEach, expect, test } from 'vitest'
+import { commandOnPhone } from '../../src/app-phone-commands.ts'
 import { approvalCard } from '../../src/phone/api/card.ts'
 import { approvalBytes, cardDigest } from '../../src/phone/proofs.ts'
-import { answeredOnPhone, callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
+import { callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
 import { rowsOf, say, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
@@ -95,7 +96,7 @@ test('what the phone can’t show whole, or doesn’t know, is answered in Score
   const read = () => score.api<Parameters<typeof approvalCard>[1]>('GET', `/api/approvals/${card.id}`) // prettier-ignore
   const approval = await read()
   const make = (change: object, approves = true) =>
-    score.server.db.read((sqlite) => approvalCard(sqlite, { ...approval, ...change }, approves, { answeredOnPhone, callsOnPhone, showsAll })) // prettier-ignore
+    score.server.db.read((sqlite) => approvalCard(sqlite, { ...approval, ...change }, approves, { commandOnPhone, callsOnPhone, showsAll })) // prettier-ignore
   expect(make({}).onlyInScore).toBeNull()
   const changes: Record<string, object> = {
     'a field of the time after this app': { lease: { id: 'a' } },
@@ -107,19 +108,37 @@ test('what the phone can’t show whole, or doesn’t know, is answered in Score
     'something taken out': { command: 'echo [redacted]' },
     'nobody knows where': { sandbox: undefined },
     'too long': { command: `echo ${'a '.repeat(3000)}` },
-    'what runs stands in a variable': { command: '$(cat x)' },
+    'other rights': { command: 'cd app && sudo make install' },
+    'what Score never runs': { command: 'cd app; rm -rf /' },
+    'a letter that looks like another': { command: 'rm -rf b\u{443}ild' },
   }
   for (const [name, change] of Object.entries(changes))
     expect(make(change).onlyInScore, name).toMatch(/answered in Score/)
   expect(make({}, false).onlyInScore).toMatch(/no fingerprint reader/)
 
   // And the server holds to it, whatever the phone sends.
-  score.server.db.sqlite.prepare("UPDATE approvals SET command = '$(cat x)' WHERE id = ?").run(card.id) // prettier-ignore
+  score.server.db.sqlite.prepare("UPDATE approvals SET command = 'sudo ls' WHERE id = ?").run(card.id) // prettier-ignore
   const now = await cardNow()
   expect(now.onlyInScore).toMatch(/answered in Score/)
   const refused = await phone.ask('POST', `/waiting/approvals/${card.id}`, phone.approve(now))
   expect([refused.status, refused.json.error.code]).toEqual([403, 'only_in_score'])
   expect(deliveries(score)).toEqual([])
+})
+
+test('a command that Score can’t judge is approved where all of it stands, and the card says so (decision 273)', async () => {
+  const { score, phone, card, cardNow } = await asked()
+  const command = 'npm test 2>&1 | tail -5 && git push origin "$(git branch --show-current)"'
+  const put = score.server.db.sqlite.prepare('UPDATE approvals SET command = ? WHERE id = ?')
+  put.run(command, card.id)
+  const now = await cardNow()
+  expect(now).toMatchObject({ command, onlyInScore: null })
+  expect(now.lines).toContain('Score can’t tell everything that this command starts.')
+  // The line is signed too: without it, it is another card.
+  const path = `/waiting/approvals/${card.id}`
+  const lines = now.lines.filter((line) => !line.startsWith('Score can’t tell'))
+  expect((await phone.ask('POST', path, phone.approve({ ...now, lines }))).status).toBe(409)
+  expect((await phone.ask('POST', path, phone.approve(now))).status).toBe(202)
+  expect(deliveries(score)).toEqual([{ choice: 'once' }])
 })
 
 test('an approval that changed after the person read it needs a new look', async () => {

@@ -1,8 +1,9 @@
 import { OUTSIDE_READ, type AppApproval, type Approval } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
+import { commandOnPhone } from '../../src/app-phone-commands.ts'
 import { approvalCard } from '../../src/phone/api/card.ts'
 import { cardDigest } from '../../src/phone/proofs.ts'
-import { answeredOnPhone, callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
+import { callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
 import { rowsOf } from '../score/join-helpers.ts'
 import { mailWorld } from './mail-helpers.ts'
 import type { MadeUpPhone } from './made-up-phone.ts'
@@ -124,7 +125,7 @@ test('what the phone can’t show whole of a list is answered in Score', async (
   const approval = await w.score.api<Approval>('GET', `/api/approvals/${w.mine.id}`)
   const list = approval.list!
   const make = (over: object) =>
-    w.score.server.db.read((sqlite) => approvalCard(sqlite, { ...approval, list: { ...list, ...over } }, true, { answeredOnPhone, callsOnPhone, showsAll })).onlyInScore // prettier-ignore
+    w.score.server.db.read((sqlite) => approvalCard(sqlite, { ...approval, list: { ...list, ...over } }, true, { commandOnPhone, callsOnPhone, showsAll })).onlyInScore // prettier-ignore
   const each = (over: object) => ({ calls: list.calls.map((call) => ({ ...call, ...over })) })
   expect(make({})).toBeNull()
   const cases: Record<string, object> = {

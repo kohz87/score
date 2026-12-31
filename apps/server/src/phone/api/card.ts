@@ -88,12 +88,12 @@ export function approvalCard(
   approval: Approval,
   /** Whether the phone that asks has its second key. */
   approves: boolean,
-  shown: Pick<ShownElsewhere, 'answeredOnPhone' | 'callsOnPhone' | 'showsAll'>,
+  shown: Pick<ShownElsewhere, 'commandOnPhone' | 'callsOnPhone' | 'showsAll'>,
 ): AppApproval {
   const room = approval.refs.find((ref) => ref.kind === 'room')?.roomId ?? null
   const given = approval.list
   const list = given && listOf(given)
-  const below = list ? shown.callsOnPhone(approval) : shown.answeredOnPhone(approval)
+  const below = list ? shown.callsOnPhone(approval) : shown.commandOnPhone(approval)
   const card = {
     ...{
       id: approval.id,

@@ -43,8 +43,8 @@ export interface FileShown {
 }
 /** How a message and a question look outside Score's pages: one set of rules for Telegram and for the app. */
 export interface ShownElsewhere {
-  /** What stands under the command. Null: it is answered in Score. */
-  answeredOnPhone(this: void, approval: Approval): string[] | null
+  /** What stands under the command. Null: it is answered in Score. The app's own rule, `app-phone-commands.ts`. */
+  commandOnPhone(this: void, approval: Approval): string[] | null
   /** The same for a card with a list of calls, in a place that draws each of them. */
   callsOnPhone(this: void, approval: Approval): string[] | null
   showsAll(this: void, text: string): boolean

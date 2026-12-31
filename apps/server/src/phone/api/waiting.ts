@@ -31,7 +31,7 @@ const MOST = 1_000
 const NOT_TICKED = 'Tick what may be done, or refuse the whole list.'
 export type WaitingDeps = Pick<
   AppApiDeps,
-  'clock' | 'disabled' | 'answeredOnPhone' | 'callsOnPhone' | 'showsAll' | 'programOf'
+  'clock' | 'disabled' | 'commandOnPhone' | 'callsOnPhone' | 'showsAll' | 'programOf'
 >
 
 const approvalsOf = (sqlite: DatabaseSync, deps: WaitingDeps) =>

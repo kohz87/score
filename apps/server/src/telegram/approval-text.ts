@@ -34,7 +34,7 @@ const WAITS_MAX = 80
  */
 const OTHER =
   /^(?:(?:Read|Write|Change) a file|Search the (?:files|web)|Open a web page|Use a tool of an outside server|Use one of Score's tools)$/
-const isCommand = ({ title, sandbox, list }: Approval) =>
+export const isCommand = ({ title, sandbox, list }: Approval) =>
   !OTHER.test(title) &&
   // A connector's tool, whatever its card calls it.
   list === undefined &&
