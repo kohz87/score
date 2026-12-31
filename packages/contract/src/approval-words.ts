@@ -59,6 +59,9 @@ const BROWSERS: Partial<Record<ApprovalPlaceKind, string>> = {
 export const approvalKind = ({ title, sandbox }: Pick<Approval, 'title' | 'sandbox'>) =>
   (sandbox?.kind && BROWSERS[sandbox.kind]) ?? KINDS[title] ?? title
 
+/** How the reason starts on a card for one download, which a check wants a person to see. Every other card for downloads is for the job. */
+export const UNTIL_TURN_ENDS = 'Until this turn ends.'
+
 /**
  * The last line of a card with a list, when words from outside had reached the work: what asks may have been told to. Said as it
  * was when it asked; what came later can't have asked for it.

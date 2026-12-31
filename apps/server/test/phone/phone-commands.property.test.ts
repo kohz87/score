@@ -1,41 +1,17 @@
 import type { Approval } from '@score/contract'
 import fc from 'fast-check'
 import { afterAll, expect, test } from 'vitest'
-import { commandOnPhone } from '../../src/app-phone-commands.ts'
 import { checkCommand } from '../../src/domain/engine/command-check/check.ts'
-import { isAlike, isAlikeBare, otherSigns } from '../../src/phone/api/alike.ts'
-import { approvalCard } from '../../src/phone/api/card.ts'
+import { isReadable } from '../../src/domain/engine/command-check/names.ts'
+import { isAlike, otherSigns } from '../../src/phone/api/alike.ts'
 import { cardDigest } from '../../src/phone/proofs.ts'
-import { registerKnownSecret } from '../../src/redact.ts'
-import { answeredOnPhone, callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
+import { answeredOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
 import { namesRights } from '../../src/telegram/plain-command.ts'
-import { taskWorld } from '../score/tasks-at-work-helpers.ts'
+import { base, CARE, cardOf, KEY, leave, may, OUTSIDE } from './command-cards.ts'
 
 // Decision 273: the app approves every command that it shows whole and as it is, and nothing else.
 
-const w = taskWorld()
-afterAll(() => w.close())
-const KEY = 'sk-made-up-0123456789abcdef9876'
-registerKnownSecret(KEY)
-const OUTSIDE = 'Runs on this computer as you, outside the box. Folder: /work'
-const CARE = 'Score can’t tell everything that this command starts.'
-const base: Approval = {
-  ...{ id: 'a1', origin: 'score-agent', phase: 'human_pending', status: 'pending' },
-  ...{ actionable: true, linkedTo: null, agentId: 'builder', cwd: null },
-  title: 'Run a command on this computer',
-  command: 'ls',
-  description: 'Run a command on this computer\nIt asks first. Warnings: recursive delete.',
-  choices: ['once', 'session', 'deny'],
-  sandbox: { kind: 'local', network: true, folder: '/work' },
-  program: { name: 'claude-code', hides: false, words: 'Clean up', box: 'leaves' },
-  createdAt: '2026-12-31T08:00:00.000Z',
-  expiresAt: null,
-  ...{ decision: null, delivery: 'none', blocking: null, refs: [] },
-}
-const cardOf = (command: string, change: Partial<Approval> = {}) =>
-  approvalCard(w.db.sqlite, { ...base, command, ...change }, true, { commandOnPhone, callsOnPhone, showsAll }) // prettier-ignore
-const may = (command: string, change: Partial<Approval> = {}) =>
-  cardOf(command, change).onlyInScore === null
+afterAll(leave)
 /** The app's own look, `DISGUISE` in `answer/Card.kt`: one of these and it offers no yes. */
 const DISGUISE =
   /(?![\n\t])(?:[\p{C}\p{Zl}\p{Zp}\u{2800}\u{115F}\u{1160}\u{3164}\u{FFA0}]|\u{34F}|[\u{17B4}\u{17B5}]|[\u{180B}-\u{180F}]|[\u{FE00}-\u{FE0F}]|[\u{1BCA0}-\u{1BCA3}]|[\u{1D173}-\u{1D17A}]|[\u{E0000}-\u{E0FFF}])/u
@@ -111,7 +87,9 @@ test('words of other languages stay, and the card names their letters', () => {
     expect(card.lines.some((line) => line.startsWith('Look closely at'))).toBe(true)
   }
   expect(otherSigns('a – b – é')).toBe('Look closely at what isn’t on an English keyboard: – é')
-  expect(otherSigns('修复菜单打开窗口关闭按钮大小')).toMatch(/ and 2 more$/)
+  // All of them: the thirteenth was once a false letter that nobody named.
+  const many = 'Äöüßéèñçåøœžк'
+  for (const sign of many) expect(otherSigns(many)).toContain(sign)
   expect(otherSigns('ls')).toBeNull()
 })
 
@@ -147,7 +125,6 @@ test('signs that only look like quotes don’t hide what runs', () => {
   ])
     // prettier-ignore
     expect(may(command), command).toBe(false)
-  expect(isAlikeBare('日本')).toBe(false)
   // From right to left, drawn over a letter, two ways to write one letter, and an alphabet that is all twins.
   for (const text of [
     '\u{438}\u{306}',
@@ -197,16 +174,16 @@ const anyCommand = fc.oneof(
 
 test('whatever the card allows is shown byte for byte, and nothing hidden gets through', () => {
   const met = { yes: 0, no: 0 }
-  const boxes = fc.constantFrom('leaves' as const, 'stays' as const, undefined)
+  const boxes = fc.constantFrom('leaves' as const, 'stays' as const, undefined, 'own' as const)
   fc.assert(
     fc.property(anyCommand, boxes, (command, box) => {
-      const program = { ...base.program!, box }
+      const program = box === 'own' ? undefined : { ...base.program!, box }
       const card = cardOf(command, { program })
       const { onlyInScore } = card
       // The app draws exactly these, and compares: nothing of it is missing from what is signed.
       expect(cardDigest(card)).toBe(card.digest)
       // What Telegram's strict rule offers, the app does too, but for a letter that can't be told.
-      if (answeredOnPhone({ ...base, command, program }) && showsAll(command) && command.length <= 4000 && !isAlike(command))
+      if (answeredOnPhone({ ...base, command, program }) && showsAll(command) && command.length <= 4000 && !isAlike(command) && isReadable(command))
         expect(onlyInScore, command).toBeNull() // prettier-ignore
       if (onlyInScore !== null) return void (met.no += 1)
       met.yes += 1
@@ -217,7 +194,7 @@ test('whatever the card allows is shown byte for byte, and nothing hidden gets t
       expect(command.includes(KEY) || namesRights(command) || isAlike(command)).toBe(false)
       expect(checkCommand(command).kind).not.toBe('blocked')
       expect(card.lines[0]).toMatch(
-        { leaves: /outside the box/, stays: /^Runs in the closed box/, none: /outside any sandbox/ }[box ?? 'none'], // prettier-ignore
+        { leaves: /outside the box/, stays: /^Runs in the closed box/, none: /outside any sandbox/, own: /^On this computer/ }[box ?? 'none'], // prettier-ignore
       )
     }),
     { numRuns: 6000 },

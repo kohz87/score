@@ -45,7 +45,7 @@ test('nothing but the card’s routes and the app that joins them reaches the bo
   ])
   const rule = read.get(`${ROOT}/app-phone-commands.ts`).imports
   expect(rule.filter((one) => !outside(one))).toEqual(
-    ['approval-text', 'plain-command', 'plain-numbers'].map((one) => `${ROOT}/telegram/${one}.ts`),
+    ['approval-text', 'plain-command'].map((one) => `${ROOT}/telegram/${one}.ts`),
   )
   const joined = naming(({ imports }) =>
     imports.some((one) => [`${ROOT}/app-telegram.ts`, `${ROOT}/http/telegram.ts`].includes(one)),
