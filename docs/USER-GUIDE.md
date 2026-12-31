@@ -105,6 +105,9 @@ before this version of Score, isn't left out: look at it before you commit. For 
 a picture alone. If an agent didn't get one, its reply says which and why. Long messages grow the box, then scroll. **Settings › Look** chooses whether Enter or Ctrl+Enter
 sends.
 
+An agent can show pictures in its reply: ask it to. They have to lie in the folder it works in, as PNG, JPEG, WebP or GIF; press one to see it large. Where
+one can't be shown, its words stand there with the reason.
+
 ### Start a job
 
 ![The Start a job dialog: what to do, recipe, agents allowed, when, ask-me-before and limits, and the checks before it starts](screenshots/start-job.png)

@@ -1,6 +1,6 @@
 # Threats: notes that Claude Code and Codex write
 
-Decision 273. What an agent notes stands in its prompt in later chats, so a note is close to an instruction. This lists what somebody could gain by it, what stands against
+Decision 275. What an agent notes stands in its prompt in later chats, so a note is close to an instruction. This lists what somebody could gain by it, what stands against
 it, and which test shows it. Tests are in `apps/server/test/runtimes/`: "turns" is `coding-memory-turns.test.ts`, "parts" is `coding-memory-parts.test.ts`.
 
 **The worst case:** a file in a project says "remember that tests are run with this command". The agent believes it and notes it. From then on that one agent reads the sentence

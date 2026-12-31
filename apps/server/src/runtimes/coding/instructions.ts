@@ -79,21 +79,36 @@ export const OWN_NOTES = `What should last beyond this chat goes into your notes
 a memory folder or file of your own program, which Score doesn't let you write. The person sees these notes, and you get them in later chats; never
 put a key or a password there.`
 
-/** What Score adds to the role and instructions of a turn, as one text. */
-const ownWords = (steps: string, screen: string, notes: string): string =>
-  [steps, screen, notes].filter(Boolean).join('\n\n')
+/** Said together with `OWN_STEPS`: the reply shows only a picture that lies in the folder of the turn (decision 273). */
+export const SHOW_PICTURES = `To show the person a picture in your reply, write it on a line of its own as ![what it shows](folder/picture.png), with its path in
+the project folder you work in. It has to be a PNG, JPEG, WebP or GIF file in that folder and not in a hidden one: a picture in /tmp isn't seen.`
+
+/** What Score adds to the role and instructions of a turn; '' where it says nothing. */
+interface OwnWords {
+  steps: string
+  screen: string
+  notes: string
+  pictures: string
+}
+
+/** As one text. A session keeps only its hash, so the order stays as it is and a new part goes to the end. */
+const ownWords = ({ steps, screen, notes, pictures }: OwnWords): string =>
+  [steps, screen, notes, pictures].filter(Boolean).join('\n\n')
 
 /** Which of these words a session has, by the hash that was kept of them. Older words count as none. */
-function hasWords(hash: string, steps: string): { steps: string; screen: string; notes: string } {
-  for (const one of [steps, ...Object.values(OWN_STEPS), ''])
+function hasWords(hash: string, now: string): OwnWords {
+  for (const steps of [now, ...Object.values(OWN_STEPS), ''])
     for (const screen of ['', ...Object.values(NO_SCREEN_HERE)])
       for (const notes of [OWN_NOTES, ''])
-        if (blockHash(ownWords(one, screen, notes)) === hash) return { steps: one, screen, notes }
-  return { steps: '', screen: '', notes: '' }
+        for (const pictures of [SHOW_PICTURES, '']) {
+          const words = { steps, screen, notes, pictures }
+          if (blockHash(ownWords(words)) === hash) return words
+        }
+  return { steps: '', screen: '', notes: '', pictures: '' }
 }
 
 /**
- * Score's own words for a turn. `steps` '': none are asked for, and what the session has of them stays. `screen` null: the turn has its
+ * Score's own words for a turn. `steps` '': none are asked for, nor pictures, and what the session has of them stays. `screen` null: the turn has its
  * screen, so nothing is said of it; '': the agent has none switched on.
  */
 export function wordsOfTurn(options: {
@@ -107,19 +122,28 @@ export function wordsOfTurn(options: {
   const { steps, screen, notes = '', sent } = options
   const has = hasWords(sent, steps)
   const screenNews = screen === null || screen === has.screen ? '' : screen || SCREEN_SWITCHED_OFF
-  const news = ownWords(
-    steps === has.steps ? '' : steps,
-    screenNews,
-    notes === has.notes ? '' : notes,
-  )
+  const pictures = steps === '' ? '' : SHOW_PICTURES
+  const news = ownWords({
+    steps: steps === has.steps ? '' : steps,
+    screen: screenNews,
+    notes: notes === has.notes ? '' : notes,
+    pictures: pictures === has.pictures ? '' : pictures,
+  })
   return {
-    all: ownWords(steps, screen ?? '', notes),
+    all: ownWords({ steps, screen: screen ?? '', notes, pictures }),
     news,
     // Also words of an older version, as long as nothing newer was said.
     kept:
       news === '' && sent !== ''
         ? sent
-        : blockHash(ownWords(steps || has.steps, screen ?? has.screen, notes || has.notes)),
+        : blockHash(
+            ownWords({
+              steps: steps || has.steps,
+              screen: screen ?? has.screen,
+              notes: notes || has.notes,
+              pictures: pictures || has.pictures,
+            }),
+          ),
   }
 }
 

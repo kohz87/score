@@ -43,7 +43,11 @@ export function cleanOf(sqlite: DatabaseSync, { goal_id, root, holds_brought }: 
 }
 
 /** What the strip, the lines in the chat and the panel show beside the card. */
-const shownAnswer = (answer: Answer | null) => answer && { text: answer.text, round: answer.round }
+const shownAnswer = (answer: Answer | null) =>
+  answer && {
+    ...{ text: answer.text, round: answer.round },
+    ...(answer.messageId === null ? {} : { agentId: answer.agentId, messageId: answer.messageId }),
+  }
 
 export function goalWork(
   sqlite: DatabaseSync,

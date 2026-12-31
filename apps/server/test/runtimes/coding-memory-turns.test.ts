@@ -10,7 +10,7 @@ import { MEMORY_AWAY } from '../../src/knowledge/memory/plan.ts'
 import { joinCodingMemory } from '../../src/start-server-coding.ts'
 import { handedTurn } from './personal-helpers.ts'
 
-// Claude Code and Codex keep their own notes in Knowledge (decision 273), in the real service with a made-up program.
+// Claude Code and Codex keep their own notes in Knowledge (decision 275), in the real service with a made-up program.
 
 setupCodingRuntime()
 

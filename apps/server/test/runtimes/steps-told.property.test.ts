@@ -6,9 +6,12 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { deliver } from '../../src/runtimes/coding/run-files.ts'
 import {
+  blockHash,
   NO_SCREEN_HERE,
+  OWN_NOTES,
   OWN_STEPS,
   SCREEN_SWITCHED_OFF,
+  SHOW_PICTURES,
 } from '../../src/runtimes/coding/instructions.ts'
 import { cliSessionFor, cliSessionTold, NOTHING_TOLD, rememberCliInstructions, rememberCliSession } from '../../src/runtimes/coding/store.ts' // prettier-ignore
 
@@ -16,9 +19,19 @@ import { cliSessionFor, cliSessionTold, NOTHING_TOLD, rememberCliInstructions, r
 // session of Codex hears them once.
 // DT-25: in each turn without a screen an agent whose screen is switched on knows when it has one, and an open session of Codex hears it
 // once; one that never had it switched on hears nothing of it.
+// NEW AM-i2: the same for the words on its notes and on pictures, in whatever turns these parts come and go, and for a session that
+// has the words of the version before decisions 273 and 275.
 
 const home = mkdtempSync(join(tmpdir(), 'score-steps-told-'))
 afterAll(() => rmSync(home, { recursive: true, force: true }))
+
+/** What a session was told by the version that ran before these words: null, it was told nothing. */
+const oldArb = fc.option(
+  fc.record({
+    steps: fc.constantFrom('', ...Object.values(OWN_STEPS)),
+    screen: fc.constantFrom('', ...Object.values(NO_SCREEN_HERE)),
+  }),
+)
 
 const turnArb = fc.record({
   /** Another session than before, with a new id. */
@@ -27,6 +40,7 @@ const turnArb = fc.record({
   words: fc.constantFrom(OWN_STEPS.tools, OWN_STEPS.items),
   /** Null: this turn has its screen. */
   screen: fc.constantFrom(null, '', ...Object.values(NO_SCREEN_HERE)),
+  notes: fc.constantFrom('', OWN_NOTES),
   frame: fc.constantFrom('', 'FRAME'),
   /** The program never took it. */
   fails: fc.boolean(),
@@ -34,25 +48,53 @@ const turnArb = fc.record({
 
 test.each([true, false])('by a file for each launch: %s', (byFile) => {
   fc.assert(
-    fc.property(fc.array(turnArb, { maxLength: 12 }), fc.boolean(), (turns, isOld) => {
+    fc.property(fc.array(turnArb, { maxLength: 12 }), oldArb, (turns, old) => {
       const sqlite = new DatabaseSync(':memory:')
       sqlite.exec(`CREATE TABLE coding_sessions (job_id TEXT, agent_id TEXT, session_id TEXT, updated_at TEXT,
         instructions_hash TEXT, steps_hash TEXT, PRIMARY KEY (job_id, agent_id))`)
-      if (isOld) rememberCliSession(sqlite, 'job', 'a', 'old', 'now')
+      if (old) {
+        rememberCliSession(sqlite, 'job', 'a', 'old', 'now')
+        const hash = blockHash([old.steps, old.screen].filter(Boolean).join('\n\n'))
+        rememberCliInstructions(sqlite, 'job', 'a', { sent: '', steps: hash })
+      }
       /** What the program itself holds: the words it was last told, in the conversation or in its recorded prompt. */
-      let has: string | null = null
-      let knows = ''
-      for (const [n, { anew, looks, words, screen, frame, fails }] of turns.entries()) {
+      let has: string | null = old?.steps || null
+      let knows = old?.screen ?? ''
+      let extras = { notes: false, pictures: false }
+      for (const [n, { anew, looks, words, screen, notes, frame, fails }] of turns.entries()) {
         const session = anew ? null : cliSessionFor(sqlite, 'job', 'a')
         const steps = looks ? '' : words
         const out = deliver({
-          ...{ home, agentId: 'a', launch: String(n), byFile, frame, memory: '', steps, screen },
+          ...{
+            home,
+            agentId: 'a',
+            launch: String(n),
+            byFile,
+            frame,
+            memory: '',
+            steps,
+            screen,
+            notes,
+          },
           ...(session ? cliSessionTold(sqlite, 'job', 'a') : NOTHING_TOLD),
           ...{ resumed: session !== null, message: 'go', temporary: [] },
         })
         const file = out.file !== null && (session === null || out.refresh) ? readFileSync(out.file, 'utf8') : '' // prettier-ignore
         const said = byFile ? file : out.prompt
         const given = said.includes('When the work takes several steps')
+        const told = { notes: said.includes(OWN_NOTES), pictures: said.includes(SHOW_PICTURES) }
+        const had = session === null ? { notes: false, pictures: false } : extras
+        // How to show a picture goes with the steps.
+        for (const [part, wanted] of [
+          ['notes', notes !== ''],
+          ['pictures', !looks],
+        ] as const) {
+          if (!wanted) expect(told[part]).toBe(false)
+          else if (!byFile) expect(told[part]).toBe(!had[part])
+          else expect(told[part] || had[part]).toBe(true)
+        }
+        // Whatever is said is said once.
+        for (const one of [OWN_NOTES, SHOW_PICTURES]) expect(said.split(one).length).toBeLessThan(3)
         const heard = Object.values(NO_SCREEN_HERE).filter((one) => said.includes(one))
         const nowOff = said.includes(SCREEN_SWITCHED_OFF)
         const before = session === null ? '' : knows
@@ -71,6 +113,8 @@ test.each([true, false])('by a file for each launch: %s', (byFile) => {
         if (fails) continue
         if (session === null) has = null
         if (given && (!byFile || session === null)) has = words
+        if (!byFile || session === null)
+          extras = { notes: had.notes || told.notes, pictures: had.pictures || told.pictures }
         rememberCliSession(sqlite, 'job', 'a', session ?? `s${n}`, 'now')
         rememberCliInstructions(sqlite, 'job', 'a', out.told)
       }
@@ -78,3 +122,25 @@ test.each([true, false])('by a file for each launch: %s', (byFile) => {
     }),
   )
 })
+
+// Decision 273: a session from before this was said has the words on its steps already.
+test.each([OWN_STEPS.items, `${OWN_STEPS.items}\n\n${NO_SCREEN_HERE.desktop}`])(
+  'a session that runs already hears of pictures once, and nothing else again',
+  (before) => {
+    const screen = before === OWN_STEPS.items ? '' : NO_SCREEN_HERE.desktop
+    const turn = (byFile: boolean, stepsSent: string) =>
+      deliver({
+        ...{ home, agentId: 'b', launch: 'x', byFile, frame: '', memory: '', sent: '' },
+        ...{ steps: OWN_STEPS.items, screen, stepsSent, resumed: true, message: 'go' },
+        temporary: [],
+      })
+    const first = turn(false, blockHash(before))
+    expect(first.prompt).toContain(SHOW_PICTURES)
+    for (const known of [OWN_STEPS.items, NO_SCREEN_HERE.desktop]) expect(first.prompt).not.toContain(known) // prettier-ignore
+    expect(turn(false, first.told.steps!).prompt).toBe('go')
+    // Claude Code reads its file in each turn, the very same text: what is cached of it stays good.
+    const texts = [1, 2].map(() => readFileSync(turn(true, blockHash(before)).file!, 'utf8'))
+    expect(texts[0]).toContain(SHOW_PICTURES)
+    expect(texts[1]).toBe(texts[0])
+  },
+)

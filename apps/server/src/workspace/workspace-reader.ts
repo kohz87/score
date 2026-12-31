@@ -3,7 +3,14 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { parseRelativePath, WorkspaceError } from './policy.ts'
 import { WorkspaceAccess } from './workspace-access.ts'
-import { decodeText, etagOf, isBlockedEntry, RAW_TYPES } from './workspace-content.ts'
+import {
+  assertNotHidden,
+  decodeText,
+  etagOf,
+  isBlockedEntry,
+  isPictureName,
+  RAW_TYPES,
+} from './workspace-content.ts'
 import { mapFsError, readBytes } from './workspace-fs.ts'
 import {
   MAX_RAW_BYTES,
@@ -77,10 +84,20 @@ export class WorkspaceReader {
     return false
   }
 
-  async read(input: string, options: { download?: boolean } = {}): Promise<ReadResult> {
+  /** `picture`: for a chat, which draws it by itself. Then nothing hidden is read, asked for or behind a link, and no other file. */
+  async read(
+    input: string,
+    options: { download?: boolean; picture?: boolean } = {},
+  ): Promise<ReadResult> {
     const segments = parseRelativePath(input)
     if (segments.length === 0) throw new WorkspaceError(400, 'bad_path', 'That path is a folder.')
+    if (options.picture) assertNotHidden(segments)
     const real = await this.access.resolveForRead(segments, 'read')
+    if (options.picture) {
+      assertNotHidden(path.relative(this.access.root, real).split(path.sep))
+      if (!isPictureName(real))
+        throw new WorkspaceError(415, 'not_a_picture', 'That file isn’t a picture.')
+    }
     const name = path.basename(real)
     const dir = await this.access.acquireDir(path.dirname(real))
     try {

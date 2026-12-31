@@ -1,6 +1,6 @@
 # Notes of Claude Code and Codex: what to try with the real programs
 
-Decision 273. The tests use made-up programs (`fake-notes.mjs`) over the real bridge, line and arguments. Nothing here was tried with a real program yet. It costs model turns on both plans.
+Decision 275. The tests use made-up programs (`fake-notes.mjs`) over the real bridge, line and arguments. Nothing here was tried with a real program yet. It costs model turns on both plans.
 Use an installation of Score for tests with a data folder, a Knowledge folder and a port of its own, and a made-up project.
 
 | Try with each program | What should be seen | If not |

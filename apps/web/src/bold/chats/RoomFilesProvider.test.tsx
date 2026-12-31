@@ -120,6 +120,18 @@ test('a link, a name in code letters, a chip and a step open the file they name'
   expect(await click([step('search_files', 'cursor in api/', 'api/a.py:6\nnone')], 'api/a.py:6')).toEqual(['file', 'builder/api/a.py']) // prettier-ignore
 })
 
+test('a picture in a link to a file is the link’s: one press opens one thing (NEW RP-3)', async () => {
+  show('/b?room=r1', [text('[![small](b.png)](samples/jobs-this-week.html) [![two](c.png)](workspace://a.html)')]) // prettier-ignore
+  for (const name of ['small', 'two']) {
+    const link = screen.getByRole('link', { name })
+    expect(link.querySelector('img')).not.toBeNull()
+    expect(link.querySelector('button')).toBeNull()
+  }
+  fireEvent.click(screen.getByRole('img', { name: 'small' }))
+  await waitFor(() => expect(place.search).toContain('work='))
+  expect(screen.queryByRole('dialog', { name: 'small' })).toBeNull()
+})
+
 test('RF-5: a file that a coding agent names opens where its turn worked, another agent’s in that one’s folder', () => {
   const drawn = show(
     '/b?room=r1',
@@ -135,7 +147,7 @@ test('RF-5: a file that a coding agent names opens where its turn worked, anothe
   )
   expect(files).toEqual(['coder@of:m1/a.html', `coder@${'f'.repeat(64)}/b.html`, 'reviewer/c.html'])
   expect(drawn.querySelector('img.chat-md-picture')?.getAttribute('src')).toBe(
-    '/api/agents/coder/workspace/file?path=d.png&folder=of%3Am1',
+    '/api/agents/coder/workspace/picture?path=d.png&folder=of%3Am1',
   )
 })
 

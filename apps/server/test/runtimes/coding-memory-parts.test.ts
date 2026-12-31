@@ -14,7 +14,7 @@ import type { CodingEvent, LineParser } from '../../src/runtimes/coding/types.ts
 import { base } from './coding-drivers-helpers.ts'
 import { addAgent, db, finished, makeRoom, runs, say, setupCodingRuntime } from './coding-runtime-helpers.ts' // prettier-ignore
 
-// The parts of a coding agent's notes (decision 273): the way in, what a call looks like as a step, and what may have come from outside.
+// The parts of a coding agent's notes (decision 275): the way in, what a call looks like as a step, and what may have come from outside.
 
 setupCodingRuntime()
 

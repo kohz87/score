@@ -36,6 +36,14 @@ test('the answer itself stands on the card, as text and not as a report, with th
   expect(Object.fromEntries(to.searchParams)).toEqual({ room: 'goal-room', message: 'goal:goal-1' })
 })
 
+test('a picture in it is looked for where that message was written (decision 273)', async () => {
+  const answer = { text: '![The page](out/a.png)', round: 1, agentId: 'atlas', messageId: 'm7' }
+  const end = await card('met', 'Done', { chat, answer })
+  expect(end.getByRole('img', { name: 'The page' }).getAttribute('src')).toBe(
+    '/api/agents/atlas/workspace/picture?path=out%2Fa.png&folder=of%3Am7',
+  )
+})
+
 test('one that isn’t met says why, and from which round the answer is', async () => {
   const end = await card('not_met', 'Ended', { answer: { text: HAIKU, round: 1 } })
   expect(end.getByText('Wrote the haiku.')).toBeTruthy()

@@ -21,6 +21,7 @@ import {
 } from '../workspace/agent-workspace.ts'
 import { ownPath } from '../domain/exchanges/chat-files.ts'
 import { answering, assertRoot, PathQuery, registerFolderFiles } from './folder-files.ts'
+import { registerReplyPicture } from './reply-picture.ts'
 import { gitStatus } from '../workspace/git.ts'
 import { MAX_TEXT_BYTES, MAX_UPLOAD_BYTES, type Workspace } from '../workspace/workspace.ts'
 
@@ -38,12 +39,8 @@ export function registerWorkspaceRoutes(
   policy: RootPolicy = rootPolicyFor(config),
   workspaces?: AgentWorkspaces,
 ): void {
-  const {
-    info,
-    open: openWorkspace,
-    openNamed,
-    alias,
-  } = workspaces ?? createAgentWorkspaces(port, config, policy)
+  const all = workspaces ?? createAgentWorkspaces(port, config, policy)
+  const { info, open: openWorkspace, openNamed, alias } = all
 
   const open = async (request: FastifyRequest, agentId: string): Promise<Workspace> => {
     const { folder } = FolderQuery.parse(request.query ?? {})
@@ -181,6 +178,7 @@ export function registerWorkspaceRoutes(
       }),
     )
 
+    registerReplyPicture(scope, base, all)
     registerFolderFiles(scope, base, (request) =>
       open(request, AgentParams.parse(request.params).agentId),
     )

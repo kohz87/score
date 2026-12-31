@@ -1052,6 +1052,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
 - `apps/web/src/routes/chat/StepPicture.tsx` — the picture an agent took of a page, small in its step and large on a press (`StepPicture.test.tsx`).
+- `apps/web/src/routes/chat/ChatPicture.tsx`, `markdown-pictures.ts` — a picture in a reply: its frame, large on a press, or its words and why not; which address Score is asked for, names with spaces, and a half-written one (`ChatPicture.test.tsx`).
 - `apps/web/src/routes/chat/use-step-result.ts` — reads a step’s whole result when the step is opened.
 - `apps/web/src/routes/chat/FileLink.tsx` — a link to a file in the chat, and words that become one when they name a file.
 - `apps/web/src/routes/chat/message-files.ts` — contexts of a message: whose it is, how its files open, and whether a link is around.
@@ -1664,6 +1665,7 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/workspace/workspace.ts` — public Workspace facade, root opening and re-exported workspace constants, etag helper and write-event type.
+- `apps/server/src/workspace/picture-size.ts` — how many pixels a picture has, by the head of its file (`apps/server/test/workspace/picture-size.test.ts`, made-up heads in `picture-heads.ts`).
 - `apps/server/src/workspace/workspace-access.ts` — root containment checks, safe directory handles, and the missing folders of a new file.
 - `apps/server/src/workspace/workspace-content.ts` — file hashing, blocked-name checks, raw-media detection and text decoding.
 - `apps/server/src/workspace/workspace-fs.ts` — filesystem error mapping, bounded reads and protected tree removal.
@@ -2025,6 +2027,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
 - `apps/server/src/http/folder-files.ts` — tree, file, entries and move of a folder: the one set of file routes, for an agent's Workspace page and for Code; the check of the root.
+- `apps/server/src/http/reply-picture.ts` — a picture that an agent named in its reply: whether it may be shown, or why not in a sentence (`apps/server/test/runtimes/reply-picture.test.ts`).
 - `apps/server/src/http/code-guard.ts` — `codeRoutes`: every route of Code is made in it, and asks twice whether the browser is paired.
 - `apps/server/src/http/code-files.ts` — `/api/code/folders`: the list, and the file routes of `folder-files.ts` on an agent's folder or a project.
 - `apps/server/src/code/folders.ts` — `agent:<id>` or `project:<id>`: the only place that opens a folder of Code; its key, name, Git and box, and which refs are one folder.
@@ -2195,7 +2198,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-execution.ts` — the per-turn preparation, attempt loop and terminal decision.
 - `apps/server/src/runtimes/coding/service-admission.ts` — idempotent run admission and unresolved-run checks.
 - `apps/server/src/runtimes/coding/service-stops.ts` — Stop controls for live, recorded and queued runs.
-- `apps/server/src/runtimes/coding/service-memory.ts` — an agent’s own notes as a tool of its program (decision 273): which launch has it, and its end.
+- `apps/server/src/runtimes/coding/service-memory.ts` — an agent’s own notes as a tool of its program (decision 275): which launch has it, and its end.
 - `apps/server/src/runtimes/coding/memory/` — those notes: `turn.ts` (one turn’s calls, by the work of `score/tools/memory-work.ts`), `ticket.ts` (the word for the line, in a pipe), `step.ts` (how a call reads in the chat), `unseen.ts` (what may have come from outside without Score seeing it), `types.ts`; `apps/server/test/runtimes/coding-memory-turns.test.ts` (with `coding-memory-helpers.ts` and the made-up `fake-notes.mjs`), `coding-memory-parts.test.ts`; `docs/threats/agent-notes.md`, `docs/runbooks/AM-real-check.md`.
 - `apps/server/src/runtimes/coding/service-asks.ts` — which turns may ask the person, the program's version check for it, and Stop and answers for a question (RT.CC-11).
 - `apps/server/src/runtimes/coding/asks/` — Claude Code's permission questions as approvals of Score (RT.CC-11).
@@ -2825,6 +2828,7 @@ likely to be the entry point for a change.
 - `e2e/score-goal-room.spec.ts` — a goal in a room: the card, somebody from outside, a second `/goal`, the delete window, who takes over; 1440, 1920 and 390 px, dark and light.
 - `e2e/score-running.spec.ts` — what runs beside a turn, with made-up answers: strip, list, card and output at 1440, 1920 and 390 px; nothing outside moves.
 - `e2e/score-sub-agent-steps.spec.ts`, `sub-agent-scenes.ts` — what each sub-agent does now: the card and what stands beneath keep their place while steps change in an open page; pictures as below.
+- `e2e/score-pictures.spec.ts` — the pictures of a coding agent’s reply, real files in the folder of its room: nothing moves when they come, and why one isn’t shown; pictures with `SCORE_PICTURE_SHOTS=<folder>` and `SCORE_PICTURE_WIDTHS`.
 - `e2e/score-work-status.spec.ts`, `work-status-scenes.ts` — every scene of “Work status” in a chat, a room, a goal and on Home; `SCORE_WORK_WIDTHS` and `SCORE_WORK_SHOTS` for pictures at more widths.
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.

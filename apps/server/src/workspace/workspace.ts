@@ -77,7 +77,10 @@ export class Workspace {
     return this.reads.isBehindLink(input)
   }
 
-  async read(input: string, options: { download?: boolean } = {}): Promise<ReadResult> {
+  async read(
+    input: string,
+    options: { download?: boolean; picture?: boolean } = {},
+  ): Promise<ReadResult> {
     return this.reads.read(input, options)
   }
 

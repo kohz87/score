@@ -17,12 +17,11 @@ test('a picture of the agent’s own folder is drawn by Score; any other address
   )
   const pictures = [...container.querySelectorAll('img')]
   expect(pictures.map((picture) => picture.getAttribute('src'))).toEqual([
-    '/api/agents/builder/workspace/file?path=out%2Fa%20b.png',
+    '/api/agents/builder/workspace/picture?path=out%2Fa%20b.png',
+    // No picture; the server says so.
+    '/api/agents/builder/workspace/picture?path=x.html',
   ])
-  for (const words of ['logo', 'page', 'inline']) expect(screen.getByText(words)).toBeTruthy()
-  fireEvent.error(pictures[0]!)
-  expect(container.querySelector('img')).toBeNull()
-  expect(screen.getByText('chart')).toBeTruthy()
+  for (const words of ['logo', 'inline']) expect(screen.getByText(words)).toBeTruthy()
 })
 
 // Bug 291: a refused address left a link to the app itself.

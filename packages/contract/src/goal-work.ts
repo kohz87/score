@@ -153,9 +153,15 @@ export const GoalWorkSchema = z.object({
   findings: z.array(GoalFindingSchema).default([]),
   /**
    * What the agent who starts answered last, whole, without its words for Score. Only once the goal has ended; null: it never
-   * answered. `round`: in which one.
+   * answered. `round`: in which one. `agentId` and `messageId`: whose message it was, for the pictures it names.
    */
-  answer: z.object({ text: z.string(), round: z.int().positive() }).nullable().optional(),
+  answer: z
+    .object({
+      ...{ text: z.string(), round: z.int().positive() },
+      ...{ agentId: z.string().optional(), messageId: z.string().optional() },
+    })
+    .nullable()
+    .optional(),
   /** The copy's app, that Score runs while an agent looks at it. Null: no agent of the goal has a screen. */
   app: z.enum(['running', 'stopped']).nullable().default(null),
 })

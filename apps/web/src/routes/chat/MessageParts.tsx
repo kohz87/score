@@ -90,6 +90,7 @@ export function Part({
           folder,
           ...open,
         }}
+        pictures={author.kind === 'agent' ? { agentId: author.agentId, folder } : undefined}
       />
     </CodeFoldContext>
   )

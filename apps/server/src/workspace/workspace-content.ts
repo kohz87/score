@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { assertAllowedSegments } from './policy.ts'
+import path from 'node:path'
+import { assertAllowedSegments, WorkspaceError } from './policy.ts'
 
 export const RAW_TYPES: Record<string, { type: string; magic: (head: Buffer) => boolean }> = {
   '.png': {
@@ -16,6 +17,15 @@ export const RAW_TYPES: Record<string, { type: string; magic: (head: Buffer) => 
       b.subarray(8, 12).toString('latin1') === 'WEBP',
   },
   '.pdf': { type: 'application/pdf', magic: (b) => b.subarray(0, 4).toString('latin1') === '%PDF' },
+}
+
+export const isPictureName = (name: string): boolean =>
+  RAW_TYPES[path.extname(name).toLowerCase()]?.type.startsWith('image/') === true
+
+/** A name with a dot in front is hidden, a folder's too. */
+export function assertNotHidden(segments: readonly string[]): void {
+  if (segments.some((segment) => segment.startsWith('.')))
+    throw new WorkspaceError(403, 'blocked', 'That path isn’t available.')
 }
 
 export function etagOf(bytes: Uint8Array): string {

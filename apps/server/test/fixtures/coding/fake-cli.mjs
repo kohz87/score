@@ -223,6 +223,7 @@ for (const line of lines) {
         // RT.U5-6: `[task:DONE]` in the prompt is the line that ends a task; the last one counts, none leaves it out.
         .replaceAll('{{TASK}}', () => (taskWord ? `\\n\\nTASK ${taskWord}` : ''))
         .replaceAll('{{HOME}}', () => process.env.HOME ?? '')
+        .replaceAll('{{CWD}}', () => process.cwd())
         .replaceAll('{{RECEIVED}}', () => JSON.stringify(received || 'none').slice(1, -1))}\n`,
     )
 }

@@ -2,12 +2,17 @@ import { Children, isValidElement, useEffect, useMemo, useState, type ReactNode 
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import { useInRouterContext } from 'react-router'
 import remarkGfm from 'remark-gfm'
-import { isImagePath } from '../../data/folder-files.ts'
-import { fileUrl } from '../team/workspace-queries.ts'
 import { normalizeBullets } from './bullets.ts'
 import { ChatCodeBlock } from './ChatCodeBlock.tsx'
+import { ChatPicture, PictureContext } from './ChatPicture.tsx'
 import { FileLink, NamedFile } from './FileLink.tsx'
 import { FILE_NAME_TAG, rehypeFileNames } from './markdown-files.ts'
+import {
+  remarkInlinePictures,
+  remarkSpacedPictures,
+  withoutHalfPicture,
+  type PicturePlace,
+} from './markdown-pictures.ts'
 import { InLinkContext, useRoomFiles } from './message-files.ts'
 import { namedFile } from './named-file.ts'
 import { normalizeTables } from './tables.ts'
@@ -72,6 +77,10 @@ function linkedFile(href: string): string | null {
 const baseComponents: Components = {
   // The element of `rehypeFileNames`, which HTML doesn't know.
   ...({ [FILE_NAME_TAG]: FileName } as Components),
+  // A remote picture would be fetched without the person asking; only the agent's own files are drawn.
+  img: ({ src, alt, ...rest }) => (
+    <ChatPicture src={src} alt={alt} isInline={'data-inline' in rest} />
+  ),
   code: ({ children }) => <InlineCode>{children}</InlineCode>,
   pre: ({ children, ...rest }) => {
     const block = codeOf(children)
@@ -90,21 +99,6 @@ const baseComponents: Components = {
       <table>{children}</table>
     </div>
   ),
-}
-
-/** A picture from the agent's own workspace (served by Score itself). What can't be shown is named by its words. */
-function WorkspacePicture({ src, alt }: { src: string; alt: string }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return <span className="chat-md-image">{alt}</span>
-  return (
-    <img
-      className="chat-md-picture"
-      src={src}
-      alt={alt}
-      loading="lazy"
-      onError={() => setFailed(true)}
-    />
-  )
 }
 
 /** A footnote's mark and its way back: they stay in this message (two messages can hold the same ids). */
@@ -154,10 +148,13 @@ export function Markdown({
   text,
   streaming = false,
   workspace,
+  pictures,
 }: {
   text: string
   streaming?: boolean
   workspace?: WorkspaceLinkContext
+  /** Set for a text that an agent wrote as its reply: a picture named by its path alone is in that folder. */
+  pictures?: PicturePlace | undefined
 }) {
   const shown = useFrameText(text, streaming)
   const inRouter = useInRouterContext()
@@ -170,25 +167,6 @@ export function Markdown({
   const components = useMemo<Components>(
     () => ({
       ...baseComponents,
-      // A remote picture would be fetched without the person asking; only the agent's own files are drawn.
-      img: ({ src, alt }) => {
-        const words = alt || 'image'
-        const target =
-          typeof src === 'string' && isWorkspaceHref(src)
-            ? parseWorkspaceLink(src, agentId, agentIds ?? [])
-            : null
-        return target && isImagePath(target.path) ? (
-          <WorkspacePicture
-            src={fileUrl(
-              ...([target.agentId, target.path, false, undefined] as const),
-              target.agentId === agentId ? folder : undefined,
-            )}
-            alt={words}
-          />
-        ) : (
-          <span className="chat-md-image">{words}</span>
-        )
-      },
       a: ({ href, children, id, 'aria-label': label }) => {
         // The address was refused (`javascript:` and the like): the words stay, nothing to press.
         if (!href) return <span>{children}</span>
@@ -218,7 +196,7 @@ export function Markdown({
               }
               prepare={prepare && (() => prepare(target))}
             >
-              <InLinkContext value={true}>{children}</InLinkContext>
+              {children}
             </FileLink>
           )
         }
@@ -236,18 +214,25 @@ export function Markdown({
   )
   return (
     <div className="chat-text chat-md">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeDirection, rehypeFileNames, [rehypeCode, { streaming }]]}
-        components={components}
-        // `workspace:` is ours (it only ever becomes an in-app link); every other scheme keeps the default filter.
-        urlTransform={(url) => (isWorkspaceHref(url) ? url : defaultUrlTransform(url))}
-      >
-        {
-          // While a reply streams, its last row is often half written: tables are found once it is complete.
-          streaming ? normalizeBullets(shown) : normalizeTables(normalizeBullets(shown))
-        }
-      </ReactMarkdown>
+      <PictureContext value={{ workspace, place: pictures, streaming }}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkSpacedPictures, remarkInlinePictures]}
+          rehypePlugins={[rehypeDirection, rehypeFileNames, [rehypeCode, { streaming }]]}
+          components={components}
+          // `workspace:` is ours (it only ever becomes an in-app link); every other scheme keeps the default filter. The address of a
+          // picture reaches no element: `ChatPicture` reads it.
+          urlTransform={(url, _key, { tagName }) =>
+            isWorkspaceHref(url) || tagName === 'img' ? url : defaultUrlTransform(url)
+          }
+        >
+          {
+            // While a reply streams, its last row is often half written: tables are found once it is complete.
+            streaming
+              ? withoutHalfPicture(normalizeBullets(shown))
+              : normalizeTables(normalizeBullets(shown))
+          }
+        </ReactMarkdown>
+      </PictureContext>
     </div>
   )
 }
