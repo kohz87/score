@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   AgentSummarySchema,
+  ENGINE_CAPABILITIES,
   CompactRequestSchema,
   SessionContextSchema,
   type CompactFailureReason,
@@ -11,10 +12,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { FastifyInstance, preHandlerHookHandler, onSendHookHandler } from 'fastify'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { agentAtWork, chatOfSession, sizeStamp } from '../domain/coding-context.ts'
 import { strangersReached, webReached } from '../domain/connector-sign-in/strangers.ts'
 import { assertRoomFree } from '../domain/orchestration/ownership.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from '../domain/room-rewinding.ts'
 import { HttpError } from '../errors.ts'
+import { isCodingRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { headSeq } from '../hub/snapshot.ts'
@@ -130,6 +133,18 @@ export function registerSessionCompactionRoutes(
     return { agent, roomId, hermesSession }
   }
 
+  const roomOf = (sqlite: DatabaseSync, jobId: string): string | null => {
+    const row = sqlite.prepare('SELECT room_id AS id FROM jobs WHERE id = ?').get(jobId)
+    return row ? String(row['id']) : null
+  }
+  /** The chat behind a coding agent's session; null: another kind of agent. */
+  const codingChat = (agentId: string, sessionId: string) =>
+    db.read((sqlite) =>
+      isCodingRuntime(runtimeOfAgent(sqlite, agentId))
+        ? chatOfSession(sqlite, { agentId, sessionId })
+        : null,
+    )
+
   function busy(roomId: string, agentId: string): boolean {
     if (rewindingRooms.has(roomId)) return true
     return (
@@ -144,6 +159,7 @@ export function registerSessionCompactionRoutes(
   app.get('/api/agents/:agentId/sessions/:sessionId/context', async (request) => {
     const { agentId, sessionId } = ParamsSchema.parse(request.params)
     const { roomId, hermesSession } = await resolve(agentId, sessionId)
+    const chat = codingChat(agentId, sessionId)
     // Re-read after every finished turn of this agent in this room and after a compaction.
     const stamp = db.read((sqlite) => {
       const row = sqlite
@@ -152,13 +168,15 @@ export function registerSessionCompactionRoutes(
         )
         .get(roomId, agentId) as { n: number }
       const own = scoreSessionStamp(sqlite, agentId, hermesSession)
-      return `${row.n}:${compactions.get(sessionId) ?? 0}:${own}`
+      const size = chat ? sizeStamp(sqlite, chat) : ''
+      return `${row.n}:${compactions.get(sessionId) ?? 0}:${own}:${size}`
     })
+    const now = chat ? { now: db.read((sqlite) => agentAtWork(sqlite, chat)) } : {}
     // Read before the value: an event after it is applied on top by the client.
     const asOfSeq = db.read((sqlite) => headSeq(sqlite))
     const cached = cache.get(sessionId)
     if (cached && cached.stamp === stamp && clock() - cached.at < CACHE_MS)
-      return { asOfSeq, ...cached.value }
+      return { asOfSeq, ...cached.value, ...now }
     const totals = await readAgentContext({ port, db }, agentId)
     const reading = await port.engines
       .engineOfRun(null, agentId)
@@ -189,7 +207,7 @@ export function registerSessionCompactionRoutes(
           },
     )
     cache.set(sessionId, { at: clock(), stamp, value })
-    return { asOfSeq, ...value }
+    return { asOfSeq, ...value, ...now }
   })
 
   app.post('/api/agents/:agentId/sessions/:sessionId/compact', mutation, async (request, reply) => {
@@ -197,17 +215,27 @@ export function registerSessionCompactionRoutes(
     const body = CompactRequestSchema.parse(request.body ?? {})
     const { agent, roomId, hermesSession } = await resolve(agentId, sessionId)
     const compact = port.engines.engineOfRun(null, agentId).compactSession
-    if (!compact)
+    const chat = codingChat(agentId, sessionId)
+    if (!compact || (agent.engine && !ENGINE_CAPABILITIES[agent.engine].compact))
       throw new HttpError(409, 'unsupported', 'Score can’t compact this agent’s context.')
     db.read((sqlite) => assertRoomFree(sqlite, roomId, 'session.compact'))
     if (inflight.has(sessionId))
       throw new HttpError(409, 'conflict', 'This agent’s context is already being compacted.')
     if (busy(roomId, agentId))
       throw new HttpError(409, 'session_busy', `${agent.name} is busy in this room. Stop it first.`)
+    // It has one line for all its chats.
+    if (chat && db.read((sqlite) => agentAtWork(sqlite, chat)) !== null)
+      throw new HttpError(
+        409,
+        'session_busy',
+        `${agent.name} is working. Try again when it has answered.`,
+      )
     const commandId = randomUUID()
-    const key = compactingKey(roomId, agentId)
+    const keys = [roomId, ...(chat ? [db.read((sqlite) => roomOf(sqlite, chat.jobId))] : [])].map(
+      (room) => compactingKey(room ?? roomId, agentId),
+    )
     inflight.set(sessionId, commandId)
-    compactingSessions.add(key)
+    for (const key of keys) compactingSessions.add(key)
     void (async () => {
       let event: SessionCompacted
       const base = {
@@ -223,6 +251,7 @@ export function registerSessionCompactionRoutes(
           agentId,
           sessionId: hermesSession,
           ...(body.keepRecent === undefined ? {} : { keepRecent: body.keepRecent }),
+          ...(body.keep ? { keep: body.keep } : {}),
         })
         const saved =
           result.status === 'compacted'
@@ -244,17 +273,18 @@ export function registerSessionCompactionRoutes(
                 memoryNote: saved.path,
                 ...(saved.held && { memoryHeld: true }),
                 ...(saved.suggested && { memorySuggested: true }),
+                ...(result.shortening && { shortening: result.shortening }),
               }
             : result.status === 'nothing'
               ? { ...base, status: 'nothing', reason: null, before: null, after: null }
-              : { ...base, status: 'failed', reason: result.reason, before: null, after: null }
+              : { ...base, ...result, before: null, after: null }
         if (result.status === 'compacted')
           compactions.set(sessionId, (compactions.get(sessionId) ?? 0) + 1)
       } catch {
         const reason: CompactFailureReason = 'compact_failed'
         event = { ...base, status: 'failed', reason, before: null, after: null }
       } finally {
-        compactingSessions.delete(key)
+        for (const key of keys) compactingSessions.delete(key)
         inflight.delete(sessionId)
         cache.delete(sessionId)
       }

@@ -14,6 +14,7 @@ import { roomMembers } from './actions.ts'
 import { stopExchanges } from './apply.ts'
 import { tellAsker } from './asked-together.ts'
 import { stopDecider, stopJobTurns } from './exchange-stops.ts'
+import { runningCompactions } from '../coding-context.ts'
 import { heldTurn, hold, release, type HeldTurn } from './budget.ts'
 import {
   exchangeRow,
@@ -326,7 +327,7 @@ export function stopJob(sqlite: DatabaseSync, jobId: string, now: string): Decid
     now,
   )
   // Then every other turn of the job: those the person started, answers back to them, an approval's last word.
-  const rest = stopJobTurns(sqlite, jobId, now)
+  const rest = [...stopJobTurns(sqlite, jobId, now), ...runningCompactions(sqlite, jobId)]
   return {
     drafts: [...stopped.drafts, ...updateJob(sqlite, jobId, { state: 'waiting_on_you' }, now)],
     running: [

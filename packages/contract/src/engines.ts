@@ -91,5 +91,5 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     rewind: 'yes',
   },
   codex: { ...CODING_WORKER, outside: true, stepsInAnswer: true },
-  'claude-code': CODING_WORKER,
+  'claude-code': { ...CODING_WORKER, compact: true },
 }

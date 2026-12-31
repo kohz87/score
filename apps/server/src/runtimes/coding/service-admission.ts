@@ -254,7 +254,8 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     agent: StoredCodingAgent,
     about: Pick<ActiveRun, 'runId' | 'turnId' | 'owner' | 'unattended' | 'jobId' | 'effort'>,
     { job, input, model }: { job: string | null; input: string; model: string | null },
-  ): void {
+    work = (entry: ActiveRun): Promise<void> => this.execute(entry, agent, input, job, model),
+  ): ActiveRun {
     const { runId } = about
     let settleEnded = (): void => undefined
     const entry: ActiveRun = {
@@ -268,14 +269,13 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     // One turn per coding agent at a time: later turns wait their turn (the run shows as queued).
     const previous = this.queues.get(agent.id) ?? Promise.resolve()
     const mine = previous.then(() =>
-      this.inPlace(agent, entry, () => this.execute(entry, agent, input, job, model)).catch(
-        (error: unknown) =>
-          // Preparing the turn failed (settings folder, spawn setup…): end the run and the reply, never leave it queued.
-          this.finish(newTranslation(runId, agent.id, job), {
-            status: 'failed',
-            error: `Could not prepare the run: ${oneLine(error instanceof Error ? error.message : String(error), 200)}`,
-            costKind: 'unknown',
-          }).then(() => this.deps.onError?.(error)),
+      this.inPlace(agent, entry, () => work(entry)).catch((error: unknown) =>
+        // Preparing the turn failed (settings folder, spawn setup…): end the run and the reply, never leave it queued.
+        this.finish(newTranslation(runId, agent.id, job), {
+          status: 'failed',
+          error: `Could not prepare the run: ${oneLine(error instanceof Error ? error.message : String(error), 200)}`,
+          costKind: 'unknown',
+        }).then(() => this.deps.onError?.(error)),
       ),
     )
     const tail = mine
@@ -290,6 +290,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
       else this.active.delete(runId)
       if (this.queues.get(agent.id) === tail) this.queues.delete(agent.id)
     })
+    return entry
   }
 
   /**

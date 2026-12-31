@@ -1,4 +1,3 @@
-import { goalCommand } from '@score/contract'
 import { onlyLooks } from '../../domain/goals/work/gate.ts'
 import { inputWithoutSession } from '../../domain/routing-admission.ts'
 import { effectiveLimits, subagentDriverOptions } from '../../domain/subagents.ts'
@@ -7,6 +6,7 @@ import { endedByItself, infoOf, stoppedInfo } from './outcome-info.ts'
 import { boxSettings } from './service-box.ts'
 import { driverFor } from './drivers.ts'
 import { frameOf, OWN_STEPS } from './instructions.ts'
+import { notInATurn } from './program-commands.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
@@ -102,14 +102,10 @@ export class CodingRuntimeExecution extends CodingRuntimeMemory {
         stopCause(entry.stopBeforeStart),
         stopped(entry.stopBeforeStart),
       ))
-    // The program has a /goal of its own, which would run by its rules (decision 240). Nothing but a person makes a goal.
-    if (goalCommand(input) !== null)
+    const notHere = notInATurn(input)
+    if (notHere !== null)
       return void (await endUnlaunched('goal', {
-        ...{
-          status: 'failed',
-          error: 'Only you can start a goal: send /goal in the chat.',
-          costKind,
-        },
+        ...{ status: 'failed', error: notHere, costKind },
       }))
     // An owned turn needs a supervised unit; a host that lost them since admission refuses it here.
     if (owner && !this.deps.unit?.usable())

@@ -29,7 +29,7 @@ test('a summary by hand has a run of its own, without a turn or a message, and i
     after: { messages: 4 },
   })
   if (done.status !== 'compacted') return
-  expect(done.after.tokens).toBeLessThan(done.before.tokens)
+  expect(done.after!.tokens).toBeLessThan(done.before!.tokens)
   expect(done.summary).toMatch(/^Goal and decisions/)
   const [summary] = made.summaries()
   expect(summary).toMatchObject({ turn_id: null, covers_to: 8, rewound_at: null })

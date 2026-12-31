@@ -2,6 +2,7 @@ import type { CodingQuotaWindow } from '@score/contract'
 import { claudeQuotaFromRecord } from './quota.ts'
 import { memoryStep } from './memory/step.ts'
 import { withBounds } from './note.ts'
+import { createContextReader } from './context-records.ts'
 import type { CodingEvent, LineParser } from './types.ts'
 import {
   AdvisorResultBlock,
@@ -61,6 +62,7 @@ export function createInnerClaudeParser(
   }
   let resultSeen = false
   const notes = createNotes('Claude Code')
+  const context = createContextReader()
   /**
    * Of a kind that Score doesn't know, and it is plainly harmless (decision 255): the person is told its name. Before the result only,
    * which holds the answer itself and says how the turn ended. Never a `system` record: those are where Claude Code tells of
@@ -161,7 +163,7 @@ export function createInnerClaudeParser(
         stats.malformed++
         return []
       }
-      const events: CodingEvent[] = []
+      const events: CodingEvent[] = context(value)
       const init = InitEvent.safeParse(value)
       const envelopeType = envelope.data.type
       if (

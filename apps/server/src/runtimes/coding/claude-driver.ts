@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { checkedEffort } from './types.ts'
 import { inRoots } from './worker-sources.ts'
+import { CHAT_FULL_AT } from '../../domain/coding-context.ts'
 import { createClaudeParser } from './claude-parser.ts'
 import { claudeDenyRules, claudeWriteRules } from './claude-rules.ts'
 import { claudeLong } from './long-work/claude-long.ts'
@@ -83,6 +84,9 @@ export const claudeDriver: CodingDriver = {
       ...(memory ? memoryToolNames : []),
     ]
     if (long) args.push('--input-format', 'stream-json')
+    // The point at which it shortens its chat by itself, said by Score, so that Score knows it (domain/coding-context.ts). It is the
+    // program's own (docs/runbooks/context-size-real-check.md), and no more than the model holds. A worker's launch is as approved.
+    if (!options.worker) args.push('--autocompact', String(CHAT_FULL_AT))
     const asks =
       options.permission === 'workspace-write' &&
       !options.worker &&

@@ -4,12 +4,12 @@ import { z } from 'zod'
 import { endLeftProgramTools } from '../../domain/open-tools.ts'
 import { closeRunQuestions } from '../../domain/questions.ts'
 import { endLeftWork } from './long-work/work-store.ts'
-import { CodingRuntimeStops } from './service-stops.ts'
+import { CodingRuntimeCompaction } from './service-compact.ts'
 import { IntentPayload, KIND, ProcessRow, TERMINAL_NOTE, UNRESOLVED_NOTE } from './service-types.ts'
 import { getCodingAgent } from './store.ts'
 import { newTranslation } from './translate.ts'
 
-export class CodingRuntime extends CodingRuntimeStops {
+export class CodingRuntime extends CodingRuntimeCompaction {
   /** Turns that only waited for an answer when Score ended. */
   private waited: string[] = []
 

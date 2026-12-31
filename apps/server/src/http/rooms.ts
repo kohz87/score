@@ -20,6 +20,7 @@ import { registerJobRoutes } from './jobs.ts'
 import { registerChatEffortRoutes } from './chat-efforts.ts'
 import { registerChatModelRoutes } from './chat-models.ts'
 import { registerSessionCompactionRoutes } from './session-compaction.ts'
+import { registerShorteningRoutes } from './shortenings.ts'
 import { registerAddMentionedRoute } from './rooms/add-mentioned.ts'
 import type { RoomRouteDeps } from './rooms/context.ts'
 import { registerMessagePostRoutes } from './rooms/message-post-routes.ts'
@@ -74,6 +75,7 @@ export function registerRoomRoutes(
     mutation,
     redispatch: () => routing.kick(),
   })
+  registerShorteningRoutes(app, { db })
   registerSessionCompactionRoutes(app, {
     port,
     db,

@@ -18,6 +18,7 @@ export function codingEngine(coding: CodingRuntime): AgentEngine {
       if (!req.dryRun) coding.forgetRoomSession(req.sessionId, req.agentId)
       return Promise.resolve({ status: 'skipped', reason: 'no_session' })
     },
-    sessionContext: () => Promise.resolve(null),
+    sessionContext: (req) => Promise.resolve(coding.contextOf(req)),
+    compactSession: (req) => coding.compactSession(req),
   }
 }

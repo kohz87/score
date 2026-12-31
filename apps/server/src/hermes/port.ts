@@ -16,6 +16,7 @@ import {
 import { z } from 'zod'
 import type {
   AgentSummary,
+  ChatShortening,
   RewindSkipReason,
   CompactFailureReason,
   SessionSize,
@@ -147,13 +148,24 @@ export type HermesPort = ServerPort
 export type CompactSessionResult =
   | {
       status: 'compacted'
-      before: SessionSize
-      after: SessionSize
+      /** Null: the engine doesn't count that way (Claude Code, see `shortening`). */
+      before: SessionSize | null
+      after: SessionSize | null
+      /** How full a Claude Code agent's chat was and is. */
+      shortening?: ChatShortening
       /** What Hermes wrote for the replaced turns (redacted, at most 32 KB); absent when the plugin has none. */
       summary?: string
     }
   | { status: 'nothing' }
-  | { status: 'failed'; reason: CompactFailureReason }
+  | {
+      status: 'failed'
+      reason: CompactFailureReason
+      /** The program's own words. */
+      said?: string
+      /** Score's sentence, when it is Score that didn't start it. */
+      why?: string
+      stopped?: true
+    }
 
 export type RewindSessionResult =
   | { status: 'ready' }

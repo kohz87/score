@@ -329,6 +329,8 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
     agentId: string
     sessionId: string
     keepRecent?: number
+    /** What the summary must keep, in the person's words (Claude Code). */
+    keep?: string
   }): Promise<CompactSessionResult>
   /**
    * What uses one room session's context window, from Hermes's own accounting via the bridge (PLAN 5.36). `null` = the

@@ -13,6 +13,7 @@ import { boundEvent, MAX_REMEMBERED_IDS, redactNote } from './note.ts'
 import { chargeObservation } from '../../domain/orchestration/ops.ts'
 import { rememberCliSession } from './store.ts'
 import type { CodingEvent } from './types.ts'
+import { contextDrafts } from './translate-context.ts'
 import { framesFor } from './translate-frames.ts'
 import { setRun } from './translate-runs.ts'
 import type { RunTranslation } from './translate-types.ts'
@@ -236,8 +237,8 @@ export function eventObservation(
             }
           }
           break
-        case 'result':
-          break
+        default:
+          drafts.push(...contextDrafts(sqlite, translation, event, now))
       }
       drafts.push(...noteProgramHeard(sqlite, runId, now, translation.calls.size > 0))
       return drafts

@@ -213,6 +213,9 @@ export function deleteRoom(
     // Their tasks are words of the chat.
     'subagents',
     'coding_sessions',
+    'coding_context',
+    'coding_shortenings',
+    'coding_compactions',
     'review_comments',
     'agent_questions',
     'coding_pending_terminals',

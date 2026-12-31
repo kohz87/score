@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { fakeCodexLogin } from './fake-codex-login.mjs'
 import { fakeFeatures, fakeSearch, isSearch } from './fake-codex-search.mjs'
 import { openAsks } from './fake-asks.mjs'
+import { isContext, playContext } from './fake-context.mjs'
 import { isGoal, playGoal } from './fake-goal.mjs'
 import { playNotes } from './fake-notes.mjs'
 import { playLong } from './fake-long.mjs'
@@ -135,6 +136,11 @@ const partOf =
 if (isGoal(prompt) && !partOf && !prompt.includes('[fixture:')) {
   process.on('SIGINT', () => process.exit(130))
   await playGoal(runtime, prompt, args)
+  process.exit()
+}
+if (runtime === 'claude-code' && isContext(prompt)) {
+  process.on('SIGINT', () => process.exit(130))
+  await playContext(prompt, args)
   process.exit()
 }
 if (process.env.SCORE_CODING_FAKE_NOTES && prompt.includes('[notes]')) {

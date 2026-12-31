@@ -66,6 +66,14 @@ export type CodingEvent =
       /** The CLI's own time to first token (Claude Code's `ttft_ms`). */
       ttftMs?: number
     }
+  /** How much of its chat the program held with this message. */
+  | { kind: 'size'; used: number; model: string | null }
+  /** What the model of the chat can hold. */
+  | { kind: 'window'; tokens: number }
+  /** The program summed up the older part of its chat and goes on with that; `before`: its own count of what stood there. */
+  | { kind: 'shortened'; byYou: boolean; before: number | null }
+  | { kind: 'summary'; text: string }
+  | { kind: 'not_shortened'; said: string | null }
   | {
       kind: 'result'
       ok: boolean

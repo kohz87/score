@@ -6,8 +6,14 @@ export const COMPACT_COMMAND_TTL_MS = 180_000
 /** Recent exchanges Hermes keeps word for word when the person does not choose (`/compress here N` default). */
 export const COMPACT_KEEP_RECENT_DEFAULT = 2
 
+/** Most characters of what the person asks a summary to keep. */
+export const COMPACT_KEEP_CHARS = 300
 export const CompactRequestSchema = z
-  .object({ keepRecent: z.int().min(1).max(20).optional() })
+  .object({
+    keepRecent: z.int().min(1).max(20).optional(),
+    /** Claude Code only: what the summary must keep, in the person's words. */
+    keep: z.string().trim().max(COMPACT_KEEP_CHARS).optional(),
+  })
   .strict()
 export type CompactRequest = z.infer<typeof CompactRequestSchema>
 
@@ -31,7 +37,34 @@ export const CompactFailureReasonSchema = z.enum([
 ])
 export type CompactFailureReason = z.infer<typeof CompactFailureReasonSchema>
 
-/** Stream event `session.compacted`: the answer to a compact request. */
+const ChatPercentSchema = z.int().nonnegative().nullable()
+/**
+ * Where the chat of a Claude Code agent was shortened: the program summed up the older part and goes on with that, and the
+ * chat stays as it is. Kept beside the messages, never in one. Percent of the size up to which the program lets a chat grow.
+ */
+export const ChatShorteningSchema = z.object({
+  ...{ id: z.string().min(1).max(128), agentId: AgentIdSchema, at: z.iso.datetime() },
+  /** The person asked for it; else the program did it by itself. */
+  byYou: z.boolean(),
+  before: ChatPercentSchema,
+  /** Null until the agent's next message tells it. */
+  after: ChatPercentSchema,
+  /** `GET /api/shortenings/:id` has what it kept. */
+  hasSummary: z.boolean(),
+  /** The reply in the middle of which it happened, and after how many characters of its text; null: between two messages. */
+  messageId: z.string().nullable(),
+  textAt: z.int().nonnegative().nullable(),
+})
+export type ChatShortening = z.infer<typeof ChatShorteningSchema>
+export const ChatShorteningsSchema = z.object({ items: z.array(ChatShorteningSchema) })
+export type ChatShortenings = z.infer<typeof ChatShorteningsSchema>
+export const ShorteningSummarySchema = z.object({ summary: z.string() })
+export type ShorteningSummary = z.infer<typeof ShorteningSummarySchema>
+
+/**
+ * Stream event `session.compacted`: the answer to a compact request. With a `commandId` that begins with `shortened:` it says that
+ * a Claude Code agent's chat was shortened, or that more is known of that: read the chat's shortenings again.
+ */
 export const SessionCompactedSchema = z.object({
   commandId: z.string().min(1).max(128),
   agentId: AgentIdSchema,
@@ -48,6 +81,13 @@ export const SessionCompactedSchema = z.object({
   memoryHeld: z.boolean().optional(),
   /** RT.U2-13: the conversation holds words of a web page, so the summary waits for the person as a suggestion. */
   memorySuggested: z.boolean().optional(),
+  /** Claude Code: what it came to. */
+  shortening: ChatShorteningSchema.optional(),
+  /** Failed: the program's own words, or Score's sentence when Score didn't start it. */
+  said: z.string().max(1024).optional(),
+  why: z.string().max(1024).optional(),
+  /** Failed because the person stopped it. */
+  stopped: z.literal(true).optional(),
 })
 export type SessionCompacted = z.infer<typeof SessionCompactedSchema>
 
@@ -101,6 +141,8 @@ export const SessionContextSchema = z.object({
   autoCompactAt: z.int().positive().nullable(),
   /** Compactions of this session Score has seen answered. */
   compactions: z.int().nonnegative(),
+  /** Coding agents only: whether the agent works now, in whichever chat, or sums up this one. Its chat can be compacted when null. */
+  now: z.enum(['working', 'compacting']).nullable().optional(),
 })
 export type SessionContext = z.infer<typeof SessionContextSchema>
 export const SessionContextSnapshotSchema = SessionContextSchema.extend({
