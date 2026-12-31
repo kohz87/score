@@ -22,7 +22,7 @@ CREATE TABLE coding_shortenings (
   run_id TEXT NOT NULL,
   -- The reply in which it happened and how much of it stood there. Null: between two replies.
   message_id TEXT,
-  text_at INTEGER CHECK (text_at >= 0),
+  text_place INTEGER CHECK (text_place >= 0),
   by_you INTEGER NOT NULL CHECK (by_you IN (0, 1)),
   before INTEGER CHECK (before >= 0),
   -- Known with the next message of the agent.

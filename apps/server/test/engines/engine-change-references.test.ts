@@ -58,6 +58,8 @@ const REFERENCES: Record<string, Record<string, What>> = {
   // Only of Claude Code, whose engine can't be changed (RT.CC-11).
   coding_allows: { allowed_by: 'no agent' },
   coding_asks: { agent_id: 'history only' },
+  coding_compactions: { agent_id: 'history only' },
+  coding_context: { agent_id: 'history only' }, // of one session of the program: nothing for the next one
   coding_grants: { agent_id: 'history only' },
   coding_launches: {
     agent_id: 'checked',
@@ -70,6 +72,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   coding_refusals: { detail: 'history only' },
   coding_releases: { agent_id: 'history only', released_by: 'no agent' },
   coding_sessions: { agent_id: 'changed' },
+  coding_shortenings: { agent_id: 'history only' },
   command_intents: { payload: 'history only', owner: 'no agent' },
   connector_programs: { args: 'no agent' },
   credentials: { profile: 'hermes only' },

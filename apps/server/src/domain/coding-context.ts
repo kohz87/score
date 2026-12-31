@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redactBounded } from '../redact.ts'
+import { CHAT_FULL_AT } from './chat-full.ts'
 import { goalAtWork } from './goals/at-work.ts'
 import { sessionFor, sessionOwner } from './job-sessions.ts'
 import { MessageRunSchema } from './message-runs-turns.ts'
@@ -12,8 +13,6 @@ import { readPending } from './message-runs-stream.ts'
 // How full the chat of a Claude Code agent is, and where it was shortened: the only SQL on the tables of 0183. The page reads it
 // beside the messages; no message, note or export holds any of it.
 
-/** 100 %: as large as Claude Code lets a chat grow on a model that holds more. Score hands it the number itself (`--autocompact`). */
-export const CHAT_FULL_AT = 400_000
 /** It shortens this much earlier, whatever number it was given (docs/runbooks/context-size-real-check.md). */
 const SHORTENS_BEFORE = 33_000
 /** A summary has some thousand characters. */
@@ -231,7 +230,7 @@ export function noteShortened(
   const id = randomUUID()
   sqlite
     .prepare(
-      `INSERT INTO coding_shortenings (id, job_id, agent_id, run_id, message_id, text_at, by_you, before, window, at)
+      `INSERT INTO coding_shortenings (id, job_id, agent_id, run_id, message_id, text_place, by_you, before, window, at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
@@ -274,7 +273,7 @@ export const shorteningsOf = (sqlite: DatabaseSync, roomId: string): ChatShorten
   z.array(ShorteningRow).parse(
     sqlite
       .prepare(
-        `SELECT ${COLUMNS}, s.job_id AS jobId, 0 AS inGoal, s.message_id AS messageId, s.text_at AS textAt, s.rowid AS place
+        `SELECT ${COLUMNS}, s.job_id AS jobId, 0 AS inGoal, s.message_id AS messageId, s.text_place AS textAt, s.rowid AS place
          FROM coding_shortenings s JOIN jobs j ON j.id = s.job_id WHERE j.room_id = ?1
          UNION ALL
          SELECT ${COLUMNS}, g.chat_job_id, 1, NULL, NULL, s.rowid
@@ -287,7 +286,7 @@ export const shorteningsOf = (sqlite: DatabaseSync, roomId: string): ChatShorten
 export function shorteningOfRun(sqlite: DatabaseSync, runId: string): ChatShortening | null {
   const row = sqlite
     .prepare(
-      `SELECT ${COLUMNS}, s.job_id AS jobId, 0 AS inGoal, s.message_id AS messageId, s.text_at AS textAt
+      `SELECT ${COLUMNS}, s.job_id AS jobId, 0 AS inGoal, s.message_id AS messageId, s.text_place AS textAt
        FROM coding_shortenings s WHERE s.run_id = ? ORDER BY s.rowid DESC LIMIT 1`,
     )
     .get(runId)
