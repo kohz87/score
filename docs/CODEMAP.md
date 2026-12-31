@@ -1665,6 +1665,7 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/workspace/workspace.ts` — public Workspace facade, root opening and re-exported workspace constants, etag helper and write-event type.
+- `apps/server/src/workspace/picture-size.ts` — how many pixels a picture has, by the head of its file (`apps/server/test/workspace/picture-size.test.ts`, made-up heads in `picture-heads.ts`).
 - `apps/server/src/workspace/workspace-access.ts` — root containment checks, safe directory handles, and the missing folders of a new file.
 - `apps/server/src/workspace/workspace-content.ts` — file hashing, blocked-name checks, raw-media detection and text decoding.
 - `apps/server/src/workspace/workspace-fs.ts` — filesystem error mapping, bounded reads and protected tree removal.

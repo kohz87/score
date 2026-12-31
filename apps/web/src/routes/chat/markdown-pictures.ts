@@ -31,10 +31,10 @@ export function pictureAt(
 ): { src: string } | { why: string | null } {
   if (!written) return { why: null }
   if (isWorkspaceHref(written)) {
-    const own = workspace?.agentId ?? null
+    const own = workspace?.agentId ?? place?.agentId ?? null
     const target = parseWorkspaceLink(written, own, workspace?.agentIds ?? [])
     if (!target) return { why: null }
-    const folder = target.agentId === own ? workspace?.folder : undefined
+    const folder = target.agentId === own ? (workspace ?? place)?.folder : undefined
     return { src: pictureUrl(target.agentId, target.path, folder) }
   }
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(written)) return { why: ELSEWHERE }
@@ -47,6 +47,7 @@ type Node = {
   url?: string
   alt?: string
   children?: Node[]
+  data?: { hProperties: Record<string, string> }
   position?: { start: { offset?: number }; end: { offset?: number } }
 }
 
@@ -79,6 +80,39 @@ export function remarkSpacedPictures() {
       })
     }
     walk(tree)
+  }
+}
+
+/** Marks a picture with words behind it on its line, such as an icon: it stands among them, as high as the line. */
+export function remarkInlinePictures() {
+  /** Whether words come next on the line; null: the line goes on behind this node. */
+  const hasWords = (node: Node): boolean | null => {
+    if (node.type === 'break') return false
+    if (node.type === 'image') return null
+    if (node.value !== undefined) {
+      const [line = '', ...more] = node.value.split('\n')
+      return /[\p{L}\p{N}]/u.test(line) || (more.length > 0 ? false : null)
+    }
+    for (const child of node.children ?? []) {
+      const found = hasWords(child)
+      if (found !== null) return found
+    }
+    return null
+  }
+  const walk = (node: Node, behind: boolean) => {
+    let after = behind
+    for (const child of node.children?.toReversed() ?? []) {
+      if (child.type === 'image' && after) child.data = { hProperties: { dataInline: '' } }
+      walk(child, after)
+      after = hasWords(child) ?? after
+    }
+  }
+  return (tree: Node) => {
+    const blocks = (node: Node) => {
+      if (['paragraph', 'heading', 'tableCell'].includes(node.type)) walk(node, false)
+      else node.children?.forEach(blocks)
+    }
+    blocks(tree)
   }
 }
 

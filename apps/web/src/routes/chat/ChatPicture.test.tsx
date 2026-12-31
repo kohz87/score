@@ -88,6 +88,28 @@ test('a press opens it large; in a link it is the link’s', () => {
   expect(container.querySelector('a img')).not.toBeNull()
 })
 
+test('without the links of a chat, as on the card of a goal, workspace:// is looked for in the folder of the reply', () => {
+  const { container } = render(<Markdown text="![a](workspace://out/a.png)" pictures={place} />)
+  expect(asked(container)).toEqual([at('out/a.png')])
+})
+
+test('a picture with words behind it stands among them; any other has a line of its own', () => {
+  const inline = (text: string) => {
+    const { container } = draw(text)
+    const all = [...container.querySelectorAll('.chat-md-frame')]
+    cleanup()
+    return all.map((one) => one.classList.contains('chat-md-frame--inline'))
+  }
+  expect(inline('The mark ![a](a.png) says yes.')).toEqual([true])
+  expect(inline('![a](a.png) **Done**')).toEqual([true])
+  expect(inline('**![a](a.png)** done, [![b](b.png)](https://example.com) too')).toEqual([true, true]) // prettier-ignore
+  expect(inline('Look: ![a](a.png).')).toEqual([false])
+  expect(inline('![a](a.png) ![b](b.png)')).toEqual([false, false])
+  expect(inline('![a](a.png)\nThe start page')).toEqual([false])
+  expect(inline('![a](a.png)  \nThe start page')).toEqual([false])
+  expect(inline('| Page | Note |\n|---|---|\n| ![a](a.png) | Fine |')).toEqual([false])
+})
+
 test('the picture stays the same element while the reply goes on', () => {
   const props = () => ({ workspace: { ...workspace, agentIds: ['coder'] }, pictures: { ...place } })
   const { container, rerender } = render(<Markdown text="![a](a.png)" streaming {...props()} />)

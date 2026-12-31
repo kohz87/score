@@ -1,5 +1,13 @@
 import fc from 'fast-check'
-import { mkdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import {
@@ -16,13 +24,14 @@ import {
   setupCodingRuntime,
   workspace,
 } from './coding-runtime-helpers.ts'
+import { gifOf, jpegOf, pngOf, webpOf } from '../workspace/picture-heads.ts'
 
 // Decision 273: a picture that an agent named in its reply. The server alone says what may be shown.
 
 setupCodingRuntime()
 
-const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
-const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex')
+const PNG = pngOf(1280, 800)
+const JPEG = jpegOf(1280, 800)
 const NOT_THERE = 'This picture isn’t there.'
 const OUTSIDE = 'This picture isn’t in the folder that the agent worked in.'
 const PROTECTED = 'This picture is in a hidden or protected place.'
@@ -166,4 +175,38 @@ test('a copy that is gone says so; an older reply still shows a picture by its w
   for (const name of ['out/a.png', join(project, 'out/a.png')])
     expect(await said(name, of)).not.toContain('image/')
   rmSync(`${project}-gone`, { recursive: true })
+})
+
+test('NEW RP-4: a small file with more pixels than a page can hold isn’t shown, nor one with a broken head', async () => {
+  const { project, of } = await replyIn()
+  const large = 'This picture is too large to show here.'
+  const heads = { 'a.png': pngOf, 'a.gif': gifOf, 'a.jpg': jpegOf, 'a.webp': webpOf.bind(null, 'VP8X') } // prettier-ignore
+  for (const [name, make] of Object.entries(heads)) {
+    put(project, name, make(8_000, 5_000))
+    expect(await said(name, of), name).toContain('image/')
+    put(project, name, make(8_000, 5_001))
+    expect(await said(name, of), name).toBe(large)
+    put(project, name, make(8_000, 5_000).subarray(0, 14))
+    expect(await said(name, of), name).toBe('The file of this picture is broken.')
+  }
+})
+
+test('NEW RP-5: a link to itself and a file that may not be read are told in words for the person', async () => {
+  const { project, of } = await replyIn()
+  symlinkSync(join(project, 'round.png'), join(project, 'round.png'))
+  put(project, 'closed.png')
+  chmodSync(join(project, 'closed.png'), 0)
+  for (const name of ['round.png', 'closed.png'])
+    expect(await said(name, of), name).toBe('Score can’t read this picture.')
+})
+
+test('the message of another agent opens nothing', async () => {
+  const { project, of } = await replyIn()
+  put(project, 'out/a.png')
+  put(workspace, 'out/a.png')
+  await addAgent({ id: 'other', name: 'Other' })
+  for (const name of ['out/a.png', join(project, 'out/a.png')]) {
+    const answer = await ask(name, of, 'other')
+    expect([answer.statusCode, answer.json().error.code]).toEqual([409, 'workspace_unavailable'])
+  }
 })

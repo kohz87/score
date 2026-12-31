@@ -82,10 +82,8 @@
   font-size: var(--text-quiet);
 }
 
-[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-frame {
+[data-ui='bold'] :is(.bold-message, .bold-file) .chat-md-picture {
   border-color: var(--line);
-  border-radius: calc(10px * var(--bold-r, 1));
-  background: var(--panel);
 }
 
 /* A table keeps its words whole and scrolls sideways when the column is narrower than it. */

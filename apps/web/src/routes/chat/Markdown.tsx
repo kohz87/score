@@ -7,7 +7,12 @@ import { ChatCodeBlock } from './ChatCodeBlock.tsx'
 import { ChatPicture, PictureContext } from './ChatPicture.tsx'
 import { FileLink, NamedFile } from './FileLink.tsx'
 import { FILE_NAME_TAG, rehypeFileNames } from './markdown-files.ts'
-import { remarkSpacedPictures, withoutHalfPicture, type PicturePlace } from './markdown-pictures.ts'
+import {
+  remarkInlinePictures,
+  remarkSpacedPictures,
+  withoutHalfPicture,
+  type PicturePlace,
+} from './markdown-pictures.ts'
 import { InLinkContext, useRoomFiles } from './message-files.ts'
 import { namedFile } from './named-file.ts'
 import { normalizeTables } from './tables.ts'
@@ -73,7 +78,9 @@ const baseComponents: Components = {
   // The element of `rehypeFileNames`, which HTML doesn't know.
   ...({ [FILE_NAME_TAG]: FileName } as Components),
   // A remote picture would be fetched without the person asking; only the agent's own files are drawn.
-  img: ({ src, alt }) => <ChatPicture src={src} alt={alt} />,
+  img: ({ src, alt, ...rest }) => (
+    <ChatPicture src={src} alt={alt} isInline={'data-inline' in rest} />
+  ),
   code: ({ children }) => <InlineCode>{children}</InlineCode>,
   pre: ({ children, ...rest }) => {
     const block = codeOf(children)
@@ -189,7 +196,7 @@ export function Markdown({
               }
               prepare={prepare && (() => prepare(target))}
             >
-              <InLinkContext value={true}>{children}</InLinkContext>
+              {children}
             </FileLink>
           )
         }
@@ -209,7 +216,7 @@ export function Markdown({
     <div className="chat-text chat-md">
       <PictureContext value={{ workspace, place: pictures, streaming }}>
         <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkSpacedPictures]}
+          remarkPlugins={[remarkGfm, remarkSpacedPictures, remarkInlinePictures]}
           rehypePlugins={[rehypeDirection, rehypeFileNames, [rehypeCode, { streaming }]]}
           components={components}
           // `workspace:` is ours (it only ever becomes an in-app link); every other scheme keeps the default filter. The address of a

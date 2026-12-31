@@ -1732,7 +1732,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
 - **H** `GET …/workspace/picture?path=[&folder=]` (decision 273): a picture as an agent named it in its reply. `path` is that name, not encoded any more:
   relative, with `./`, the whole path, or of a Score agent `/workspace/…`; `folder` as above. `200` with the bytes of a png/jpeg/webp/gif (extension + magic
   bytes, ≤ 25 MiB) under the headers of `file`. Otherwise a sentence for the person in `error.message`: `403 outside_workspace`, `403 blocked` (also any name
-  with a dot in front, asked for or behind a link), `404 not_found`, `409 workspace_unavailable`, `413 payload_too_large`, `415 not_a_picture`.
+  with a dot in front, asked for or behind a link), `404 not_found`, `409 workspace_unavailable`, `413 payload_too_large` (also
+  more than 40 million pixels), `415 not_a_picture` (also a broken head).
 - **H** `PUT …/workspace/file?path=` `{ content; etag: string | null }` → `{ etag }`. Atomic (temp file in the same directory,
   fsync, rename). `etag: null` creates and refuses an existing file (`409 exists`); a stale etag → `412 precondition_failed`
   with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL. With `etag: null` the folders

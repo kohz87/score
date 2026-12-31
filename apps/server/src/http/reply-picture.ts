@@ -6,6 +6,7 @@ import { ownPath } from '../domain/exchanges/chat-files.ts'
 import { HttpError } from '../errors.ts'
 import { foldersOf, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
 import { WorkspaceError } from '../workspace/policy.ts'
+import { pictureSize } from '../workspace/picture-size.ts'
 import type { Workspace } from '../workspace/workspace.ts'
 
 // A picture that an agent named in its reply (decision 273). The page asks with the name as it was written and draws what comes; what
@@ -21,9 +22,14 @@ const NOT_THERE = 'This picture isn’t there.'
 const OUTSIDE = 'This picture isn’t in the folder that the agent worked in.'
 const PROTECTED = 'This picture is in a hidden or protected place.'
 const NO_PICTURE = 'Score shows only PNG, JPEG, WebP and GIF pictures here.'
+const TOO_LARGE = 'This picture is too large to show here.'
+const UNREADABLE = 'Score can’t read this picture.'
+/** A page needs four bytes for each pixel, so a small file can take all its memory. */
+const MOST_PIXELS = 40_000_000
 const SAID: Readonly<Record<string, string>> = {
   ...{ not_found: NOT_THERE, outside_workspace: OUTSIDE, blocked: PROTECTED },
   ...{ not_a_picture: NO_PICTURE, not_a_file: NO_PICTURE },
+  workspace_unavailable: 'Score can’t open the folder that the agent worked in.',
 }
 
 /** The folder where the turn worked, and what its agent calls it. */
@@ -69,9 +75,14 @@ export function registerReplyPicture(
       if (found === 'secret') throw new HttpError(403, 'blocked', PROTECTED)
       const read = await workspace.read(found.path, { picture: true })
       if (read.kind === 'binary' && read.reason === 'too_large')
-        throw new HttpError(413, 'payload_too_large', 'This picture is too large to show here.')
+        throw new HttpError(413, 'payload_too_large', TOO_LARGE)
       // Its name says picture and its bytes don't.
       if (read.kind !== 'raw') throw new HttpError(415, 'not_a_picture', NO_PICTURE)
+      const size = pictureSize(read.contentType, read.bytes)
+      if (size === null)
+        throw new HttpError(415, 'not_a_picture', 'The file of this picture is broken.')
+      if (size.width * size.height > MOST_PIXELS)
+        throw new HttpError(413, 'payload_too_large', TOO_LARGE)
       return await reply
         .header('X-Content-Type-Options', 'nosniff')
         .header('Content-Security-Policy', "default-src 'none'; sandbox")
@@ -81,7 +92,7 @@ export function registerReplyPicture(
         .send(read.bytes)
     } catch (error) {
       if (!(error instanceof WorkspaceError)) throw error
-      throw new HttpError(error.status, error.code, SAID[error.code] ?? error.message)
+      throw new HttpError(error.status, error.code, SAID[error.code] ?? UNREADABLE)
     }
   })
 }

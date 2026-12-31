@@ -69,7 +69,7 @@ export function FileLink({
         void prepare().then(open, open)
       }}
     >
-      {children}
+      <InLinkContext value={true}>{children}</InLinkContext>
     </Link>
   )
 }

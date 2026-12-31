@@ -60,19 +60,30 @@ for (const colorScheme of ['dark', 'light'] as const)
         await say(main, `@${ids[0]} [fixture:pictures] show me the pages`)
         const reply = from(main, 'Atlas').last()
         await expect(reply.getByText('That was all.')).toBeVisible({ timeout: 60_000 })
-        const names = ['The start page', 'On a phone', 'The same by its whole path', 'A small mark']
-        const frames = names.map((name) => reply.getByRole('button', { name: `Open the picture: ${name}` })) // prettier-ignore
+        const names = [
+          'The start page',
+          'On a phone',
+          'The same by its whole path',
+          'A small mark',
+          'an icon',
+          'In a table',
+        ]
+        const frames = names.map((name) => reply.locator('.chat-md-frame', { has: page.getByRole('button', { name: `Open the picture: ${name}`, includeHidden: true }) })) // prettier-ignore
         for (const frame of frames) await expect(frame).toHaveCount(1)
-        /** Where each stands in the reply. */
+        /** Where each stands in the reply, how large its place is, and the cells and words around them. */
         const places = () =>
-          Promise.all(
-            frames.map((frame) =>
-              frame.evaluate((one) => {
-                const { y, height } = one.getBoundingClientRect()
-                return [y - one.closest('.chat-md')!.getBoundingClientRect().y, height].map(Math.round) // prettier-ignore
-              }),
-            ),
-          )
+          reply.locator('.chat-md').evaluate((all) => {
+            const from = all.getBoundingClientRect()
+            const each = [...all.querySelectorAll('.chat-md-frame, td, p')]
+            // Those that can't be shown come last: there the words take the place of the frame.
+            const last = each.findIndex((one) => one.textContent.includes('Another host'))
+            return each.slice(0, last + 1).map((one) => {
+              const { x, y, width, height } = one.getBoundingClientRect()
+              const isFrame = one.className.includes('frame')
+              // The last one's beginning counts, not its height.
+              return [isFrame ? 'frame' : one.tagName, x - from.x, y - from.y, width, one === each[last] ? 0 : height].map((n) => (typeof n === 'number' ? Math.round(n) : n)) // prettier-ignore
+            })
+          })
         const before = await places()
         letGo()
         for (const frame of frames) {
@@ -81,30 +92,48 @@ for (const colorScheme of ['dark', 'light'] as const)
           await expect.poll(drawn).toBeGreaterThan(0)
         }
         expect(await places()).toEqual(before)
-        for (const [, height] of before) expect(height).toBeLessThanOrEqual(322)
+        const sizes = await Promise.all(
+          frames.map(async (frame) => {
+            const [place, picture] = [await frame.boundingBox(), await frame.locator('img').boundingBox()] // prettier-ignore
+            return { height: place!.height, left: picture!.x - place!.x, shown: picture!.height, wide: picture!.width } // prettier-ignore
+          }),
+        )
+        const [start, , , mark, icon, inTable] = sizes
+        expect(start!.height).toBe(Math.min(240, width * 0.6))
+        // At the edge of the text, no larger than it is (with its line around it), and in a sentence no higher than the line.
+        for (const { left, height, shown } of sizes) {
+          expect(left).toBe(0)
+          expect(shown).toBeLessThanOrEqual(height + 0.5)
+        }
+        expect(mark).toMatchObject({ shown: 50, wide: 50 })
+        expect(icon!.height).toBeLessThan(25)
+        const line = await reply.getByText('stands in a sentence').boundingBox()
+        expect(line!.height).toBeLessThan(35)
+        expect(inTable!.height).toBe(150)
 
         const words = reply.locator('.chat-md')
         await expect(words).toContainText('Another host (Score shows only pictures from the agent’s folder, nothing from other addresses)') // prettier-ignore
         await expect(words).toContainText('one that is missing (This picture isn’t there)')
         await expect(words).toContainText('One in /tmp (This picture isn’t in the folder that the agent worked in)') // prettier-ignore
-        await expect(words.locator('img')).toHaveCount(4)
+        await expect(words.locator('img')).toHaveCount(6)
         expect(elsewhere).toEqual([])
         await noSideScroll(page)
         await reply
           .getByText('That was all.')
           .evaluate((one) => one.scrollIntoView({ block: 'end' }))
-        await shot('end')
+        await shot('places-end')
         await frames[0]!.evaluate((one) => one.scrollIntoView({ block: 'center' }))
-        await shot('reply')
+        await shot('places')
 
-        await frames[0]!.click()
+        const opens = frames[0]!.getByRole('button')
+        await opens.click()
         const large = page.getByRole('dialog', { name: 'The start page' })
         await expect(large.locator('img')).toBeVisible()
         await expect(large.locator('img')).toBeInViewport({ ratio: 1 })
-        await shot('large')
+        await shot('places-large')
         await page.keyboard.press('Escape')
         await expect(large).toHaveCount(0)
-        await expect(frames[0]!).toBeFocused()
+        await expect(opens).toBeFocused()
       })
       await page.close()
     })

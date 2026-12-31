@@ -31,18 +31,27 @@ const whyNot = (src: string): Promise<string> =>
   )
 
 /** A picture in a text. Nothing is fetched but from Score, which looks only in the folder of the agent that wrote it. */
-export function ChatPicture({ src, alt }: { src?: unknown; alt?: string | undefined }) {
+export function ChatPicture({
+  src,
+  alt,
+  isInline = false,
+}: {
+  src?: unknown
+  alt?: string | undefined
+  /** Words follow it on its line (`remarkInlinePictures`). */
+  isInline?: boolean
+}) {
   const { workspace, place } = useContext(PictureContext)
   const words = alt || 'image'
   const at = pictureAt(typeof src === 'string' ? src : undefined, workspace, place)
   return 'src' in at ? (
-    <Picture key={at.src} src={at.src} words={words} />
+    <Picture key={at.src} src={at.src} {...{ words, isInline }} />
   ) : (
     <NotShown words={words} why={at.why} />
   )
 }
 
-function Picture({ src, words }: { src: string; words: string }) {
+function Picture({ src, words, isInline }: { src: string; words: string; isInline: boolean }) {
   const { streaming } = useContext(PictureContext)
   const inLink = useContext(InLinkContext)
   const [large, setLarge] = useState(false)
@@ -62,18 +71,23 @@ function Picture({ src, words }: { src: string; words: string }) {
       }}
     />
   )
-  // In a link a press follows the link.
-  if (inLink) return <span className="chat-md-frame">{picture}</span>
   return (
     <>
-      <button
-        type="button"
-        className="chat-md-frame"
-        aria-label={`Open the picture: ${words}`}
-        onClick={() => setLarge(true)}
-      >
-        {picture}
-      </button>
+      <span className={isInline ? 'chat-md-frame chat-md-frame--inline' : 'chat-md-frame'}>
+        {inLink ? (
+          // A press follows the link.
+          picture
+        ) : (
+          <button
+            type="button"
+            className="chat-md-open"
+            aria-label={`Open the picture: ${words}`}
+            onClick={() => setLarge(true)}
+          >
+            {picture}
+          </button>
+        )}
+      </span>
       {large && <LargePicture src={src} alt={words} onClose={() => setLarge(false)} />}
     </>
   )

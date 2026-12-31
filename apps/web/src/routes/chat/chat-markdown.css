@@ -62,29 +62,52 @@
   color: var(--ink-muted);
   font-size: 0.9em;
 }
-/* Decision 273: a picture in a reply. The frame has its height before the picture is there, so nothing moves when it comes. */
+/* Decision 273: a picture in a reply. Its place has its height before the picture is there, so nothing moves when it comes; what of
+   it a small picture doesn't need stays empty. */
 .chat-md-frame {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  --picture-height: min(240px, 60vw);
+  display: block;
   width: 100%;
   max-width: 560px;
-  height: min(320px, 68vw);
+  height: var(--picture-height);
   margin: 0 0 10px;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  background: var(--subtle);
 }
-button.chat-md-frame {
+/* A cell is as wide as what is in it, so the width is set too. */
+.chat-md-table .chat-md-frame {
+  --picture-height: 150px;
+  width: min(240px, 50vw);
+  margin: 0;
+}
+/* Among the words of a line, as an icon is. */
+.chat-md .chat-md-frame--inline {
+  --picture-height: 1.4em;
+  display: inline-block;
+  width: 1.4em;
+  margin: 0;
+  vertical-align: -0.3em;
+}
+.chat-md-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: 0;
   cursor: zoom-in;
 }
 .chat-md-picture {
   display: block;
+  box-sizing: border-box;
   max-width: 100%;
-  max-height: 100%;
+  max-height: var(--picture-height);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
   background: #fff;
+}
+.chat-md-frame--inline .chat-md-picture {
+  border: 0;
+  border-radius: 2px;
 }
 .chat-md-table {
   overflow-x: auto;
