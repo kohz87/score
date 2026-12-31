@@ -46,6 +46,9 @@ test('one command is ended alone, by the program, and the turn goes on to its an
       ]),
     { timeout: 15_000 },
   )
+  // Its last step is over long ago, so that isn't what it does now.
+  const work = await request('GET', `/api/work-status?roomId=${roomId}`)
+  expect(work.json().work.agents[0].now).toBe('Waits for what runs in the background')
   // The turn only waits, and its agent isn't "free".
   const team = (await request('GET', '/api/agents')).json() as {
     items: { id: string; status: string }[]

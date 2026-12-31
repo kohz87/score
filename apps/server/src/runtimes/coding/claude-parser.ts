@@ -35,7 +35,7 @@ import {
 } from './claude-schemas.ts'
 import { claudeCounts } from './claude-usage.ts'
 import { createNotes, isHarmless, kindName } from './unknown-record.ts'
-import { detail, preview, resultText, subStatus, systemKind } from './claude-helpers.ts'
+import { detail, preview, resultText, says, subStatus, systemKind } from './claude-helpers.ts'
 
 // Claude Code, headless: `claude -p --output-format stream-json --verbose`. Event shapes follow Anthropic's documented
 // stream-json output (system/init, assistant, user, result). Parsed defensively: anything that doesn't match is counted
@@ -220,6 +220,7 @@ export function createInnerClaudeParser(
               events.push({ kind: 'thinking', text: thinking.data.thinking })
           } else if (use.success) {
             const toolDetail = detail(use.data.name, use.data.input, cwd)
+            const words = says(use.data.name, use.data.input)
             events.push({
               kind: 'tool_start',
               callId: use.data.id,
@@ -228,6 +229,7 @@ export function createInnerClaudeParser(
                 tool: use.data.name,
                 preview: preview(use.data.name, use.data.input),
               }),
+              ...(words ? { says: words } : {}),
               ...(toolDetail ? { detail: toolDetail } : {}),
             })
           } else if (advisorUse.success && message.data.type === 'assistant') {

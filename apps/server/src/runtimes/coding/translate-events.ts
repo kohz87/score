@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { appendRunMessage, liveActivityDraft, noteProgramHeard } from '../../domain/message-runs.ts'
 import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-frames.ts'
 import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
+import { plainLine } from '../../plain-line.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import { beginSession } from '../../domain/coding-session.ts'
@@ -20,6 +21,7 @@ import { setRun } from './translate-runs.ts'
 import type { RunTranslation } from './translate-types.ts'
 
 const MAX_THINKING_CHARS = 4096
+const SAYS_BYTES = 480
 const boundCallId = (id: string) => id.slice(0, 200)
 
 /**
@@ -91,11 +93,12 @@ export function eventObservation(
           }
           // CLI metadata is redacted before it is bounded or stored: tool names and what is derived from them (#12).
           const toolName = redactNote(event.tool, 200)
-          // The whole bounded row is charged at the start: preview, result preview and overhead.
-          if (chargeObservation(sqlite, runId, 2048 + 2000 + 256)) {
+          const says = event.says ? plainLine(event.says, SAYS_BYTES) : null
+          // The whole bounded row is charged at the start: preview, result preview, its own words and overhead.
+          if (chargeObservation(sqlite, runId, 2048 + 2000 + 256 + (says ? SAYS_BYTES : 0))) {
             sqlite
               .prepare(
-                `INSERT INTO tool_calls (run_id, seq, tool, preview, status, started_at, call_id, parent_call_id) VALUES (?, ?, ?, ?, 'running', ?, ?, ?) ON CONFLICT DO NOTHING`,
+                `INSERT INTO tool_calls (run_id, seq, tool, preview, status, started_at, call_id, parent_call_id, says) VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
               )
               .run(
                 runId,
@@ -105,6 +108,7 @@ export function eventObservation(
                 now,
                 event.callId,
                 event.parentCallId ?? null,
+                says,
               )
             const tools = z
               .array(z.object({ tool: z.string() }))

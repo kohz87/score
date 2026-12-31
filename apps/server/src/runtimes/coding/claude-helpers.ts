@@ -43,6 +43,13 @@ export function preview(tool: string, input: unknown): string {
   }
 }
 
+/** The name that the model gave a command, or what it searches for: `preview` has the command, and the place. */
+export function says(tool: string, input: unknown): string | undefined {
+  const { description, pattern } = (input ?? {}) as { description?: unknown; pattern?: unknown }
+  const words = runsCommand(tool) ? description : ['Grep', 'Glob'].includes(tool) ? pattern : null
+  return typeof words === 'string' && words.trim() !== '' ? words : undefined
+}
+
 export function detail(
   tool: string,
   input: unknown,

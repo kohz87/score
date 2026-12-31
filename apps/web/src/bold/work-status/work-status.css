@@ -308,6 +308,12 @@
   white-space: normal;
 }
 
+/* What it does now changes often: one line there too, so nothing moves. */
+[data-ui='bold'] .wst-dialog .is-quiet .wst-text {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 /* There it may take two lines, and has the room for both, so nothing moves when it changes. */
 [data-ui='bold'] .wst-dialog .wst-item.is-two {
   height: auto;

@@ -1,4 +1,5 @@
 import type { ChatRunning, RunningItem, RunningTurn } from '@score/contract'
+import { nowWords } from '../work-status/now-words.ts'
 
 // What the lines, the strip and the window with the output say of what runs beside the work (decisions 246 and 260).
 
@@ -60,10 +61,6 @@ export function countOf(items: readonly RunningItem[]): [number, string, string]
   return running.length > 0 ? say(running, 'running') : null
 }
 
-const DOES: Record<string, string> = {
-  ...{ Bash: 'Runs', Read: 'Reads', Edit: 'Changes', Write: 'Writes', Grep: 'Looks for' },
-  ...{ Glob: 'Looks for', WebFetch: 'Reads', WebSearch: 'Looks for', Agent: 'Starts', Task: 'Starts' }, // prettier-ignore
-}
 /** One line about what an ordinary long turn does now. */
 export function turnNow(turn: RunningTurn, items: readonly RunningItem[]): string {
   if (turn.state === 'asking') return 'Waits for your answer'
@@ -73,10 +70,6 @@ export function turnNow(turn: RunningTurn, items: readonly RunningItem[]): strin
     if (only) return `Waits for ${only.name} to end`
     return waits ? 'Waits for what runs in the background' : 'Works'
   }
-  const [, tool, about] = /^(\w+): (.+)$/s.exec(turn.now ?? '') ?? []
-  const does = tool && Object.hasOwn(DOES, tool) ? DOES[tool] : undefined
-  if (does) return `${does} ${about}`
-  // What a program does with its notes comes in words: "Remembers: Uses tabs".
-  if (tool === 'memory' && about) return about
-  return turn.steps.find((step) => step.state === 'doing')?.text ?? turn.now ?? 'Works'
+  const doing = turn.steps.find((step) => step.state === 'doing')?.text
+  return turn.now === null ? (doing ?? 'Works') : nowWords(turn.now, doing)
 }

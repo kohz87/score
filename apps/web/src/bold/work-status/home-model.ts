@@ -1,4 +1,5 @@
 import type { HomeWork, HomeWorkLine } from '@score/contract'
+import { nowWords } from './now-words.ts'
 import { reasonWords, type Mark } from './work-model.ts'
 
 // The card on Home (decision 260): one line for each chat where something is at work, waits for the person, or failed.
@@ -42,6 +43,7 @@ export function lineWords({
   askKind,
   reason,
   step,
+  now,
   restarted,
   total,
 }: HomeWorkLine): string {
@@ -50,7 +52,10 @@ export function lineWords({
     if (reason) return reasonWords(reason)
     return askKind === 'question' ? 'Has a question' : 'Waits for your yes'
   }
-  if (kind === 'works') return step ?? (total > 0 ? 'Between two steps' : 'Works, keeps no list')
+  if (kind === 'works') {
+    if (step === null && now !== undefined) return nowWords(now)
+    return step ?? (total > 0 ? 'Between two steps' : 'Works, keeps no list')
+  }
   const ended = restarted ? 'Score was restarted' : 'Ended with an error'
   return step ? `${ended} at “${step}”` : ended
 }

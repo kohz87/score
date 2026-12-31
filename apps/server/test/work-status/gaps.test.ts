@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { chat, goal, home, NOW, over, pause, put, read, sqlite, turn } from './world.ts'
+import { chat, goal, home, over, pause, put, read, sqlite, step, turn } from './world.ts'
 
 // Decision 260: what the page needs beside the lists. Who waits for whom, who gave the work, what it does now, and what is asked.
 
@@ -40,15 +40,15 @@ test('whoever works says for whom, and what it does now', () => {
   const jobId = chat('now')
   put('exchanges', { id: 'x', job_id: jobId, kind: 'ask', from_agent_id: 'a', to_agent_id: 'b', state: 'live' }) // prettier-ignore
   turn('asked', jobId, { agent_id: 'b', exchange_id: 'x' })
-  const tool = (name: string, args: string, more = {}) => ({ kind: 'tool', tool: name, args, result: null, status: 'running', ...more }) // prettier-ignore
-  const parts = [tool('Read', 'notes.md'), tool('Bash', 'pnpm\ntest'), tool('Grep', 'x', { parentCallId: 'c' }), { kind: 'text', text: 'So' }] // prettier-ignore
-  put('messages', { id: 'm-asked', job_id: jobId, room_id: 'now', author_kind: 'agent', created_at: NOW, parts: JSON.stringify(parts) }) // prettier-ignore
+  step('asked', 'Read', 'notes.md')
+  step('asked', 'Bash', 'pnpm\ntest')
+  step('asked', 'Grep', 'x', { parent_call_id: 'c' })
   expect(read(jobId).agents).toMatchObject([
     { agentId: 'b', forAgent: 'a', now: 'Bash: pnpm test' },
   ])
   // The one that asked goes on for the person.
   turn('asker', jobId, { agent_id: 'a', exchange_id: 'x' })
-  expect(read(jobId).agents.find(({ agentId }) => agentId === 'a')).toMatchObject({ forAgent: null, now: null }) // prettier-ignore
+  expect(read(jobId).agents.find(({ agentId }) => agentId === 'a')).toMatchObject({ forAgent: null, now: 'Thinking' }) // prettier-ignore
   // Without a list there is nothing left to show of one that is done.
   over('asked', 'completed')
   expect(read(jobId).agents.map(({ agentId }) => agentId)).toEqual(['a'])

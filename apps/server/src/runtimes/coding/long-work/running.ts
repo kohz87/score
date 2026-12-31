@@ -1,6 +1,7 @@
 import { RUNNING_MOST, type ChatRunning, type RunningItem } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { newestStep } from '../../../domain/work-status/turns.ts'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
 import { noteUnopened, readWork, workOfRow } from './work-store.ts'
 
@@ -53,7 +54,9 @@ export function chatRunning(
   for (const row of rows) {
     const turn = Turn.parse(row)
     const work = workOfRow(row)
-    const { runId, state, now, steps, stepsLeft } = work
+    const { runId, state, steps, stepsLeft } = work
+    // As "Work status" says it.
+    const now = state === 'working' ? (newestStep(sqlite, runId) ?? work.now) : null
     const { agent_id: agentId, room_id: roomId, message_id: messageId } = turn
     if (state !== 'ended')
       turns.push({

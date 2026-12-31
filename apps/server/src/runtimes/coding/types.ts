@@ -26,6 +26,8 @@ export type CodingEvent =
       tool: string
       /** A short, human-readable summary of the arguments (redacted by the translator). */
       preview: string
+      /** What the program itself calls this step, in its words; absent: it gave none. */
+      says?: string
       /** What a Watch frame can be built from. */
       detail?: ToolDetail
       /** The command, read before anything was taken out of it, brings words of the web (`boundEvent`). */

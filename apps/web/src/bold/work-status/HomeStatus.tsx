@@ -9,6 +9,7 @@ import { clock } from '../goal/goal-words.ts'
 import { forWords } from '../running/running-model.ts'
 import { requestPlace } from '../room/press-guard.ts'
 import { useServerNow } from '../running/running-queries.ts'
+import { useSteady } from './use-steady.ts'
 import { homeMark, homeRows, homeTotal, homeWords, LINE_MARK, lineWords, nameOf, NOTHING } from './home-model.ts' // prettier-ignore
 import { useHomeCard } from './HomeCard.tsx'
 import { WorkDialog } from './WorkDialog.tsx'
@@ -47,6 +48,11 @@ function Line({
   onOpen?: () => void
 }) {
   const { kind, at } = line
+  const newest = lineWords(line)
+  const steady = useSteady(newest)
+  // What waits for the person, and a step of its list, stand there at once.
+  const isQuiet = kind === 'works' && line.step === null
+  const words = isQuiet ? steady : newest
   const side =
     kind === 'works' || (isListed && kind === 'asks')
       ? forWords(now - Date.parse(at))
@@ -57,11 +63,11 @@ function Line({
           : 'Failed'
   const tone = isListed || kind === 'works' ? '' : ` is-${kind}`
   return (
-    <Link className="wst-line" to={href} onClick={onOpen}>
+    <Link className={`wst-line${isQuiet ? ' is-quiet' : ''}`} to={href} onClick={onOpen}>
       <WorkMark mark={LINE_MARK[kind]} />
       <b title={nameOf(line)}>{nameOf(line)}</b>
-      <span className="wst-text" title={lineWords(line)}>
-        {lineWords(line)}
+      <span className="wst-text" title={words}>
+        {words}
       </span>
       <span className={`wst-side${tone}`}>{side}</span>
       {next.map((step, n) => (

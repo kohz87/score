@@ -70,6 +70,9 @@ function Side({ row, now, agents }: { row: StepRow } & Pick<Shown, 'now' | 'agen
 
 function Step({ row, agents, several, now, onAnswer }: { row: StepRow } & Shown) {
   const { ask } = row
+  const steady = useSteady(row.text)
+  // What it does now changes often; what the agent wrote itself doesn't.
+  const text = row.quiet ? steady : row.text
   return (
     <li className={`wst-row is-${row.mark}${row.quiet ? ' is-quiet' : ''}`}>
       {several && row.agentId ? (
@@ -77,8 +80,8 @@ function Step({ row, agents, several, now, onAnswer }: { row: StepRow } & Shown)
       ) : (
         <WorkMark mark={row.mark} />
       )}
-      <span className="wst-text" title={row.text}>
-        {row.text}
+      <span className="wst-text" title={text}>
+        {text}
       </span>
       {ask && (
         <span className="wst-press" ref={requestPlace(`go-to:${ask.kind}:${ask.id}`)}>

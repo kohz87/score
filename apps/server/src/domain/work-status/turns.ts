@@ -73,17 +73,30 @@ export function lastTurns(
     .map((turn) => ({ ...turn, work: workOf(turn) }))
 }
 
-/** The newest step that the reply of a turn shows, in one line; not one of its own sub-agents. */
-export function newestStep(sqlite: DatabaseSync, messageId: string): string | null {
+/** Steps that only keep the agent's list, or look a tool up: the one before them says more. */
+const NO_STEP = "('TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'ToolSearch')"
+
+/**
+ * The newest step of a turn as "Tool: what", in one line; not one of its own sub-agents. From the rows of the steps: the message has them
+ * only once its reply is over, and no more than thirty.
+ */
+export function newestStep(sqlite: DatabaseSync, runId: string): string | null {
   const row = sqlite
     .prepare(
-      `SELECT json_extract(e.value, '$.tool') AS tool, json_extract(e.value, '$.args') AS args
-       FROM messages x, json_each(x.parts) e WHERE x.id = ? AND json_extract(e.value, '$.kind') = 'tool'
-         AND json_extract(e.value, '$.parentCallId') IS NULL ORDER BY e.key DESC LIMIT 1`,
+      `SELECT tool, coalesce(says, preview) AS about FROM tool_calls
+       WHERE run_id = ? AND parent_call_id IS NULL AND tool NOT IN ${NO_STEP} ORDER BY seq DESC LIMIT 1`,
     )
-    .get(messageId)
-  const { tool, args } = z.object({ tool: z.string(), args: z.string().nullable() }).safeParse(row).data ?? {} // prettier-ignore
-  return tool === undefined ? null : plainLine(args ? `${tool}: ${args}` : tool, WORDS_BYTES)
+    .get(runId)
+  const { tool, about } = z.object({ tool: z.string(), about: z.string().nullable() }).safeParse(row).data ?? {} // prettier-ignore
+  return tool === undefined ? null : plainLine(about ? `${tool}: ${about}` : tool, WORDS_BYTES)
+}
+
+/** What a turn at work does now, also between two steps. */
+export function doesNow(sqlite: DatabaseSync, runId: string): string {
+  // The turn itself rests: its last step is long over.
+  const rests = sqlite.prepare('SELECT 1 FROM coding_work WHERE run_id = ? AND beside = 1')
+  if (rests.get(runId)) return 'Waits for what runs in the background'
+  return newestStep(sqlite, runId) ?? 'Thinking'
 }
 
 const WORDS_BYTES = 480

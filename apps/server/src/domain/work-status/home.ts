@@ -7,7 +7,7 @@ import { countsOf, readList } from './lists.ts'
 import { pausesOf } from './pauses.ts'
 import { liveState, standingsOf, type Known } from './standing.ts'
 import type { KeptList, Step } from './step-list.ts'
-import { liveTurns, openAsks, type LiveTurn } from './turns.ts'
+import { doesNow, liveTurns, openAsks, type LiveTurn } from './turns.ts'
 
 // The work of all chats, for Home (decision 260). It begins with what is at work, waits or failed, each found by an index, so chats at
 // rest cost nothing however many there are.
@@ -20,6 +20,8 @@ type Part = Pick<
   'kind' | 'agentId' | 'ask' | 'askKind' | 'reason' | 'at' | 'restarted'
 > & {
   list: KeptList | null
+  /** Of a turn that has begun and waits for nobody. */
+  runId?: string | null
 }
 
 const RANK = { asks: 0, failed: 1, works: 2 } as const
@@ -44,7 +46,8 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
   for (const turn of known.turns) {
     const ask = turn.runId === null ? null : (asks.get(turn.runId) ?? null)
     const list = listOf(turn)
-    const kind = liveState(turn, ask) === 'asks' ? 'asks' : 'works'
+    const state = liveState(turn, ask)
+    const kind = state === 'asks' ? 'asks' : 'works'
     const since = kind === 'asks' ? ask?.at : doingOf(list)?.startedAt
     put(turn.jobId, {
       ...{
@@ -57,6 +60,7 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
         list,
       },
       at: since ?? turn.startedAt ?? turn.createdAt,
+      runId: state === 'works' ? turn.runId : null,
     })
   }
   for (const { jobId, pause } of pausesOf(sqlite)) {
@@ -113,7 +117,11 @@ export function homeWork(sqlite: DatabaseSync, at: string): HomeWork {
     if (!row || !isChatShown(sqlite, roomId)) return []
     const names = { roomId, jobId, name: chatName(sqlite, roomId) }
     return [
-      { ...names, title: row['is_default'] === 1 ? null : String(row['title']), ...lineOf(parts) },
+      {
+        ...names,
+        title: row['is_default'] === 1 ? null : String(row['title']),
+        ...lineOf(sqlite, parts),
+      },
     ]
   })
   lines.sort(byRank)
@@ -144,7 +152,7 @@ function countsIn(sqlite: DatabaseSync, jobIds: string[], known: Known) {
   }
 }
 
-function lineOf(parts: Part[]) {
+function lineOf(sqlite: DatabaseSync, parts: Part[]) {
   // Of two that work, the one whose step is known says more.
   const [first] = [...parts].sort(
     (a, b) =>
@@ -156,9 +164,11 @@ function lineOf(parts: Part[]) {
   const todo = lists.map(({ steps }) => steps.filter(({ state }) => state === 'to_do'))
   // One of each agent in turn.
   const next = Array.from({ length: NEXT }, (_, n) => todo.flatMap((steps) => steps[n] ?? []))
-  const { kind, agentId, ask, askKind, reason, restarted, at, list } = first
+  const { kind, agentId, ask, askKind, reason, restarted, at, list, runId } = first
+  const step = doingOf(list)?.text ?? null
   return {
-    ...{ kind, agentId, ask, askKind, reason, restarted, at, step: doingOf(list)?.text ?? null },
+    ...{ kind, agentId, ask, askKind, reason, restarted, at, step },
+    ...(step === null && runId ? { now: doesNow(sqlite, runId) } : {}),
     next: next.flat().slice(0, NEXT).map(({ text }) => text), // prettier-ignore
   }
 }

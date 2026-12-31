@@ -76,7 +76,7 @@ export function storageInventory(sqlite: DatabaseSync, o: OrchRow): StorageInven
     ...turnIds,
   )
   const tools = sum(
-    `SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(COALESCE(preview, '') AS BLOB)) + LENGTH(CAST(COALESCE(result_preview, '') AS BLOB))
+    `SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(COALESCE(preview, '') || COALESCE(says, '') AS BLOB)) + LENGTH(CAST(COALESCE(result_preview, '') AS BLOB))
        + COALESCE((SELECT LENGTH(CAST(r.text AS BLOB)) FROM tool_results r WHERE r.run_id = c.run_id AND r.seq = c.seq), 0)), 0) AS b FROM tool_calls c WHERE run_id IN (SELECT id FROM runs WHERE score_turn_id IN (${marks}))`,
     ...turnIds,
   )

@@ -221,6 +221,24 @@ test('one that asks, one that works without a list, and one that waits for anoth
   expect(roomWords(workOf([]), name)).toBeNull()
 })
 
+test('whoever works without a current step says what it does now, in each of the three cases', () => {
+  const now = 'Write: /work/src/import.ts'
+  const first = (list: WorkStep[], over: Partial<WorkAgent>) =>
+    said(cardFor([agentOf('b', list, over)])).find(([name]) => name === 'now')
+  for (const [list, listIsOver, old] of [
+    [steps('x a'), true, 'Works, no new list yet'],
+    [steps('x a', 'b'), false, 'Between two steps'],
+    [[], false, 'Works, keeps no list'],
+  ] as const) {
+    expect(first([...list], { listIsOver, now })).toEqual(['now', 'Writes import.ts'])
+    expect(first([...list], { listIsOver })).toEqual(['now', old])
+  }
+  // A current step of its list says more.
+  expect(first(steps('> b'), { now })).toEqual(['now', 'b'])
+  expect(lineWords(line(1, [], { step: null, now }))).toBe('Writes import.ts')
+  expect(lineWords(line(1, [], { now }))).toBe('Write')
+})
+
 test('the line under the list says how it ended, and nothing while it goes on', () => {
   const list = steps('x a', 'b')
   const note = (over: Partial<WorkAgent>, own = list) => noteOf(workOf([agentOf('b', own, over)]), (id) => id) // prettier-ignore

@@ -2,6 +2,7 @@ import type { ChatWork, RunningItem, WorkAgent, WorkPause, WorkStep } from '@sco
 import { clock, PAUSED } from '../goal/goal-words.ts'
 import { keyOf } from '../running/running-model.ts'
 import { exchangePauseTitles } from '../room/room-model.ts'
+import { nowWords } from './now-words.ts'
 
 // What the card "Work status" shows (decision 260). A tick is what the agent says of its own step, and no more than that.
 
@@ -53,6 +54,10 @@ export interface Section {
 export const SECTION: Record<SectionName, string> = {
   ...{ asks: 'Waits for you', now: 'Now', open: 'Left open', next: 'Next', done: 'Done' },
 }
+
+/** It works, and no step of its list says at what: then its newest step does. */
+export const saysNow = ({ state, steps, listIsOver }: WorkAgent): boolean =>
+  state === 'works' && (listIsOver || !steps.some((step) => step.state === 'doing'))
 
 const isOver = ({ state }: WorkAgent) => !['works', 'asks', 'waits'].includes(state)
 
@@ -145,14 +150,16 @@ export function partsOf(
           })
         }),
       )
-    else if (agent.state === 'works' && (several || own.length === 0))
+    else if (saysNow(agent) && (several || own.length === 0))
       parts.now.push(
         quiet(
-          agent.listIsOver
-            ? 'Works, no new list yet'
-            : agent.total > 0
-              ? 'Between two steps'
-              : 'Works, keeps no list',
+          agent.now !== null
+            ? nowWords(agent.now)
+            : agent.listIsOver
+              ? 'Works, no new list yet'
+              : agent.total > 0
+                ? 'Between two steps'
+                : 'Works, keeps no list',
         ),
       )
     const isAlone = doing.length === 0 && !several

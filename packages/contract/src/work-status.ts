@@ -81,7 +81,7 @@ export const WorkAgentSchema = z.object({
   forAgent: Id.nullable(),
   /** For whom it waits; null: for its turn, or it doesn't wait. */
   waitsFor: Id.nullable(),
-  /** What it does now, in one line. Only a long turn tells it; of others the newest step of its message says so. */
+  /** What it does now, in one line: its newest step ("Bash: Run the tests"), or plain words. Null: it isn't at work. */
   now: z.string().max(500).nullable(),
   startedAt: Time.nullable(),
   endedAt: Time.nullable(),
@@ -144,6 +144,8 @@ export const HomeWorkLineSchema = z.object({
   reason: WorkPauseSchema.shape.reason.nullable(),
   /** What it is at, or was when it failed; null: it keeps no list, or is between two steps. */
   step: z.string().max(500).nullable(),
+  /** What it does now, as `now` of an agent. Only while it works without a current step; an older page leaves it out. */
+  now: z.string().max(500).optional(),
   /** Since when it asks, or is at that step; or when it failed. */
   at: Time,
   next: z.array(z.string().max(500)).max(4),

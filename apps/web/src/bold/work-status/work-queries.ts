@@ -5,12 +5,18 @@ import {
   type HomeWork,
   type StreamEvent,
 } from '@score/contract'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
-import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
+import {
+  StreamContext,
+  useStream,
+  useStreamQuery,
+  useStreamQueryRefetch,
+} from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import type { StreamClient } from '../../data/stream.ts'
 import { onPerson, wasHereJustNow } from './person-here.ts'
+import { saysNow } from './work-model.ts'
 
 /** What was read, and when by this device's clock, which may differ from the server's. */
 type Read<T> = T & { readAt: number }
@@ -24,6 +30,8 @@ const TELLS = new Set<StreamEvent['type']>([
   ...(['run.updated', 'long-work.changed', 'work-status.changed', 'goal.changed'] as const),
   ...(['approval.requested', 'approval.updated'] as const),
   ...(['question.requested', 'question.updated', 'exchange.upserted', 'job.deleted'] as const),
+  // A step began or ended. It comes often, so it counts only where a line says what an agent does now.
+  'message.updated',
 ])
 
 type Told = { users: number; stop: () => void }
@@ -125,9 +133,18 @@ export function useChatWork(
 ): Read<ChatWork> | null {
   const definition = useMemo(() => chatQuery(roomId, jobId, all), [all, jobId, roomId])
   const again = useStreamQueryRefetch(definition)
+  const queries = useContext(StreamContext)?.queries
   const concerns = useCallback(
-    (event: StreamEvent) => event.type !== 'work-status.changed' || event.data.roomId === roomId,
-    [roomId],
+    (event: StreamEvent) => {
+      if (event.type === 'work-status.changed') return event.data.roomId === roomId
+      if (event.type !== 'message.updated') return true
+      const work = queries?.register(definition).getSnapshot().data
+      const { roomId: where, parts } = event.data
+      // The turns of a goal work in a room of their own.
+      const isTold = (agent: ChatWork['agents'][number]) => agent.roomId === where && saysNow(agent)
+      return parts !== undefined && work?.show === true && work.agents.some(isTold)
+    },
+    [definition, queries, roomId],
   )
   useFollowed(roomId === null ? null : JSON.stringify(definition.key), concerns, again)
   return useStreamQuery(definition).data ?? null
@@ -144,9 +161,16 @@ const homeWork = defineStreamQuery<Read<HomeWork>>({
   types: [],
   reduce: (home) => home,
 })
-const always = () => true
 export function useHomeWork(): Read<HomeWork> | null {
-  useFollowed('home', always, useStreamQueryRefetch(homeWork))
+  const queries = useContext(StreamContext)?.queries
+  const concerns = useCallback(
+    (event: StreamEvent) =>
+      event.type !== 'message.updated' ||
+      (event.data.parts !== undefined &&
+        queries?.register(homeWork).getSnapshot().data?.lines.some(({ now }) => now !== undefined) === true), // prettier-ignore
+    [queries],
+  )
+  useFollowed('home', concerns, useStreamQueryRefetch(homeWork))
   return useStreamQuery(homeWork).data ?? null
 }
 

@@ -55,6 +55,10 @@ export function turn(runId: string, jobId: string, more: Row = {}, status = 'run
   sqlite.prepare('UPDATE message_runs SET run_id = ? WHERE turn_id = ?').run(runId, `t-${runId}`)
   return runId
 }
+let seq = 0
+/** A step of the turn, as the runtimes write it down. */
+export const step = (runId: string, tool: string, preview: string, more: Row = {}) =>
+  put('tool_calls', { run_id: runId, seq: ++seq, tool, preview, status: 'ok', ...more })
 export function over(runId: string, status: string): void {
   sqlite.prepare('UPDATE runs SET status = ?, ended_at = ? WHERE id = ?').run(status, time(++clock), runId) // prettier-ignore
   const state = status === 'completed' ? 'completed' : 'failed'

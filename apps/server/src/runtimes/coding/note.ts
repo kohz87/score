@@ -192,6 +192,7 @@ export function boundEvent(event: CodingEvent): CodingEvent {
         callId: boundId(event.callId),
         tool: redactNote(event.tool, MAX_TOOL_NAME_BYTES),
         preview: safeCut(event.preview, MAX_PREVIEW_BYTES),
+        ...(event.says ? { says: safeCut(event.says, MAX_PREVIEW_BYTES) } : {}),
         ...(runsCommand(event.tool) && fetches(event.preview) ? { fetches: true as const } : {}),
         ...(event.detail ? { detail: boundDetail(event.detail) } : {}),
       }

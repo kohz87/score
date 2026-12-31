@@ -5,7 +5,7 @@ import { countsOf, readList } from './lists.ts'
 import { pausesOf } from './pauses.ts'
 import { shortList, shownStep, stateOf } from './shown.ts'
 import { headsOf, standingsOf, type Head, type Standing } from './standing.ts'
-import { liveTurns, newestStep, openAsks } from './turns.ts'
+import { doesNow, liveTurns, openAsks } from './turns.ts'
 
 // The work of one chat (decision 260): how the newest turn of each agent stands, its newest list in the piece of work that is at hand,
 // and what runs beside. A finished list stays until another one comes.
@@ -59,7 +59,7 @@ const byStart = (a: WorkAgent, b: WorkAgent) =>
 export function chatWork(
   sqlite: DatabaseSync,
   jobId: string,
-  { at, turns: long, items, itemsLeft, over }: ChatRunning,
+  { at, items, itemsLeft, over }: Omit<ChatRunning, 'turns'>,
   all = false,
 ): ChatWork {
   const turns = liveTurns(sqlite, jobId)
@@ -69,11 +69,7 @@ export function chatWork(
   const agents = standing
     .map((one) => {
       const head = heads.get(one.agentId)
-      const isLive = one.runId !== null && turns.some(({ runId }) => runId === one.runId)
-      const now = isLive
-        ? (long.find(({ runId }) => runId === one.runId)?.now ??
-          (one.messageId && newestStep(sqlite, one.messageId)))
-        : null
+      const now = one.runId !== null && one.state === 'works' ? doesNow(sqlite, one.runId) : null
       return withList(one, now, head ? listed(head, one, all).list : {})
     })
     .sort(byStart)

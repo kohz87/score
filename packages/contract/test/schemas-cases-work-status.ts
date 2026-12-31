@@ -60,7 +60,7 @@ export const workStatusCases = [
   ['WorkRoundSchema', round, { ...round, round: 0 }],
   ['ChatWorkSchema', work, { ...work, goal: { goalId: 'g1' } }],
   ['ChatWorkResponseSchema', { asOfSeq: 1, work }, { work }],
-  ['HomeWorkLineSchema', line, { ...line, kind: 'done' }],
+  ['HomeWorkLineSchema', { ...line, step: null, now: 'Read: a.md' }, { ...line, kind: 'done' }],
   ['HomeWorkSchema', home, { ...home, lines: Array.from({ length: 101 }, () => line) }],
   ['HomeWorkResponseSchema', { asOfSeq: 1, home }, { asOfSeq: 1 }],
   ['ChatOpenedSchema', { roomId: 'room' }, { jobId: 'job' }],
