@@ -1,4 +1,4 @@
-import type { MessagePart } from '@score/contract'
+import type { Message, MessagePart } from '@score/contract'
 import { handOffWords, type NameOf } from './hand-off-words.ts'
 import { isLists } from './own-lists.ts'
 
@@ -22,6 +22,13 @@ export type StepRun = {
 
 /** The server sends at most this many calls of a reply (`MAX_TOOL_CARDS`); any later ones are left out. */
 export const STEP_CAP = 30
+
+/** Whether steps of it may still run: also in a part above, while its turn goes on below. The server ends them there with the turn. */
+export const mayRun = ({ streaming, goesOn }: Pick<Message, 'streaming' | 'goesOn'>): boolean =>
+  streaming || goesOn === true
+
+const isUnderWay = (part: MessagePart): boolean =>
+  part.kind === 'tool' && (part.status === 'running' || part.subagent?.status === 'running')
 
 export type StepEnd = 'running' | 'ok' | 'error' | 'unknown' | 'refused'
 
@@ -78,6 +85,8 @@ export function stepRuns(
   parts: readonly MessagePart[],
   hidden: ReadonlySet<MessagePart>,
   live: boolean,
+  /** It goes on below: nothing is added here, but a step may still be under way. */
+  above = false,
 ): StepRun[] {
   const runs: StepRun[] = []
   let run: StepRun | null = null
@@ -95,7 +104,7 @@ export function stepRuns(
     run.members.push(index)
     if (part.kind === 'tool') {
       run.steps += 1
-      if (live && part.status === 'running') run.working = true
+      if ((live && part.status === 'running') || (above && isUnderWay(part))) run.working = true
     }
   })
   // The cap counts every call, nested ones too, and cuts the tail: they are missing from the last run that has steps.
@@ -176,6 +185,8 @@ export function currentStep(
   const members = run.members.map((index) => parts[index]!)
   const running = members.findLast((part) => part.kind === 'tool' && part.status === 'running')
   if (running?.kind === 'tool') return stepWords(running, nameOf)
+  const beside = run.open ? undefined : members.findLast(isUnderWay)
+  if (beside?.kind === 'tool') return stepWords(beside, nameOf)
   if (run.cut) return null
   const last = members.findLast((part) => !isLists(part))
   return last?.kind === 'tool' ? stepWords(last, nameOf) : 'Thinking…'

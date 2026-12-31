@@ -190,6 +190,12 @@ export async function playLong(args, begun) {
       result(name === 'below' ? last : `About “${asked(one)}”: yes, that is in.`)
       break
     }
+    case 'below-late': {
+      // It reads a question and says nothing more.
+      blocks('assistant', [{ type: 'text', text: 'I start with the tests of the import.' }])
+      life((await next(user)).uuid, 'started')
+      break
+    }
     case 'unread':
       // It ends without having read what was written.
       use('toolu_front', 'pnpm test')

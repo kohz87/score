@@ -98,6 +98,8 @@ export function holdAgain(sqlite: DatabaseSync, { turn_id, pending }: MessageRun
     .run(writePending(held.text, held.lost, held.text.length), turn_id)
 }
 
+export const withoutFirstLines = (text: string): string => text.replace(/^(?:[^\S\n]*\n)+/, '')
+
 /** A new part of a reply doesn't begin with the empty line that would set its text off from the one above. */
 function show(
   sqlite: DatabaseSync,
@@ -113,7 +115,7 @@ function show(
         `SELECT 1 FROM messages, json_each(parts) p WHERE messages.id = ? AND json_extract(p.value, '$.kind') = 'text'`,
       )
       .get(id) === undefined
-  const text = begins ? piece.replace(/^(?:[^\S\n]*\n)+/, '') : piece
+  const text = begins ? withoutFirstLines(piece) : piece
   return text ? updateMessage(sqlite, roomId, id, text, now) : []
 }
 

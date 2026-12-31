@@ -15,6 +15,14 @@ export const ANSWERS = (turn: string, message: string): string =>
   `(${turn}.parent_message_id = ${message} OR EXISTS (SELECT 1 FROM turn_messages g
      WHERE g.turn_id = ${turn}.turn_id AND g.message_id = ${message}))`
 
+/**
+ * SQL: the turn `t` was told what the turn `first` was, both aliases of message_runs. A retry is, with what `first` read later put behind it
+ * (`toldLate`); one that asks for another answer has another `input`, and is told the chat anew.
+ */
+export const TOLD_THE_SAME = (first: string, t: string): string =>
+  `(${first}.admission_input = ${t}.admission_input OR (${first}.input = ${t}.input
+     AND substr(${t}.admission_input, 1, length(${first}.admission_input)) = ${first}.admission_input))`
+
 const RowsSchema = z.array(z.object({ message_id: z.string(), input: z.string() }))
 const rowsOf = (sqlite: DatabaseSync, turnId: string) =>
   RowsSchema.parse(
@@ -93,6 +101,17 @@ export function giveMessage(sqlite: DatabaseSync, ask: Ask, now: string): boolea
   }
   return !takes
 }
+
+/** What a turn read while it was at work, in that order: its first input doesn't say it. Without what was deleted since. */
+export const toldLate = (sqlite: DatabaseSync, turnId: string): string =>
+  sqlite
+    .prepare(
+      `SELECT g.input FROM turn_messages g JOIN messages m ON m.id = g.message_id AND m.deleted_at IS NULL
+       WHERE g.turn_id = ? AND g.read_late = 1 ORDER BY g.rowid`,
+    )
+    .all(turnId)
+    .map((row) => `\n\n${String(row['input'])}`)
+    .join('')
 
 /** A further attempt of a turn answers the same messages, without one that was deleted since. */
 export function copyMessages(sqlite: DatabaseSync, from: string, to: string): void {

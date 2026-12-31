@@ -154,6 +154,24 @@ test('a restart of Score in the middle: nothing is lost, doubled or out of order
   expect(agents().map((one) => one.streaming)).toEqual([false, false])
 })
 
+test('a restart after a message was read and before the first word about it: that it was cut off stands below it', async () => {
+  await begin()
+  await say('@coder [long:below-late]')
+  await has('I start with')
+  await say('@coder is the date in?')
+  await until(() => expect(agents()).toHaveLength(2))
+  expect(agents()[1]).toMatchObject({ parts: [], streaming: true })
+  await reboot()
+  await allEnded()
+  expect(read()).toEqual([
+    ['you', '[long:below-late]'],
+    ['agent', 'I start with the tests of the import.'],
+    ['you', 'is the date in?'],
+    ['agent', expect.stringContaining('Score restarted while this ran.')],
+  ])
+  expect(agents().map((one) => [one.streaming, one.goesOn === true])).toEqual([[false, true], [false, false]]) // prettier-ignore
+})
+
 test('deleting what stands below takes the line under the part above away', async () => {
   await firstQuestion()
   await stop()

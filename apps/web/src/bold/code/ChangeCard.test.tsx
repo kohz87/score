@@ -135,6 +135,11 @@ test('only a finished answer that wrote files is asked about, and nothing is sho
     expect(mayHaveChanged(answer({ parts }))).toBe(false)
   expect(mayHaveChanged(answer({ streaming: true }))).toBe(false)
   expect(mayHaveChanged(answer({ author: { kind: 'you' } }))).toBe(false)
+  // One card for a turn whose reply goes on further down: under its newest part, though the files were written above it.
+  expect(mayHaveChanged(answer({ goesOn: true }))).toBe(false)
+  expect(mayHaveChanged(answer({ beganAbove: true, goesOn: true }))).toBe(false)
+  expect(mayHaveChanged(answer({ beganAbove: true, parts: [text] }))).toBe(true)
+  expect(mayHaveChanged(answer({ beganAbove: true, streaming: true }))).toBe(false)
   const place = serve(null)
   const { container } = renderInRoom(<ChangeCard message={answer()} readOnly={false} />)
   await waitFor(() => expect(place.reads).toBe(1))

@@ -145,12 +145,12 @@ interface LastReply {
   turn_id: string
 }
 
-/** What stands between the parts of a turn's reply and is known to its agent: those parts, and the messages it read meanwhile. */
+/** What a turn's agent knows from it: the parts of its reply, and the messages that it answered, also those read meanwhile. */
 const knownFrom = (sqlite: DatabaseSync, turnId: string): string[] =>
   sqlite
     .prepare(
       `SELECT message_id AS id FROM reply_parts WHERE turn_id = ?1
-       UNION SELECT message_id FROM turn_messages WHERE turn_id = ?1 AND EXISTS (SELECT 1 FROM reply_parts WHERE turn_id = ?1)`,
+       UNION SELECT message_id FROM turn_messages WHERE turn_id = ?1`,
     )
     .all(turnId)
     .map((row) => String(row['id']))

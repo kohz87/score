@@ -10,7 +10,7 @@ import { lineIn } from '../not-in-room.ts'
 import { agentText } from '../message-text.ts'
 import { parseMessage } from '../parse.ts'
 import { messageFromRow } from '../rooms-messages.ts'
-import { ANSWERS } from '../turn-messages.ts'
+import { ANSWERS, TOLD_THE_SAME } from '../turn-messages.ts'
 import { jobState } from './job-state.ts'
 import { updateJob } from './store.ts'
 
@@ -33,7 +33,7 @@ function readUpTo(sqlite: DatabaseSync, turnId: string): Point | null {
          WHERE k.source = 'routing' AND k.identity = 'input:' || coalesce((
            SELECT first.turn_id FROM message_runs t JOIN message_runs first ON first.chain_id = t.chain_id
              AND first.parent_message_id = t.parent_message_id AND first.agent_id = t.agent_id
-             AND first.admission_input = t.admission_input
+             AND ${TOLD_THE_SAME('first', 't')}
            WHERE t.turn_id = ?1 AND t.hop = 0 ORDER BY first.rowid LIMIT 1), ?1)`,
       )
       .get(turnId),

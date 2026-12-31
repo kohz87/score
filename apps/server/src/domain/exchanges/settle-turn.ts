@@ -68,13 +68,19 @@ interface Settled {
 
 /**
  * Settles a turn of an exchanges room. `reply` is the authoritative final reply (the answer to a question when no
- * `reply` action marks one); `coding` reads a `score-action` block from it instead of tool calls.
+ * `reply` action marks one), `whole` all that the turn wrote when that stands in several
+ * messages; `coding` reads a `score-action` block from `reply` instead of tool calls.
  */
 export function settleExchangeTurn(
   sqlite: DatabaseSync,
   mapping: MessageRun,
   messageId: string,
-  { status, reply, coding }: { status: string; reply: string; coding: boolean },
+  {
+    status,
+    reply,
+    whole = reply,
+    coding,
+  }: { status: string; reply: string; whole?: string | undefined; coding: boolean },
   now: string,
 ): Settled {
   const drafts: DomainEventDraft[] = []
@@ -90,7 +96,7 @@ export function settleExchangeTurn(
   const step = stepOfTurn(sqlite, mapping.turn_id)
   if (step) {
     const asked = () => staged(sqlite, mapping.turn_id).map(({ args }) => args)
-    const done = settleGoalTurn(sqlite, step, { status, reply, coding, staged: asked }, now)
+    const done = settleGoalTurn(sqlite, step, { status, reply, whole, coding, staged: asked }, now)
     sqlite
       .prepare("UPDATE exchange_actions SET state = 'applied' WHERE turn_id = ? AND state = 'staged'")
       .run(mapping.turn_id) // prettier-ignore
@@ -205,7 +211,7 @@ export function settleExchangeTurn(
 
   // 1. The exchange this turn worked in, from the side of whoever it was opened to.
   if (exchange && exchange.to_agent_id === me && exchange.state === 'live')
-    drafts.push(...answerExchange(sqlite, exchange, routing, marked, reply, give, now), ...tell())
+    drafts.push(...answerExchange(sqlite, exchange, routing, marked, whole, give, now), ...tell())
   else if (
     exchange?.kind === 'review' &&
     exchange.from_agent_id === me &&

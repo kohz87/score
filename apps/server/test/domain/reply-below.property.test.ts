@@ -18,13 +18,23 @@ beforeEach(async () => {
 })
 afterEach(() => at.close())
 
-type Move = { kind: 'text' | 'step' | 'end' | 'ask' | 'restart' | 'read'; many?: number }
+/** `half`: words that Score holds back until more follows; a restart loses them, and what comes after them until the turn ends. */
+type Move = { kind: 'text' | 'half' | 'step' | 'end' | 'ask' | 'restart' | 'read'; many?: number }
 const move: fc.Arbitrary<Move> = fc.oneof(
-  { weight: 4, arbitrary: fc.constantFrom<Move>({ kind: 'text' }, { kind: 'step' }) },
+  {
+    weight: 4,
+    arbitrary: fc.constantFrom<Move>({ kind: 'text' }, { kind: 'half' }, { kind: 'step' }),
+  },
   { weight: 3, arbitrary: fc.constant<Move>({ kind: 'ask' }) },
   { weight: 3, arbitrary: fc.record({ kind: fc.constant('read' as const), many: fc.integer({ min: 1, max: 3 }) }) }, // prettier-ignore
-  { weight: 1, arbitrary: fc.constantFrom<Move>({ kind: 'end' }, { kind: 'restart' }) },
+  { weight: 2, arbitrary: fc.constantFrom<Move>({ kind: 'end' }, { kind: 'restart' }) },
 )
+/** Now and then the two that hardly come about by chance: a message that waits while another is read, and a restart in the middle of a word. */
+const waits = (['ask', 'ask', 'read', 'text', 'read'] as const).map((kind) => ({ kind, many: 1 }))
+const breaks: Move[] = [{ kind: 'half' }, { kind: 'restart' }]
+const story = fc
+  .array(fc.oneof({ weight: 12, arbitrary: move.map((one) => [one]) }, { weight: 1, arbitrary: fc.constantFrom<Move[]>(waits, breaks) }), { maxLength: 24 })
+  .map((moves) => moves.flat()) // prettier-ignore
 const ends = fc.constantFrom('completed', 'cancelled', 'failed', 'interrupted')
 
 /** What an open page has, from the events alone. */
@@ -54,10 +64,10 @@ function follow() {
   return { shown, take }
 }
 
-test('what is written after a message was read stands after it; nothing is lost, doubled or empty', async () => {
-  let parted = 0
+test('what is written after a message was read stands below it, what was written before stays above; nothing is lost, doubled or empty', async () => {
+  const met = { parted: 0, lost: 0, waited: 0 }
   await fc.assert(
-    fc.asyncProperty(fc.array(move, { maxLength: 24 }), ends, async (moves, status) => {
+    fc.asyncProperty(story, ends, async (moves, status) => {
       const { runId, turnId, ask, tool, endTools, reopen } = await at.turn()
       const page = follow()
       const write = (apply: Parameters<Replies['write']>[0]) => page.take(at.write(apply))
@@ -65,14 +75,27 @@ test('what is written after a message was read stands after it; nothing is lost,
       /** In the order it happened. */
       const happened: string[] = []
       const written: string[] = []
+      // What a restart may lose, and what it did.
+      let held: string[] = []
+      let holds = false
+      let lost = false
+      const gone = new Set<string>()
+      const say = (words: string, whole: boolean) => {
+        written.push(words)
+        happened.push(words)
+        if (lost) gone.add(words)
+        holds = !whole
+        held = whole ? [] : [...held, words]
+        write((sqlite, now) =>
+          appendRunMessage(sqlite, runId, whole ? `${words}\n\n` : words, now, { whole }),
+        )
+      }
       let n = 0
       for (const one of moves) {
         n += 1
-        if (one.kind === 'text') {
-          written.push(`text-${n}.`)
-          happened.push(`text-${n}.`)
-          write((sqlite, now) => appendRunMessage(sqlite, runId, `text-${n}.\n\n`, now, { whole: true }))
-        } else if (one.kind === 'step') {
+        if (one.kind === 'text') say(`text-${n}.`, true)
+        else if (one.kind === 'half') say(`half-${n}.`, false)
+        else if (one.kind === 'step') {
           written.push(`step-${n}.`)
           happened.push(`step-${n}.`)
           write((sqlite) => [...tool(sqlite, n, `step-${n}.`), ...liveActivityDraft(sqlite, runId)])
@@ -81,10 +104,22 @@ test('what is written after a message was read stands after it; nothing is lost,
             endTools(sqlite)
             return liveActivityDraft(sqlite, runId)
           })
-        else if (one.kind === 'ask') page.take(await ask(`question-${n}.`))
-        else if (one.kind === 'restart') reopen()
-        else {
+        else if (one.kind === 'ask') {
+          happened.push(`asked question-${n}.`)
+          page.take(await ask(`question-${n}.`))
+        } else if (one.kind === 'restart') {
+          reopen()
+          // The program's last words then take the place of all that stands in the newest part.
+          const from = happened.findLastIndex((words) => words.startsWith('question'))
+          if (holds)
+            for (const words of happened.slice(from + 1)) if (!/^(asked|step)/.test(words)) gone.add(words)
+          for (const words of held) gone.add(words)
+          lost ||= holds
+          held = []
+        } else {
           const waiting = at.read((sqlite) => liveMessages(sqlite, turnId)).slice(0, one.many)
+          // Shown above before the first of them is read.
+          if (waiting.length > 0) held = []
           for (const question of waiting) {
             happened.push(question.input)
             write((sqlite, now) => messageRead(sqlite, turnId, question, now))
@@ -93,21 +128,42 @@ test('what is written after a message was read stands after it; nothing is lost,
       } // prettier-ignore
       write((sqlite, now) => {
         endTools(sqlite)
-        return completeRunMessage(sqlite, runId, now, { status, output: written.findLast((one) => one.startsWith('text')) ?? null, reply: null })
+        return completeRunMessage(sqlite, runId, now, { status, output: written.findLast((one) => !one.startsWith('step')) ?? null, reply: null })
       }) // prettier-ignore
 
       const chat = at.chat()
       const all = JSON.stringify(chat.map(({ parts }) => parts))
       // Once each, and in the message where it belongs.
-      for (const one of written) expect(all.split(one).length - 1, one).toBe(1)
+      const last = written.findLast((one) => !one.startsWith('step'))
+      for (const one of written) {
+        const times = all.split(one).length - 1
+        if (gone.has(one) && one !== last) expect(times, one).toBeLessThanOrEqual(1)
+        else expect(times, one).toBe(1)
+      }
       const place = (words: string) => chat.findIndex(({ parts }) => JSON.stringify(parts).includes(words)) // prettier-ignore
       for (const [index, question] of happened.entries())
         if (question.startsWith('question'))
-          for (const [other, words] of happened.entries())
-            if (!words.startsWith('question'))
-              if (other > index) expect(place(words), `${words} after ${question}`).toBeGreaterThan(place(question)) // prettier-ignore
+          for (const [other, words] of happened.entries()) {
+            if (/^(asked )?question/.test(words) || gone.has(words)) continue
+            const told = `${words} and ${question}: ${happened.join(' ')}`
+            // Written after it was read: below it.
+            if (other > index) expect(place(words), told).toBeGreaterThan(place(question))
+            else {
+              // Written before that: above it. Only when the reply went on for another message while this one waited already may it stand below.
+              const since = happened.slice(happened.indexOf(`asked ${question}`), other)
+              const waited = since.some((one) => one.startsWith('question'))
+              // Written in the same millisecond in which the reply went on, either may stand first.
+              const [part, asked] = [place(words), place(question)].map((n) =>
+                Date.parse(chat[n]!.createdAt),
+              )
+              if (Math.abs(part! - asked!) <= 1) continue
+              met.waited += waited && part! > asked! ? 1 : 0
+              if (!waited) expect(place(words), told).toBeLessThan(place(question))
+            }
+          }
       const replies = chat.filter(({ author }) => author.kind === 'agent')
-      parted += replies.length > 1 ? 1 : 0
+      met.parted += replies.length > 1 ? 1 : 0
+      met.lost += gone.size > 0 ? 1 : 0
       for (const reply of replies) {
         expect(reply.streaming).toBe(false)
         // The first of a turn that said nothing at all is as it always was.
@@ -130,9 +186,10 @@ test('what is written after a message was read stands after it; nothing is lost,
         replies.map(({ id }) => id).sort(),
       )
     }),
-    { numRuns: 60 },
+    { numRuns: 120 },
   )
-  expect(parted).toBeGreaterThan(10)
+  // It really came to each of them.
+  for (const [what, times] of Object.entries(met)) expect(times, what).toBeGreaterThan(5)
 }, 120_000)
 
 test('a label above and its value below the message: the value is still hidden', async () => {

@@ -22,6 +22,7 @@ import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
 import type { ToolPart } from './message-item-types.ts'
+import { mayRun } from './step-model.ts'
 import { isLists } from './own-lists.ts'
 import { EarlierLists, Thought } from './Thought.tsx'
 import { isNotProcessedNotice, MODEL_DIDNT_ANSWER, runEnding } from './stall.ts'
@@ -166,7 +167,7 @@ export function Part({
         <ToolCard
           part={part}
           at={codeAt!}
-          live={message.streaming}
+          live={mayRun(message)}
           nested={nested}
           nameOf={nameIn(agents)}
           agent={by}

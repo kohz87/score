@@ -15,7 +15,7 @@ import type { NameOf } from './hand-off-words.ts'
 import type { ToolPart } from './message-item-types.ts'
 import { isLists } from './own-lists.ts'
 import { stepFolds } from './step-folds.ts'
-import { currentStep, runTrouble, startsOpen, stepEnd, type StepRun } from './step-model.ts'
+import { currentStep, mayRun, runTrouble, startsOpen, stepEnd, type StepRun } from './step-model.ts'
 
 /** From this many thoughts and steps on, the run can also be closed from under its last one. */
 const FOOT_FROM = 3
@@ -100,7 +100,7 @@ export function StepRunView({
 
   const own = agent !== undefined && agentCan(agent, 'ownProviders')
   const steps = members.filter((part) => part.kind === 'tool')
-  const trouble = runTrouble(steps.map((part) => stepEnd(part, message.streaming, own)))
+  const trouble = runTrouble(steps.map((part) => stepEnd(part, mayRun(message), own)))
   const thoughts = members.filter((part) => part.kind === 'thinking' && !isLists(part))
   const [count, noun] = run.steps > 0 ? [run.steps, 'step'] : [thoughts.length, 'thought']
   const now = !open && run.working ? currentStep(message.parts, run, nameOf) : null

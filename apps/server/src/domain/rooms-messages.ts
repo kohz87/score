@@ -48,6 +48,7 @@ export function messageFromRow(value: unknown): Message {
     ...(row.reply_kind ? { retryable: row.reply_kind === 'person' } : {}),
     ...(speedOf(row.speed) ? { speed: speedOf(row.speed) } : {}),
     ...(row.goes_on === 1 ? { goesOn: true } : {}),
+    ...(row.began_above === 1 ? { beganAbove: true } : {}),
   })
 }
 

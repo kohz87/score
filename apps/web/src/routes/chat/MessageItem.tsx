@@ -27,7 +27,7 @@ function workOf(message: Message) {
   return {
     nested: (part: ToolPart) => (part.callId && children.get(part.callId)) || [],
     runAt: new Map(
-      stepRuns(parts, inside, message.streaming).map((run) => [
+      stepRuns(parts, inside, message.streaming, message.goesOn).map((run) => [
         run.members[0]!,
         { run, keys: run.members.map((index) => `${message.id}/${partKey(parts, index)}`) },
       ]),

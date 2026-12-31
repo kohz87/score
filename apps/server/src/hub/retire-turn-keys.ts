@@ -1,4 +1,5 @@
 import type { ScoreDb } from '../db/index.ts'
+import { TOLD_THE_SAME } from '../domain/turn-messages.ts'
 
 // Which keys of turns and messages are over. Two kinds say more than that something was done: whether a turn has read a message is
 // told by the order of the turn's `input:` key and the message's `rooms` key (`domain/exchanges/step-ins.ts`). RT.U3-9: they went by
@@ -7,7 +8,7 @@ import type { ScoreDb } from '../db/index.ts'
 /** The turn whose key says what `t` was given: a retry was told what the first attempt was (`readUpTo`). */
 const TOLD_AS = `coalesce((SELECT first.turn_id FROM message_runs first WHERE first.chain_id = t.chain_id
     AND first.parent_message_id = t.parent_message_id AND first.agent_id = t.agent_id
-    AND first.admission_input = t.admission_input AND t.hop = 0 ORDER BY first.rowid LIMIT 1), t.turn_id)`
+    AND ${TOLD_THE_SAME('first', 't')} AND t.hop = 0 ORDER BY first.rowid LIMIT 1), t.turn_id)`
 
 /**
  * Whether anybody can still ask when the turn of the key `k` was given its input. While its job is at work, and a day longer:

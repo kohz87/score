@@ -16,9 +16,13 @@ import { STEP_CAP, stepVerb } from '../../routes/chat/step-model.ts'
 const address = (messageId: string) => `code/messages/${encodeURIComponent(messageId)}/changes`
 const keyOf = (messageId: string) => ['code', 'changes', messageId] as const
 
-/** Whether it is worth asking: a chat holds many messages, and most changed nothing. */
-export function mayHaveChanged({ author, streaming, parts }: Message): boolean {
-  if (author.kind !== 'agent' || streaming) return false
+/**
+ * Whether it is worth asking: a chat holds many messages, and most changed nothing. A reply that went on below has one card for all its
+ * turn, under its newest part; what changed the files may stand further up, so there it is always asked.
+ */
+export function mayHaveChanged({ author, streaming, parts, ...reply }: Message): boolean {
+  if (author.kind !== 'agent' || streaming || reply.goesOn) return false
+  if (reply.beganAbove) return true
   const tools = parts.filter((part) => part.kind === 'tool')
   return (
     parts.some((part) => part.kind === 'file') ||

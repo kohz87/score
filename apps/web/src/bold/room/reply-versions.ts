@@ -11,9 +11,12 @@ export type ReplyGroups = {
   folded: Set<string>
 }
 
-/** The id that ties a group together: the first reply's id (the first reply itself has no `alternativeOf`). */
+/**
+ * The id that ties a group together: the first reply's id (the first reply itself has no `alternativeOf`). A later part of a reply answers
+ * a message that stands above it: it keeps its place below that one, though it is a version of an earlier reply.
+ */
 export function groupKey(message: Message): string {
-  return message.alternativeOf ?? message.id
+  return (!message.beganAbove && message.alternativeOf) || message.id
 }
 
 /** `messages` oldest first. A group needs at least two members still on screen; a lone survivor is a plain message. */

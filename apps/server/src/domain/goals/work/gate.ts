@@ -76,7 +76,14 @@ const withoutKeys = (actions: ExchangeAction[]) =>
 export function settleGoalTurn(
   sqlite: DatabaseSync,
   step: StepRow,
-  said: { status: string; reply: string; coding: boolean; staged: () => ExchangeAction[] },
+  said: {
+    status: string
+    reply: string
+    /** The same with what stands above a message that was read meanwhile. */
+    whole: string
+    coding: boolean
+    staged: () => ExchangeAction[]
+  },
   now: string,
 ): { events: DomainEventDraft[]; ignored: string | null } {
   const block = said.coding ? parseScoreAction(said.reply) : null
@@ -91,7 +98,7 @@ export function settleGoalTurn(
     .prepare(
       "UPDATE goal_steps SET state = 'ended', status = ?, reply = ?, actions = ?, ended_at = ? WHERE n = ? AND state = 'going'",
     )
-    .run(said.status, redact(said.reply), withoutKeys(actions), now, step.n)
+    .run(said.status, redact(said.whole), withoutKeys(actions), now, step.n)
   return {
     events: [goalEvent(goalRow(sqlite, step.goal_id))],
     ignored: block?.kind === 'invalid' ? block.notice : null,

@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { TaskOutcomeSchema } from '@score/contract'
+import { MessagePartSchema, TaskOutcomeSchema } from '@score/contract'
 import { z } from 'zod'
 import { isHermesRuntime, isRemovedAgent } from '../../engines/engine-of.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
+import { isLaterPart, wholeReply } from '../reply-parts.ts'
 import { closeWork } from '../work/close-work.ts'
 import { giverMayAnswer } from '../main-agent/giver.ts'
 import { openingRun, TURNS_OF, workOpen } from './belongs.ts'
@@ -46,6 +47,8 @@ const LastTurnSchema = z.object({
   output: z.string().nullable(),
   stopped: z.int(),
   ended: z.string(),
+  /** Its reply, or the newest part of it. */
+  message: z.string(),
   /** null: the turn left no message. */
   parts: z.string().nullable(),
 })
@@ -53,7 +56,7 @@ const LastTurnSchema = z.object({
 function lastTurn(sqlite: DatabaseSync, task: TaskRow) {
   const row = sqlite
     .prepare(
-      `SELECT coalesce(r.status, nullif(m.state, 'failed')) AS status, r.runtime, m.agent_id AS agent, r.error, r.output, m.stop_requested_at IS NOT NULL AS stopped, g.parts,
+      `SELECT coalesce(r.status, nullif(m.state, 'failed')) AS status, r.runtime, m.agent_id AS agent, r.error, r.output, m.stop_requested_at IS NOT NULL AS stopped, m.message_id AS message, g.parts,
               coalesce(r.ended_at, m.created_at) AS ended
        FROM message_runs m LEFT JOIN runs r ON r.id = m.run_id LEFT JOIN messages g ON g.id = m.message_id
        WHERE ${TURNS_OF} ORDER BY ended DESC, m.rowid DESC LIMIT 1`,
@@ -71,6 +74,8 @@ const handOffStopped = (sqlite: DatabaseSync, task: TaskRow, since: string): boo
     )
     .get(task.job_id, since) !== undefined
 
+const partsOf = (parts: string | null) =>
+  z.array(MessagePartSchema).parse(JSON.parse(parts ?? '[]'))
 const PartsSchema = z.array(z.object({ kind: z.string(), text: z.string().optional() }))
 const textsOf = (parts: string | null): string[] =>
   PartsSchema.parse(JSON.parse(parts ?? '[]')).flatMap((part) =>
@@ -120,7 +125,12 @@ function endingOf(sqlite: DatabaseSync, task: TaskRow): Ending {
   }
   if (last.status === 'completed') {
     // Its first line keeps its place: an indented one is code.
-    const reply = last.output?.trim() ? last.output.trimEnd() : textsOf(last.parts).join('\n')
+    // What its program gave as its output is only what it said last: a reply may have begun above a message it read meanwhile.
+    const reply = isLaterPart(sqlite, last.message)
+      ? textsOf(JSON.stringify(wholeReply(sqlite, last.message, partsOf(last.parts)))).join('\n\n')
+      : last.output?.trim()
+        ? last.output.trimEnd()
+        : textsOf(last.parts).join('\n')
     // Only the task's own agent speaks for it, not a teammate whose turn came last.
     const said = last.agent === task.assignee ? lastLine(reply) : null
     if (said?.outcome === 'done')

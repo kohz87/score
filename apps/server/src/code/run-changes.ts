@@ -1,6 +1,7 @@
 import type { CodeRunChanges, CodeRunDiff, CodeRunFile, FolderRef } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { newestPart } from '../domain/reply-parts.ts'
 import { runPlace } from '../domain/run-place.ts'
 import { editorFramesOf } from '../domain/watch-read.ts'
 import { HttpError } from '../errors.ts'
@@ -139,12 +140,12 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     }
   })
 
-  /** What a message's run did, and how each of its files stands now. */
+  /** What a message's run did, whichever part of its reply the message is, and how each of its files stands now. */
   async function read(messageId: string) {
     const run = db.read((sqlite) => {
       const row = sqlite
         .prepare('SELECT run_id, agent_id, state FROM message_runs WHERE message_id = ?')
-        .get(messageId)
+        .get(newestPart(sqlite, messageId))
       return Run.safeParse(row).data
     })
     if (!run) return null

@@ -104,3 +104,12 @@ describe('groupReplies', () => {
     )
   })
 })
+
+test('a version whose reply went on below a message stays there: it isn’t folded into the first one, above it', () => {
+  const said: Message['parts'] = [{ kind: 'text', text: 'It is in.' }]
+  const first = agentReply('one', said)
+  const below = agentReply('two', said, { alternativeOf: 'one', beganAbove: true })
+  expect(groupReplies([first, below]).folded.size).toBe(0)
+  const again = agentReply('three', said, { alternativeOf: 'two' })
+  expect([...groupReplies([first, below, again]).byHead.keys()]).toEqual(['two'])
+})

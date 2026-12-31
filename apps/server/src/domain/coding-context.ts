@@ -9,7 +9,8 @@ import { CHAT_FULL_AT } from './chat-full.ts'
 import { goalAtWork } from './goals/at-work.ts'
 import { sessionFor, sessionOwner } from './job-sessions.ts'
 import { MessageRunSchema } from './message-runs-turns.ts'
-import { readPending } from './message-runs-stream.ts'
+import { readPending, withoutFirstLines } from './message-runs-stream.ts'
+import { isLaterPart } from './reply-parts.ts'
 
 // How full the chat of a Claude Code agent is, and where it was shortened: the only SQL on the tables of 0183. The page reads it
 // beside the messages; no message, note or export holds any of it.
@@ -220,7 +221,30 @@ function replySoFar(
   if (!row) return null
   const parts = JSON.parse(String(row['parts'])) as { kind: string; text?: string }[]
   const text = parts.findLast((part) => part.kind === 'text')?.text ?? ''
-  return { messageId, length: text.length + readPending(pending).text.length }
+  // What was held as the reply went on in this message stands in the one above already, and an empty line isn't shown first.
+  const { text: held, shown } = readPending(pending)
+  const own = held.slice(shown)
+  const begins = text === '' && isLaterPart(sqlite, messageId)
+  return { messageId, length: text.length + (begins ? withoutFirstLines(own) : own).length }
+}
+
+/** The reply begins in another message now, and nothing stood in the one before. */
+export function moveShortenings(
+  sqlite: DatabaseSync,
+  from: string,
+  to: string,
+): DomainEventDraft[] {
+  return z
+    .array(z.object({ id: z.string(), jobId: z.string(), agentId: z.string() }))
+    .parse(
+      sqlite
+        .prepare(
+          `UPDATE coding_shortenings SET message_id = ?, text_place = 0 WHERE message_id = ?
+           RETURNING id, job_id AS jobId, agent_id AS agentId`,
+        )
+        .all(to, from),
+    )
+    .flatMap(({ id, ...chat }) => tell(sqlite, id, chat))
 }
 
 export function noteShortened(

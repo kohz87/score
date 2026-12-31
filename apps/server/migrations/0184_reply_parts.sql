@@ -11,3 +11,7 @@ CREATE TABLE reply_parts (
 
 -- 1: what the agent wrote afterwards stands in a message further down.
 ALTER TABLE messages ADD COLUMN goes_on INTEGER;
+-- 1: a later part of a reply. What the turn did before stands further up.
+ALTER TABLE messages ADD COLUMN began_above INTEGER;
+-- 1: read while the turn was at work already, so its first input doesn't say it.
+ALTER TABLE turn_messages ADD COLUMN read_late INTEGER;

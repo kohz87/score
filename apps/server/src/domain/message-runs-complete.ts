@@ -12,7 +12,7 @@ import { activityParts, endedAbove, toolsSummary } from './message-runs-cards.ts
 import { clampReply, flushHeld, readPending } from './message-runs-stream.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs-turns.ts'
 import { parsePlanSteps, planPart } from './plan.ts'
-import { isLaterPart, olderParts, stepsOf } from './reply-parts.ts'
+import { isLaterPart, olderParts, stepsOf, wholeReply } from './reply-parts.ts'
 import { toolsIn } from './reply-split.ts'
 import { messageFromRow, updateMessage } from './rooms.ts'
 import { sanitizeSummaryText } from './room-summaries.ts'
@@ -131,7 +131,7 @@ export function completeRunMessage(
     message.parts.push({ kind: 'text', text: notice ?? failureNotice(status, error, exitReason) })
   if (mapping.purpose === 'summary')
     return [...drafts, ...finishSummaryRun(sqlite, mapping, message, status, now)]
-  drafts.push(...endedAbove(sqlite, mapping))
+  drafts.push(...endedAbove(sqlite, mapping, { isOver: true }))
   const activity = activityParts(sqlite, runId, stepsOf(sqlite, message.id))
   message.parts = [...activity.parts, ...message.parts]
   // Past the card limit (or with no card at all) the compact summary stays, as it is for messages from before 5.25.
@@ -166,6 +166,13 @@ export function completeRunMessage(
         drafts.push(...closeIfAnswered(sqlite, mapping.job_id, mapping.turn_id, now))
     }
   } else if (exchangeRoom(sqlite, mapping)) {
+    // Who asked for the work gets all that was written, also above what was read meanwhile.
+    const whole = () =>
+      status === 'completed' && isLaterPart(sqlite, message.id)
+        ? wholeReply(sqlite, message.id, message.parts)
+            .flatMap((part) => (part.kind === 'text' ? [redact(part.text).trim()] : []))
+            .join('\n\n')
+        : undefined
     // Agent actions route the work here; a prose @mention hands nothing off (PLAN 11.1b).
     const text =
       reply !== undefined
@@ -178,7 +185,7 @@ export function completeRunMessage(
       sqlite,
       mapping,
       message.id,
-      { status, reply: text, coding: codingRun(sqlite, runId) },
+      { status, reply: text, whole: whole(), coding: codingRun(sqlite, runId) },
       now,
     )
     const plain = settled.unasked ? withPlainAnswer(message.parts) : null

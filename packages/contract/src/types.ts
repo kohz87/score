@@ -468,16 +468,15 @@ export const MessageSchema = z.object({
   /** Decision 182, agent replies: the model the turn was asked to run on when it wasn't the agent's own (a chat's
    * `/model`, Try another). Absent: its own. */
   model: z.string().nullish(),
-  /**
-   * 3.5.0, agent replies only: `true` when it answers the person's own message (Retry and Try another apply), `false`
-   * for a reply from a hand-off, a summary or an orchestration turn. Absent when Score doesn't know (older or imported
-   * messages): the server still decides on Retry.
-   */
+  /** 3.5.0, agent replies only: `true` when it answers the person's own message (Retry and Try another apply), `false` for one from
+   * a hand-off, a summary or an orchestration turn. Absent when Score doesn't know (older or imported): the server still decides. */
   retryable: z.boolean().optional(),
   /** 3.10.0, finished agent replies: the speed of the run behind it. Absent/null = not measured. */
   speed: MessageSpeedSchema.nullish(),
   /** The agent read what the person wrote meanwhile, and goes on in a message further down. Absent: a whole reply, or its last part. */
   goesOn: z.boolean().optional(),
+  /** A later part of a reply: what its turn did before, changed files too, stands further up. */
+  beganAbove: z.boolean().optional(),
 })
 export type Message = z.infer<typeof MessageSchema>
 

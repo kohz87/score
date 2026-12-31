@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
-import type { AgentSummary, Message, StreamEvent } from '@score/contract'
+import type { AgentSummary, Message, MessagePart, StreamEvent } from '@score/contract'
 import { retryableIds } from '../../bold/room/message-model.ts'
 import { defaultNotificationPrefs } from '../../notifications/prefs.ts'
 import { createNotificationRouter } from '../../notifications/router.ts'
@@ -73,4 +73,36 @@ test('one notification for the turn, at its end', () => {
     event('message.completed', { messageId: 'two' }),
   ]
   expect(events.map((one) => router.handle(one) !== null)).toEqual([false, false, false, false, true]) // prettier-ignore
+})
+
+const step = (over: object): MessagePart => ({
+  ...{ kind: 'tool', tool: 'Bash', args: 'pnpm test', result: null, status: 'ok' },
+  ...over,
+})
+const helper = (status: 'running' | 'done' | 'failed') =>
+  step({
+    ...{ tool: 'Agent', args: 'Look around' },
+    subagent: {
+      ...{ status, description: 'Look around', subagentType: null },
+      ...{ toolCalls: null, durationMs: null, totalTokens: null },
+    },
+  })
+const words: MessagePart = { kind: 'text', text: 'So far.' }
+test.each([
+  ['an agent in the background', helper('running'), helper('failed')],
+  ['a command', step({ status: 'running' }), step({ status: 'error' })],
+])('%s that was begun above is under way there until it ends', (_, running, ended) => {
+  const above = (part: MessagePart) =>
+    reply('one', 1, { streaming: false, goesOn: true, parts: [step({}), part, step({ args: 'ls' }), words] }) // prettier-ignore
+  draw([above(running)])
+  const head = () => screen.getAllByRole('button', { expanded: false })[0]!.textContent
+  expect(head()).toMatch(/ working · 3 steps (Agent Look around|Command pnpm test)$/)
+  cleanup()
+  draw([above(ended)])
+  expect(head()).toMatch(/ done · 3 steps/)
+  expect(screen.getByRole('article').textContent).toMatch(/failed/i)
+  // A finished reply that doesn't go on has nothing under way, whatever its steps say.
+  cleanup()
+  draw([{ ...above(running), goesOn: false }])
+  expect(head()).toMatch(/ done · 3 steps$/)
 })

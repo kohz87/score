@@ -2,6 +2,7 @@ import type { MessagePart } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redact } from '../redact.ts'
+import { moveShortenings } from './coding-context.ts'
 import { activityParts, toolsSummary } from './message-runs-cards.ts'
 import { flushHeld, holdAgain } from './message-runs-stream.ts'
 import type { MessageRun } from './message-runs-turns.ts'
@@ -93,8 +94,8 @@ export function goOnBelow(sqlite: DatabaseSync, at: MessageRun, now: string): Do
   const id = `reply:${at.turn_id}:${n + 1}`
   // First, for the new message takes its model and its kind from the turn.
   sqlite
-    .prepare('UPDATE message_runs SET message_id = ?, alternative_of = NULL WHERE turn_id = ?')
-    .run(id, at.turn_id)
+    .prepare('UPDATE message_runs SET message_id = ?, alternative_of = ? WHERE turn_id = ?')
+    .run(id, (isEmpty && message.alternativeOf) || null, at.turn_id)
   holdAgain(sqlite, at)
   // The turn's place in the picture of its request.
   sqlite
@@ -106,16 +107,25 @@ export function goOnBelow(sqlite: DatabaseSync, at: MessageRun, now: string): Do
     ...storeMessage(
       sqlite,
       {
-        ...{ id, roomId: message.roomId, author: message.author, to: [], parts: [] },
+        ...{
+          id,
+          roomId: message.roomId,
+          author: message.author,
+          to: [],
+          parts: [],
+          beganAbove: true,
+        },
         ...{ refs: message.refs, streaming: true, createdAt, progressAt: now },
         ...(message.quietSince ? { quietSince: message.quietSince } : {}),
         ...(message.jobId ? { jobId: message.jobId } : {}),
+        // One with nothing in it was no version of anything yet: this one is.
+        ...(isEmpty && message.alternativeOf ? { alternativeOf: message.alternativeOf } : {}),
       },
       now,
     ),
   )
   sqlite
-    .prepare('UPDATE messages SET quiet_since = ? WHERE id = ?')
+    .prepare('UPDATE messages SET quiet_since = ?, began_above = 1 WHERE id = ?')
     .run(message.quietSince ?? null, id)
   sqlite
     .prepare(
@@ -124,5 +134,7 @@ export function goOnBelow(sqlite: DatabaseSync, at: MessageRun, now: string): Do
          (SELECT coalesce(max(seq), 0) FROM run_thinking WHERE run_id = ?4)))`,
     )
     .run(id, at.turn_id, n + 1, at.run_id)
+  // Its chat was shortened before the first word: the line stands above the first words that follow.
+  if (isEmpty) drafts.push(...moveShortenings(sqlite, message.id, id))
   return drafts
 }

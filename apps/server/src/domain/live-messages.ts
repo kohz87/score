@@ -115,11 +115,11 @@ export function messageRead(
   // Taken back meanwhile, or read already.
   if (!from) return []
   const add = sqlite.prepare(
-    'INSERT OR IGNORE INTO turn_messages (turn_id, message_id, input) VALUES (?, ?, ?)',
+    'INSERT OR IGNORE INTO turn_messages (turn_id, message_id, input, read_late) VALUES (?, ?, ?, ?)',
   )
   // Its own first message has to stand there as well: without rows a turn answers its parent only.
-  if (rowsOf(sqlite, turnId).length === 0) add.run(turnId, at.parent_message_id, at.input)
-  add.run(turnId, messageId, input)
+  if (rowsOf(sqlite, turnId).length === 0) add.run(turnId, at.parent_message_id, at.input, null)
+  add.run(turnId, messageId, input, 1)
   const rest = rowsOf(sqlite, from.turn_id).filter((row) => row.messageId !== messageId)
   sqlite.prepare('DELETE FROM message_runs WHERE turn_id = ?').run(from.turn_id)
   return [

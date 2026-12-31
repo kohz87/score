@@ -16,7 +16,7 @@ export async function openReplies() {
   const { db } = setup()
   let ms = Date.parse('2026-12-29T06:00:00.000Z')
   let calls = 0
-  const tick = () => new Date((ms += calls++ % 3 === 0 ? 1 : 0)).toISOString()
+  const tick = () => new Date((ms += [1, 0, 0, 7, 0][calls++ % 5]!)).toISOString()
   insertCodingAgent(db.sqlite, {
     ...{ id: AGENT, name: AGENT, role: '', runtime: 'claude-code', workspace: '/tmp' },
     ...{ permission: 'read-only', model: null, createdAt: tick() },

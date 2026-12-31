@@ -203,16 +203,33 @@ export function liveActivityDraft(sqlite: DatabaseSync, runId: string): DomainEv
   ]
 }
 
-/** A step that began in an older part of the reply ends there, however much stands below it by then. */
+/** A program's step without a report counts as done, once its turn is over. */
+function over(part: MessagePart): MessagePart {
+  if (part.kind !== 'tool' || !isUnderWay(part)) return part
+  const { subagent } = part
+  return {
+    ...part,
+    ...(part.status === 'running' ? { status: 'ok' } : {}),
+    ...(subagent?.status === 'running' ? { subagent: { ...subagent, status: 'done' } } : {}),
+  }
+}
+/** The call of an agent in the background ends at once, and the agent itself goes on. */
+const isUnderWay = (part: MessagePart): boolean =>
+  part.kind === 'tool' && (part.status === 'running' || part.subagent?.status === 'running')
+
+/** A step that began in an older part of the reply ends there, however much stands below it by then. `isOver`: the turn has ended. */
 export function endedAbove(
   sqlite: DatabaseSync,
   { room_id: roomId, message_id, run_id: runId }: MessageRun,
+  { isOver = false }: { isOver?: boolean } = {},
 ): DomainEventDraft[] {
   if (runId === null) return []
   return olderParts(sqlite, message_id).flatMap(({ id, parts }): DomainEventDraft[] => {
-    if (!parts.some((part) => part.kind === 'tool' && part.status === 'running')) return []
+    if (!parts.some(isUnderWay)) return []
     const now = [
-      ...activityParts(sqlite, runId, stepsOf(sqlite, id)).parts,
+      ...activityParts(sqlite, runId, stepsOf(sqlite, id)).parts.map((part) =>
+        isOver ? over(part) : part,
+      ),
       ...parts.filter((part) => part.kind !== 'tool' && part.kind !== 'thinking'),
     ]
     if (JSON.stringify(now) === JSON.stringify(parts)) return []
