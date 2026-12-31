@@ -32,7 +32,7 @@ export function StatusCard({
   const several = work ? isSeveral(work, runs) : false
   const parts = work && roomId ? partsOf(work, runs, roomId) : null
   const small = parts && work?.total === 0 ? smallOf(parts, work.running.itemsLeft) : null
-  const sections = small?.sections ?? (parts ? cardOf(parts, several) : [])
+  const sections = small?.sections ?? (parts ? cardOf(parts) : [])
   const kept = useFocusKept(runsIn(sections))
   if (!work || (!work.show && runs.length === 0) || sections.length === 0) return null
   const note = noteOf(work, nameIn(agents))

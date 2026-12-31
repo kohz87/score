@@ -28,7 +28,7 @@ export function StepsWindow({
 const whole = (parts: Parts, names: readonly SectionName[]): Section[] =>
   names
     .filter((name) => parts[name].length > 0)
-    .map((name) => ({ name, rows: parts[name], of: null }))
+    .map((name) => ({ name, rows: parts[name], two: true, of: null }))
 const OPEN = ['asks', 'now', 'open', 'next'] as const
 
 function Column({

@@ -45,6 +45,8 @@ export type Parts = Record<SectionName, Row[]>
 export interface Section {
   name: SectionName
   rows: Row[]
+  /** Its sub-agents have a second line, with what each does now. */
+  two: boolean
   /** How many there are of what can't wait, when not all are shown. */
   of: number | null
 }
@@ -200,24 +202,57 @@ function mostOf(rows: readonly Row[], most: number): Row[] {
   return rows.filter((row) => kept.has(row))
 }
 
+/** So many sub-agents at once have a second line; of more, each has one. */
+const TWO_MOST = 2
+/** Something is told of what it does now. */
+export const hasStep = ({ kind, state, step }: RunningItem): boolean =>
+  kind === 'agent' && state === 'running' && step !== undefined
+/** How many second lines stand under these rows, where so many lines are free. `of`: every row there is, shown or not. */
+function secondLines(rows: readonly Row[], of: readonly Row[], left: number): number {
+  const count = (all: readonly Row[]) =>
+    all.filter((row) => row.kind === 'run' && hasStep(row.item)).length
+  const shown = count(rows)
+  return count(of) <= TWO_MOST && rows.length + shown < left ? shown : 0
+}
+
+const DOES = new Map<string, string>([
+  ...([
+    ['Reading', 'Reads'],
+    ['Writing', 'Writes'],
+    ['Editing', 'Changes'],
+    ['Running', 'Runs'],
+    ['Finding', 'Looks for'],
+    ['Searching for', 'Looks for'],
+    ['Fetching', 'Reads'],
+  ] as const),
+])
+/** What a sub-agent does now, in the words of the other lines. Of a command that the model gave a name, only the name. */
+export function stepWords({ step }: Pick<RunningItem, 'step'>): string {
+  if (!step) return 'Starts…'
+  const [, does, about] = /^(Searching for|[A-Z][a-z]+ing) (.+)$/s.exec(step) ?? []
+  if (!does || !about || !DOES.has(does)) return step
+  return does === 'Running' && /^[A-Z][a-z]+ /.test(about) ? about : `${DOES.get(does)} ${about}`
+}
+
 /** What stands in the card: never more than `SLOTS` lines, each heading with at least one below it. */
-export function cardOf(parts: Parts, several: boolean): Section[] {
+export function cardOf(parts: Parts): Section[] {
   const sections: Section[] = []
   let left = SLOTS
   const put = (name: SectionName, most: number, counts = false) => {
     const rows = parts[name]
     if (rows.length === 0 || left < 2) return
     const shown = mostOf(rows, Math.min(most, left - 1))
+    const second = secondLines(shown, rows, left)
     sections.push({
-      name,
-      rows: shown,
+      ...{ name, rows: shown, two: second > 0 },
       of: counts && shown.length < rows.length ? rows.length : null,
     })
-    left -= shown.length + 1
+    left -= shown.length + 1 + second
   }
-  const kept = parts.done.length > 0 ? Math.min(parts.done.length, 2) + 1 : 0
   put('asks', 3, true)
-  put('now', several ? 5 : 4, true)
+  put('now', SMALL_ROWS, true)
+  // With so little room what comes next goes before what is done.
+  const kept = parts.done.length > 0 && left >= 4 ? Math.min(parts.done.length, 2) + 1 : 0
   put('open', Math.max(1, left - 1 - kept))
   put('next', Math.max(1, Math.min(3, left - 1 - kept)))
   put('done', SLOTS)
@@ -227,9 +262,13 @@ export function cardOf(parts: Parts, several: boolean): Section[] {
 /** Without a list: only what waits and what runs. `more`: so many aren't shown. */
 export function smallOf(parts: Parts, notSent: number): { sections: Section[]; more: number } {
   const names = (['asks', 'now'] as const).filter((name) => parts[name].length > 0)
-  const sections = names.map((name) => ({
-    ...{ name, rows: mostOf(parts[name], SMALL_ROWS), of: null },
-  }))
+  let left = SLOTS
+  const sections = names.map((name) => {
+    const rows = mostOf(parts[name], Math.min(SMALL_ROWS, left - 1))
+    const second = secondLines(rows, parts[name], left)
+    left -= rows.length + 1 + second
+    return { name, rows, two: second > 0, of: null }
+  })
   const cut = names.map((name, n) => parts[name].length - sections[n]!.rows.length)
   return { sections, more: cut.reduce((sum, count) => sum + count, 0) + notSent }
 }

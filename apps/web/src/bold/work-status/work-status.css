@@ -202,6 +202,35 @@
   text-align: right;
 }
 
+/* Two of the ten lines for one sub-agent: what it does now stands close under its task, and begins where the task begins. */
+[data-ui='bold'] .wst-item.is-two {
+  box-sizing: border-box;
+  height: calc(2 * var(--wst-row, 32px));
+}
+
+[data-ui='bold'] .wst-small .wst-item.is-two:last-child {
+  height: calc(2 * var(--wst-row, 32px) - 10px);
+}
+
+[data-ui='bold'] .wst-item .wst-step {
+  margin: -4px 0 0;
+  padding: 0 0 0 26px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .wst-card.is-several .wst-item:not(.is-alone) .wst-step {
+  padding-left: 20px;
+}
+
+[data-ui='bold'] .wst-item .wst-step.is-asks {
+  color: var(--warn);
+}
+
 /* In a strip. */
 [data-ui='bold'] .wst-count {
   display: inline-flex;
@@ -277,6 +306,21 @@
   overflow: visible;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* There it may take two lines, and has the room for both, so nothing moves when it changes. */
+[data-ui='bold'] .wst-dialog .wst-item.is-two {
+  height: auto;
+  padding-bottom: 6px;
+}
+
+[data-ui='bold'] .wst-dialog .wst-item .wst-step {
+  display: -webkit-box;
+  height: 36px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 [data-ui='bold'] .wst-dialog .wst-row :is(.wst-mark, .wst-who) {

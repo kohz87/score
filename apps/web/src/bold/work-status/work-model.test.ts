@@ -11,7 +11,7 @@ import {
   lineWords,
   pressingWords,
 } from './home-model.ts'
-import { cardOf, isSeveral, noteOf, partsOf, roomWords, SLOTS, smallOf, stateWords, type Section } from './work-model.ts' // prettier-ignore
+import { cardOf, hasStep, noteOf, partsOf, roomWords, SLOTS, SMALL_ROWS, smallOf, stateWords, stepWords, type Section } from './work-model.ts' // prettier-ignore
 import { agentOf, itemOf, min, steps, workOf } from './work-samples.ts'
 
 const said = (sections: Section[]) =>
@@ -20,8 +20,7 @@ const said = (sections: Section[]) =>
     ...rows.map((row) => (row.kind === 'run' ? row.item.name : row.text)),
   ])
 const cardFor = (agents: WorkAgent[], items = [] as ReturnType<typeof itemOf>[], pauses = workOf([]).pauses) => {
-  const work = { agents, pauses }
-  return cardOf(partsOf(work, items, 'room-1'), isSeveral(work, items))
+  return cardOf(partsOf({ agents, pauses }, items, 'room-1'))
 } // prettier-ignore
 
 test('the card: now with what runs beside it, the next three, the last two', () => {
@@ -53,8 +52,22 @@ const anyRun = fc
     id: fc.uuid(),
     kind: fc.constantFrom('command' as const, 'agent' as const),
     state: fc.constantFrom('running' as const, 'failed' as const),
+    step: fc.constantFrom(undefined, null, 'Reading a.md'),
+    asks: fc.boolean(),
   })
-  .map(({ id, ...over }) => itemOf(id, over))
+  // What the server tells of: only an own agent that runs has a step.
+  .map(({ id, step, asks, ...over }) =>
+    itemOf(id, {
+      ...over,
+      ...(over.kind === 'agent' && over.state === 'running' && step !== undefined
+        ? { step, ...(asks ? { asks } : {}) }
+        : {}),
+    }),
+  )
+const second = ({ rows, two }: Section) =>
+  two ? rows.filter((row) => row.kind === 'run' && hasStep(row.item)).length : 0
+const linesOf = (sections: Section[]) =>
+  sections.reduce((sum, section) => sum + section.rows.length + 1 + second(section), 0)
 const anyPause = fc.record({
   ...{ kind: fc.constantFrom('exchange' as const, 'goal' as const), id: fc.uuid() },
   ...{ agentId: fc.constantFrom('a', 'b'), reason: fc.constant('brake' as const), at: fc.constant(min(1)) }, // prettier-ignore
@@ -68,9 +81,23 @@ test('whatever the list: never more lines than the card has room for, and each h
       fc.array(anyPause as fc.Arbitrary<ReturnType<typeof workOf>['pauses'][number]>, { maxLength: 6 }), // prettier-ignore
       (agents, items, pauses) => {
         const parts = partsOf({ agents, pauses }, items, 'room-1')
-        const card = cardOf(parts, isSeveral({ agents, pauses }, items))
-        const lines = card.reduce((sum, { rows }) => sum + rows.length + 1, 0)
-        expect(lines).toBeLessThanOrEqual(SLOTS)
+        const card = cardOf(parts)
+        expect(linesOf(card)).toBeLessThanOrEqual(SLOTS)
+        const steps = items.filter(hasStep).length
+        const small = smallOf(parts, 0)
+        expect(linesOf(small.sections)).toBeLessThanOrEqual(SLOTS)
+        for (const sections of [card, small.sections]) {
+          // Two have a second line, or one, or none; of three or more none has.
+          const all = sections.reduce((sum, one) => sum + second(one), 0)
+          expect(all).toBeLessThanOrEqual(steps > 2 ? 0 : 2)
+          const now = sections.find(({ name }) => name === 'now')
+          if (!now) continue
+          expect(now.rows.length).toBeLessThanOrEqual(SMALL_ROWS)
+          // None is left out while there is room for it.
+          const shown = second({ ...now, two: true })
+          const before = linesOf(sections.slice(0, sections.indexOf(now)))
+          expect(now.two).toBe(shown > 0 && steps <= 2 && before + now.rows.length + 1 + shown <= SLOTS) // prettier-ignore
+        }
         for (const { name, rows, of } of card) {
           expect(rows.length).toBeGreaterThan(0)
           if (of !== null) expect(of).toBe(parts[name].length)
@@ -79,7 +106,6 @@ test('whatever the list: never more lines than the card has room for, and each h
         if (parts.asks.length > 0) expect(card[0]?.name).toBe('asks')
         const keys = Object.values(parts).flatMap((rows) => rows.map(({ key }) => key))
         expect(new Set(keys).size).toBe(keys.length)
-        const small = smallOf(parts, 0)
         const shown = small.sections.reduce((sum, { rows }) => sum + rows.length, 0)
         expect(shown + small.more).toBe(parts.asks.length + parts.now.length)
       },
@@ -104,7 +130,46 @@ test('a failure is never left out for something that still runs', () => {
     itemOf(String(n), n === 8 ? { state: 'failed' } : {}),
   )
   const [now] = cardFor([agentOf('builder', steps('> a', 'b'))], items)
-  expect(said([now!])[0]).toEqual(['now 4/10', 'a', 'pnpm 0', 'pnpm 1', 'pnpm 8'])
+  expect(said([now!])[0]).toEqual(['now 5/10', 'a', 'pnpm 0', 'pnpm 1', 'pnpm 2', 'pnpm 8']) // prettier-ignore
+})
+
+const sub = (id: string, over: Parameters<typeof itemOf>[1] = {}) =>
+  itemOf(id, { kind: 'agent', name: `do ${id}`, step: null, ...over })
+
+test('one or two sub-agents take two lines each, more take one; next and done give way', () => {
+  const list = steps('x a', 'x b', 'x c', '> d', 'e', 'f', 'g', 'h')
+  const shape = (...items: ReturnType<typeof itemOf>[]) => {
+    const card = cardFor([agentOf('builder', list)], items)
+    expect(linesOf(card)).toBe(SLOTS)
+    return card.map((one) => [one.name, one.rows.length, second(one)])
+  }
+  expect(shape(sub('1'))).toEqual([['now', 2, 1], ['next', 2, 0], ['done', 2, 0]]) // prettier-ignore
+  expect(shape(sub('1'), sub('2'))).toEqual([['now', 3, 2], ['next', 1, 0], ['done', 1, 0]]) // prettier-ignore
+  expect(shape(sub('1'), sub('2'), itemOf('3'))).toEqual([
+    ['now', 4, 2],
+    ['next', 2, 0],
+  ])
+  expect(shape(sub('1'), sub('2'), sub('3'), sub('4'))).toEqual([['now', 5, 0], ['next', 1, 0], ['done', 1, 0]]) // prettier-ignore
+  // Nobody tells what these do now.
+  expect(shape(itemOf('1', { kind: 'agent' }), sub('2', { state: 'failed' }))).toEqual([['now', 3, 0], ['next', 2, 0], ['done', 2, 0]]) // prettier-ignore
+})
+
+test('what a sub-agent does, in the words of the other lines', () => {
+  const said = (step: string | null) => stepWords({ step })
+  expect(said(null)).toBe('Starts…')
+  expect(said('Reading src/menu/Menu.tsx')).toBe('Reads src/menu/Menu.tsx')
+  expect(said('Editing src/a.ts')).toBe('Changes src/a.ts')
+  expect(said('Searching for closeMenu')).toBe('Looks for closeMenu')
+  expect(said('Running npm test -- contact')).toBe('Runs npm test -- contact')
+  // The model's own name for a command.
+  expect(said('Running Show the latest commit')).toBe('Show the latest commit')
+  // Anything else stays as it was told.
+  expect(said('Reading')).toBe('Reading')
+  fc.assert(
+    fc.property(fc.string({ minLength: 1 }), (words) => {
+      if (!/^[A-Z]/.test(words)) expect(said(words)).toBe(words)
+    }),
+  )
 })
 
 test('one that asks, one that works without a list, and one that waits for another', () => {

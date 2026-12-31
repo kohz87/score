@@ -8,8 +8,11 @@ import { requestPlace } from '../room/press-guard.ts'
 import { forWords, stateWord } from '../running/running-model.ts'
 import { showOutput } from '../running/running-window.ts'
 import { useStop } from '../running/use-stop.ts'
+import { useSteady } from './use-steady.ts'
 import {
+  hasStep,
   SECTION,
+  stepWords,
   type Asked,
   type Mark,
   type RunRow,
@@ -104,54 +107,71 @@ function Step({ row, agents, several, now, onAnswer }: { row: StepRow } & Shown)
 }
 
 const MARKS = { running: 'now', done: 'done', failed: 'failed', stopped: 'stopped' } as const
-/** A command or an own sub-agent, under the step it runs beside. */
-function Run({ row: { item, alone, key }, now }: { row: RunRow; now: number }) {
+/** A command or an own sub-agent, under the step it runs beside. `two`: with a second line for what a sub-agent does now. */
+function Run({ row: { item, alone, key }, two, now }: { row: RunRow; two: boolean; now: number }) {
   const { busy, problem, stop } = useStop(item)
   const runs = item.state === 'running'
   const open = item.kind === 'command' ? 'Output' : 'Open'
+  const step = useSteady(stepWords(item))
+  const isTwo = two && hasStep(item)
+  const asks = runs && item.asks === true
   const words = item.only && runs ? `${item.name} · ${stateWord(item).toLowerCase()}` : item.name
   return (
-    <li className={`wst-row wst-run${alone ? ' is-alone' : ''}`} data-run={key}>
-      {alone && <WorkMark mark={MARKS[item.state]} />}
-      {problem ? (
-        <span className="wst-text is-bad" role="alert" title={problem}>
-          {problem}
+    <li className={`wst-item${isTwo ? ' is-two' : ''}${alone ? ' is-alone' : ''}`} data-run={key}>
+      <div className={`wst-row wst-run${alone ? ' is-alone' : ''}`}>
+        {alone && <WorkMark mark={MARKS[item.state]} />}
+        {problem ? (
+          <span className="wst-text is-bad" role="alert" title={problem}>
+            {problem}
+          </span>
+        ) : (
+          <span className={`wst-text${item.kind === 'command' ? ' is-command' : ''}`} title={words}>
+            {words}
+          </span>
+        )}
+        <button
+          type="button"
+          className="link"
+          aria-label={`${open}: ${item.name}`}
+          onClick={() => showOutput(item)}
+        >
+          {open}
+        </button>
+        {runs && item.canStop && (
+          <span className="wst-press" ref={requestPlace(`stop:${key}`)}>
+            <button
+              type="button"
+              className="link"
+              aria-label={`${busy ? 'Stopping' : 'Stop'}: ${item.name}`}
+              disabled={busy}
+              onClick={stop}
+            >
+              {busy ? 'Stopping…' : 'Stop'}
+            </button>
+          </span>
+        )}
+        <span
+          className={`wst-side${item.state === 'failed' ? ' is-bad' : ''}${asks && !isTwo ? ' is-asks' : ''}`}
+        >
+          {!runs
+            ? stateWord(item)
+            : asks && !isTwo
+              ? 'asks you'
+              : forWords(now - Date.parse(item.startedAt))}
         </span>
-      ) : (
-        <span className={`wst-text${item.kind === 'command' ? ' is-command' : ''}`} title={words}>
-          {words}
-        </span>
+      </div>
+      {/* Nothing announces it: it changes too often to be read out. */}
+      {isTwo && (
+        <p className={`wst-step${asks ? ' is-asks' : ''}`} title={asks ? undefined : step}>
+          {asks ? 'Waits for your yes' : step}
+        </p>
       )}
-      <button
-        type="button"
-        className="link"
-        aria-label={`${open}: ${item.name}`}
-        onClick={() => showOutput(item)}
-      >
-        {open}
-      </button>
-      {runs && item.canStop && (
-        <span className="wst-press" ref={requestPlace(`stop:${key}`)}>
-          <button
-            type="button"
-            className="link"
-            aria-label={`${busy ? 'Stopping' : 'Stop'}: ${item.name}`}
-            disabled={busy}
-            onClick={stop}
-          >
-            {busy ? 'Stopping…' : 'Stop'}
-          </button>
-        </span>
-      )}
-      <span className={`wst-side${item.state === 'failed' ? ' is-bad' : ''}`}>
-        {runs ? forWords(now - Date.parse(item.startedAt)) : stateWord(item)}
-      </span>
     </li>
   )
 }
 
 export function WorkSection({ section, ...shown }: { section: Section } & Shown) {
-  const { name, rows, of } = section
+  const { name, rows, two, of } = section
   return (
     <section>
       <h4 className={`wst-title is-${name}`}>
@@ -161,7 +181,7 @@ export function WorkSection({ section, ...shown }: { section: Section } & Shown)
       <ul>
         {rows.map((row) =>
           row.kind === 'run' ? (
-            <Run key={row.key} row={row} now={shown.now} />
+            <Run key={row.key} {...{ row, two }} now={shown.now} />
           ) : (
             <Step key={row.key} row={row} {...shown} />
           ),

@@ -278,7 +278,7 @@ likely to be the entry point for a change.
 ### Key files
 
 - `apps/web/src/bold/work-status/work-model.ts` — which lines the card “Work status” has room for, and its words; `work-queries.ts` — reads a chat and Home, once for a burst of events and only while the page is seen, and says that a chat was opened; `work-place.ts` — whether Results is in sight, and whether the window is open; `person-here.ts` — signs that somebody is at the page.
-- `apps/web/src/bold/work-status/StatusCard.tsx` — the first card of Results; `WorkRows.tsx` — its lines with Answer, Output and Stop; `StepsWindow.tsx` in `WorkDialog.tsx` — all steps and rounds over the page; `go-to-request.ts` — from “Answer” to the request in the chat; `WorkingAgents.tsx` — what the agent of a one-to-one does; `work-status.css`.
+- `apps/web/src/bold/work-status/StatusCard.tsx` — the first card of Results; `WorkRows.tsx` — its lines with Answer, Output and Stop, and what a sub-agent does now (`use-steady.ts`: no more than one change in two seconds; `SubAgentStep.test.tsx`); `StepsWindow.tsx` in `WorkDialog.tsx` — all steps and rounds over the page; `go-to-request.ts` — from “Answer” to the request in the chat; `WorkingAgents.tsx` — what the agent of a one-to-one does; `work-status.css`.
 - `apps/web/src/bold/work-status/StripSum.tsx`, `RoomStrip.tsx` — the count in a strip, and the strip of a room without a goal, where Results is hidden.
 - `apps/web/src/bold/work-status/HomeStatus.tsx`, `home-model.ts`, `HomeCard.tsx` (when the card stands there), `HomeWorkButton.tsx` (in the head, when it doesn’t), `home-status.css` — the card on Home, its line on a phone and its window; `work-samples.ts` — made-up work for the tests.
 - `apps/web/src/bold/running/RunningOver.tsx` — what is over, in Activity; `RunningCount.tsx` — the button of a strip; `use-stop.ts`, `use-window.ts` — Stop, and what the windows share; `running.css`.
@@ -2298,7 +2298,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/live-messages.ts` — what the person writes while a turn is at work, read by that turn.
 - `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys; `output-file.ts` — reads it, only from the program's own folder.
 - `apps/server/src/http/running.ts` — its routes: the list, Stop for one, seen.
-- `packages/contract/src/running.ts` — what runs beside the turns of a chat.
+- `packages/contract/src/running.ts` — what runs beside the turns of a chat; `packages/contract/test/running.test.ts` — a page and a server of different ages. `apps/server/test/runtimes/coding-long-step.test.ts` — what a sub-agent does now, how often that is told, and which one waits for a yes.
 - `packages/contract/src/work-status.ts` — the steps agents keep themselves, of a chat and for Home (decision 260); cases in `packages/contract/test/schemas-cases-work-status.ts`.
 - `apps/server/src/runtimes/coding/step-lists/` — the to-do lists in what the programs print: `records.ts` (reads them), `checklist.ts` (the steps that Codex writes into its messages), `keeper.ts` (writes them down, and never ends a turn).
 - `apps/server/src/domain/work-status/` — Work status: `step-list.ts` (one list, pure), `lists.ts` (where they stand), `turns.ts` (what is at work, what it waits for and each agent’s newest turn), `failures.ts` (what failed and is still news), `pauses.ts` (exchanges and goals that wait for the person), `shown.ts` (states and steps as shown), `answer-text.ts` (an answer without the steps written into it, for a notice, Home and the phone’s list of chats), `standing.ts` (how the agents of many chats stand, read at once), `chat.ts` and `home.ts` (the two reads).
@@ -2822,6 +2822,7 @@ likely to be the entry point for a change.
 - `e2e/score-goal-work.spec.ts` — made-up programs work on a goal: three rounds with two agents, their room, Stop, “Go on” and End; `e2e/goal-helpers.ts` — the two agents, and pictures (`SCORE_GOAL_SHOTS`).
 - `e2e/score-goal-room.spec.ts` — a goal in a room: the card, somebody from outside, a second `/goal`, the delete window, who takes over; 1440, 1920 and 390 px, dark and light.
 - `e2e/score-running.spec.ts` — what runs beside a turn, with made-up answers: strip, list, card and output at 1440, 1920 and 390 px; nothing outside moves.
+- `e2e/score-sub-agent-steps.spec.ts`, `sub-agent-scenes.ts` — what each sub-agent does now: the card and what stands beneath keep their place while steps change in an open page; pictures as below.
 - `e2e/score-work-status.spec.ts`, `work-status-scenes.ts` — every scene of “Work status” in a chat, a room, a goal and on Home; `SCORE_WORK_WIDTHS` and `SCORE_WORK_SHOTS` for pictures at more widths.
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.
