@@ -69,7 +69,8 @@ test('how full a chat is, compacting it, and the line where it was shortened', a
     const look = (what: string) =>
       picture(what, async (width) => {
         const at = (await panel.boundingBox())!
-        const size = [at.x, at.y, at.width, at.height].map(Math.round)
+        const [button, below] = [(await press.boundingBox())!, (await meter.boundingBox())!]
+        const size = [at.x, at.y, at.width, at.height, button.x, button.y, button.width, below.x, below.width].map(Math.round) // prettier-ignore
         if (!sizes.has(width)) sizes.set(width, size)
         expect(size, `${what} at ${width}`).toEqual(sizes.get(width))
         expect(at.x).toBeGreaterThanOrEqual(0)
@@ -96,15 +97,19 @@ test('how full a chat is, compacting it, and the line where it was shortened', a
     await page.keyboard.press('Escape')
     await say(chat, '/compress the colours we chose [slow]')
     await expect(panel.getByRole('textbox')).toHaveValue('the colours we chose [slow]')
-    await press.click()
+    // The button is Stop then, in the same place; the second press of a double press isn't one.
+    await press.dblclick()
     await expect(meter).toHaveText('Compacting…')
-    await expect(press).toBeDisabled()
+    await expect(press).toHaveText('Stop')
+    await expect(note).toContainText('cc-opus is summing up.')
+    await settled()
     await look('compacting')
-    const room = (await (await page.request.get(`/api/rooms/${encodeURIComponent(await roomId())}/jobs`)).json()) as { items: { id: string }[] } // prettier-ignore
-    await api(page, `jobs/${room.items[0]!.id}/stop`, {})
+    await expect(meter).toHaveText('Compacting…')
+    await panel.getByRole('button', { name: 'Stop compacting' }).click()
     await expect(note).toHaveText('Stopped before it was done. The chat is as it was.')
     await expect(meter).toHaveText('Context 62%')
     await look('stopped')
+    await settled()
 
     await panel.getByRole('textbox').fill('the colours we chose')
     await press.click()
@@ -149,9 +154,9 @@ test('how full a chat is, compacting it, and the line where it was shortened', a
     await picture('codex')
   }
 
-  async function roomId() {
-    const { directs } = (await (await page.request.get('/api/rooms')).json()) as { directs: { id: string; leadAgentId: string }[] } // prettier-ignore
-    return directs.find((one) => one.leadAgentId === claude)!.id
+  /** Until a press counts again after "Compact now" and "Stop" took each other's place. */
+  async function settled() {
+    await page.waitForTimeout(1_100)
   }
 
   async function inARoom() {

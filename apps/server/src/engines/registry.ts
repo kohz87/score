@@ -49,8 +49,11 @@ export interface AgentEngine {
   leadProblem?(agentId: string): string | null
   /** Absent where the engine can't compact. */
   readonly compactSession?: HermesPort['compactSession']
-  sessionContext(req: { agentId: string; sessionId: string }): Promise<SessionContextReading | null>
+  sessionContext(req: { agentId: string; sessionId: string }): Promise<SizeReading | null>
 }
+
+/** `used` null: how much the session may hold is known, but not how much it does. */
+export type SizeReading = Omit<SessionContextReading, 'used'> & { used: number | null }
 
 /** Score's own runtime (RT.R2). Until it is built the registry stands an absent engine in for it. */
 export interface ScoreEngine extends AgentEngine {

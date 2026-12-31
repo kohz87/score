@@ -1050,6 +1050,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/ContextMeter.tsx` — context meter entry choosing the live or polled reading.
 - `apps/web/src/routes/chat/context-meter-types.ts` — context meter props.
 - `apps/web/src/routes/chat/ContextMeterSource.tsx` — live and polled session-context reads.
+- `apps/web/src/routes/chat/compaction-wait.ts` — how long a page waits for what came of its compaction, for both meters.
 - `apps/web/src/routes/chat/ContextMeterView.tsx` — ring/bar trigger, compaction status and context popover.
 - `apps/web/src/routes/chat/ContextMeterRing.tsx` — ring level, percentage helper and animated ring face.
 - `apps/web/src/routes/chat/ContextMeterCountdown.tsx` — animated compaction token countdown.
@@ -2539,6 +2540,7 @@ likely to be the entry point for a change.
 - `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
 - `apps/server/test/fixtures/coding/context/` — cleaned recordings of the real Claude Code shortening its chat; `fake-context.mjs` — how the fake CLI does it.
 - `apps/server/test/runtimes/coding-context-records.test.ts`, `coding-context.test.ts` — those records read; the size, “Compact now”, Stop and the line through the whole app.
+- `apps/server/test/runtimes/coding-context-stops.test.ts` — “Compact now” that is stopped, refused or not told to its end; `coding-context-helpers.ts` — what both ask and wait for.
 - `apps/server/test/fixtures/coding/long-work/` — cleaned recordings of the real Claude Code 2.1.358 with its input kept open: background commands, messages during a step, stops, hooks, commands at the start of a prompt, the step list, sub-agents side by side and in worktrees (LW-1, `docs/runbooks/LW-1-real-check.md`).
 - `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody; `coding-drivers-work-notices.fixed-bugs.property.test.ts` — records of ordinary work that cost the answer nothing, and what still does (LW1-1 to LW1-4).
 - `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, as a unit (LW-2); `coding-long-cards.test.ts` — what it waits for and asks; `coding-long-host.test.ts` — the host, own agents; `coding-long-guard.test.ts` — what keeps `.claude` closed; `coding-long-bearing.property.test.ts` — no record throws; `coding-long-helpers.ts`, `coding-cards-helpers.ts` — their helpers.

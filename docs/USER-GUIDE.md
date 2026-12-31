@@ -207,8 +207,10 @@ A level you set for another model is kept for that one and isn't sent; where thi
 known"; you can type it yourself, see **Model providers** in [Settings](#settings).
 
 **Context of a Claude Code agent.** Above the message box "Context 62%" says how full its chat is; 100% is the size up to which
-Claude Code lets a chat grow. At about 92% it sums up the older part by itself and goes on with that; your chat stays as it is.
-Press it for **Compact now**, or send `/compress` with what the summary must keep. A line in the chat shows where it was shortened,
+Claude Code lets a chat grow. When it is nearly full it sums up the older part by itself and goes on with that; your chat stays as it
+is. That is at about 92% where a chat may have 400,000 tokens, and earlier with a smaller model: the window that opens from it says where.
+Press it for **Compact now**, or send `/compress` with what the summary must keep; while it sums up, the same button is **Stop**, which
+ends only that. A line in the chat shows where it was shortened,
 and **What it kept** opens the summary. Before the first reply it says "Context not known". Codex doesn't tell how full a chat is.
 
 ### Room tools

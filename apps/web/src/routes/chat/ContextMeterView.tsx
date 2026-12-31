@@ -2,11 +2,13 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../../data/api.ts'
 import { useCompactionMark } from '../../live/use-activity.ts'
+import { LOST, waitOf, type Asked } from './compaction-wait.ts'
 import { compact, LENGTH_NOT_KNOWN } from './context-meter.ts'
 import { CountDown } from './ContextMeterCountdown.tsx'
 import { percent, RingFace, ringLevel } from './ContextMeterRing.tsx'
 import {
   COMPACT_FAILURE_TEXT,
+  nextMoment,
   roomSessionId,
   startCompaction,
   type SessionContextState,
@@ -42,7 +44,7 @@ export function MeterView({
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [keepRecent, setKeepRecent] = useState(KEEP_RECENT)
-  const [running, setRunning] = useState<string | null>(null)
+  const [running, setRunning] = useState<Asked | null>(null)
   // Commands whose result this view has seen. A result can arrive before the POST that started it resolves, and a
   // later compaction from another browser must not reopen a wait that already ended (S2-011).
   const [finished, setFinished] = useState<ReadonlySet<string>>(() => new Set())
@@ -63,7 +65,8 @@ export function MeterView({
   }, [answeredId]) // eslint-disable-line react-hooks/exhaustive-deps -- only a new answer refreshes it
   // The status line says "Compacting context…" for as long as the wait lasts.
   const markCompacting = useCompactionMark()
-  const waiting = running !== null && !finished.has(running)
+  const wait = waitOf(running, finished, data)
+  const waiting = wait === 'waits'
   useEffect(() => {
     markCompacting(agentId, waiting)
     return () => markCompacting(agentId, false)
@@ -116,8 +119,8 @@ export function MeterView({
     fraction !== null
       ? `${name} context: ${percent(fraction)} % of ${compact(context.window!)}`
       : `${name} context: ${compact(used ?? 0)} tokens${context.window ? '' : `, ${LENGTH_NOT_KNOWN}`}`
-  // The answer to the command we started ends the wait, whenever it arrives.
-  const busy = running !== null && !finished.has(running)
+  // The answer to the command we started ends the wait, whenever it arrives, or a read that knows of none any more.
+  const busy = waiting
 
   function close(restore = true) {
     setOpen(false)
@@ -134,7 +137,8 @@ export function MeterView({
     setError(null)
     setConfirming(false)
     try {
-      setRunning(await startCompaction(agentId, sessionId, { keepRecent }))
+      const id = await startCompaction(agentId, sessionId, { keepRecent })
+      setRunning({ id, at: nextMoment() })
     } catch (failure) {
       setRunning(null)
       setError(
@@ -312,9 +316,9 @@ export function MeterView({
               )}
             </p>
           )}
-          {error && (
+          {(error ?? (wait === 'lost' && !confirming)) && (
             <p className="chat-ctx-result" role="alert">
-              {error}
+              {error ?? LOST}
             </p>
           )}
           {!canCompact ? null : confirming ? (

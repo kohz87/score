@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
+import { useOnReconnect, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
 import {
   fetchSessionContext,
+  nextMoment,
   roomSessionId,
   sessionContextQuery,
   type SessionContextState,
@@ -19,6 +20,7 @@ export function Streamed(props: MeterProps) {
   )
   const state = useStreamQuery(definition)
   const refetch = useStreamQueryRefetch(definition)
+  useOnReconnect(refetch)
   const View = props.program ? ChatSize : MeterView
   return <View {...props} data={state.data} refetch={() => void refetch()} />
 }
@@ -28,6 +30,7 @@ export function Polled(props: MeterProps) {
   const query = useQuery({
     queryKey: ['chat', 'session-context', props.agentId, sessionId],
     queryFn: async (): Promise<SessionContextState> => ({
+      began: nextMoment(),
       context: await fetchSessionContext(props.agentId, sessionId),
       compaction: null,
     }),

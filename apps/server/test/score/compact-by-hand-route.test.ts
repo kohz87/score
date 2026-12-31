@@ -208,10 +208,13 @@ test('#34: a server that closes in the middle holds nothing, and the summary isn
     {},
   )
   await until(() => provider.requests.length === 1)
+  // A page that lost the answer reads here whether one still comes.
+  expect((await contextOf(joined, chat)).now).toBe('compacting')
   closing.abort()
   expect(await answered(joined, commandId)).toMatchObject([
     { status: 'failed', reason: 'compact_failed' },
   ])
+  expect((await contextOf(joined, chat)).now).toBeNull()
   expect(compactingSessions.size).toBe(0)
   expect(
     rows(

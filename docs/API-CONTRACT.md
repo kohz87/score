@@ -1031,8 +1031,10 @@ autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the conte
   **Claude Code** (decision 276): `used` is what the program told with the agent's last message in this chat, `window` the size up to
   which it lets a chat grow (400,000, or what the model holds when that is less: 100 %), `autoCompactAt` where it shortens it by
   itself (33,000 before), `parts` `[]`, `source` `provider_usage`. `used` and `window` are `null`, "not known", before the first reply, after a turn of an older Score, with another session of
-  the program and with another model until its first turn ends. While a goal of the chat is at work it is about the goal's room.
+  the program and with another model until its first turn ends. After a shortening only `used` is `null`, until a message tells the new size. While a goal of the chat is at work it is about the goal's room.
   Codex tells nothing: always `null`. For both `now`: `'working'` (in whichever chat) `| 'compacting' | null`; it can be compacted when null.
+  For every other agent `now` is `'compacting'` while the answer to a compact request of this session still comes, else `null`: a page
+  that waits for one and reads `null` knows that none will come, as after a restart.
 - **H** `POST /api/agents/:agentId/sessions/:sessionId/compact` `{ keepRecent?: int 1-20; keep?: string ≤ 300 }` → `202 { commandId }` (PLAN 5.36;
   schemas in `packages/contract/src/compaction.ts`). Asks Hermes to compact (summarise the older turns of) one of the agent's
   room sessions (`score-<roomId>-<agentId>`, which in an imported room that continues a Hermes session stands for that session;
@@ -1050,8 +1052,13 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   compression continuation); the context meter reads the next run's usage. Idempotent per `Idempotency-Key`.
   **Claude Code** (decision 276): a run of its own in the agent's line (`runs`, without a message; its use is counted), that only
   looks; messages wait for it and Stop ends it. `keep` is what the summary must keep. `409 session_busy` while the agent works in any
-  chat. In the answer `before` and `after` are `null`; `shortening?: ChatShortening` says what it came to, `said?` the program's own
-  words for a refusal, `why?` Score's reason for not starting it, `stopped?: true` that the person stopped it. No memory note is written.
+  chat, `409 paused` while the agent ("<agent> is paused.") or everyone ("The team is paused.") is paused. In the answer `before` and `after` are `null`; `shortening?: ChatShortening` says what it came to, `said?` the program's own
+  words for a refusal, `why?` Score's reason for not starting it or for ending it (its time limit, too much output, Score closed), `stopped?: true` that the
+  person stopped it, and only that. Of `keep` the program gets one line without control and direction characters, and with a space after
+  each `@` that stands before something. No memory note is written.
+- **H** `POST /api/agents/:agentId/sessions/:sessionId/compact/stop` → `202 { ok: true }` (decision 276, Claude Code): ends the compaction that
+  runs for this chat, or in the room of its goal, and nothing else; its answer comes as `session.compacted` with `stopped`. `404` as
+  for compact, `409 conflict` when nothing is being compacted. Idempotent per `Idempotency-Key`.
 - **S** `GET /api/rooms/:roomId/shortenings` → `ChatShortenings` `{ asOfSeq; several: boolean; items: ChatShortening[] }`: where the chats of a Claude
   Code agent in this room were shortened, by the program itself or on request, the oldest first (`several`: more than one agent is in it). `ChatShortening` `{ id; agentId; at; jobId;
   inGoal; byYou; before; after; hasSummary; messageId; textAt }`: `before` and `after` in percent of the size above, `after` `null` until

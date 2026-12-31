@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { FolderRef } from '@score/contract'
+import { runningCompactions } from '../../domain/coding-context.ts'
 import { goalProjectId, projectFolder } from '../../domain/workspaces.ts'
 import { codingFolderOf, isCodingId } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
@@ -35,6 +36,8 @@ export function assertIdle(sqlite: DatabaseSync, { jobId, agentId }: Chat): void
     .map((row) => row['state'])
   if (turns.includes('active'))
     throw conflict('The agent is still at work in this chat. Wait for it or stop it first.')
+  if (runningCompactions(sqlite, jobId).some((run) => run.agentId === agentId))
+    throw conflict('The agent is summing up this chat. Wait for it or stop it first.')
   if (turns.length > 0)
     throw conflict(
       'A message in this chat still waits for the agent. Wait for the answer or take the message back first.',

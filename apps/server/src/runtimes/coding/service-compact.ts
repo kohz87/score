@@ -1,4 +1,3 @@
-import type { SessionContextReading } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
 import {
@@ -10,15 +9,18 @@ import {
 } from '../../domain/coding-context.ts'
 import { copyKey, heldCopies } from '../../domain/copy-holds.ts'
 import { readRun, runDraft } from '../../domain/engine/run-records.ts'
+import { pausedNote } from '../../domain/work/paused.ts'
 import { capabilitiesOf } from '../../engines/engine-of.ts'
-import type { AgentEngine } from '../../engines/registry.ts'
+import type { AgentEngine, SizeReading } from '../../engines/registry.ts'
 import { HttpError } from '../../errors.ts'
 import { redactBounded } from '../../redact.ts'
+import { promptLine } from '../../visible-text.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { sizeSaid } from './context-records.ts'
 import { driverFor } from './drivers.ts'
 import { launchEnv } from './launch-env.ts'
 import { stoppedInfo } from './outcome-info.ts'
+import type { StopReason } from './process.ts'
 import { writeSettings } from './run-files.ts'
 import { CodingRuntimeStops } from './service-stops.ts'
 import {
@@ -50,6 +52,24 @@ const failed = (why?: string, reason: Failed['reason'] = 'compact_failed'): Fail
   ...(why ? { why } : {}),
 })
 
+/** What the page is told when it was stopped: only a person's Stop is one, for all else there is a reason. */
+export const stoppedAnswer = (reason: StopReason, turnMs: number): Failed =>
+  reason === 'user'
+    ? { ...failed(), stopped: true }
+    : failed(
+        reason === 'timeout'
+          ? `Score stopped it after ${Math.round(turnMs / 60_000)} minutes.`
+          : reason === 'output_limit'
+            ? 'Score stopped it, because Claude Code wrote too much.'
+            : 'Score was closed in the meantime.',
+      )
+
+/**
+ * The person's words as one line behind the program's command, without what nobody sees. An @ straight before a name can make the
+ * program read that file, so a space goes in between: "@/notes/plan.md" becomes "@ /notes/plan.md".
+ */
+const keepWords = (keep: string): string => promptLine(keep).replace(/@(?=\S)/g, '@ ')
+
 interface Sums extends ChatOfAgent {
   session: string
   /** Where its last turn worked: the program keeps its chats by folder. */
@@ -71,7 +91,7 @@ interface Heard {
  */
 export class CodingRuntimeCompaction extends CodingRuntimeStops {
   /** The engine's `sessionContext`. Only Claude Code tells it: of Codex nothing is ever stored. */
-  contextOf(req: { agentId: string; sessionId: string }): SessionContextReading | null {
+  contextOf(req: { agentId: string; sessionId: string }): SizeReading | null {
     return this.deps.db.read((sqlite) => {
       const chat = chatOfSession(sqlite, req)
       return chat && chatSize(sqlite, chat)
@@ -112,8 +132,7 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
     if (session === null || !last) return failed(undefined, 'no_session')
     const runId = `cr_${randomUUID()}`
     const model = last.model ?? agent.model
-    // One line: the program reads what follows as the words of its command.
-    const words = (keep ?? '').replace(/\s+/g, ' ').trim()
+    const words = keepWords(keep ?? '')
     await ingest.submit({
       ...{ source: `coding:${agentId}`, identity: `compaction:${runId}` },
       apply({ sqlite, now }) {
@@ -127,6 +146,12 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
         return [runDraft(sqlite, runId)]
       },
     })
+    // Stopped, or Score closed, before it stood in the agent's line: nothing is started.
+    if (this.isCancelled(runId) || this.endIsKept(runId)) return stoppedAnswer('user', 0)
+    if (this.closed) {
+      await this.finish(newTranslation(runId, agentId, jobId), stoppedInfo('shutdown', 0, 'estimated')) // prettier-ignore
+      return stoppedAnswer('shutdown', 0)
+    }
     let answer: CompactSessionResult = failed()
     const entry = this.takeUp(
       agent,
@@ -141,9 +166,12 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
       },
     )
     await entry.ended
-    const run = readRun(db.sqlite, runId)
     // Stopped while it waited, or before anything was started.
-    return run.status === 'cancelled' ? { ...failed(), stopped: true } : answer
+    return this.isCancelled(runId) ? stoppedAnswer('user', 0) : answer
+  }
+
+  private isCancelled(runId: string): boolean {
+    return readRun(this.deps.db.sqlite, runId).status === 'cancelled'
   }
 
   /** Why nothing of this agent may be started now, as for a turn. */
@@ -154,6 +182,8 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
       if (error instanceof HttpError) return error.message
       throw error
     }
+    const paused = pausedNote(this.deps.db.sqlite, agent)
+    if (paused !== null) return paused
     if (this.hasUnresolvedGroup(agent.id)) return UNRESOLVED_NOTE
     return this.deps.frozen?.() ?? this.deps.unit?.block() ?? null
   }
@@ -166,14 +196,12 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
       await this.finish(translation, { ...info, costKind: 'estimated' })
       return answer
     }
+    const turnMs = this.deps.maxTurnMs ?? 30 * 60_000
     const refuse = (why: string) => end({ status: 'failed', error: why }, failed(why))
     const stop = async () => {
-      const turnMs = this.deps.maxTurnMs ?? 30 * 60_000
-      await this.finish(
-        translation,
-        stoppedInfo(entry.stopBeforeStart ?? 'user', turnMs, 'estimated'),
-      )
-      return { ...failed(), stopped: true as const }
+      const reason = entry.stopBeforeStart ?? 'user'
+      await this.finish(translation, stoppedInfo(reason, turnMs, 'estimated'))
+      return stoppedAnswer(reason, turnMs)
     }
     if (entry.stopBeforeStart) return stop()
     // Read as it is now: it may have waited.
@@ -206,7 +234,7 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
         denyWrites: this.denyWrites(),
       },
     })
-    const deadline = Date.now() + (this.deps.maxTurnMs ?? 30 * 60_000)
+    const deadline = Date.now() + turnMs
     let index = 0
     const start = async (
       attempt: number,
@@ -271,10 +299,10 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
     }
     if (outcome.stopped) {
       await this.finish(translation, {
-        ...stoppedInfo(outcome.stopped, deadline, 'estimated'),
+        ...stoppedInfo(outcome.stopped, turnMs, 'estimated'),
         ...group,
       })
-      return { ...failed(), stopped: true }
+      return stoppedAnswer(outcome.stopped, turnMs)
     }
     const said = oneLine(
       heard.refused?.said ?? heard.result?.error ?? heard.result?.text ?? outcome.stderr,
