@@ -56,16 +56,18 @@ export function deliver(options: {
   steps?: string
   /** `NO_SCREEN_HERE`, '' for an agent without a screen of its own, null in a turn that has it. */
   screen?: string | null
+  /** `OWN_NOTES`, or '' in a turn without that tool. */
+  notes?: string
   sent: string
-  /** The hash of what this session has of Score's own words: `steps` and `screen`. */
+  /** The hash of what this session has of Score's own words: `steps`, `screen` and `notes`. */
   stepsSent?: string
   resumed: boolean
   message: string
   temporary: string[]
 }): Delivery {
   const { frame, memory, note = '', steps = '', screen = '', sent, stepsSent = '' } = options
-  const { resumed, message } = options
-  const words = wordsOfTurn({ steps, screen, sent: resumed ? stepsSent : '' })
+  const { resumed, message, notes = '' } = options
+  const words = wordsOfTurn({ steps, screen, notes, sent: resumed ? stepsSent : '' })
   /** Its session began before Score said this, or with other words. */
   const lacksWords = resumed && words.news !== ''
   if (!options.byFile)

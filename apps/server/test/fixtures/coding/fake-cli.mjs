@@ -18,6 +18,7 @@ import { fakeCodexLogin } from './fake-codex-login.mjs'
 import { fakeFeatures, fakeSearch, isSearch } from './fake-codex-search.mjs'
 import { openAsks } from './fake-asks.mjs'
 import { isGoal, playGoal } from './fake-goal.mjs'
+import { playNotes } from './fake-notes.mjs'
 import { playLong } from './fake-long.mjs'
 
 const [runtime, ...args] = process.argv.slice(2)
@@ -134,6 +135,11 @@ const partOf =
 if (isGoal(prompt) && !partOf && !prompt.includes('[fixture:')) {
   process.on('SIGINT', () => process.exit(130))
   await playGoal(runtime, prompt, args)
+  process.exit()
+}
+if (process.env.SCORE_CODING_FAKE_NOTES && prompt.includes('[notes]')) {
+  process.on('SIGINT', () => process.exit(130))
+  await playNotes(runtime, args)
   process.exit()
 }
 const taskWord = [...prompt.matchAll(/\[task:([^\]"\\]+)\]/g)].at(-1)?.[1]

@@ -5,15 +5,22 @@ import type { ScoreDb } from './db/index.ts'
 import { AGENT_BOX, createDeskUnits } from './desks/box/desk-units.ts'
 import { codeAuthor } from './http/code-git.ts'
 import { isInstallationId } from './installation-identity.ts'
+import { memoryForProgram } from './knowledge/memory/agent-memory.ts'
+import type { KnowledgeVault } from './knowledge/vault.ts'
 import { NODE_DEPS } from './net/pinned-deps.ts'
+import { redactKeys } from './redact-keys.ts'
 import { createAgentBoxes, type AgentBoxes } from './runtimes/coding/agent-box/agent-box.ts'
 import { keysAreShut } from './runtimes/coding/agent-box/keys-probe.ts'
+import { createCodingMemory } from './runtimes/coding/memory/turn.ts'
+import type { CodingMemory } from './runtimes/coding/memory/types.ts'
 import type { BackendStatus } from './runtimes/coding/unit-backend.ts'
 import { createPackageDoor } from './runtimes/coding/agent-box/package-door.ts'
 import { pdeathsigSupport } from './runtimes/coding/pdeathsig-exec.ts'
 import { realRunTool } from './runtimes/coding/unit-systemd-types.ts'
 import { findBwrap } from './runtimes/confine/find-bwrap.ts'
 import { confinementState } from './runtimes/confine/state.ts'
+import { toolText } from './runtimes/score/tools/tool-text.ts'
+import { realClock } from './start-server-score.ts'
 import { ownHostsOf } from './start-server-desks.ts'
 import { noteDeskBase, workspaceBase } from './workspace/base.ts'
 import { forbiddenForms } from './workspace/policy.ts'
@@ -31,6 +38,19 @@ export const backendLine = (status: BackendStatus): string =>
             .map((c) => c.detail)
             .join('; ')})`
   }\n`
+
+/** The notes of coding agents: as a tool of theirs, and what this returns, as text for their prompts. */
+export function joinCodingMemory(
+  coding: { ownMemory: CodingMemory | null },
+  db: ScoreDb,
+  vault: KnowledgeVault | undefined,
+): (agentId: string) => string {
+  coding.ownMemory = createCodingMemory({
+    ...{ db, vault: () => vault, now: () => realClock.now() },
+    toolText: (bytes) => toolText(bytes, redactKeys),
+  })
+  return (agentId) => db.read((sqlite) => memoryForProgram(vault, sqlite, agentId))
+}
 
 const AGAIN_MS = 30_000
 const LOOKING = 'Score is still looking at what works on this computer'

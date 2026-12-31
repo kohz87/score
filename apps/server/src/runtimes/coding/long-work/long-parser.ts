@@ -17,8 +17,9 @@ const SHORTENED = 'The conversation so far was shortened.'
 export function createLongClaudeParser(
   cwd: string | undefined,
   listener: LongListener,
+  memory?: () => boolean,
 ): LineParser {
-  const inner = createInnerClaudeParser(cwd)
+  const inner = createInnerClaudeParser(cwd, memory)
   let last: Result | null = null
   let answer: Result | null = null
   let halfWay = false

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
 import { factOf } from '../../knowledge/memory/lines.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { MEMORY_STEP, REMEMBERS } from '../coding/memory/step.ts'
 import { stepOf } from './tool-views.ts'
 import { REMEMBER_TOOL } from './tools/names.ts'
 
@@ -11,6 +12,8 @@ import { REMEMBER_TOOL } from './tools/names.ts'
 // it in words of its own stays.
 
 const DELETED = '[deleted]'
+/** A step's text is stored up to here (`translate-events.ts`): of a longer one the fact can't be told any more. */
+const WHOLE_BYTES = 2_000
 
 const EntrySchema = z.object({
   session_id: z.string(),
@@ -64,7 +67,46 @@ export function blankNote(
         .run(preview, runId, place, REMEMBER_TOOL)
     drafts.push(...blankMessage(sqlite, runId, steps), ...liveActivityDraft(sqlite, runId))
   }
-  return drafts
+  return [...drafts, ...blankSteps(sqlite, agentId, gone)]
+}
+
+const StepRow = z.object({
+  run_id: z.string(),
+  seq: z.int(),
+  call_id: z.string(),
+  preview: z.string(),
+})
+/**
+ * The same for a coding program, of which Score has the steps only: what stands in the program's own files stays there. One that was
+ * cut is blanked whatever it said.
+ */
+function blankSteps(
+  sqlite: DatabaseSync,
+  agentId: string,
+  gone: (fact: string) => boolean,
+): DomainEventDraft[] {
+  const rows = sqlite
+    .prepare(
+      `SELECT t.run_id, t.seq, t.call_id, t.preview FROM tool_calls t JOIN runs r ON r.id = t.run_id
+       WHERE r.profile = ? AND r.runtime IN ('claude-code', 'codex') AND t.tool = ? AND t.call_id IS NOT NULL
+         AND substr(t.preview, 1, ?) = ?`,
+    )
+    .all(agentId, MEMORY_STEP, REMEMBERS.length, REMEMBERS)
+    .map((row) => StepRow.parse(row))
+    .filter(
+      ({ preview }) =>
+        Buffer.byteLength(preview) > WHOLE_BYTES || gone(preview.slice(REMEMBERS.length)),
+    )
+  const preview = REMEMBERS + DELETED
+  for (const { run_id: runId, seq } of rows)
+    sqlite
+      .prepare('UPDATE tool_calls SET preview = ? WHERE run_id = ? AND seq = ?')
+      .run(preview, runId, seq)
+  return [...new Set(rows.map(({ run_id: runId }) => runId))].flatMap((runId) => {
+    const steps = rows.filter((row) => row.run_id === runId)
+    const calls = steps.map(({ call_id: callId }) => ({ callId, preview }))
+    return [...blankMessage(sqlite, runId, calls, MEMORY_STEP), ...liveActivityDraft(sqlite, runId)]
+  })
 }
 
 /** The steps are copied into the reply when it ends (`completeRunMessage`). */
@@ -72,6 +114,7 @@ function blankMessage(
   sqlite: DatabaseSync,
   runId: string,
   steps: readonly { callId: string; preview: string }[],
+  tool = REMEMBER_TOOL,
 ): DomainEventDraft[] {
   const found = sqlite
     .prepare(
@@ -85,7 +128,7 @@ function blankMessage(
   let changed = false
   for (const part of parts) {
     const step = steps.find(({ callId }) => callId === part['callId'])
-    if (part.kind !== 'tool' || part['tool'] !== REMEMBER_TOOL || !step) continue
+    if (part.kind !== 'tool' || part['tool'] !== tool || !step) continue
     part['args'] = step.preview
     changed = true
   }

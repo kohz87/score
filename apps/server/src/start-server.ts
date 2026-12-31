@@ -36,9 +36,8 @@ import { enginePort } from './engines/registry.ts'
 import { buildServerApps } from './start-server-apps.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
 import { codeOf } from './start-server-code.ts'
-import { backendLine, buildAgentBoxes } from './start-server-coding.ts'
+import { backendLine, buildAgentBoxes, joinCodingMemory } from './start-server-coding.ts'
 import { buildDesks } from './start-server-desks.ts'
-import { memoryForProgram } from './knowledge/memory/agent-memory.ts'
 import { startKnowledge } from './start-server-knowledge.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
@@ -325,8 +324,7 @@ export async function startServer(
     // Nothing is admitted yet, so no turn can miss them.
     const parts = { port: composite, orchestrator: executor, boards, apps: apps.tools, ...notes }
     score.tools.connect(knowledge ? { ...parts, vault: knowledge } : parts)
-    codingMemory.of = (agentId) =>
-      database.read((sqlite) => memoryForProgram(knowledge, sqlite, agentId))
+    codingMemory.of = joinCodingMemory(coding, database, knowledge)
     app = buildApp({
       config,
       port: composite,

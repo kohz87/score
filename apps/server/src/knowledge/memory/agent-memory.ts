@@ -40,7 +40,7 @@ export const memoryForPrompt = (
   return look ? memoryText(look) : MEMORY_AWAY
 }
 
-/** For a coding program: what is read in every chat. It has no tool for the rest. */
+/** For a coding program: what is read in every chat. The rest it finds with `recall`, where it has the tools (coding/memory). */
 export const memoryForProgram = (
   vault: KnowledgeVault | undefined,
   sqlite: DatabaseSync,

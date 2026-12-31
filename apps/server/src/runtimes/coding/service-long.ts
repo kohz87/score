@@ -36,7 +36,7 @@ import type { StopReason } from './process.ts'
 import { boxSettings } from './service-box.ts'
 import type { ActiveRun } from './service-types.ts'
 import type { StoredCodingAgent } from './store.ts'
-import type { LineParser } from './types.ts'
+import type { LineParser, ParserOptions } from './types.ts'
 
 /** Before what the person writes meanwhile, so that no text of theirs is taken for a command of the program (`/goal`). */
 const WHILE_YOU_WORK = 'The person writes, while you work:\n\n'
@@ -60,7 +60,7 @@ export interface LongTurn {
   note: string
   /** Whether its questions go to the person. */
   asks: boolean
-  createParser(options: { cwd: string }): LineParser
+  createParser(options: ParserOptions): LineParser
   /** What goes in as the program starts. Each launch begins here. */
   first(prompt: string): string
   attach(input: ProgramInput): void

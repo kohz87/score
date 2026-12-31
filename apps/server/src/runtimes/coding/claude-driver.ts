@@ -6,6 +6,7 @@ import { inRoots } from './worker-sources.ts'
 import { createClaudeParser } from './claude-parser.ts'
 import { claudeDenyRules, claudeWriteRules } from './claude-rules.ts'
 import { claudeLong } from './long-work/claude-long.ts'
+import { memoryToolNames } from './memory/step.ts'
 import { SCREEN_SERVER } from './screen/types.ts'
 import type { CodingDriver, DriverRunOptions } from './types.ts'
 
@@ -75,7 +76,12 @@ export const claudeDriver: CodingDriver = {
     const { long } = options
     const screen = options.worker ? null : options.screen
     // Its tools change nothing but a screen of their own, so nobody is asked about them.
-    const screenTools = screen ? [`mcp__${SCREEN_SERVER}`] : []
+    // Nor about the agent's own notes, and only about these three: who may write and what waits, Score decides (memory/turn.ts).
+    const memory = options.worker ? null : options.memory
+    const ownTools = [
+      ...(screen ? [`mcp__${SCREEN_SERVER}`] : []),
+      ...(memory ? memoryToolNames : []),
+    ]
     if (long) args.push('--input-format', 'stream-json')
     const asks =
       options.permission === 'workspace-write' &&
@@ -88,20 +94,20 @@ export const claudeDriver: CodingDriver = {
     else if (asks)
       args.push(...['--permission-prompts', 'host', '--permission-prompt-tool', 'mcp__score__ask'])
     else args.push('--permission-prompts', 'none')
-    const servers = [asks, screen?.file].filter((file) => typeof file === 'string')
+    const servers = [asks, screen?.file, memory?.file].filter((file) => typeof file === 'string')
     if (servers.length > 0) args.push('--mcp-config', ...servers)
     switch (options.permission) {
       case 'read-only':
         // Only the reading tools exist at all; dontAsk refuses anything else.
         args.push('--permission-mode', 'dontAsk', '--tools', 'Read,Grep,Glob')
-        if (screen) args.push('--allowed-tools', ...screenTools)
+        if (ownTools.length > 0) args.push('--allowed-tools', ownTools.join(','))
         break
       case 'workspace-write':
         args.push(
           '--permission-mode',
           'acceptEdits',
           '--allowed-tools',
-          [...(asks ? ALLOWED_ASKING : ALLOWED_UNASKED), ...screenTools].join(','),
+          [...(asks ? ALLOWED_ASKING : ALLOWED_UNASKED), ...ownTools].join(','),
         )
         break
       case 'full':
@@ -268,7 +274,9 @@ export const claudeDriver: CodingDriver = {
   },
   box: { since: '2.1.358' },
   long: claudeLong,
-  createParser: (options) => createClaudeParser(options.cwd),
+  // The oldest that was seen with tools of Score (docs/runbooks/RT.CC-11-real-check.md); its notes weren't tried yet.
+  memory: { since: '2.1.355' },
+  createParser: ({ cwd, memory }) => createClaudeParser(cwd, memory),
   settingsFile(denyPaths, denyFiles) {
     return {
       name: 'claude-settings.json',

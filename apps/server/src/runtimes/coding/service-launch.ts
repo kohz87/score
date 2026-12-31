@@ -118,6 +118,7 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
       entry.endAsks?.()
       entry.long?.end()
       await entry.endScreen?.()
+      entry.endMemory?.()
       await entry.endBox?.().catch((error: unknown) => this.deps.onError?.(error))
       for (const file of temporary) rmSync(file, { force: true })
     }

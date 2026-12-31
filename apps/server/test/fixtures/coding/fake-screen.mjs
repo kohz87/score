@@ -3,12 +3,11 @@
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
-const NAME = 'score_screen'
 /** So long a turn keeps its screen on when a test wants to watch it. */
 const WATCHED_MS = 60_000
 
 /** How this launch starts the server, or null: the turn has no screen. */
-export function screenServer(args) {
+export function screenServer(args, NAME = 'score_screen') {
   const at = args.indexOf('--mcp-config')
   for (let n = at + 1; at !== -1 && args[n] !== undefined && !args[n].startsWith('--'); n += 1) {
     const found = JSON.parse(readFileSync(args[n], 'utf8')).mcpServers[NAME]
@@ -23,8 +22,8 @@ export function screenServer(args) {
   return command ? { command, args: set('args') } : null
 }
 
-export async function openScreen(args) {
-  const start = screenServer(args)
+export async function openScreen(args, name) {
+  const start = screenServer(args, name)
   if (!start) return null
   const server = spawn(start.command, start.args, { stdio: ['pipe', 'pipe', 'inherit'] })
   const pending = new Map()

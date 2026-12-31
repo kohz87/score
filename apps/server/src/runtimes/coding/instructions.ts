@@ -71,16 +71,25 @@ for it, say so if you are asked to use it, and don't look for the person's own b
 export const SCREEN_SWITCHED_OFF =
   'The person switched your own screen off. You have none now, in long work neither.'
 
+/**
+ * Said where the agent has the tool. It holds without it too, so it is never taken back; and it is the same in every turn, so a session
+ * is told once.
+ */
+export const OWN_NOTES = `What should last beyond this chat goes into your notes in Score, with the tool "remember" of "score_memory", when you have it: not into
+a memory folder or file of your own program, which Score doesn't let you write. The person sees these notes, and you get them in later chats; never
+put a key or a password there.`
+
 /** What Score adds to the role and instructions of a turn, as one text. */
-const ownWords = (steps: string, screen: string): string =>
-  [steps, screen].filter(Boolean).join('\n\n')
+const ownWords = (steps: string, screen: string, notes: string): string =>
+  [steps, screen, notes].filter(Boolean).join('\n\n')
 
 /** Which of these words a session has, by the hash that was kept of them. Older words count as none. */
-function hasWords(hash: string, steps: string): { steps: string; screen: string } {
+function hasWords(hash: string, steps: string): { steps: string; screen: string; notes: string } {
   for (const one of [steps, ...Object.values(OWN_STEPS), ''])
     for (const screen of ['', ...Object.values(NO_SCREEN_HERE)])
-      if (blockHash(ownWords(one, screen)) === hash) return { steps: one, screen }
-  return { steps: '', screen: '' }
+      for (const notes of [OWN_NOTES, ''])
+        if (blockHash(ownWords(one, screen, notes)) === hash) return { steps: one, screen, notes }
+  return { steps: '', screen: '', notes: '' }
 }
 
 /**
@@ -90,21 +99,27 @@ function hasWords(hash: string, steps: string): { steps: string; screen: string 
 export function wordsOfTurn(options: {
   steps: string
   screen: string | null
+  /** `OWN_NOTES`, or '' in a turn without the tool: what the session has of them stays. */
+  notes?: string
   /** The hash of what this session has. */
   sent: string
 }): { all: string; news: string; kept: string } {
-  const { steps, screen, sent } = options
+  const { steps, screen, notes = '', sent } = options
   const has = hasWords(sent, steps)
   const screenNews = screen === null || screen === has.screen ? '' : screen || SCREEN_SWITCHED_OFF
-  const news = ownWords(steps === has.steps ? '' : steps, screenNews)
+  const news = ownWords(
+    steps === has.steps ? '' : steps,
+    screenNews,
+    notes === has.notes ? '' : notes,
+  )
   return {
-    all: ownWords(steps, screen ?? ''),
+    all: ownWords(steps, screen ?? '', notes),
     news,
     // Also words of an older version, as long as nothing newer was said.
     kept:
       news === '' && sent !== ''
         ? sent
-        : blockHash(ownWords(steps || has.steps, screen ?? has.screen)),
+        : blockHash(ownWords(steps || has.steps, screen ?? has.screen, notes || has.notes)),
   }
 }
 

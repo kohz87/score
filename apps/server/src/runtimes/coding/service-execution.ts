@@ -12,7 +12,8 @@ import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
 import { atOnceEnv, chatSettings, launchEnv } from './launch-env.ts'
 import { deliver, writeSettings } from './run-files.ts'
-import { CodingRuntimeLong, NEEDS_UNIT } from './service-long.ts'
+import { NEEDS_UNIT } from './service-long.ts'
+import { CodingRuntimeMemory } from './service-memory.ts'
 import { isPast, type Deadline } from './supervisor.mjs'
 import {
   folderNote,
@@ -44,7 +45,7 @@ import { listened } from './step-lists/keeper.ts'
 import type { CodingEvent } from './types.ts'
 import type { StopReason } from './process.ts'
 
-export class CodingRuntimeExecution extends CodingRuntimeLong {
+export class CodingRuntimeExecution extends CodingRuntimeMemory {
   protected async executeRun(
     temporary: string[],
     entry: ActiveRun,
@@ -204,7 +205,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
           stopCause(entry.stopBeforeStart),
           stopped(entry.stopBeforeStart),
         ))
-      const made = (long ?? driver).createParser({ cwd: checked.real })
+      const made = (long ?? driver).createParser(this.parsing(entry, checked.real))
       const parser = heard(listened(made, steps), () => {
         ingest
           .submit(heardObservation(translation, unshown++))
@@ -234,7 +235,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
           }))
       }
       const askConfig = (await asks?.configFor(attempt, temporary)) ?? null
-      const screen = await this.screenOf(entry, attempt, temporary)
+      const { words, ...servers } = await this.serversOf(entry, driver, attempt, temporary)
       // Not a visible queued -> running step for a turn that has been stopped already.
       if (entry.stopBeforeStart)
         return void (await endUnlaunched(
@@ -275,7 +276,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         ...{ byFile: driver.instructions === 'file', frame },
         note: [long?.note, box?.note].filter(Boolean).join('\n\n'),
         steps: keepsSteps && driver.stepsAs ? OWN_STEPS[driver.stepsAs] : '',
-        screen: this.screenWords(entry, screen),
+        ...words,
         memory: this.deps.memory?.(agent.id) ?? '',
         ...(resume && job ? cliSessionTold(db.sqlite, job, agent.id) : NOTHING_TOLD),
         ...{ resumed: resume !== null, message, temporary },
@@ -300,8 +301,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
         ...(advisorModel ? { advisorModel } : {}),
         ...(askConfig ? { askConfig } : {}),
-        ...(screen ? { screen } : {}),
-        ...(long ? { long: { asks: long.asks } } : {}),
+        ...{ ...servers, long: long && { asks: long.asks } },
         pictures,
       })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the

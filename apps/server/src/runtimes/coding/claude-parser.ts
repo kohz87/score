@@ -1,5 +1,6 @@
 import type { CodingQuotaWindow } from '@score/contract'
 import { claudeQuotaFromRecord } from './quota.ts'
+import { memoryStep } from './memory/step.ts'
 import { withBounds } from './note.ts'
 import type { CodingEvent, LineParser } from './types.ts'
 import {
@@ -39,15 +40,18 @@ import { detail, preview, resultText, subStatus, systemKind } from './claude-hel
 // stream-json output (system/init, assistant, user, result). Parsed defensively: anything that doesn't match is counted
 // and dropped, never stored raw.
 
-export function createClaudeParser(cwd?: string): LineParser {
-  return withBounds(createInnerClaudeParser(cwd))
+export function createClaudeParser(cwd?: string, memory?: () => boolean): LineParser {
+  return withBounds(createInnerClaudeParser(cwd, memory))
 }
 
 /**
  * `nextTurn` is for long work, where a run has several turns of the program, each with its own result: what comes after one
  * belongs to the next (long-work/long-parser.ts).
  */
-export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn(): void } {
+export function createInnerClaudeParser(
+  cwd?: string,
+  memory?: () => boolean,
+): LineParser & { nextTurn(): void } {
   const stats = { unknown: 0, malformed: 0 }
   let spoke = false
   // Sticky for the whole attempt, also after the result record (like Codex): decided once the stream was processed.
@@ -218,8 +222,10 @@ export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn()
               kind: 'tool_start',
               callId: use.data.id,
               ...(parent ? { parentCallId: parent } : {}),
-              tool: use.data.name,
-              preview: preview(use.data.name, use.data.input),
+              ...((memory?.() && memoryStep(use.data.name, use.data.input)) || {
+                tool: use.data.name,
+                preview: preview(use.data.name, use.data.input),
+              }),
               ...(toolDetail ? { detail: toolDetail } : {}),
             })
           } else if (advisorUse.success && message.data.type === 'assistant') {

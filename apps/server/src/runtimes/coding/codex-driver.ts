@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { inRoots } from './worker-sources.ts'
 import { checkedEffort } from './types.ts'
 import { createCodexParser } from './codex-parser.ts'
+import { MEMORY_SERVER } from './memory/types.ts'
 import { SCREEN_SERVER, type ScreenLaunch } from './screen/types.ts'
 import type { CodingDriver, DriverRunOptions } from './types.ts'
 
@@ -15,22 +16,27 @@ const SANDBOX = {
   full: 'danger-full-access',
 } as const
 
-/** The screen's tool server as settings of this one start. A JSON string is a TOML string too. */
-function screenArgs(screen: ScreenLaunch | null | undefined): string[] {
-  if (!screen) return []
+/** One of Score's tool servers as settings of this one start. A JSON string is a TOML string too. */
+function serverArgs(name: string, server: ScreenLaunch | null | undefined): string[] {
+  if (!server) return []
   const set = {
-    command: screen.command,
-    args: screen.args,
+    command: server.command,
+    args: server.args,
     startup_timeout_sec: 20,
-    tool_timeout_sec: Math.ceil(screen.waitMs / 1000),
-    // Its tools change nothing but a screen of their own, and with "never" nobody could be asked.
+    tool_timeout_sec: Math.ceil(server.waitMs / 1000),
+    // Their tools change nothing but a screen of their own or the agent's own notes, and with "never" nobody could be asked.
     default_tools_approval_mode: 'approve',
   }
   return Object.entries(set).flatMap(([key, value]) => [
     '-c',
-    `mcp_servers.${SCREEN_SERVER}.${key}=${JSON.stringify(value)}`,
+    `mcp_servers.${name}.${key}=${JSON.stringify(value)}`,
   ])
 }
+
+const ownServers = ({ screen, memory }: DriverRunOptions): string[] => [
+  ...serverArgs(SCREEN_SERVER, screen),
+  ...serverArgs(MEMORY_SERVER, memory),
+]
 
 /**
  * `-i, --image <FILE>...` of `exec` and `exec resume` (help of 0.170.0) takes every word up to the next option, also the `-` of the
@@ -79,7 +85,7 @@ export const codexDriver: CodingDriver = {
       if (options.model) args.push('-m', options.model)
       const effort = checkedEffort(options.effort, CODEX_EFFORTS)
       if (effort) args.push('-c', `model_reasoning_effort="${effort}"`)
-      args.push(...screenArgs(options.screen))
+      args.push(...ownServers(options))
       args.push('-')
       return args
     }
@@ -100,7 +106,7 @@ export const codexDriver: CodingDriver = {
     if (options.model) args.push('-m', options.model)
     const effort = checkedEffort(options.effort, CODEX_EFFORTS)
     if (effort) args.push('-c', `model_reasoning_effort="${effort}"`)
-    if (!options.worker) args.push(...screenArgs(options.screen))
+    if (!options.worker) args.push(...ownServers(options))
     args.push('-')
     return args
   },
@@ -179,5 +185,7 @@ export const codexDriver: CodingDriver = {
             beyondWorkspace: true,
           },
   },
-  createParser: (options) => createCodexParser(options.cwd),
+  // Seen with a tool server of Score (docs/runbooks/LW-screen-real-check.md); its notes weren't tried yet.
+  memory: { since: '0.170.0' },
+  createParser: ({ cwd, memory }) => createCodexParser(cwd, memory),
 }

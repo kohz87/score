@@ -118,6 +118,8 @@ export interface ActiveRun {
   process?: { stop(reason?: StopReason, afterMs?: number): void }
   /** The screen of the turn goes off (decision 249). */
   endScreen?: () => Promise<void>
+  /** Nothing is noted for the turn any more. Set while it has the tool for that. */
+  endMemory?: () => void
   /** What the box of the turn left is cleared away (decision 266). */
   endBox?: () => Promise<void>
   /** Long work (LW-2): how it is asked to stop, and what is cleared away when it is over. */

@@ -1,3 +1,4 @@
+import { memoryStep } from './memory/step.ts'
 import { boundId, MAX_REPLY_BYTES, rememberId, withBounds } from './note.ts'
 import type { CodingEvent, LineParser } from './types.ts'
 import {
@@ -24,12 +25,15 @@ import { createCodexUnknown, lossOf } from './codex-unknown.ts'
 // Codex CLI, headless: `codex exec --json`. Event shapes follow OpenAI's documented JSONL stream
 // (thread.started, item.started/completed, turn.completed/failed). Anything else is counted, and costs the answer or is noted.
 
-export function createCodexParser(cwd?: string): LineParser {
-  const inner = createInnerCodexParser(cwd)
+export function createCodexParser(cwd?: string, memory?: () => boolean): LineParser {
+  const inner = createInnerCodexParser(cwd, memory)
   return withBounds(inner)
 }
 
-function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number } {
+function createInnerCodexParser(
+  cwd?: string,
+  memory?: () => boolean,
+): LineParser & { ownBytes(): number } {
   const stats = { unknown: 0, malformed: 0 }
   let spoke = false
   // 7.7a §6: every agent_message is validated; a malformed or empty completed one invalidates authority for the turn.
@@ -278,6 +282,10 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
         const events: CodingEvent[] = []
         if (!started.has(id)) {
           rememberId(started, id)
+          const note =
+            memory?.() && server
+              ? memoryStep(`mcp__${server}__${call.data.tool}`, item.data.item['arguments'])
+              : null
           events.push({
             kind: 'tool_start',
             callId: id,
@@ -287,6 +295,7 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
                 ? `${server}.${call.data.tool}`
                 : call.data.tool,
             preview: '',
+            ...note,
           })
         }
         if (phase === 'item.completed')

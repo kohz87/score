@@ -52,5 +52,5 @@ ${background ? BESIDE : IN_FRONT} When you have asked for
 something and nobody answers, go on with other work; you are told of the answer.
 Agents that you start yourself don’t get this text or the owner’s instructions above: write into each one’s task what it needs
 of them. One with a copy of its own begins at your last commit, so commit first, and tell it to commit; then merge its branch.`,
-  createParser: ({ cwd }, listener) => createLongClaudeParser(cwd, listener),
+  createParser: ({ cwd, memory }, listener) => createLongClaudeParser(cwd, listener, memory),
 }

@@ -90,6 +90,12 @@ export type ToolDetail =
   | { type: 'replace'; path: string; oldString: string; newString: string }
   | { type: 'file'; path: string; change: 'add' | 'update' | 'delete' }
 
+export interface ParserOptions {
+  cwd: string
+  /** Whether Score gave this launch the tools for its notes: only then a tool with their names is one of them. */
+  memory?: () => boolean
+}
+
 export interface LineParser {
   /** One non-empty stdout line. Unknown or malformed lines yield nothing and are counted. */
   parse(line: string): CodingEvent[]
@@ -149,6 +155,8 @@ export interface DriverRunOptions {
   askConfig?: string | null
   /** The screen that Score lends the agent for this turn (decision 249). Never of a worker. */
   screen?: ScreenLaunch | null
+  /** The agent's own notes in Knowledge as a tool. Never of a worker. */
+  memory?: ScreenLaunch | null
   /** Long work (LW-2): its input stays open; `asks`: its questions come over the same line. */
   long?: { asks: boolean } | null
   /** Files of the person's pictures, for a program with an option for them; the prompt names them too. Never of a worker. */
@@ -223,7 +231,7 @@ export interface LongDeclaration {
   ): string
   /** What it has to know, under the owner's instructions. `background`: whether commands may run beside its work. */
   note(background: boolean): string
-  createParser(options: { cwd: string }, listener: LongListener): LineParser
+  createParser(options: ParserOptions, listener: LongListener): LineParser
 }
 
 /** The calls of its tools and their results, or items that hold the whole list, with a checklist in its messages while none comes. */
@@ -276,6 +284,8 @@ export interface CodingDriver {
   readonly asks?: AskDeclaration
   /** Present when its commands can run in Score's box: since the version whose shell Score replaced in a real try (decision 266). */
   readonly box?: { readonly since: string }
+  /** Present when it can be given its notes as a tool; an older version works without. */
+  readonly memory?: { readonly since: string }
   /** Present when it can work long. */
   readonly long?: LongDeclaration
   /**
@@ -285,7 +295,7 @@ export interface CodingDriver {
   readonly instructions?: 'file'
   /** Argument vector after the executable. The prompt is never in it: it goes to stdin. */
   buildArgs(options: DriverRunOptions): string[]
-  createParser(options: { cwd: string }): LineParser
+  createParser(options: ParserOptions): LineParser
   /** File names under `<score home>/coding/<agent>/` this driver wants written before a run. */
   settingsFile?(
     denyPaths: readonly string[],
