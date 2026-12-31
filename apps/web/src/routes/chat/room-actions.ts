@@ -49,7 +49,22 @@ export async function startCompaction(
   ).commandId
 }
 
+/** Ends only the compaction that runs; what came of it is told by the stream as ever. */
+export async function stopCompaction(agentId: string, sessionId: string): Promise<void> {
+  await apiFetch(`${sessionPath(agentId, sessionId)}/compact/stop`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': newId() },
+    body: '{}',
+  })
+}
+
+let moments = 0
+/** Tells what came first: a later one is the higher number. */
+export const nextMoment = (): number => ++moments
+
 export interface SessionContextState {
+  /** When this was asked for (`nextMoment`). */
+  began: number
   context: SessionContext
   /** The latest answer to a compact request seen on the stream since this page opened. */
   compaction: SessionCompacted | null
@@ -73,10 +88,12 @@ export function sessionContextQuery(agentId: string, sessionId: string) {
   return defineStreamQuery<SessionContextState>({
     key: ['chat', 'session-context', agentId, sessionId],
     async fetch(signal) {
-      const { asOfSeq, ...context } = SessionContextSnapshotSchema.parse(
+      const began = nextMoment()
+      const context = SessionContextSchema.parse(
         await apiFetch(`${sessionPath(agentId, sessionId)}/context`, { signal }),
       )
-      return { asOfSeq, data: { context, compaction: latest } }
+      // It holds no answer, so it covers none: one that was given before it was read, and comes after it, still counts.
+      return { asOfSeq: 0, data: { began, context, compaction: latest } }
     },
     types: ['session.compacted'],
     reduce(data, event) {

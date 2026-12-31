@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 
 // How full Claude Code's chat is, made up from what the real one printed (context/*.jsonl). A turn: `[size:N]` in the message ends with
 // N tokens; with `[shortens]` it shortens its chat in the middle, from N tokens to 88,000. `/compact` sums up, unless its words hold
-// `[short]`, `[refused]` or `[slow]` (waits to be stopped); It had 248,000 tokens then, and `/context` says 72k.
+// `[short]`, `[refused]` or `[slow]` (waits to be stopped); It had 248,000 tokens then, and `/context` says 72k, or nothing with
+// SCORE_CODING_FAKE_CONTEXT=silent. With `[shortens] [ends]` a turn ends right after its chat was shortened.
 const here = dirname(fileURLToPath(import.meta.url))
 const MODEL = 'claude-opus-5-6'
 const print = (record) => process.stdout.write(`${JSON.stringify(record)}\n`)
@@ -59,6 +60,7 @@ export async function playContext(prompt, args) {
     return
   }
   if (prompt.startsWith('/context')) {
+    if (process.env.SCORE_CODING_FAKE_CONTEXT === 'silent') return
     for (const line of recorded('size-after'))
       say(JSON.parse(JSON.stringify(line).replaceAll('8.9k / 100k (9%)', '72k / 400k (18%)')))
     return
@@ -105,10 +107,11 @@ export async function playContext(prompt, args) {
       ]
     })()
     for (const line of [status, ended, boundary, summary]) say(line)
-    text(
-      'The form has four pages. The third one can go: it asks for what the first one knows already.',
-      88_000,
-    )
+    if (!prompt.includes('[ends]'))
+      text(
+        'The form has four pages. The third one can go: it asks for what the first one knows already.',
+        88_000,
+      )
   }
   say({
     type: 'result',

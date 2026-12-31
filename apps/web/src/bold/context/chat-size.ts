@@ -31,11 +31,14 @@ export type Stand = 'ready' | 'working' | 'done' | 'busy' | 'refused' | 'short' 
 export function standOf({
   size,
   answer,
+  isLost = false,
   isSummingUp,
   works,
 }: {
   size: Size | null
   answer: SessionCompacted | null
+  /** It was asked, and no answer will come. */
+  isLost?: boolean
   isSummingUp: boolean
   /** The agent is at work, in whichever chat. */
   works: boolean
@@ -45,7 +48,7 @@ export function standOf({
   if (size === null) return 'unknown'
   if (works) return 'busy'
   if (answer?.status === 'nothing') return 'short'
-  return answer ? 'refused' : 'ready'
+  return answer || isLost ? 'refused' : 'ready'
 }
 
 const REFUSED = 'This chat couldn’t be summed up.'

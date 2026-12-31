@@ -6,6 +6,7 @@ import type { SessionContextSnapshot, StreamEvent } from '@score/contract'
 import { createQueryClient, StreamContext } from '../../data/query-client.ts'
 import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/resync.ts'
 import { createStreamClient } from '../../data/stream.ts'
+import { systemWithHermes } from '../../bold/bold-team-fixtures.ts'
 import { ContextMeter, ringLevel } from './ContextMeter.tsx'
 
 const base: SessionContextSnapshot = {
@@ -260,6 +261,29 @@ test('a result that arrives before the POST resolves ends the wait', async () =>
   await screen.findAllByText(/Compacted: 40 → 8 messages/)
   await act(async () => release(json({ commandId: 'cmd-1' }, 202)))
   expect(screen.queryAllByText('Compacting Builder…')).toHaveLength(0)
+  expect(screen.getByRole('button', { name: 'Compact' }).hasAttribute('disabled')).toBe(false)
+})
+
+test('Score went down in the middle: once it is back and knows of no compaction, the wait is over', async () => {
+  const connect = () =>
+    act(async () => {
+      const data = { epoch: 'e', headSeq: 1, mode: 'fake', system: systemWithHermes }
+      const frame = JSON.stringify({ type: 'stream.hello', data })
+      Source.current.dispatchEvent(new MessageEvent('stream.hello', { data: frame }))
+    })
+  mount()
+  await connect()
+  fireEvent.click(await screen.findByRole('button', { name: /Builder context/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Compact' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Compact now' }))
+  await screen.findAllByText('Compacting Builder…')
+  reading = { ...base, now: 'compacting' }
+  await connect()
+  expect(screen.queryAllByText('Compacting Builder…')).not.toHaveLength(0)
+  reading = { ...base, now: null }
+  await connect()
+  expect(screen.queryAllByText('Compacting Builder…')).toHaveLength(0)
+  expect(screen.getByRole('alert').textContent).toContain('Score was interrupted')
   expect(screen.getByRole('button', { name: 'Compact' }).hasAttribute('disabled')).toBe(false)
 })
 

@@ -1,8 +1,9 @@
-import type { ChatShortening, SessionContextReading } from '@score/contract'
+import type { ChatShortening } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import type { SizeReading } from '../engines/registry.ts'
 import { redactBounded } from '../redact.ts'
 import { CHAT_FULL_AT } from './chat-full.ts'
 import { goalAtWork } from './goals/at-work.ts'
@@ -52,16 +53,19 @@ export function chatOfSession(
 }
 
 const SizeRow = z.object({
-  used: z.int(),
+  used: z.int().nullable(),
   window: z.int().nullable(),
   model: z.string().nullable(),
 })
 
-/** Null: not known. So it is after a turn of an older Score, and once the agent has another session of its program. */
+/**
+ * Null: not known. So it is after a turn of an older Score, and once the agent has another session of its program. Without `used`:
+ * the chat was shortened, and no message has told since how much is left.
+ */
 export function chatSize(
   sqlite: DatabaseSync,
   { jobId, agentId }: ChatOfAgent,
-): SessionContextReading | null {
+): SizeReading | null {
   const row = sqlite
     .prepare(
       `SELECT c.used, c.window, c.model FROM coding_context c
@@ -102,7 +106,7 @@ export function beginCompaction(sqlite: DatabaseSync, runId: string, chat: ChatO
     .prepare('INSERT INTO coding_compactions (run_id, job_id, agent_id) VALUES (?, ?, ?)')
     .run(runId, chat.jobId, chat.agentId)
 }
-/** The runs that shorten a chat of this job now. */
+/** The runs that shorten a chat of this job now, also in the room where a goal of it is worked on. */
 export function runningCompactions(
   sqlite: DatabaseSync,
   jobId: string,
@@ -111,7 +115,8 @@ export function runningCompactions(
     sqlite
       .prepare(
         `SELECT c.run_id AS runId, c.agent_id AS agentId FROM coding_compactions c JOIN runs r ON r.id = c.run_id
-         WHERE c.job_id = ? AND r.status IN ('queued', 'running', 'waiting_for_approval')`,
+         WHERE (c.job_id = ?1 OR c.job_id IN (SELECT job_id FROM goal_rooms WHERE chat_job_id = ?1))
+           AND r.status IN ('queued', 'running', 'waiting_for_approval')`,
       )
       .all(jobId),
   )
@@ -225,7 +230,7 @@ export function noteShortened(
 ): DomainEventDraft[] {
   const known = sqlite
     .prepare('SELECT used, window FROM coding_context WHERE job_id = ? AND agent_id = ?')
-    .get(jobId, agentId) as { used: number; window: number | null } | undefined
+    .get(jobId, agentId) as { used: number | null; window: number | null } | undefined
   const reply = replySoFar(sqlite, runId)
   const id = randomUUID()
   sqlite
@@ -237,6 +242,10 @@ export function noteShortened(
       ...[id, jobId, agentId, runId, reply?.messageId ?? null, reply?.length ?? null],
       ...[Number(byYou), before ?? known?.used ?? null, known?.window ?? null, now],
     )
+  // What it held before is no longer so. Until a message tells the new size, none is known.
+  sqlite
+    .prepare('UPDATE coding_context SET used = NULL WHERE job_id = ? AND agent_id = ?')
+    .run(jobId, agentId)
   // The answer to who asked for it comes by itself, once the new size is known.
   return isCompaction(sqlite, runId) ? [] : tell(sqlite, id, { jobId, agentId })
 }

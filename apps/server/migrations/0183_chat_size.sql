@@ -8,7 +8,8 @@ CREATE TABLE coding_context (
   -- The last turn it holds for. A later one that didn't tell (an older Score): not known.
   run_id TEXT NOT NULL,
   model TEXT,
-  used INTEGER NOT NULL CHECK (used >= 0),
+  -- Null: its chat was shortened since, and it hasn't told what that came to.
+  used INTEGER CHECK (used >= 0),
   -- What the model can hold. Null: not told yet.
   window INTEGER CHECK (window > 0),
   at TEXT NOT NULL,

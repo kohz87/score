@@ -1,5 +1,6 @@
 import { ChatShorteningsSchema } from '@score/contract'
 import { expect, test } from 'vitest'
+import { assertIdle } from '../../src/code/copies/copy-chat.ts'
 import {
   beginCompaction,
   chatOfSession,
@@ -13,6 +14,7 @@ import {
   shorteningsOf,
   shorteningSummary,
 } from '../../src/domain/coding-context.ts'
+import { stopJob } from '../../src/domain/exchanges/decisions.ts'
 import { sessionFor } from '../../src/domain/job-sessions.ts'
 import { chat, goal, over, put, sqlite, tick, turn } from '../work-status/world.ts'
 
@@ -126,6 +128,34 @@ test('a shortening that you asked for is told once by its answer, not beside it'
     ...noteWindow(sqlite, its('c1', job), 1_000_000),
   ]).toEqual([])
   expect(lines('a')).toMatchObject([{ byYou: true, before: 62, after: 18, hasSummary: true }])
+})
+
+test('Stop of the chat finds the compaction in its goal’s room too', () => {
+  const [job, other] = [chat('a'), chat('b')]
+  goal(job, '1')
+  const { job_id: there } = sqlite.prepare('SELECT job_id FROM goal_rooms').get() as {
+    job_id: string
+  }
+  for (const [runId, jobId] of [
+    ['c1', job],
+    ['c2', there],
+    ['c3', other],
+  ] as const) {
+    put('runs', { id: runId, status: 'running', profile: 'coder', started_at: tick() })
+    beginCompaction(sqlite, runId, { jobId, agentId: 'coder' })
+  }
+  const stopped = stopJob(sqlite, job, tick()).running.map(({ runId }) => runId)
+  expect(stopped.sort()).toEqual(['c1', 'c2'])
+})
+
+test('while its chat is summed up nothing is done to the copy of its project', () => {
+  const its = { jobId: chat('a'), agentId: 'coder' }
+  put('runs', { id: 'c1', status: 'running', profile: 'coder', started_at: tick() })
+  beginCompaction(sqlite, 'c1', its)
+  expect(() => assertIdle(sqlite, its)).toThrow('The agent is summing up this chat.')
+  expect(() => assertIdle(sqlite, { ...its, agentId: 'lead' })).not.toThrow()
+  over('c1', 'cancelled')
+  expect(() => assertIdle(sqlite, its)).not.toThrow()
 })
 
 test('a line says whose chat it was only where several agents are', () => {

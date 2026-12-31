@@ -12,10 +12,16 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { FastifyInstance, preHandlerHookHandler, onSendHookHandler } from 'fastify'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
-import { agentAtWork, chatOfSession, sizeStamp } from '../domain/coding-context.ts'
+import {
+  agentAtWork,
+  chatOfSession,
+  runningCompactions,
+  sizeStamp,
+} from '../domain/coding-context.ts'
 import { strangersReached, webReached } from '../domain/connector-sign-in/strangers.ts'
 import { assertRoomFree } from '../domain/orchestration/ownership.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from '../domain/room-rewinding.ts'
+import { workPaused } from '../domain/work/paused.ts'
 import { HttpError } from '../errors.ts'
 import { isCodingRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
@@ -171,7 +177,12 @@ export function registerSessionCompactionRoutes(
       const size = chat ? sizeStamp(sqlite, chat) : ''
       return `${row.n}:${compactions.get(sessionId) ?? 0}:${own}:${size}`
     })
-    const now = chat ? { now: db.read((sqlite) => agentAtWork(sqlite, chat)) } : {}
+    // A page that waits for an answer sees here that none will come: after a restart nothing is asked any more.
+    const now = {
+      now: inflight.has(sessionId)
+        ? ('compacting' as const)
+        : chat && db.read((sqlite) => agentAtWork(sqlite, chat)),
+    }
     // Read before the value: an event after it is applied on top by the client.
     const asOfSeq = db.read((sqlite) => headSeq(sqlite))
     const cached = cache.get(sessionId)
@@ -223,6 +234,8 @@ export function registerSessionCompactionRoutes(
       throw new HttpError(409, 'conflict', 'This agent’s context is already being compacted.')
     if (busy(roomId, agentId))
       throw new HttpError(409, 'session_busy', `${agent.name} is busy in this room. Stop it first.`)
+    if (chat && db.read((sqlite) => workPaused(sqlite, agentId)))
+      throw new HttpError(409, 'paused', `${agent.name} is paused.`)
     // It has one line for all its chats.
     if (chat && db.read((sqlite) => agentAtWork(sqlite, chat)) !== null)
       throw new HttpError(
@@ -285,20 +298,43 @@ export function registerSessionCompactionRoutes(
         event = { ...base, status: 'failed', reason, before: null, after: null }
       } finally {
         for (const key of keys) compactingSessions.delete(key)
-        inflight.delete(sessionId)
         cache.delete(sessionId)
       }
       try {
         await ingest.submit({
           source: 'compaction',
           identity: commandId,
-          apply: () => [{ type: 'session.compacted', data: event }],
+          apply: () => {
+            // With its answer: a read in between would say that it is over, and that nothing came of it.
+            inflight.delete(sessionId)
+            return [{ type: 'session.compacted', data: event }]
+          },
         })
         deps.redispatch()
       } catch (error) {
+        inflight.delete(sessionId)
         app.log.error({ err: error }, 'Could not report a compaction')
       }
     })()
     return reply.code(202).send({ commandId })
   })
+
+  /** Only the compaction ends, nothing else of the chat. What came of it is told as ever, by `session.compacted`. */
+  app.post(
+    '/api/agents/:agentId/sessions/:sessionId/compact/stop',
+    mutation,
+    async (request, reply) => {
+      const { agentId, sessionId } = ParamsSchema.parse(request.params)
+      await resolve(agentId, sessionId)
+      const chat = codingChat(agentId, sessionId)
+      const run =
+        chat &&
+        db
+          .read((sqlite) => runningCompactions(sqlite, chat.jobId))
+          .find((one) => one.agentId === agentId)
+      if (!run) throw new HttpError(409, 'conflict', 'Nothing is being compacted in this chat.')
+      await port.engines.engineOfRun(run.runId, agentId).stopRun(run)
+      return reply.code(202).send({ ok: true })
+    },
+  )
 }
