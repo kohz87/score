@@ -44,6 +44,7 @@ export function lineWords({
   reason,
   step,
   now,
+  nowSaid,
   restarted,
   total,
 }: HomeWorkLine): string {
@@ -53,7 +54,7 @@ export function lineWords({
     return askKind === 'question' ? 'Has a question' : 'Waits for your yes'
   }
   if (kind === 'works') {
-    if (step === null && now !== undefined) return nowWords(now)
+    if (step === null && now !== undefined) return nowWords(now, nowSaid)
     return step ?? (total > 0 ? 'Between two steps' : 'Works, keeps no list')
   }
   const ended = restarted ? 'Score was restarted' : 'Ended with an error'

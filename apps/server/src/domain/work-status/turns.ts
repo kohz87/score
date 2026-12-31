@@ -74,29 +74,53 @@ export function lastTurns(
 }
 
 /** Steps that only keep the agent's list, or look a tool up: the one before them says more. */
-const NO_STEP = "('TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'ToolSearch')"
+const NO_STEP =
+  "('TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'ToolSearch', 'todo', 'todo_list')"
+const StepSchema = z.object({
+  ...{ tool: z.string(), preview: z.string().nullable(), says: z.string().nullable() },
+  ...{ status: z.string(), startedAt: z.string(), endedAt: z.string().nullable() },
+})
+/** What an agent does now. `nowSaid`: its command is told in the words of the model. `nowSince`: null when nobody knows. */
+export type Now = { now: string; nowSaid?: true; nowSince: string | null }
 
 /**
- * The newest step of a turn as "Tool: what", in one line; not one of its own sub-agents. From the rows of the steps: the message has them
- * only once its reply is over, and no more than thirty.
+ * The step of a turn that runs, else its newest, as "Tool: what" in one line; not one of its own sub-agents. From the rows of the steps:
+ * the message has them only once its reply is over, and no more than thirty. Null: it made none.
  */
-export function newestStep(sqlite: DatabaseSync, runId: string): string | null {
-  const row = sqlite
-    .prepare(
-      `SELECT tool, coalesce(says, preview) AS about FROM tool_calls
-       WHERE run_id = ? AND parent_call_id IS NULL AND tool NOT IN ${NO_STEP} ORDER BY seq DESC LIMIT 1`,
-    )
-    .get(runId)
-  const { tool, about } = z.object({ tool: z.string(), about: z.string().nullable() }).safeParse(row).data ?? {} // prettier-ignore
-  return tool === undefined ? null : plainLine(about ? `${tool}: ${about}` : tool, WORDS_BYTES)
+export function newestStep(sqlite: DatabaseSync, runId: string): Now | null {
+  const find = (which: string) =>
+    sqlite
+      .prepare(
+        `SELECT tool, preview, says, status, started_at AS startedAt, ended_at AS endedAt FROM tool_calls
+         WHERE run_id = ? AND parent_call_id IS NULL ${which} AND tool NOT IN ${NO_STEP} ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(runId)
+  // Of several at once a later one may be over already.
+  const step = StepSchema.safeParse(find("AND status = 'running'") ?? find('')).data
+  if (!step) return null
+  // It was refused or went wrong, and what the agent makes of that isn't known yet.
+  if (step.status === 'error') return { now: THINKING, nowSince: step.endedAt }
+  const { tool, preview, says, startedAt } = step
+  // "Linear: list_issues: {…}" is a tool of a connector. What another tool was given never looks like one.
+  const given = tool.includes(': ') ? preview : preview?.replace(/^([\w.-]+): (?=[{[])/, '$1 : ')
+  const about = says ?? given
+  return {
+    now: plainLine(about ? `${tool}: ${about}` : tool, WORDS_BYTES),
+    ...(says === null ? {} : { nowSaid: true as const }),
+    nowSince: startedAt,
+  }
 }
 
+const THINKING = 'Thinking'
 /** What a turn at work does now, also between two steps. */
-export function doesNow(sqlite: DatabaseSync, runId: string): string {
+export function doesNow(sqlite: DatabaseSync, runId: string): Now {
   // The turn itself rests: its last step is long over.
   const rests = sqlite.prepare('SELECT 1 FROM coding_work WHERE run_id = ? AND beside = 1')
-  if (rests.get(runId)) return 'Waits for what runs in the background'
-  return newestStep(sqlite, runId) ?? 'Thinking'
+  if (rests.get(runId)) return { now: 'Waits for what runs in the background', nowSince: null }
+  const step = newestStep(sqlite, runId)
+  if (step) return step
+  const run = sqlite.prepare('SELECT started_at AS at FROM runs WHERE id = ?').get(runId)
+  return { now: THINKING, nowSince: z.string().nullable().catch(null).parse(run?.['at']) }
 }
 
 const WORDS_BYTES = 480

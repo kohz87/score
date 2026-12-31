@@ -55,24 +55,27 @@ function Who({ agentId, agents }: { agentId: string; agents: readonly AgentSumma
   )
 }
 
-function Side({ row, now, agents }: { row: StepRow } & Pick<Shown, 'now' | 'agents'>) {
-  if (!row.side) return null
+function Side({ side, now, agents }: Pick<StepRow, 'side'> & Pick<Shown, 'now' | 'agents'>) {
+  if (!side) return null
   const words =
-    'since' in row.side
-      ? forWords(now - Date.parse(row.side.since))
-      : 'at' in row.side
-        ? clock(row.side.at)
-        : 'waitsFor' in row.side
-          ? `waits for ${nameIn(agents)(row.side.waitsFor)}`
-          : row.side.words
+    'since' in side
+      ? forWords(now - Date.parse(side.since))
+      : 'at' in side
+        ? clock(side.at)
+        : 'waitsFor' in side
+          ? `waits for ${nameIn(agents)(side.waitsFor)}`
+          : side.words
   return <span className="wst-side">{words}</span>
 }
 
 function Step({ row, agents, several, now, onAnswer }: { row: StepRow } & Shown) {
   const { ask } = row
-  const steady = useSteady(row.text)
+  const since = row.side && 'since' in row.side ? row.side.since : null
+  const steady = useSteady(row.text, since)
   // What it does now changes often; what the agent wrote itself doesn't.
-  const text = row.quiet ? steady : row.text
+  const text = row.quiet ? steady.words : row.text
+  const its = steady.since === null ? null : { since: steady.since }
+  const side = row.quiet ? its : row.side
   return (
     <li className={`wst-row is-${row.mark}${row.quiet ? ' is-quiet' : ''}`}>
       {several && row.agentId ? (
@@ -104,7 +107,7 @@ function Step({ row, agents, several, now, onAnswer }: { row: StepRow } & Shown)
           {row.screen === 'desktop' ? 'Desktop' : 'Browser'}
         </Link>
       )}
-      <Side {...{ row, now, agents }} />
+      {row.quiet && !side ? <span className="wst-side" /> : <Side {...{ side, now, agents }} />}
     </li>
   )
 }
@@ -115,7 +118,7 @@ function Run({ row: { item, alone, key }, two, now }: { row: RunRow; two: boolea
   const { busy, problem, stop } = useStop(item)
   const runs = item.state === 'running'
   const open = item.kind === 'command' ? 'Output' : 'Open'
-  const step = useSteady(stepWords(item))
+  const { words: step } = useSteady(stepWords(item))
   const isTwo = two && hasStep(item)
   const asks = runs && item.asks === true
   const words = item.only && runs ? `${item.name} · ${stateWord(item).toLowerCase()}` : item.name

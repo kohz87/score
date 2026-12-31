@@ -168,7 +168,7 @@ function lineOf(sqlite: DatabaseSync, parts: Part[]) {
   const step = doingOf(list)?.text ?? null
   return {
     ...{ kind, agentId, ask, askKind, reason, restarted, at, step },
-    ...(step === null && runId ? { now: doesNow(sqlite, runId) } : {}),
+    ...(step === null && runId ? doesNow(sqlite, runId) : {}),
     next: next.flat().slice(0, NEXT).map(({ text }) => text), // prettier-ignore
   }
 }

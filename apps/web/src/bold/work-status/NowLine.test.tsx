@@ -1,5 +1,6 @@
-import type { ChatWork, HomeWork } from '@score/contract'
+import type { ChatWork, HomeWork, HomeWorkLine, WorkAgent } from '@score/contract'
 import { act, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { agents, disposeRoomTest, jsonResponse, mockFetch, renderInRoom } from '../room/room-test-utils.tsx' // prettier-ignore
 import { HomeCardProvider } from './HomeCard.tsx'
@@ -18,9 +19,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const DONE = steps('x Read', 'x Build')
-const over = (now: string | null, room = 'room-1') =>
-  workOf([agentOf('builder', DONE, { listIsOver: true, now, roomId: room })])
-const atHome = (now?: string, step: string | null = null): HomeWork => ({
+/** A command stands there in the model's words. */
+const said = (now?: string | null) => (now?.startsWith('Bash: ') ? { nowSaid: true as const } : {})
+const over = (now: string | null, room = 'room-1', more: Partial<WorkAgent> = {}) =>
+  workOf([agentOf('builder', DONE, { listIsOver: true, now, ...said(now), roomId: room, ...more })])
+const atHome = (
+  now?: string,
+  step: string | null = null,
+  more: Partial<HomeWorkLine> = {},
+): HomeWork => ({
   ...{ at: min(101), counts: { asks: 0, failed: 0, works: 1 }, linesLeft: 0 },
   lines: [
     {
@@ -33,7 +40,7 @@ const atHome = (now?: string, step: string | null = null): HomeWork => ({
         agentId: null,
       },
       ...{ restarted: false, ask: null, askKind: null, reason: null, step, at: min(70), next: [] },
-      ...{ done: 0, total: 0, ...(now === undefined ? {} : { now }) },
+      ...{ done: 0, total: 0, ...(now === undefined ? {} : { now, ...said(now) }), ...more },
     },
   ],
 })
@@ -160,4 +167,72 @@ test('Home: the same words, steady too; a step of the list stands there at once'
   stepped(view)
   await pass(EVERY_MS * 2)
   expect(answer.asked).toBe(asked)
+})
+
+const side = () => document.querySelector('.is-quiet .wst-side')!.textContent
+test('beside it stands since when it does that, not since when it works; the two change together', async () => {
+  // It is min(101) by the server's clock.
+  const answer = serve({ work: over('Read: a.md', 'room-1', { nowSince: min(97) }) })
+  const view = card()
+  await pass(50)
+  expect([line().textContent, side()]).toEqual(['Reads a.md', '4 min'])
+  answer.work = over('Bash: Count the orders', 'room-1', { nowSince: min(99) })
+  stepped(view)
+  await pass(SOON_MS + 50)
+  expect([line().textContent, side()]).toEqual(['Reads a.md', '4 min'])
+  await pass(STEADY_MS)
+  expect([line().textContent, side()]).toEqual(['Count the orders', '2 min'])
+  // Nobody knows since when: no time, and room for it all the same.
+  answer.work = over('Waits for what runs in the background', 'room-1', { nowSince: null })
+  stepped(view)
+  await pass(EVERY_MS + STEADY_MS)
+  expect([line().textContent, side()]).toEqual(['Waits for what runs in the background', ''])
+  // The words of before go with the time of before.
+  answer.work = over(null)
+  stepped(view)
+  await pass(EVERY_MS + STEADY_MS)
+  expect([line().textContent, side()]).toEqual(['Works, no new list yet', '1 h 41 min'])
+})
+
+test('Home: beside it stands since when it does that', async () => {
+  serve({ home: atHome('Read: a.md', null, { nowSince: min(98) }) })
+  renderInRoom(
+    <HomeCardProvider isDrawn={false}>
+      <HomeStatus />
+    </HomeCardProvider>,
+  )
+  await pass(50)
+  expect(screen.getByRole('link').querySelector('.wst-side')!.textContent).toBe('3 min')
+})
+
+test('in another chat of the same agent its line there stands at once', async () => {
+  const works = { 'room-1': over('Read: a.md'), 'room-2': over('Read: b.md', 'room-2', { runId: 'other' }) } // prettier-ignore
+  vi.stubGlobal(
+    'fetch',
+    mockFetch((url) =>
+      jsonResponse({ asOfSeq: 0, work: works[url.includes('room-2') ? 'room-2' : 'room-1'] }),
+    ),
+  )
+  const at = (room: string) => <StatusCard roomId={room} jobId={`job-${room}`} agents={agents} onAnswer={vi.fn()} /> // prettier-ignore
+  let go: (room: string) => void = () => undefined
+  function Chats() {
+    const [room, setRoom] = useState('room-1')
+    go = setRoom
+    // Both were read already, as after a look at each of them.
+    return (
+      <>
+        <div data-testid="open">{at(room)}</div>
+        {at('room-1')}
+        {at('room-2')}
+      </>
+    )
+  }
+  renderInRoom(<Chats />)
+  await pass(STEADY_MS * 2)
+  const open = () => screen.getByTestId('open').querySelector('.is-quiet .wst-text')!.textContent
+  expect(open()).toBe('Reads a.md')
+  act(() => go('room-2'))
+  expect(open()).toBe('Reads b.md')
+  act(() => go('room-1'))
+  expect(open()).toBe('Reads a.md')
 })

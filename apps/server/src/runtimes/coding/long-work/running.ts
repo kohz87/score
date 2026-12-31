@@ -56,11 +56,13 @@ export function chatRunning(
     const work = workOfRow(row)
     const { runId, state, steps, stepsLeft } = work
     // As "Work status" says it.
-    const now = state === 'working' ? (newestStep(sqlite, runId) ?? work.now) : null
+    const step = state === 'working' ? newestStep(sqlite, runId) : null
+    const now = state === 'working' ? (step?.now ?? work.now) : null
     const { agent_id: agentId, room_id: roomId, message_id: messageId } = turn
     if (state !== 'ended')
       turns.push({
         ...{ runId, state, now, steps, stepsLeft },
+        ...(step?.nowSaid ? { nowSaid: true as const } : {}),
         ...{ agentId, roomId, messageId, startedAt: turn.started_at },
       })
     const tasks = [

@@ -36,7 +36,11 @@ export type RunningItem = z.infer<typeof RunningItemSchema>
 /** A long turn of this chat that is at work. */
 export const RunningTurnSchema = LongWorkSchema.pick({
   ...{ runId: true, state: true, now: true, steps: true, stepsLeft: true },
-}).extend({ agentId: Id, roomId: Id, messageId: Id, startedAt: z.iso.datetime() })
+}).extend({
+  ...{ agentId: Id, roomId: Id, messageId: Id, startedAt: z.iso.datetime() },
+  /** `now` has the model's own words for its command, not the command. */
+  nowSaid: z.literal(true).optional(),
+})
 export type RunningTurn = z.infer<typeof RunningTurnSchema>
 
 export const ChatRunningSchema = z.object({

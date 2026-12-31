@@ -71,5 +71,5 @@ export function turnNow(turn: RunningTurn, items: readonly RunningItem[]): strin
     return waits ? 'Waits for what runs in the background' : 'Works'
   }
   const doing = turn.steps.find((step) => step.state === 'doing')?.text
-  return turn.now === null ? (doing ?? 'Works') : nowWords(turn.now, doing)
+  return turn.now === null ? (doing ?? 'Works') : nowWords(turn.now, turn.nowSaid, doing)
 }

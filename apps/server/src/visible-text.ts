@@ -24,5 +24,12 @@ export const promptLine = (text: string): string =>
 /** The text without what nobody sees, turned writing direction included; its lines and its emoji stay. */
 export const withoutHidden = (text: string): string => text.replace(ALL_HIDDEN_HERE, '')
 
+/** A sign that joins or parts two letters, where neither is of a key: Persian and the languages of India write with it. */
+const IN_A_WORD = String.raw`(?<=(?![\x00-\x7F])[\p{L}\p{M}])[\u{200C}\u{200D}](?=(?![\x00-\x7F])[\p{L}\p{M}])`
+const UNSEEN = new RegExp(`(?!\\p{Cc})(?=${HIDDEN})(?!${ORDINARY}|${IN_A_WORD})[^]`, 'gu')
+
+/** Without what nobody sees, but as readable in every language as before; colours and other control codes are for others to take out. */
+export const readableText = (text: string): string => text.replace(UNSEEN, '')
+
 /** Whether a text, of one line or more, has a character that nobody sees. */
 export const hidesText = (text: string): boolean => HIDDEN_HERE.test(text)

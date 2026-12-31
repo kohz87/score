@@ -5,7 +5,7 @@ import { countsOf, readList } from './lists.ts'
 import { pausesOf } from './pauses.ts'
 import { shortList, shownStep, stateOf } from './shown.ts'
 import { headsOf, standingsOf, type Head, type Standing } from './standing.ts'
-import { doesNow, liveTurns, openAsks } from './turns.ts'
+import { doesNow, liveTurns, openAsks, type Now } from './turns.ts'
 
 // The work of one chat (decision 260): how the newest turn of each agent stands, its newest list in the piece of work that is at hand,
 // and what runs beside. A finished list stays until another one comes.
@@ -36,11 +36,12 @@ function listed(head: Head, now: Standing | null, all: boolean) {
   const { changedAt } = list
   return { state, list: { ...counts, steps: shown, stepsLeft: counts.total - shown.length, changedAt, listIsOver } } // prettier-ignore
 }
-const withList = (one: Standing, now: string | null, list: Partial<Listed>): WorkAgent => {
+const withList = (one: Standing, now: Now | null, list: Partial<Listed>): WorkAgent => {
   const { agentId, runId, roomId, messageId, state, forAgent, waitsFor, ask } = one
   const { startedAt, endedAt } = one
   return {
-    ...{ agentId, runId, roomId, messageId, state, forAgent, waitsFor, now, ask },
+    ...{ agentId, runId, roomId, messageId, state, forAgent, waitsFor, now: null, ask },
+    ...now,
     ...{ startedAt, endedAt, ...NO_LIST, ...list },
   }
 }

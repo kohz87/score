@@ -52,6 +52,14 @@ export const WorkAskSchema = z.object({
 })
 export type WorkAsk = z.infer<typeof WorkAskSchema>
 
+/** Of `now`, both left out by an older server. */
+const OfNow = {
+  /** It has the model's own words for its command, not the command. */
+  nowSaid: z.literal(true).optional(),
+  /** When the agent began that; null: nobody knows. */
+  nowSince: Time.nullable().optional(),
+}
+
 /** Work that stands still until the person decides: an exchange that paused, or a goal that did so by itself. */
 export const WorkPauseSchema = z.object({
   kind: z.enum(['exchange', 'goal']),
@@ -83,6 +91,7 @@ export const WorkAgentSchema = z.object({
   waitsFor: Id.nullable(),
   /** What it does now, in one line: its newest step ("Bash: Run the tests"), or plain words. Null: it isn't at work. */
   now: z.string().max(500).nullable(),
+  ...OfNow,
   startedAt: Time.nullable(),
   endedAt: Time.nullable(),
   /** Its own screen is on now, so a person can watch it work there (decision 263). */
@@ -146,6 +155,7 @@ export const HomeWorkLineSchema = z.object({
   step: z.string().max(500).nullable(),
   /** What it does now, as `now` of an agent. Only while it works without a current step; an older page leaves it out. */
   now: z.string().max(500).optional(),
+  ...OfNow,
   /** Since when it asks, or is at that step; or when it failed. */
   at: Time,
   next: z.array(z.string().max(500)).max(4),

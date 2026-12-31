@@ -118,7 +118,13 @@ export function partsOf(
     const over = isOver(agent) || agent.listIsOver
     const doing = over ? [] : agent.steps.filter(({ state }) => state === 'doing')
     const quiet = (text: string, more: Partial<StepRow> = {}): StepRow => ({
-      ...{ kind: 'step', key: `${agent.agentId}/now`, agentId: agent.agentId, text, mark: 'now' },
+      ...{
+        kind: 'step',
+        key: `${agent.agentId}/${agent.runId}/now`,
+        agentId: agent.agentId,
+        text,
+        mark: 'now',
+      },
       ...{ quiet: true, side: agent.startedAt ? { since: agent.startedAt } : null, ask: null },
       screen: agent.screen ?? null,
       ...more,
@@ -154,12 +160,14 @@ export function partsOf(
       parts.now.push(
         quiet(
           agent.now !== null
-            ? nowWords(agent.now)
+            ? nowWords(agent.now, agent.nowSaid)
             : agent.listIsOver
               ? 'Works, no new list yet'
               : agent.total > 0
                 ? 'Between two steps'
                 : 'Works, keeps no list',
+          // Beside what it does now the time of the whole turn would be taken for that of the step.
+          agent.now !== null ? { side: agent.nowSince ? { since: agent.nowSince } : null } : {},
         ),
       )
     const isAlone = doing.length === 0 && !several

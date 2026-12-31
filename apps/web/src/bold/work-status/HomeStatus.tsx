@@ -49,13 +49,14 @@ function Line({
 }) {
   const { kind, at } = line
   const newest = lineWords(line)
-  const steady = useSteady(newest)
+  // What it does now has a time of its own: that of the whole turn would be taken for it.
+  const steady = useSteady(newest, line.now === undefined ? at : (line.nowSince ?? null))
   // What waits for the person, and a step of its list, stand there at once.
   const isQuiet = kind === 'works' && line.step === null
-  const words = isQuiet ? steady : newest
+  const { words, since } = isQuiet ? steady : { words: newest, since: at }
   const side =
     kind === 'works' || (isListed && kind === 'asks')
-      ? forWords(now - Date.parse(at))
+      ? since && forWords(now - Date.parse(since))
       : isListed
         ? clock(at)
         : kind === 'asks'

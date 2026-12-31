@@ -45,6 +45,12 @@ const DONE = [
   ['Run the tests', 'done', '16:44'],
 ] as Parameters<typeof agent>[1]
 const PATH = '/srv/shop/packages/orders/src/import/import.ts'
+/** As the server tells it: a command in the words of the model, and since when. */
+const does = (words: string | null) => ({
+  now: words,
+  ...(words?.startsWith('Bash: ') ? { nowSaid: true as const } : {}),
+  ...(words === null ? {} : { nowSince: words === 'Thinking' ? null : at(words.startsWith('Bash: ') ? '16:57' : '17:00') }), // prettier-ignore
+})
 const LONG = 'Bash: Compare every order of the last three years with what the old shop wrote down for it and count the differences' // prettier-ignore
 
 for (const colorScheme of ['dark', 'light'] as const)
@@ -75,7 +81,14 @@ for (const colorScheme of ['dark', 'light'] as const)
       await page.route(/\/api\/coding-agents\/at-work/, (route) => {
         const [one] = now.agents
         const turn = one && {
-          ...{ runId: 'run', state: 'working', now: one.now, steps: [], stepsLeft: 0 },
+          ...{
+            runId: 'run',
+            state: 'working',
+            now: one.now,
+            ...(one.nowSaid && { nowSaid: one.nowSaid }),
+            steps: [],
+            stepsLeft: 0,
+          },
           ...{ agentId: one.agentId, roomId: one.roomId, messageId: 'message', startedAt: one.startedAt }, // prettier-ignore
         }
         const turns = turn && now.agents.length === 1 ? [turn] : []
@@ -88,13 +101,15 @@ for (const colorScheme of ['dark', 'light'] as const)
       const beneath = page.getByRole('heading', { name: 'Agents in this chat' }).filter({ visible: true }) // prettier-ignore
       const places = async (root = card) => ({
         ...{ root: await root.boundingBox(), beneath: await beneath.boundingBox() },
-        lines: await root.locator('h4, .wst-row, .wst-foot').evaluateAll((all) =>
+        lines: await root.locator('h4, .wst-row, .wst-foot, .is-quiet > *').evaluateAll((all) =>
           all.map((one) => {
-            const { y, height } = one.getBoundingClientRect()
-            return [one.className, y, height]
+            const { x, y, width, height } = one.getBoundingClientRect()
+            return [one.className, x, y, width, height]
           }),
         ),
       })
+      /** Since when, beside it. */
+      const time = (root = card) => root.locator('.is-quiet > .wst-side').first()
       const line = (root = card) => root.locator('.wst-row.is-quiet .wst-text').first()
 
       await withAgents(
@@ -108,9 +123,9 @@ for (const colorScheme of ['dark', 'light'] as const)
           const { room: own, chats } = (await answer.json()) as { room: { id: string }; chats: { id: string; isDefault: boolean }[] } // prettier-ignore
           const roomId = own.id
           const after = (words: string | null, more: Partial<ChatWork> = {}): ChatWork =>
-            work([agent(atlas!, DONE, { roomId, listIsOver: true, now: words })], [], more)
+            work([agent(atlas!, DONE, { roomId, listIsOver: true, ...does(words) })], [], more)
           const between = (words: string | null) =>
-            work([agent(atlas!, [...DONE, ['Write down what changed', 'to_do']], { roomId, now: words })]) // prettier-ignore
+            work([agent(atlas!, [...DONE, ['Write down what changed', 'to_do']], { roomId, ...does(words) })]) // prettier-ignore
           const open = async (scene: ChatWork, where = `/b?with=${atlas}`) => {
             now = scene
             await page.goto(where)
@@ -129,7 +144,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           await open(between(`Write: ${PATH}`))
           await shot('between-two-steps')
           const room = await makeRoom(page, 'orders', [atlas!, birch!], atlas)
-          const inRoom = work([agent(atlas!, DONE, { roomId: room.id, listIsOver: true, now: `Edit: ${PATH}` }), agent(birch!, [], { roomId: room.id, now: LONG })], [item(birch!, 'npm run test:watch', 4)]) // prettier-ignore
+          const inRoom = work([agent(atlas!, DONE, { roomId: room.id, listIsOver: true, ...does(`Edit: ${PATH}`) }), agent(birch!, [], { roomId: room.id, ...does(LONG) })], [item(birch!, 'npm run test:watch', 4)]) // prettier-ignore
           await open(inRoom, `/b?room=${room.id}`)
           await shot('room')
 
@@ -157,7 +172,9 @@ for (const colorScheme of ['dark', 'light'] as const)
           await open(after(null))
           await expect(line()).toHaveText('Works, no new list yet')
           expect(await places()).toEqual(before)
+          await expect(time()).toHaveText('48 min')
           await open(after(LONG))
+          await expect(time()).toHaveText('3 min')
           await card.getByRole('button', { name: 'All 3 steps' }).click()
           await expect(line(dialog)).toHaveText(LONG.slice(6))
           const inWindow = await places(dialog)
@@ -177,7 +194,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           const chat = (words: string): HomeWork => {
             const one = homeScenes(room.id, 'job')['home-one']!
             const [first] = one.lines
-            return { ...one, lines: [{ ...first!, name: 'Shop', step: null, next: [], now: words }] } // prettier-ignore
+            return { ...one, lines: [{ ...first!, name: 'Shop', step: null, next: [], ...does(words), now: words }] } // prettier-ignore
           }
           const main = { agentId: atlas, roomId, jobId: chats.find((one) => one.isDefault)!.id }
           await page.route(
@@ -192,6 +209,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           const root = width <= 600 ? dialog : card
           const words = root.getByRole('link').locator('.wst-text')
           await expect(words).toHaveText('Count the orders of last week')
+          await expect(time(root)).toHaveText('3 min')
           await shot('home')
           const size = await root.boundingBox()
           atHome = chat(LONG)

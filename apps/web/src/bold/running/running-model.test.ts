@@ -73,8 +73,9 @@ test('the line says what the agent does, or what it waits for', () => {
   expect(now('Bash: pnpm test')).toBe('Runs pnpm test')
   expect(now('Read: list.ts')).toBe('Reads list.ts')
   expect(now('memory: Remembers: Uses tabs')).toBe('Remembers: Uses tabs')
-  // A name that every object has isn't a word for a tool.
-  expect(now('constructor: x')).toBe('constructor: x')
+  expect(now('Bash: Count the orders', { nowSaid: true })).toBe('Count the orders')
+  // Of a tool without a word, also one with a name that every object has, only the name.
+  expect(now('constructor: x')).toBe('Uses constructor')
   expect(now('Think')).toBe('Think')
   expect(now(null)).toBe('Works')
   const steps: RunningTurn['steps'] = [

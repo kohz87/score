@@ -21,30 +21,33 @@ const SAYS = new Map([
   ['browser', 'Uses the browser'],
 ])
 
-function stepIn(now: string): string | null {
+/** Of a whole path the line would show only the beginning. */
+const fileIn = (path: string) =>
+  /^~?\//.test(path) ? (path.split('/').findLast((part) => part.trim() !== '') ?? path) : path
+
+function stepIn(now: string, isSaid: boolean): string | null {
   const [, tool = '', about = ''] = /^(\w+): (.+)$/s.exec(now) ?? []
   if (IN_WORDS.has(tool)) return about
   const does = DOES.get(tool)
   if (does === undefined) return null
   if (does === 'Runs') {
-    const command = /^(?:\/\S+\/)?(?:ba|z)?sh -l?c (['"]?)(.+)\1$/s.exec(about)?.[2] ?? about
-    // The model's own name for a command.
-    return /^[A-Z][a-z]+(?: |$)/.test(command) ? command : `Runs ${command}`
+    // The model's own name for its command.
+    if (isSaid) return about
+    return `Runs ${/^(?:\/\S+\/)?(?:ba|z)?sh -l?c (['"]?)(.+)\1$/s.exec(about)?.[2] ?? about}`
   }
-  // Of a whole path the line would show only the beginning.
-  return `${does} ${/^~?\/./.test(about) ? about.replace(/\/+$/, '').split('/').at(-1) : about}`
+  return `${does} ${['Reads', 'Changes', 'Writes'].includes(does) ? fileIn(about) : about}`
 }
 
-/** Of a tool that Score has no word for, only its name: what it was given is written for a program. */
+/** Of a tool that Score has no word for, only its name: what it was given is written for a program, or private. */
 function toolIn(now: string): string | null {
-  const name = now.replace(/: \{.*$/s, '')
+  // A tool of a connector has two names: "Linear: list_issues: {…}". Of any other the first ": " ends the name.
+  const [, two, one] = /^(?:((?![\w-]*__)[\w-]+: [\w.-]+): [{[]|([\w.-]+)(?:: |$))/.exec(now) ?? []
+  const name = two ?? one
+  if (name === undefined || (name === now && !/__|\./.test(name))) return null
   const last = name.split(/__|\./).at(-1)!
-  const said = SAYS.get(last) ?? SAYS.get(name.split(': ')[0]!)
-  if (said) return said
-  const isTool = name !== now || /^\w+(?:__|\.)\w[\w.]*$/.test(now)
-  return isTool ? `Uses ${last.replaceAll('_', ' ').trim() || 'a tool'}` : null
+  return SAYS.get(last) ?? `Uses ${last.replaceAll('_', ' ').trim() || 'a tool'}`
 }
 
-/** `instead`: what says more than the bare name of a tool. */
-export const nowWords = (now: string, instead?: string): string =>
-  stepIn(now) ?? instead ?? toolIn(now) ?? now
+/** `isSaid`: a command is told in the model's words. `instead`: what says more than the bare name of a tool. */
+export const nowWords = (now: string, isSaid = false, instead?: string): string =>
+  stepIn(now, isSaid) ?? instead ?? toolIn(now) ?? now

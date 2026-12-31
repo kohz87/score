@@ -138,6 +138,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Room for "under 1 min", also where no time is known: the words beside it keep their place. */
+[data-ui='bold'] .is-quiet > .wst-side {
+  min-width: 76px;
+  min-height: 20px;
+  text-align: right;
+}
+
 [data-ui='bold'] .wst-row .link {
   flex: none;
   min-height: 28px;

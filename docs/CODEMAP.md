@@ -1661,7 +1661,7 @@ likely to be the entry point for a change.
 - `apps/server/src/index.ts` — process entry and signal handling.
 - `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets, and finds one that a text stops in the middle of. The plugin's `redact.py` has the same shapes.
 - `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep; the same for plain data before it becomes JSON.
-- `apps/server/src/visible-text.ts` — text without what nobody sees: finds hidden characters, and makes one clean line for a prompt.
+- `apps/server/src/visible-text.ts` — text without what nobody sees: finds hidden characters, makes one clean line for a prompt, and one that stays readable in every language.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
 - `apps/server/src/start-server-apps.ts` — `buildServerApps`: the one store of apps, the one asker, the tools' share of them, and who tells open pages how a refresh went.
@@ -2336,7 +2336,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/work-status.ts` — its routes; `shared-reading.ts` — one reading for all who ask at about the same time, tested in `apps/server/test/http/shared-reading.property.test.ts`.
 - `apps/server/src/plain-line.ts` — words of a program as one plain line without keys.
 - `apps/server/src/domain/shown-chats.ts` — which rooms stand in the lists of chats.
-- `apps/server/test/work-status/` — the list, the records and both reads with their properties (`agree.property.test.ts`: a chat and Home never contradict each other; `world.ts`: their made-up chats); `apps/server/test/runtimes/coding-steps.test.ts` — with the made-up programs (`claude-steps.jsonl`, `claude-steps-slow.jsonl`, `codex-steps.jsonl`); `now.test.ts` and `apps/server/test/runtimes/coding-now.test.ts` — what an agent does now (`claude-now.jsonl`, `codex-now.jsonl`).
+- `apps/server/test/work-status/` — the list, the records and both reads with their properties (`agree.property.test.ts`: a chat and Home never contradict each other; `world.ts`: their made-up chats); `apps/server/test/runtimes/coding-steps.test.ts` — with the made-up programs (`claude-steps.jsonl`, `claude-steps-slow.jsonl`, `codex-steps.jsonl`); `now.test.ts` and `apps/server/test/runtimes/coding-now.test.ts` — what an agent does now (`claude-now.jsonl`, `codex-now.jsonl`); `apps/server/test/runtimes/coding-step-words.test.ts` — the program’s own name for a step as it is stored, and what `plainLine` leaves of a text.
 - `packages/contract/src/long-work.ts` — steps, commands and own agents of a long turn.
 - `apps/server/migrations/0166_long_work.sql` — the switch, the work of a turn, cards answered later, "always" for one turn.
 - `apps/server/migrations/0168_long_work_settings.sql` — the switch for background commands, tries of a folder's rules, the commands without asking and where they were used (decision 245).
