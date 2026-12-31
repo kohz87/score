@@ -29,6 +29,8 @@ import { RoomFilesProvider } from '../chats/RoomFilesProvider.tsx'
 import { ReadsNext } from './ReadsNext.tsx'
 import { RoomTyping } from './RoomTyping.tsx'
 import { useRoomLiveCards } from './use-room-live-cards.ts'
+import { WithinRepliesContext } from '../context/shortenings.ts'
+import { useShortenings } from '../context/use-shortenings.tsx'
 import { useSubagentCards } from '../subagents/use-subagent-cards.ts'
 import { MessageSubagentCard } from '../subagents/MessageSubagentCard.tsx'
 
@@ -120,6 +122,8 @@ export function RoomMessageStream({
     more: chat.more,
     defaultJobId: chat.defaultJobId,
   })
+  const first = chat.more ? edits.shown[0] : undefined
+  const shortened = useShortenings({ roomId, agents, onlyJobId, first })
   const lastReplyId = useMemo(
     () =>
       [...allItems]
@@ -303,7 +307,7 @@ export function RoomMessageStream({
             </Fragment>
           ),
         })),
-        ...between.map(({ id, at, node }) => ({
+        ...[...between, ...shortened.between].map(({ id, at, node }) => ({
           at,
           node: <Fragment key={`between-${id}`}>{node}</Fragment>,
         })),
@@ -434,7 +438,9 @@ export function RoomMessageStream({
             {readOnly ? 'No messages in this chat.' : 'Nothing here yet. Write below to start.'}
           </p>
         )}
-      <RoomFilesProvider>{nodes}</RoomFilesProvider>
+      <WithinRepliesContext value={shortened.within}>
+        <RoomFilesProvider>{nodes}</RoomFilesProvider>
+      </WithinRepliesContext>
       <NeedsSlot id={slotIds.end} />
       <RoomTyping agents={agents} typing={typing} />
     </div>

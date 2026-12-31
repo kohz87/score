@@ -7,6 +7,7 @@ import type { ComposerFooterState } from '../../../routes/chat/composer-types.ts
 import { ContextMeter } from '../../../routes/chat/ContextMeter.tsx'
 import { agentDisplayName } from '../../bold-agents.ts'
 import { ChevronIcon } from '../../BoldIcons.tsx'
+import { programOf } from '../../context/program-of.ts'
 import { offersCompact } from '../../direct-only.ts'
 import { EffortChoice, type RunEffort, type RunModel } from '../../efforts/EffortControl.tsx'
 import { chatEffortOf, useRoomEfforts } from '../../efforts/effort-queries.ts'
@@ -130,6 +131,7 @@ export function AskBar(props: Props) {
           sessionId={topicSessionId(roomId, chat, agent.id)}
           finishedReplies={state.finishedReplies}
           canCompact={offersCompact(agent)}
+          program={programOf(agent)}
           confirmSignal={
             state.compactSubject === null || state.compactSubject === agent.id
               ? state.compactSignal

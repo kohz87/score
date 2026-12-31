@@ -79,8 +79,7 @@ test('every engine: who is barred, who has Compact and who never rewinds follows
     expect(isDirectOnly(agent), engine).toBe(!can.rooms && !can.worker)
     expect(directOnlyNote(agent)).toBe(isDirectOnly(agent) ? ` · ${DIRECT_ONLY}` : '')
     expect(neverRewinds(agent)).toBe(can.rewind === 'no')
-    // The programs' own meter keeps its Compact, as before.
-    expect(offersCompact(agent)).toBe(can.compact || !can.ownProviders)
+    expect(offersCompact(agent)).toBe(can.compact)
   }
   expect(isDirectOnly(helper)).toBe(true)
   // An engine Score no longer offers is turned off, which is said elsewhere.

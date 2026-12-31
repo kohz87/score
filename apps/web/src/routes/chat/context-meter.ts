@@ -71,7 +71,7 @@ export function codingUsageSummary(
 }
 
 export type LocalCommand =
-  { kind: 'compress' } | { kind: 'usage' } | { kind: 'model'; model: string }
+  { kind: 'compress'; words: string } | { kind: 'usage' } | { kind: 'model'; model: string }
 
 /**
  * Commands the web app handles itself; everything else goes to the server as before. `/status` is a coding agent's
@@ -79,7 +79,10 @@ export type LocalCommand =
  */
 export function parseLocalCommand(text: string, codingAgent = false): LocalCommand | null {
   const body = text.trim()
-  if (/^\/compress$/i.test(body)) return { kind: 'compress' }
+  const compress = /^\/compress(?:\s+([\s\S]+))?$/i.exec(body)
+  // Only a coding program takes words along.
+  if (compress && (codingAgent || !compress[1]))
+    return { kind: 'compress', words: compress[1] ?? '' }
   if (/^\/usage$/i.test(body)) return { kind: 'usage' }
   if (codingAgent && /^\/status$/i.test(body)) return { kind: 'usage' }
   const model = /^\/model\s+(\S+)$/i.exec(body)
@@ -92,11 +95,14 @@ export const LOCAL_COMMAND_MENU = [
   { name: 'status', usage: '/status', description: 'Show tokens, context and plan quota' },
 ]
 
+const PLAN_WORDS = 'Show tokens, context and plan quota'
+const CODING_WORDS: Record<string, string> = {
+  ...{ usage: PLAN_WORDS, status: PLAN_WORDS },
+  compress: 'Compact this agent’s session. Add words for what it must keep.',
+}
 /** The `/` rows for this agent: Hermes keeps `/usage`; only a coding agent is offered `/status`. */
 export function localCommandMenu(codingAgent: boolean) {
   return LOCAL_COMMAND_MENU.filter((item) => codingAgent || item.name !== 'status').map((item) =>
-    codingAgent && (item.name === 'usage' || item.name === 'status')
-      ? { ...item, description: 'Show tokens, context and plan quota' }
-      : item,
+    codingAgent ? { ...item, description: CODING_WORDS[item.name] ?? item.description } : item,
   )
 }

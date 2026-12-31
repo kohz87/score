@@ -95,7 +95,7 @@ export function MeterView({
   }, [open])
   const lastSignal = useRef(confirmSignal)
   useEffect(() => {
-    if (!canCompact || confirmSignal === undefined || confirmSignal === lastSignal.current) return
+    if (!canCompact || !confirmSignal || confirmSignal === lastSignal.current) return
     lastSignal.current = confirmSignal
     setOpen(true)
     setConfirming(true)
@@ -134,7 +134,7 @@ export function MeterView({
     setError(null)
     setConfirming(false)
     try {
-      setRunning(await startCompaction(agentId, sessionId, keepRecent))
+      setRunning(await startCompaction(agentId, sessionId, { keepRecent }))
     } catch (failure) {
       setRunning(null)
       setError(

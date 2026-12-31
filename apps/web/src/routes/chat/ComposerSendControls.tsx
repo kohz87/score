@@ -1,6 +1,7 @@
 import type { AgentSummary } from '@score/contract'
 import { StopIcon } from '../../components/StopIcon.tsx'
 import { offersCompact } from '../../bold/direct-only.ts'
+import type { CompactAsk } from './context-meter-types.ts'
 import { ContextMeter } from './ContextMeter.tsx'
 import { SendArrow } from './SendArrow.tsx'
 
@@ -26,7 +27,7 @@ export function ComposerSendControls({
   meterAgents: string[]
   finishedReplies: number
   compactSubject: string | null
-  compactSignal: number
+  compactSignal: CompactAsk | null
   writingCount: number
   /** Words, or a picture: something to send. */
   hasMessage: boolean

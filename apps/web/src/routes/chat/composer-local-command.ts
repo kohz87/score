@@ -3,16 +3,24 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { Dispatch, SetStateAction } from 'react'
 import { apiFetch, ApiError } from '../../data/api.ts'
 import type { Notice } from './composer-types.ts'
+import type { CompactAsk } from './context-meter-types.ts'
 import {
   codingUsageSummary,
   fetchAgentContext,
   parseLocalCommand,
   usageSummary,
 } from './context-meter.ts'
+import { runtimeLabel } from '../../components/runtime-label.ts'
 import { buildUsageCard } from './usage-card.ts'
 import { codingAgentQuotaQuery } from '../team/QuotaMeters.tsx'
 import { isCodingRuntime } from '../team/quota-view.ts'
 import { offersCompact } from '../../bold/direct-only.ts'
+
+/** A program can't be asked to, whichever agent it is; of an engine of Score's it may come. */
+const refusal = (name: string, agent: AgentSummary | undefined) =>
+  isCodingRuntime(agent?.runtime)
+    ? `${runtimeLabel(agent.runtime)} can’t be asked to compact.`
+    : `${name} can’t compact its context yet.`
 
 type LocalCommand = NonNullable<ReturnType<typeof parseLocalCommand>>
 
@@ -38,7 +46,7 @@ export function createLocalCommandRunner({
   roomMode: boolean
   hasFooter: boolean
   setCompactSubject: Dispatch<SetStateAction<string | null>>
-  setCompactSignal: Dispatch<SetStateAction<number>>
+  setCompactSignal: Dispatch<SetStateAction<CompactAsk | null>>
   queryClient: QueryClient
 }) {
   // /compress, /usage and /model <name> are answered here (PLAN 5.25); other commands go to the server as before.
@@ -50,7 +58,7 @@ export function createLocalCommandRunner({
       return
     }
     if (command.kind === 'compress' && !offersCompact(subjectAgent ?? {})) {
-      setNotice({ kind: 'info', text: `${name} can’t compact its context yet.` })
+      setNotice({ kind: 'info', text: refusal(name, subjectAgent) })
       return
     }
     setText('')
@@ -62,7 +70,7 @@ export function createLocalCommandRunner({
         else if (roomMode && hasFooter) {
           // The chat's footer carries the meter (3.22.0): it opens on the compaction confirmation.
           setCompactSubject(subject)
-          setCompactSignal((value) => value + 1)
+          setCompactSignal({ words: command.words })
         } else if (roomMode) {
           // The team room's composer has no ring: say where compaction is, instead of clearing the command silently.
           setText('/compress')
@@ -72,7 +80,7 @@ export function createLocalCommandRunner({
           })
         } else {
           setCompactSubject(subject)
-          setCompactSignal((value) => value + 1)
+          setCompactSignal({ words: command.words })
         }
       } else if (command.kind === 'usage') {
         const runtime = subjectAgent?.runtime

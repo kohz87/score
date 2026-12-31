@@ -257,33 +257,38 @@ export function noteSummary(sqlite: DatabaseSync, { jobId, agentId, runId }: Of,
 
 const ShorteningRow = z
   .object({
+    ...{ jobId: z.string(), inGoal: z.int() },
     ...{ id: z.string(), agentId: z.string(), at: z.string(), messageId: z.string().nullable() },
     ...{ textAt: z.int().nullable(), byYou: z.int(), kept: z.int() },
     ...{ before: z.int().nullable(), after: z.int().nullable(), window: z.int().nullable() },
   })
-  .transform(({ window, byYou, kept, before, after, ...row }): ChatShortening => ({
+  .transform(({ window, byYou, kept, inGoal, before, after, ...row }): ChatShortening => ({
     ...row,
-    ...{ byYou: byYou === 1, hasSummary: kept === 1 },
+    ...{ inGoal: inGoal === 1, byYou: byYou === 1, hasSummary: kept === 1 },
     ...{ before: percentOf(before, window), after: percentOf(after, window) },
   }))
-const COLUMNS = `id, agent_id AS agentId, at, message_id AS messageId, text_at AS textAt, by_you AS byYou,
-  summary IS NOT NULL AS kept, before, after, window`
+const COLUMNS = `s.id, s.agent_id AS agentId, s.at, s.by_you AS byYou, s.summary IS NOT NULL AS kept, s.before, s.after, s.window`
 
-/** Where the chat was shortened, oldest first; also in the room where its goals were worked on. */
-export const shorteningsOf = (sqlite: DatabaseSync, jobId: string): ChatShortening[] =>
+/** Where the chats of a room were shortened, oldest first; also in the rooms where their goals were worked on. */
+export const shorteningsOf = (sqlite: DatabaseSync, roomId: string): ChatShortening[] =>
   z.array(ShorteningRow).parse(
     sqlite
       .prepare(
-        `SELECT ${COLUMNS} FROM coding_shortenings
-         WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM goal_rooms WHERE chat_job_id = ?1) ORDER BY at, rowid`,
+        `SELECT ${COLUMNS}, s.job_id AS jobId, 0 AS inGoal, s.message_id AS messageId, s.text_at AS textAt, s.rowid AS place
+         FROM coding_shortenings s JOIN jobs j ON j.id = s.job_id WHERE j.room_id = ?1
+         UNION ALL
+         SELECT ${COLUMNS}, g.chat_job_id, 1, NULL, NULL, s.rowid
+         FROM coding_shortenings s JOIN goal_rooms g ON g.job_id = s.job_id JOIN jobs j ON j.id = g.chat_job_id
+         WHERE j.room_id = ?1 ORDER BY at, place`,
       )
-      .all(jobId),
+      .all(roomId),
   )
 /** What this run came to; null when it shortened nothing. */
 export function shorteningOfRun(sqlite: DatabaseSync, runId: string): ChatShortening | null {
   const row = sqlite
     .prepare(
-      `SELECT ${COLUMNS} FROM coding_shortenings WHERE run_id = ? ORDER BY rowid DESC LIMIT 1`,
+      `SELECT ${COLUMNS}, s.job_id AS jobId, 0 AS inGoal, s.message_id AS messageId, s.text_at AS textAt
+       FROM coding_shortenings s WHERE s.run_id = ? ORDER BY s.rowid DESC LIMIT 1`,
     )
     .get(runId)
   return row ? ShorteningRow.parse(row) : null

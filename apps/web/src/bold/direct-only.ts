@@ -45,9 +45,8 @@ export function taskNote(agent: Worker): string {
 /** Plans a “lead decides” job. Leading a room is asked with `rooms`: a coding agent leads its messages too. */
 export const canPlanJobs = (agent: EngineOf) => agentCan(agent, 'lead')
 
-/** Compact is not drawn for an agent of Score's own engine until it has it; the coding programs' meter stays as it was. */
-export const offersCompact = (agent: EngineOf) =>
-  agentCan(agent, 'compact') || !agentCan(agent, 'ownProviders')
+/** Compact and `/compress` are offered for an agent whose engine has it. */
+export const offersCompact = (agent: EngineOf) => agentCan(agent, 'compact')
 
 /** Its engine has no way to take a chat back at all, so no Rewind is drawn for it. */
 export function neverRewinds(agent: EngineOf): boolean {

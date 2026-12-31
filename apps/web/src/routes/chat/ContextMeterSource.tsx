@@ -7,6 +7,7 @@ import {
   sessionContextQuery,
   type SessionContextState,
 } from './room-actions.ts'
+import { ChatSize } from '../../bold/context/ChatSize.tsx'
 import { MeterView } from './ContextMeterView.tsx'
 import type { MeterProps } from './context-meter-types.ts'
 
@@ -18,7 +19,8 @@ export function Streamed(props: MeterProps) {
   )
   const state = useStreamQuery(definition)
   const refetch = useStreamQueryRefetch(definition)
-  return <MeterView {...props} data={state.data} refetch={() => void refetch()} />
+  const View = props.program ? ChatSize : MeterView
+  return <View {...props} data={state.data} refetch={() => void refetch()} />
 }
 
 export function Polled(props: MeterProps) {
@@ -32,5 +34,6 @@ export function Polled(props: MeterProps) {
     staleTime: 15_000,
     retry: false,
   })
-  return <MeterView {...props} data={query.data} refetch={() => void query.refetch()} />
+  const View = props.program ? ChatSize : MeterView
+  return <View {...props} data={query.data} refetch={() => void query.refetch()} />
 }

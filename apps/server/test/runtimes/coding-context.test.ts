@@ -38,7 +38,7 @@ const context = async (agent = 'coder') => {
   return SessionContextSnapshotSchema.parse(said.json())
 }
 const shortenings = async () => {
-  const said = await request('GET', `/api/jobs/${jobId()}/shortenings`)
+  const said = await request('GET', `/api/rooms/${roomId}/shortenings`)
   return ChatShorteningsSchema.parse(said.json()).items
 }
 const compact = (keep?: string, agent = 'coder') =>

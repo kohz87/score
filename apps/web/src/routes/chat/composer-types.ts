@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { UploadProgress } from '../../data/api.ts'
 import type { Attachment } from './attachments.ts'
 import type { CommandResult, SlashCommand } from './composer-model.ts'
+import type { CompactAsk } from './context-meter-types.ts'
 import type { MessagePageData } from './queries.ts'
 import type { UsageCardData } from './usage-card.ts'
 
@@ -59,8 +60,8 @@ export type ComposerFooterState = {
   subject: string | null
   /** Changes on every finished reply: a context reading in the footer refreshes. */
   finishedReplies: number
-  /** Bumped by `/compress`: the footer's meter opens its compaction confirmation (for `compactSubject`). */
-  compactSignal: number
+  /** Set by `/compress`: the footer's meter opens its compaction confirmation (for `compactSubject`). */
+  compactSignal: CompactAsk | null
   compactSubject: string | null
   /** The message box's first row, above the text (null until it is drawn). */
   head: HTMLElement | null

@@ -2,6 +2,7 @@ import type { AgentSummary } from '@score/contract'
 import { skipToken, useQuery, type QueryKey } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { Notice, Snapshot } from './composer-types.ts'
+import type { CompactAsk } from './context-meter-types.ts'
 import { messagesQuery } from './queries.ts'
 import { stopReplies as stopThese } from './stop-replies.ts'
 
@@ -60,7 +61,7 @@ export function useComposerRoom({
   const finishedReplies = (items ?? []).filter((item) => !item.streaming).length
   // One ring per addressed agent (PLAN 5.36), or the subject when nobody is addressed.
   const meterAgents = [...new Set(to.length ? to : subject ? [subject] : [])].slice(0, 4)
-  const [compactSignal, setCompactSignal] = useState(0)
+  const [compactSignal, setCompactSignal] = useState<CompactAsk | null>(null)
   const [compactSubject, setCompactSubject] = useState<string | null>(null)
 
   return {

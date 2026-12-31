@@ -274,7 +274,7 @@ test('a coding agent’s direct footer carries its quota pill, and the pill open
     />,
   )
   const pill = await screen.findByRole('button', { name: /Claude plan quota/ })
-  await screen.findByRole('button', { name: /^builder context: 42 % of/ })
+  await screen.findByRole('button', { name: 'Context 42%' })
   expect(bar().textContent).toContain('62% left')
   expect(bar().textContent).toContain('5 h')
   expect(bar().textContent).toContain('80%')
@@ -296,7 +296,7 @@ test('the quota pill belongs to a direct chat only, and a Hermes chat never gets
       roomKind="group"
     />,
   )
-  await screen.findByRole('button', { name: /^builder context: 42 % of/ })
+  await screen.findByRole('button', { name: 'Context 42%' })
   expect(screen.queryByRole('button', { name: /quota/i })).toBeNull()
   view.unmount()
 
@@ -316,10 +316,10 @@ test('the quota pill belongs to a direct chat only, and a Hermes chat never gets
 })
 
 function Harness() {
-  const [signal, setSignal] = useState(0)
+  const [signal, setSignal] = useState<{ words: string } | null>(null)
   return (
     <>
-      <button type="button" onClick={() => setSignal((value) => value + 1)}>
+      <button type="button" onClick={() => setSignal({ words: '' })}>
         bump
       </button>
       <ContextBar

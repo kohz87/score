@@ -142,7 +142,7 @@ test('NEW-5: its context has no Compact, and the words are not Hermes’s', asyn
       finishedReplies={0}
       sessionId="s1"
       canCompact={false}
-      confirmSignal={3}
+      confirmSignal={{ words: '' }}
     />,
   )
   fireEvent.click(await screen.findByRole('button', { name: /helper context/ }))

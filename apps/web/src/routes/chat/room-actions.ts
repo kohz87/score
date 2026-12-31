@@ -4,6 +4,7 @@ import {
   SessionContextSnapshotSchema,
   CompactAcceptedSchema,
   type CompactFailureReason,
+  type CompactRequest,
   type RoomDeletePlan,
   type SessionCompacted,
   type SessionContext,
@@ -32,17 +33,18 @@ export async function deleteRoom(roomId: string, confirm: string, key: string): 
   })
 }
 
-/** Asks Hermes to compact; the answer is the stream's `session.compacted` (it takes a model call). */
+/** Asks for it; the answer is the stream's `session.compacted` (it takes a model call). */
 export async function startCompaction(
   agentId: string,
   sessionId: string,
-  keepRecent: number,
+  /** How much stays word for word; for Claude Code what the summary must keep. */
+  asked: CompactRequest,
 ): Promise<string> {
   return CompactAcceptedSchema.parse(
     await apiFetch(`${sessionPath(agentId, sessionId)}/compact`, {
       method: 'POST',
       headers: { 'Idempotency-Key': newId() },
-      body: JSON.stringify({ keepRecent }),
+      body: JSON.stringify(asked),
     }),
   ).commandId
 }
@@ -51,6 +53,8 @@ export interface SessionContextState {
   context: SessionContext
   /** The latest answer to a compact request seen on the stream since this page opened. */
   compaction: SessionCompacted | null
+  /** The last that was told of a shortening nobody asked for: the size has to be read again. */
+  told?: string
 }
 
 export async function fetchSessionContext(
@@ -82,6 +86,7 @@ export function sessionContextQuery(agentId: string, sessionId: string) {
         event.data.sessionId !== sessionId
       )
         return data
+      if (event.data.commandId.startsWith('shortened:')) return { ...data, told: `${event.seq}` }
       latest = event.data
       return { ...data, compaction: event.data }
     },

@@ -1,4 +1,5 @@
 import { useContext } from 'react'
+import { CodexSize } from '../../bold/context/CodexSize.tsx'
 import { StreamContext } from '../../data/query-client.ts'
 import { Polled, Streamed } from './ContextMeterSource.tsx'
 import type { MeterProps } from './context-meter-types.ts'
@@ -11,5 +12,8 @@ export { ringLevel } from './ContextMeterRing.tsx'
  * follows the stream (`session.compacted`); without a stream connection (unit tests) it is a plain query.
  */
 export function ContextMeter(props: MeterProps) {
-  return useContext(StreamContext) ? <Streamed {...props} /> : <Polled {...props} />
+  const Source = useContext(StreamContext) ? Streamed : Polled
+  if (props.program?.runtime === 'codex') return <CodexSize name={props.name} />
+  // What is typed and answered there belongs to one chat of one agent.
+  return <Source key={props.program && `${props.agentId}:${props.sessionId}`} {...props} />
 }

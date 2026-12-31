@@ -44,6 +44,9 @@ const ChatPercentSchema = z.int().nonnegative().nullable()
  */
 export const ChatShorteningSchema = z.object({
   ...{ id: z.string().min(1).max(128), agentId: AgentIdSchema, at: z.iso.datetime() },
+  jobId: z.string().min(1),
+  /** It was in the room where a goal of this chat is worked on; `jobId` is still this chat's. */
+  inGoal: z.boolean(),
   /** The person asked for it; else the program did it by itself. */
   byYou: z.boolean(),
   before: ChatPercentSchema,
@@ -56,7 +59,11 @@ export const ChatShorteningSchema = z.object({
   textAt: z.int().nonnegative().nullable(),
 })
 export type ChatShortening = z.infer<typeof ChatShorteningSchema>
-export const ChatShorteningsSchema = z.object({ items: z.array(ChatShorteningSchema) })
+/** `GET /api/rooms/:roomId/shortenings`. */
+export const ChatShorteningsSchema = z.object({
+  asOfSeq: z.int().nonnegative(),
+  items: z.array(ChatShorteningSchema),
+})
 export type ChatShortenings = z.infer<typeof ChatShorteningsSchema>
 export const ShorteningSummarySchema = z.object({ summary: z.string() })
 export type ShorteningSummary = z.infer<typeof ShorteningSummarySchema>

@@ -1,11 +1,13 @@
 import type { AgentSummary, Message, MessagePart } from '@score/contract'
-import { useContext, useMemo } from 'react'
+import { Fragment, useContext, useMemo } from 'react'
 import { isCodingProgram } from '../../bold/agent-page/engine-sections.ts'
+import { WithinRepliesContext } from '../../bold/context/shortenings.ts'
 import { GoalCard } from '../../bold/goal/GoalCard.tsx'
 import { GoalNote } from '../../bold/goal/GoalNote.tsx'
 import { withoutGoalBlocks } from '../../bold/goal/goal-words.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { CodeAbout } from './CodeAbout.tsx'
+import { cutPlaces } from './cut-text.ts'
 import { DocumentChip, WorkspaceChip } from './DocumentChips.tsx'
 import { NamedFile } from './FileLink.tsx'
 import { nameIn } from './hand-off-words.ts'
@@ -80,8 +82,9 @@ export function Part({
   const by = author.kind === 'agent' ? agents.find(({ id }) => id === author.agentId) : undefined
   // Other agents hand on with tools; what looks like a block is only a text of theirs.
   const handsOn = author.kind === 'agent' && (!by || isCodingProgram(by))
-  const said = (text: string, after: boolean) => (
-    <CodeFoldContext value={after && codeAt ? `${codeAt}/after` : codeAt}>
+  const lines = useContext(WithinRepliesContext).get(message.id)
+  const said = (text: string, after: boolean, at = codeAt) => (
+    <CodeFoldContext value={after && at ? `${at}/after` : at}>
       <Markdown
         text={text}
         streaming={message.streaming}
@@ -95,6 +98,39 @@ export function Part({
       />
     </CodeFoldContext>
   )
+  const words = (text: string, at = codeAt) =>
+    handsOn ? (
+      <HandedOn
+        text={withoutGoalBlocks(text)}
+        streaming={message.streaming}
+        over={message.parts.some((item) => item.kind === 'text' && runEnding(item.text))}
+        at={at ?? message.id}
+        nameOf={nameIn(agents)}
+      >
+        {(shown, after) => said(shown, after, at)}
+      </HandedOn>
+    ) : (
+      said(author.kind === 'agent' ? withoutGoalBlocks(text) : text, false, at)
+    )
+  /** The words of a reply, cut where a line stands within them. */
+  const withLines = (its: Extract<MessagePart, { kind: 'text' }>) => {
+    const last = message.parts.findLast((item) => item.kind === 'text' && !runEnding(item.text))
+    if (!lines || its !== last) return words(its.text)
+    const places = cutPlaces(
+      its.text,
+      lines.map(({ at }) => at),
+    )
+    const until = [...places, its.text.length]
+    return until.map((end, index) => {
+      const text = its.text.slice(until[index - 1] ?? 0, end)
+      return (
+        <Fragment key={index}>
+          {text.trim() && words(text, index > 0 && codeAt ? `${codeAt}/cut-${index}` : codeAt)}
+          {lines[index]?.node}
+        </Fragment>
+      )
+    })
+  }
   switch (part.kind) {
     case 'summary':
       return (
@@ -122,24 +158,7 @@ export function Part({
       return (
         <>
           {part.via === 'mcp' && <span className="chat-via-mcp">via MCP</span>}
-          <TypedPlaceContext value={typed}>
-            {handsOn ? (
-              <HandedOn
-                text={withoutGoalBlocks(part.text)}
-                streaming={message.streaming}
-                over={message.parts.some((item) => item.kind === 'text' && runEnding(item.text))}
-                at={codeAt ?? message.id}
-                nameOf={nameIn(agents)}
-              >
-                {said}
-              </HandedOn>
-            ) : (
-              said(
-                message.author.kind === 'agent' ? withoutGoalBlocks(part.text) : part.text,
-                false,
-              )
-            )}
-          </TypedPlaceContext>
+          <TypedPlaceContext value={typed}>{withLines(part)}</TypedPlaceContext>
         </>
       )
     case 'tool':

@@ -4,14 +4,15 @@ import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { shorteningsOf, shorteningSummary } from '../domain/coding-context.ts'
 import { HttpError } from '../errors.ts'
+import { headSeq } from '../hub/snapshot.ts'
 
 const Id = z.string().min(1).max(128)
 
-/** Where a chat of a Claude Code agent was shortened, and what the program kept (contract §4 "Agents"). Only read. */
+/** Where the chats of a Claude Code agent were shortened, and what the program kept (contract §4 "Agents"). Only read. */
 export function registerShorteningRoutes(app: FastifyInstance, { db }: { db: ScoreDb }): void {
-  app.get('/api/jobs/:jobId/shortenings', (request): ChatShortenings => {
-    const { jobId } = z.object({ jobId: Id }).parse(request.params)
-    return { items: db.read((sqlite) => shorteningsOf(sqlite, jobId)) }
+  app.get('/api/rooms/:roomId/shortenings', (request): ChatShortenings => {
+    const { roomId } = z.object({ roomId: Id }).parse(request.params)
+    return db.read((sqlite) => ({ asOfSeq: headSeq(sqlite), items: shorteningsOf(sqlite, roomId) }))
   })
   app.get('/api/shortenings/:id', (request): ShorteningSummary => {
     const { id } = z.object({ id: Id }).parse(request.params)

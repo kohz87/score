@@ -1,0 +1,198 @@
+/* How full the chat of a coding agent is, what opens from it, and the line where the chat was shortened. */
+[data-ui='bold'] .bold-context-bar .cx-meter {
+  /* As wide as its longest words: nothing beside it moves. */
+  min-width: 100px;
+  justify-content: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui='bold'] .cx-meter.is-full span {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .bold-context-bar .cx-panel {
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  white-space: normal;
+}
+
+[data-ui='bold'] .cx-panel h3 {
+  margin: 0 0 var(--s2);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+[data-ui='bold'] .cx-panel p {
+  margin: 0;
+}
+
+[data-ui='bold'] .cx-panel :is(.chat-ctx-meta, .cx-note) {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .cx-label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px var(--s3);
+  margin-top: var(--s4);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .cx-label span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+[data-ui='bold'] .cx-label input {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+[data-ui='bold'] .cx-label input:disabled {
+  opacity: 0.55;
+}
+
+[data-ui='bold'] .cx-panel .cx-note {
+  /* Three lines, whatever it says: the panel keeps its height. */
+  min-height: 60px;
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .cx-panel .cx-note.is-bad {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .cx-panel .chat-ctx-actions {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .cx-line {
+  margin: var(--s2) 0;
+}
+
+[data-ui='bold'] .cx-line .bold-topic-text {
+  line-height: 18px;
+  text-align: center;
+}
+
+[data-ui='bold'] .cx-nb {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .cx-kept {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .cx-kept:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .cx-dialog {
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .cx-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+[data-ui='bold'] .cx-window {
+  padding: var(--s6);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .cx-window-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .cx-window h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .cx-window h2:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+[data-ui='bold'] .cx-window .goal-quiet {
+  margin: var(--s3) 0 0;
+}
+
+/* The program writes its own headings, of any level. */
+[data-ui='bold'] .cx-window .chat-md :is(h1, h2, h3, h4) {
+  margin: var(--s5) 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .cx-sep,
+  [data-ui='bold'] .cx-line .bold-topic-rule {
+    display: none;
+  }
+
+  [data-ui='bold'] .cx-line .bold-topic-text {
+    flex: 1;
+  }
+
+  [data-ui='bold'] .cx-line .cx-kept {
+    display: block;
+    min-height: 44px;
+    margin: 0 auto;
+  }
+
+  [data-ui='bold'] .cx-label input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] .cx-panel .chat-ctx-primary {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-context-bar .bold-quota-pill {
+    flex: none;
+  }
+}

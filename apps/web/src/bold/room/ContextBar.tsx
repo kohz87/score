@@ -4,8 +4,10 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAgentModel } from './agent-model-query.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { programOf } from '../context/program-of.ts'
 import { offersCompact } from '../direct-only.ts'
 import { ContextMeter } from '../../routes/chat/ContextMeter.tsx'
+import type { CompactAsk } from '../../routes/chat/context-meter-types.ts'
 import { fetchSessionContext, roomSessionId } from '../../routes/chat/room-actions.ts'
 import { SubagentControl } from '../subagents/SubagentControl.tsx'
 import { EffortControl, type RunEffort } from '../efforts/EffortControl.tsx'
@@ -66,7 +68,7 @@ export function ContextBar({
   showTopic?: boolean
   finishedReplies?: number
   /** `/compress` (from the composer): the meter opens its compaction confirmation for `compactSubject`. */
-  compactSignal?: number
+  compactSignal?: CompactAsk | null
   compactSubject?: string | null
   /** Runs `/effort` for an agent in this chat; without it the Effort control is not offered. */
   runEffort?: RunEffort
@@ -100,6 +102,7 @@ export function ContextBar({
   const canCompact = !subject || offersCompact(subject)
   const filling =
     canCompact &&
+    !programOf(subject) &&
     Boolean(session?.window) &&
     Math.round((100 * (session?.used ?? 0)) / session!.window!) > 70
   const where = showTopic && topic && !topic.isDefault ? topic.title : null
@@ -173,6 +176,7 @@ export function ContextBar({
           sessionId={sessionId}
           finishedReplies={finishedReplies}
           canCompact={canCompact}
+          program={turnedOff ? undefined : programOf(subject)}
           confirmSignal={
             compactSubject === null || compactSubject === subject.id ? compactSignal : undefined
           }

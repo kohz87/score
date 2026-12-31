@@ -29,13 +29,19 @@ test('/usage summarises tokens, cost and model', () => {
 })
 
 test('local commands are only the bare forms; /model with a message goes to the server', () => {
-  expect(parseLocalCommand('/compress')).toEqual({ kind: 'compress' })
+  expect(parseLocalCommand('/compress')).toEqual({ kind: 'compress', words: '' })
   expect(parseLocalCommand(' /usage ')).toEqual({ kind: 'usage' })
   expect(parseLocalCommand('/status')).toBeNull()
   expect(parseLocalCommand('/status', true)).toEqual({ kind: 'usage' })
   expect(parseLocalCommand('/model gpt-6')).toEqual({ kind: 'model', model: 'gpt-6' })
   expect(parseLocalCommand('/model gpt-6 hello there')).toBeNull()
   expect(parseLocalCommand('/compressed')).toBeNull()
+  // Words for the summary: a coding program's only; another engine's goes to the server as before.
+  expect(parseLocalCommand('/compress the colours', true)).toEqual({
+    kind: 'compress',
+    words: 'the colours',
+  })
+  expect(parseLocalCommand('/compress the colours')).toBeNull()
   expect(parseLocalCommand('/assign @lead x')).toBeNull()
 })
 
@@ -73,6 +79,10 @@ test('the slash menu offers /status only for a coding agent, with the quota desc
   expect(localCommandMenu(false).find((item) => item.name === 'usage')?.description).toBe(
     'Show tokens and cost for this agent.',
   )
+  expect(localCommandMenu(true)[0]?.description).toBe(
+    'Compact this agent’s session. Add words for what it must keep.',
+  )
+  expect(localCommandMenu(false)[0]?.description).toBe('Compact this agent’s session.')
   expect(localCommandMenu(true).find((item) => item.name === 'usage')?.description).toBe(
     'Show tokens, context and plan quota',
   )
