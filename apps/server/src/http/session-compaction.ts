@@ -21,7 +21,7 @@ import {
 import { strangersReached, webReached } from '../domain/connector-sign-in/strangers.ts'
 import { assertRoomFree } from '../domain/orchestration/ownership.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from '../domain/room-rewinding.ts'
-import { workPaused } from '../domain/work/paused.ts'
+import { pausedNote } from '../domain/work/paused.ts'
 import { HttpError } from '../errors.ts'
 import { isCodingRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
@@ -234,8 +234,8 @@ export function registerSessionCompactionRoutes(
       throw new HttpError(409, 'conflict', 'This agent’s context is already being compacted.')
     if (busy(roomId, agentId))
       throw new HttpError(409, 'session_busy', `${agent.name} is busy in this room. Stop it first.`)
-    if (chat && db.read((sqlite) => workPaused(sqlite, agentId)))
-      throw new HttpError(409, 'paused', `${agent.name} is paused.`)
+    const paused = chat && db.read((sqlite) => pausedNote(sqlite, agent))
+    if (paused) throw new HttpError(409, 'paused', paused)
     // It has one line for all its chats.
     if (chat && db.read((sqlite) => agentAtWork(sqlite, chat)) !== null)
       throw new HttpError(

@@ -1050,7 +1050,7 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   compression continuation); the context meter reads the next run's usage. Idempotent per `Idempotency-Key`.
   **Claude Code** (decision 276): a run of its own in the agent's line (`runs`, without a message; its use is counted), that only
   looks; messages wait for it and Stop ends it. `keep` is what the summary must keep. `409 session_busy` while the agent works in any
-  chat, `409 paused` ("<agent> is paused.") while the agent or the team is paused. In the answer `before` and `after` are `null`; `shortening?: ChatShortening` says what it came to, `said?` the program's own
+  chat, `409 paused` while the agent ("<agent> is paused.") or everyone ("The team is paused.") is paused. In the answer `before` and `after` are `null`; `shortening?: ChatShortening` says what it came to, `said?` the program's own
   words for a refusal, `why?` Score's reason for not starting it or for ending it (its time limit, too much output, Score closed), `stopped?: true` that the
   person stopped it, and only that. Of `keep` the program gets one line without control and direction characters, and with a space after
   each `@` that stands before something. No memory note is written.

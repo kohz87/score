@@ -9,7 +9,7 @@ import {
 } from '../../domain/coding-context.ts'
 import { copyKey, heldCopies } from '../../domain/copy-holds.ts'
 import { readRun, runDraft } from '../../domain/engine/run-records.ts'
-import { workPaused } from '../../domain/work/paused.ts'
+import { pausedNote } from '../../domain/work/paused.ts'
 import { capabilitiesOf } from '../../engines/engine-of.ts'
 import type { AgentEngine, SizeReading } from '../../engines/registry.ts'
 import { HttpError } from '../../errors.ts'
@@ -146,6 +146,12 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
         return [runDraft(sqlite, runId)]
       },
     })
+    // Stopped, or Score closed, before it stood in the agent's line: nothing is started.
+    if (this.isCancelled(runId) || this.endIsKept(runId)) return stoppedAnswer('user', 0)
+    if (this.closed) {
+      await this.finish(newTranslation(runId, agentId, jobId), stoppedInfo('shutdown', 0, 'estimated')) // prettier-ignore
+      return stoppedAnswer('shutdown', 0)
+    }
     let answer: CompactSessionResult = failed()
     const entry = this.takeUp(
       agent,
@@ -160,9 +166,12 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
       },
     )
     await entry.ended
-    const run = readRun(db.sqlite, runId)
     // Stopped while it waited, or before anything was started.
-    return run.status === 'cancelled' ? { ...failed(), stopped: true } : answer
+    return this.isCancelled(runId) ? stoppedAnswer('user', 0) : answer
+  }
+
+  private isCancelled(runId: string): boolean {
+    return readRun(this.deps.db.sqlite, runId).status === 'cancelled'
   }
 
   /** Why nothing of this agent may be started now, as for a turn. */
@@ -173,7 +182,8 @@ export class CodingRuntimeCompaction extends CodingRuntimeStops {
       if (error instanceof HttpError) return error.message
       throw error
     }
-    if (workPaused(this.deps.db.sqlite, agent.id)) return `${agent.name} is paused.`
+    const paused = pausedNote(this.deps.db.sqlite, agent)
+    if (paused !== null) return paused
     if (this.hasUnresolvedGroup(agent.id)) return UNRESOLVED_NOTE
     return this.deps.frozen?.() ?? this.deps.unit?.block() ?? null
   }

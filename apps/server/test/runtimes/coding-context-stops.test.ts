@@ -2,9 +2,13 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { stoppedAnswer } from '../../src/runtimes/coding/service-compact.ts'
 import { answered, answers, chat, compact, context, shortenings } from './coding-context-helpers.ts'
 import {
+  addAgent,
   calls,
   coding,
+  db,
   finished,
+  ingest,
+  launches,
   rebootWith,
   request,
   roomId,
@@ -74,6 +78,95 @@ test('its own Stop ends only the compaction: the message that waited is answered
   expect(await context()).toMatchObject({ now: null, used: 250_000 })
 })
 
+/** Boots so that something happens once the run is saved, and before it stands in the agent's line. */
+const inTheGap = (happens: () => Promise<unknown>, ends?: Promise<unknown>) =>
+  rebootWith({
+    ingestWrap: (real) => ({
+      async submit(observation) {
+        if (observation.identity.endsWith(':terminal')) await ends
+        const saved = await real.submit(observation)
+        if (observation.identity.startsWith('compaction:')) await happens()
+        return saved
+      },
+    }),
+  })
+
+test('Stop before it stands in the agent’s line: nothing is started', async () => {
+  await chat()
+  await inTheGap(async () => expect((await stop()).statusCode).toBe(202))
+  const before = launches
+  expect(await answered()).toMatchObject({ status: 'failed', stopped: true })
+  expect(launches).toBe(before)
+  expect(runs()[1]!.status).toBe('cancelled')
+})
+
+test('that Stop is still being saved: nothing is started either', async () => {
+  await chat()
+  let release = () => {}
+  const saved = new Promise<void>((resolve) => (release = resolve))
+  let stopped: Promise<{ statusCode: number }> | undefined
+  await inTheGap(() => {
+    stopped = Promise.resolve(stop())
+    return vi.waitFor(() =>
+      expect(db.sqlite.prepare('SELECT 1 FROM coding_pending_terminals').all()).toHaveLength(1),
+    )
+  }, saved)
+  const before = launches
+  expect(await answered()).toMatchObject({ status: 'failed', stopped: true })
+  expect(launches).toBe(before)
+  release()
+  expect((await stopped)?.statusCode).toBe(202)
+  expect(runs()[1]!.status).toBe('cancelled')
+})
+
+test('Score closes before it stands in the line: nothing is started', async () => {
+  await chat()
+  await inTheGap(() => coding.close())
+  const before = launches
+  const sessionId = `score-${roomId}-coder`
+  expect(await coding.compactSession({ agentId: 'coder', sessionId })).toMatchObject({
+    why: 'Score was closed in the meantime.',
+  })
+  expect(launches).toBe(before)
+  expect(runs()[1]!.status).toBe('interrupted')
+})
+
+test('Stop is for one agent’s chat: another one in the room has nothing to stop', async () => {
+  await addAgent({ id: 'second', name: 'Second' })
+  await chat()
+  expect((await compact('[slow]')).statusCode).toBe(202)
+  await sumsUp()
+  const other = `/api/agents/second/sessions/score-${roomId}-second/compact/stop`
+  const refused = await request('POST', other, {})
+  expect([refused.statusCode, refused.json().error.code]).toEqual([409, 'conflict'])
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect((await context()).now).toBe('compacting')
+  expect(runs()[1]!.status).toBe('running')
+  expect((await stop()).statusCode).toBe(202)
+  await vi.waitFor(() => expect(answers()).toHaveLength(1), { timeout: 10_000 })
+})
+
+test('between its end and its answer a read doesn’t say that nothing runs', async () => {
+  await chat()
+  const real = ingest.submit.bind(ingest)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const submit = vi.spyOn(ingest, 'submit').mockImplementation(async (observation) => {
+    if (observation.source === 'compaction') await held
+    return real(observation)
+  })
+  expect((await compact()).statusCode).toBe(202)
+  await vi.waitFor(
+    () => expect(submit.mock.calls.some(([one]) => one.source === 'compaction')).toBe(true),
+    { timeout: 10_000 },
+  )
+  expect(runs()[1]!.status).toBe('completed')
+  expect((await context()).now).toBe('compacting')
+  release()
+  await vi.waitFor(() => expect(answers()).toHaveLength(1))
+  expect((await context()).now).toBeNull()
+})
+
 test('/context says nothing: the size isn’t the old one, it is not known until the next reply', async () => {
   await chat()
   setEnv('SCORE_CODING_FAKE_CONTEXT', 'silent')
@@ -93,21 +186,21 @@ test('a turn that ends right after its chat was shortened leaves no old size', a
 })
 
 test.each([
-  ['the agent', '/api/agents/coder/pause'],
-  ['the team', '/api/team/pause'],
-])('while %s is paused it is refused, and says so', async (_who, url) => {
+  ['Coder', '/api/agents/coder/pause'],
+  ['The team', '/api/team/pause'],
+])('%s is paused: it is refused, and says so', async (who, url) => {
   await chat()
   const paused = await request('POST', url, {})
   expect(paused.statusCode, paused.body).toBeLessThan(300)
   const refused = await compact()
   expect([refused.statusCode, refused.json().error]).toMatchObject([
     409,
-    { code: 'paused', message: 'Coder is paused.' },
+    { code: 'paused', message: `${who} is paused.` },
   ])
   // Paused after the route looked: the runtime looks for itself.
   const sessionId = `score-${roomId}-coder`
   expect(await coding.compactSession({ agentId: 'coder', sessionId })).toMatchObject({
-    ...{ status: 'failed', why: 'Coder is paused.' },
+    ...{ status: 'failed', why: `${who} is paused.` },
   })
   expect(runs()).toHaveLength(1)
 })

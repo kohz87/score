@@ -101,6 +101,14 @@ export class CodingRuntimeDelivery extends CodingRuntimeWorkers {
     }
   }
 
+  /** The end of this run is known, and is still being saved. */
+  protected endIsKept(runId: string): boolean {
+    const row = this.deps.db.sqlite
+      .prepare('SELECT 1 FROM coding_pending_terminals WHERE run_id = ?')
+      .get(runId)
+    return row !== undefined
+  }
+
   protected dropPending(runId: string): void {
     this.deps.unit?.releaseDelivery(runId)
     try {
