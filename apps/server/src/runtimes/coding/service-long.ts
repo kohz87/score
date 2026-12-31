@@ -258,6 +258,8 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
 
     /** Told to this program and not read yet. */
     let told: LiveMessage[] = []
+    /** Read by it, and not stored as read yet: told again now, it would answer them twice (docs/bugs/v2.md, NEW RB-2). */
+    const storing = new Set<LiveMessage>()
     const same = (a: LiveMessage) => (b: LiveMessage) =>
       a.messageId === b.messageId && a.input === b.input
     const look = () => {
@@ -266,14 +268,15 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       told = told.filter((one) => !gone.includes(one))
       for (const one of gone) host.say(`${TAKEN_BACK}${one.told}`)
       for (const one of db.read((sqlite) => liveMessages(sqlite, turnId))) {
-        if (told.some(same(one))) continue
+        if ([...told, ...storing].some(same(one))) continue
         const read = () => {
           // Taken back before it was read: it is nobody's any more.
           if (!told.some(same(one))) return
           told = told.filter((other) => !same(one)(other))
-          submit((sqlite, now) => messageRead(sqlite, turnId, one, now)).catch((error: unknown) =>
-            onError?.(error),
-          )
+          storing.add(one)
+          submit((sqlite, now) => messageRead(sqlite, turnId, one, now))
+            .catch((error: unknown) => onError?.(error))
+            .finally(() => storing.delete(one))
         }
         if (host.say(`${WHILE_YOU_WORK}${one.told}`, read)) told.push(one)
       }
