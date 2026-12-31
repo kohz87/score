@@ -8,6 +8,7 @@ import {
   startsOpen,
   STEP_CAP,
   stepRuns,
+  stepSays,
   stepVerb,
   type StepEnd,
 } from './step-model.ts'
@@ -257,4 +258,11 @@ test('property: from the cap on, counting hidden calls, the cut run is the last 
     }),
     { numRuns: 150 },
   )
+})
+
+test('what a coding agent does with its notes reads as one sentence; another program’s memory stays as it was', () => {
+  const says = (args: string) =>
+    stepSays({ kind: 'tool', callId: 'a', tool: 'memory', args, status: 'ok' } as never, () => '')
+  expect(says('Remembers: Uses: tabs')).toEqual({ verb: 'Remembers:', target: 'Uses: tabs' })
+  expect(says('{"action":"add"}')).toEqual({ verb: 'Memory', target: '{"action":"add"}' })
 })

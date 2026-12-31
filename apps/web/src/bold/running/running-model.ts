@@ -76,5 +76,7 @@ export function turnNow(turn: RunningTurn, items: readonly RunningItem[]): strin
   const [, tool, about] = /^(\w+): (.+)$/s.exec(turn.now ?? '') ?? []
   const does = tool && Object.hasOwn(DOES, tool) ? DOES[tool] : undefined
   if (does) return `${does} ${about}`
+  // What a program does with its notes comes in words: "Remembers: Uses tabs".
+  if (tool === 'memory' && about) return about
   return turn.steps.find((step) => step.state === 'doing')?.text ?? turn.now ?? 'Works'
 }

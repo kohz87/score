@@ -147,7 +147,12 @@ export function firstWords(text: string): string {
 }
 
 /** A step in its two columns: what was done, and to what. */
+/** What a coding program does with its notes comes in words already: "Remembers: Uses tabs". */
+const OF_NOTES = /^((?:Remembers|Forgets|Looks in its notes for):) (.+)$/s
+
 export function stepSays(part: StepPart, nameOf: NameOf): { verb: string; target: string } {
+  const [, verb, target] = (part.tool === 'memory' && OF_NOTES.exec(part.args ?? '')) || []
+  if (verb && target) return { verb, target }
   // Codex sends MCP calls with no arguments: the full name is then the only thing that tells them apart.
   return handOffWords(part, nameOf) ?? { verb: stepVerb(part.tool), target: part.args || part.tool }
 }
