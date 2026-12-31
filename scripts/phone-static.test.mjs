@@ -129,10 +129,13 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/ownership.ts',
     'domain/plain-names.ts',
     'domain/questions.ts',
+    // The parts of a reply that goes on below a message (decision 277), as one text. Of both files only what the test on them below names.
+    'domain/reply-parts.ts',
     'domain/reports-time.ts',
     'domain/rooms.ts',
     'domain/run-spend.ts',
     'domain/run-tokens.ts',
+    'domain/said-reply.ts',
     'domain/score-agents/store.ts',
     // Of these only what the next test names.
     'domain/score-tasks/belongs.ts',
@@ -232,6 +235,18 @@ test('of the agents and their figures the app API takes only what reads, by its 
     'shown-chats.ts isChatShown',
     'team-pause.ts teamPausedAt',
   ])
+})
+
+/** One of the two files also holds how a cut is taken back when a message is hidden: that is no way of the app. */
+test('of the parts of a reply the app API takes only what puts them together, by its name', () => {
+  const homes = ['reply-parts.ts', 'said-reply.ts'].map((name) => `${ROOT}/domain/${name}`)
+  const taken = inside.flatMap((path) =>
+    read
+      .get(path)
+      .imports.filter(({ types, name }) => !types && homes.includes(name))
+      .flatMap(({ names }) => names),
+  )
+  expect([...new Set(taken)].sort()).toEqual(['saidReply', 'wholeReply'])
 })
 
 /** Notes are written through `context.ts` alone, whose `NotesForPhones` names each way. Who may read a note is only read. */
