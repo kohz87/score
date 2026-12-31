@@ -2195,6 +2195,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-execution.ts` — the per-turn preparation, attempt loop and terminal decision.
 - `apps/server/src/runtimes/coding/service-admission.ts` — idempotent run admission and unresolved-run checks.
 - `apps/server/src/runtimes/coding/service-stops.ts` — Stop controls for live, recorded and queued runs.
+- `apps/server/src/runtimes/coding/service-memory.ts` — an agent’s own notes as a tool of its program (decision 273): which launch has it, and its end.
+- `apps/server/src/runtimes/coding/memory/` — those notes: `turn.ts` (one turn’s calls, by the work of `score/tools/memory-work.ts`), `ticket.ts` (the word for the line, in a pipe), `step.ts` (how a call reads in the chat), `unseen.ts` (what may have come from outside without Score seeing it), `types.ts`; `apps/server/test/runtimes/coding-memory-turns.test.ts` (with `coding-memory-helpers.ts` and the made-up `fake-notes.mjs`), `coding-memory-parts.test.ts`; `docs/threats/agent-notes.md`, `docs/runbooks/AM-real-check.md`.
 - `apps/server/src/runtimes/coding/service-asks.ts` — which turns may ask the person, the program's version check for it, and Stop and answers for a question (RT.CC-11).
 - `apps/server/src/runtimes/coding/asks/` — Claude Code's permission questions as approvals of Score (RT.CC-11).
 - `apps/server/src/runtimes/coding/asks/ask-bridge.mjs` — the small MCP server that Claude Code starts itself; it passes a question on and waits. Node only, no import of Score.

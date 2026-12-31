@@ -86,8 +86,8 @@ export function MemoryOrigin({
       )}
       {reader && memory?.kept === 'program' && (
         <p className="kn-muted">
-          Score gives {reader.name} the notes for every chat when a chat starts. What the program
-          keeps for itself stays there.
+          Score gives {reader.name} the notes for every chat when a chat starts, and {reader.name}{' '}
+          can add lines here. What the program keeps for itself stays there.
         </p>
       )}
     </>

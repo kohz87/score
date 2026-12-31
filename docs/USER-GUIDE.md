@@ -448,8 +448,9 @@ before still hold the text too. When an agent takes out a line that you wrote, i
 took it out.
 
 After an agent read the web, and on Home also after mail or events, what it wants to remember or forget waits here until you say yes or no; the bell shows it as a quiet row.
-If another program takes a note away, you can bring it back beside the agent's other notes for seven days. Codex and Claude Code get the notes for every chat, and what
-these programs keep for themselves stays with them. Hermes agents keep their own memory; only their chat summaries are here.
+If another program takes a note away, you can bring it back beside the agent's other notes for seven days. Codex and Claude Code get the notes for every chat when it
+starts, and add or forget lines of their own when you ask them to remember something (from Claude Code 2.1.355 and Codex 0.170.0 on). What they want to note after a command that Score can't
+follow waits for your yes too. What these programs keep for themselves stays with them. Hermes agents keep their own memory; only their chat summaries are here.
 
 On a phone the tree fills the page, **‹ Files** leads back to it, and **Properties** opens as a sheet.
 

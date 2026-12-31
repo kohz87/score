@@ -2236,6 +2236,8 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
     file was taken away outside of Score; `restore` with that `version` brings it back, for seven days. `chat` `{ roomId, name }`: where it was first written.
   - **H** `POST …/memory-folder/facts` `{ text, path? }` → `{ path, etag }`: one line more, in "About its work" without a `path`. `409 unsupported` for a
     Hermes agent, `503 memory_away` when the folder can't be reached.
+  - **Coding agents** have the same three tools in their program since decision 273 (Claude Code 2.1.355, Codex 0.170.0). Their steps have the tool `memory` and a
+    `preview` that begins `Remembers: `, `Forgets: ` or `Looks in its notes for: `. There a command that Score can't follow counts as the web does.
   - **Suggestions.** After a web tool ran in a chat (`web_fetch`, `web_search`, the browser), what the agent wants to remember or forget there, and a
     summary of it (`memorySuggested`), waits for the person: `{ id, kind: 'add' | 'forget' | 'summary', note, text, at, chat }`, in no prompt.
     **H** `POST …/memory-folder/suggestions/:id` `{ accept }` → `AgentMemory`. **H** `GET /api/memory-suggestions` → `{ items: { agentId, count, at, folder, note }[] }`: who
