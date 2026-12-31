@@ -16,7 +16,7 @@ const HEIGHT: Record<number, number> = { 1920: 1080, 1440: 900, 1000: 800, 390: 
 /** News of a long turn, as the server sends it. */
 const tell = (page: Page) =>
   page.evaluate((updatedAt) => {
-    const data = { seq: 1, type: 'long-work.changed', at: updatedAt, data: { runId: 'run', state: 'working', now: null, updatedAt } } // prettier-ignore
+    const data = { seq: 1, type: 'long-work.changed', ts: updatedAt, data: { runId: 'run', state: 'working', now: null, updatedAt } } // prettier-ignore
     const news = { data: JSON.stringify(data), lastEventId: '1' }
     for (const stream of (window as unknown as { streams: EventSource[] }).streams)
       if (stream.readyState === 1) stream.dispatchEvent(new MessageEvent(data.type, news))
@@ -37,7 +37,8 @@ for (const colorScheme of ['dark', 'light'] as const)
   for (const width of WIDTHS)
     test(`what each sub-agent does now, in ${colorScheme} at ${width}px`, async ({ browser }) => {
       test.setTimeout(240_000)
-      const over = width <= 900
+      // There the results lie over the chat.
+      const over = width <= 1180
       const page = await browser.newPage({
         ...{ colorScheme, reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL! },
         viewport: { width, height: HEIGHT[width] ?? 900 },
@@ -51,7 +52,7 @@ for (const colorScheme of ['dark', 'light'] as const)
         if (folder) await page.screenshot({ path: join(folder, `${what}-${width}-${colorScheme}.png`) }) // prettier-ignore
       }
       let now: ChatWork | null = null
-      let here = ''
+      let here: string | null = null
       await page.route(/\/api\/work-status/, (route) => {
         if (route.request().method() === 'POST') return route.fulfill({ status: 204 })
         if (route.request().url().endsWith('/home')) return route.continue()
@@ -99,21 +100,30 @@ for (const colorScheme of ['dark', 'light'] as const)
         await page.route(
           /\/api\/approvals\?/,
           (route) =>
-          route.fulfill({ json: { asOfSeq: 1, items: now?.agents[0]?.state === 'asks' ? [approval(here)] : [], nextCursor: null } }), // prettier-ignore
+          route.fulfill({ json: { asOfSeq: 1, items: here && now?.agents[0]?.state === 'asks' ? [approval(here)] : [], nextCursor: null } }), // prettier-ignore
         )
 
-        let size: unknown = null
+        let size: { y: number; root: unknown; under: unknown } | null = null
         for (const scene of Object.keys(all)) {
           await open(scene)
-          here ||= new URL(page.url()).searchParams.get('room') ?? ''
+          if (!here) {
+            const answer = await page.request.get(`/api/agents/${ids[0]}/direct`)
+            here = ((await answer.json()) as { room: { id: string } }).room.id
+          }
           await shot(scene)
-          const body = card.locator('.wst-body, .wst-small')
-          expect(await body.evaluate((one) => one.scrollHeight - one.clientHeight), scene).toBeLessThanOrEqual(0) // prettier-ignore
           if (scene.startsWith('nolist')) continue
+          const body = card.locator('.wst-body')
+          expect(await body.evaluate((one) => one.scrollHeight - one.clientHeight), scene).toBeLessThanOrEqual(0) // prettier-ignore
+          // A sub-agent with a step takes two of the ten lines, no more and no less.
+          for (const one of await card.locator('.wst-item.is-two').all())
+            expect((await one.boundingBox())!.height).toBe(width <= 900 ? 72 : 64)
           const { root, beneath: under } = await places()
-          size ??= { root, under }
+          // Over the chat the request itself stands over the results, as before.
+          const above = over && scene.endsWith('yes') ? root!.y - size!.y : 0
+          for (const box of [root!, under!]) box.y -= above
+          size ??= { y: root!.y, root, under }
           // One height, whatever runs, and what stands beneath keeps its place.
-          expect({ root, under }, scene).toEqual(size)
+          expect({ y: root!.y, root, under }, scene).toEqual(size)
           await expect(card.locator('.wst-step')).toHaveCount({ 'one-fail': 0, 'four-a': 0, 'four-yes': 0, 'one-work': 1, 'one-start': 1, 'one-yes': 1, 'one-cmd': 1 }[scene] ?? 2) // prettier-ignore
         }
 
@@ -179,7 +189,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           expect(await places(dialog), scene).toEqual(before)
           await shot(name)
         }
-        if (over)
+        if (width <= 900)
           for (const [scene, name] of [
             ['two-agent', 'phone-two'],
             ['four-a', 'phone-four'],

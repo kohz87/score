@@ -128,7 +128,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           await open('commands')
           await showResults()
           await expect(card.getByRole('button', { name: 'Output: npm run part-8' })).toBeVisible()
-          await expect(card).toContainText('4 of 10')
+          await expect(card).toContainText('5 of 10')
 
           await open('nolist')
           await showResults()
