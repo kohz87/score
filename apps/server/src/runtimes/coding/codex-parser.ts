@@ -292,7 +292,8 @@ function createInnerCodexParser(
             tool: isCollab
               ? `subagents.${call.data.tool}`
               : server
-                ? `${server}.${call.data.tool}`
+                ? // Its own agents are written like this too, and they are no strangers.
+                  `${server === 'subagents' ? 'mcp.' : ''}${server}.${call.data.tool}`
                 : call.data.tool,
             preview: '',
             ...note,

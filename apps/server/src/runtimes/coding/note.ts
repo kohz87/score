@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { keptResult } from '../../domain/step-results.ts'
 import { redact, redactBounded } from '../../redact.ts'
+import { kindsOfCommand } from '../score/actions/commands.ts'
 import type { CodingEvent, LineParser, ToolDetail } from './types.ts'
 
 /**
@@ -173,6 +174,11 @@ function boundDetail(detail: ToolDetail): ToolDetail {
   }
 }
 
+/** Nobody writes such a command by hand, and reading it would hold up the stream. */
+const MAX_JUDGED = 64 * 1024
+const fetches = (command: string): boolean =>
+  command.length > MAX_JUDGED || kindsOfCommand(command).fetches
+
 /** One event with every free-form value bounded; redaction of CLI metadata happens where it is stored. */
 export function boundEvent(event: CodingEvent): CodingEvent {
   switch (event.kind) {
@@ -182,6 +188,7 @@ export function boundEvent(event: CodingEvent): CodingEvent {
         callId: boundId(event.callId),
         tool: redactNote(event.tool, MAX_TOOL_NAME_BYTES),
         preview: safeCut(event.preview, MAX_PREVIEW_BYTES),
+        ...(event.tool === 'Bash' && fetches(event.preview) ? { fetches: true as const } : {}),
         ...(event.detail ? { detail: boundDetail(event.detail) } : {}),
       }
     case 'tool_end':

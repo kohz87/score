@@ -67,9 +67,26 @@ export function kindsOfHttpie(args: Args): Kind[] {
 const HUBS = /^(?:gh|glab|tea)$/
 const FETCHERS = /^(?:curl|wget|https?|xh|aria2c|lynx|w3m|links|elinks|yt-dlp)$/
 
+/** What a registry says about a package, written by whoever made it. */
+const ASKS_REGISTRY: Readonly<Record<string, RegExp>> = {
+  npm: /^(?:view|v|info|show|search|s|se|find)$/,
+  pnpm: /^(?:view|v|info|show|search|s|se|find)$/,
+  yarn: /^(?:info|search)$/,
+}
+
 /** Whether words of others arrive with it. What a package manager installs is no text it reads. */
 export function fetchesWords(name: string, args: Args, does: string | undefined): boolean {
   if (args.length === 0 || flagged(args.slice(0, 1), /^(?:--version|--help|-V)$/)) return false
   if (name === 'git') return /^(?:clone|fetch|pull|ls-remote|submodule)$/.test(does ?? '')
+  const asks = ASKS_REGISTRY[name]
+  if (asks) {
+    for (const [at, arg] of args.entries()) {
+      if (arg.startsWith('-')) continue
+      if (asks.test(arg)) return true
+      // It may belong to the option before it; `yarn npm info` is the same question.
+      if (!args[at - 1]?.startsWith('-') && !(name === 'yarn' && arg === 'npm')) return false
+    }
+    return false
+  }
   return FETCHERS.test(name) || HUBS.test(name)
 }

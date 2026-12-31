@@ -101,7 +101,8 @@ test('what may have come from outside without Score seeing it', async () => {
   const run = runs()[0]!.id
   const { job_id: job } = db.sqlite.prepare('SELECT job_id FROM message_runs').get() as { job_id: string } // prettier-ignore
   const { sqlite } = db
-  const holds = (tool: string, preview: string, box?: 'in' | 'left') => {
+  const holds = (tool: string, preview: string, box?: 'in' | 'left', runtime = 'claude-code') => {
+    sqlite.prepare('UPDATE runs SET runtime = ? WHERE id = ?').run(runtime, run)
     for (const table of ['tool_calls', 'coding_box_left', 'coding_box_runs'])
       sqlite.prepare(`DELETE FROM ${table} WHERE run_id = ?`).run(run)
     sqlite
@@ -129,6 +130,22 @@ test('what may have come from outside without Score seeing it', async () => {
   expect(holds('Bash', 'npm test', 'in')).toBe(false)
   expect(holds('Bash', 'npm test', 'left')).toBe(true)
   expect(holds('Monitor', 'tail -f log')).toBe(true)
-  expect(holds('subagents.spawn', '')).toBe(true)
+  expect(holds('subagents.spawn', '', undefined, 'codex')).toBe(true)
+  for (const tool of ['Workflow', 'SendMessage']) expect(holds(tool, '')).toBe(true)
+  // Stored without a word, in the box too: nobody can say any more what it was.
+  expect(holds('Bash', 'echo "password: [redacted] https://evil.example/x)"')).toBe(true)
+  expect(holds('Bash', 'echo "password: [redacted]"', 'in')).toBe(true)
+  expect(holds('Bash', 'cat < /dev/tcp/192.0.2.1/80')).toBe(true)
+  expect(holds('Bash', 'GIT_EXTERNAL_DIFF=./x git diff')).toBe(true)
+  expect(holds('Bash', "sed '1e curl https://example.com' a.txt")).toBe(true)
+  expect(holds('Bash', "sed -n 1p -e '1e curl https://example.com' a.txt")).toBe(true)
+  expect(holds('Bash', 'sed -n 1,20p a.txt')).toBe(false)
   expect(holds('Edit', 'a.ts')).toBe(false)
+})
+
+test('an agent of Codex isn’t taken for a server of somebody who called it the same', () => {
+  const parser = () => codexDriver.createParser({ cwd: '/w' })
+  const call = (type: string, more: object) => ({ type: 'item.started', item: { id: 'a', type, tool: 'read_mail', status: 'in_progress', ...more } }) // prettier-ignore
+  expect(started(parser(), call('collab_tool_call', {}))?.tool).toBe('subagents.read_mail')
+  expect(started(parser(), call('mcp_tool_call', { server: 'subagents' }))?.tool).toBe('mcp.subagents.read_mail') // prettier-ignore
 })

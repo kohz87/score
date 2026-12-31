@@ -8,6 +8,7 @@ import { redact, redactBounded } from '../../redact.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import { beginSession } from '../../domain/coding-session.ts'
 import { keepResult, resultPreview } from '../../domain/step-results.ts'
+import { noteWeb } from '../../domain/connector-sign-in/strangers.ts'
 import { boundEvent, MAX_REMEMBERED_IDS, redactNote } from './note.ts'
 import { chargeObservation } from '../../domain/orchestration/ops.ts'
 import { rememberCliSession } from './store.ts'
@@ -81,6 +82,11 @@ export function eventObservation(
             ...(event.detail ? { detail: event.detail } : {}),
             ...(event.parentCallId ? { parentCallId: boundCallId(event.parentCallId) } : {}),
           })
+          // By the whole command, as the program told it: what is stored of it may lack a word.
+          if (event.fetches) {
+            noteWeb(sqlite, { runId })
+            if (translation.subagentJobId) noteWeb(sqlite, { jobId: translation.subagentJobId })
+          }
           // CLI metadata is redacted before it is bounded or stored: tool names and what is derived from them (#12).
           const toolName = redactNote(event.tool, 200)
           // The whole bounded row is charged at the start: preview, result preview and overhead.

@@ -28,6 +28,8 @@ export type CodingEvent =
       preview: string
       /** What a Watch frame can be built from. */
       detail?: ToolDetail
+      /** The command, read before anything was taken out of it, brings words of the web (`boundEvent`). */
+      fetches?: true
     }
   | {
       kind: 'tool_end'
