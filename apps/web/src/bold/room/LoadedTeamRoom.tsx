@@ -2,6 +2,7 @@ import type { AgentSummary, Job, Room } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
+import { goesTo } from './goes-to.ts'
 import { useEditRoomParams } from './use-edit-room-params.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { canTalkTo } from '../bold-agents.ts'
@@ -373,7 +374,7 @@ export function LoadedTeamRoom({
           roomMode
           {...(goal.box ?? boxWords(lead, empty, isOlderRoom(room)))}
           topicCommands={goal.commands}
-          footer={({ to, subject, finishedReplies, compactSignal, compactSubject, head }) =>
+          footer={({ finishedReplies, compactSignal, compactSubject, head, ...box }) =>
             goal.footer(head) ?? (
               <ContextBar
                 head={head}
@@ -382,8 +383,7 @@ export function LoadedTeamRoom({
                 compactSignal={compactSignal}
                 compactSubject={compactSubject}
                 roomId={room.id}
-                to={to}
-                subjectId={subject}
+                {...goesTo(box, talkable)}
                 agents={agents}
                 ownerId={room.leadAgentId}
                 topic={sendJob}

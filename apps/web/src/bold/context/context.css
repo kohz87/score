@@ -81,6 +81,10 @@
   color: var(--bad);
 }
 
+[data-ui='bold'] .cx-panel .chat-ctx-primary {
+  font-weight: 600;
+}
+
 [data-ui='bold'] .cx-panel .chat-ctx-actions {
   margin-top: var(--s2);
 }

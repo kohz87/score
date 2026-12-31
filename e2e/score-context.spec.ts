@@ -110,6 +110,7 @@ test('how full a chat is, compacting it, and the line where it was shortened', a
     await press.click()
     await expect(note).toContainText('62%')
     await expect(meter).toHaveText('Context 18%')
+    await expect(panel.getByRole('textbox')).toHaveValue('')
     await look('done')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('note')).toContainText('You shortened the conversation here · 62% → 18%') // prettier-ignore
@@ -158,6 +159,13 @@ test('how full a chat is, compacting it, and the line where it was shortened', a
     await say(room, `@${claude} the form [shortens] [size:364000]`)
     await expect(page.getByRole('note')).toContainText('cc-opus: the conversation was shortened here · 91% → 22%') // prettier-ignore
     await page.getByRole('note').scrollIntoViewIfNeeded()
+    // The meter is of the agent the message goes to.
+    const meter = page.locator('.cx-meter')
+    const box = room.getByRole('combobox', { name: /^Message/ })
+    await box.fill(`@${claude} `)
+    await expect(meter).toHaveText('Context 22%')
     await picture('room')
+    await box.fill(`@${codex} `)
+    await expect(meter).toHaveText('Context not known')
   }
 })

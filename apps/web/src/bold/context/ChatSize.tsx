@@ -45,8 +45,11 @@ export function ChatSize({
   // An answer may come before the server's reply to the request, and one from another browser after it (S2-011).
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set())
   const [seen, setSeen] = useState<string | null>(null)
-  if (compaction && !answered.has(compaction.commandId))
+  if (compaction && !answered.has(compaction.commandId)) {
     setAnswered(new Set(answered).add(compaction.commandId))
+    // They were for that one.
+    if (asked !== null && compaction.status === 'compacted') setKeep('')
+  }
 
   const isAsked = asked !== null && !answered.has(asked)
   const size = sizeOf(context)

@@ -1007,6 +1007,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/message-edit/edit-test-helpers.tsx` — a chat and a server for its tests; `message-edit.property.test.tsx` — any order of steps.
 - `apps/web/src/bold/context/` — how full the chat of a coding program is (decision 276).
 - `apps/web/src/bold/context/ChatSize.tsx`, `CodexSize.tsx` — the meter and its window for Claude Code and for Codex; `MeterPanel.tsx` — the frame they share.
+- `apps/web/src/bold/room/goes-to.ts` — whom a message that is being written goes to, those named in it too: for the row over and under the box.
 - `apps/web/src/bold/context/chat-size.ts`, `program-of.ts` — its numbers and sentences; which program an agent runs on.
 - `apps/web/src/bold/context/ShortenedLine.tsx` — the line where a chat was shortened, and the window “What it kept”.
 - `apps/web/src/bold/context/shortenings.ts`, `use-shortenings.tsx` — reads those lines and puts them between or within messages.

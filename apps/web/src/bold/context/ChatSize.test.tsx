@@ -154,6 +154,8 @@ test('Compact now takes the words along, waits, and says what it came to', async
   expect(await screen.findByRole('button', { name: 'Context 18%' })).toBeTruthy()
   expect(words()).toContain('Shortened: 62% → 18%. The chat you see stays.')
   expect(button().disabled).toBe(true)
+  // They were for that one, not for the next.
+  expect(input().value).toBe('')
   // Opened again it can be pressed again.
   fireEvent.click(meter())
   fireEvent.click(meter())
