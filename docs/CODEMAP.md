@@ -1051,6 +1051,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/BoxMark.tsx` — “In the box” at a command and its count at a folded run (`box-mark.css`); `BoxWords.tsx` — what only a card about the box says, and its end (`box-words.css`); tests in `box-cards.test.tsx`.
 - `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
+- `apps/web/src/routes/chat/LargePicture.tsx`, `chat-large-picture.css` — any picture of a chat over the whole page: whole first, in its real size on a press; and the small one that opens it, in a message, a step and the box before sending (`LargePicture.test.tsx`).
 - `apps/web/src/routes/chat/StepPicture.tsx` — the picture an agent took of a page, small in its step and large on a press (`StepPicture.test.tsx`).
 - `apps/web/src/routes/chat/ChatPicture.tsx`, `markdown-pictures.ts` — a picture in a reply: its frame, large on a press, or its words and why not; which address Score is asked for, names with spaces, and a half-written one (`ChatPicture.test.tsx`).
 - `apps/web/src/routes/chat/use-step-result.ts` — reads a step’s whole result when the step is opened.
@@ -2827,6 +2828,7 @@ likely to be the entry point for a change.
 - `e2e/score-running.spec.ts` — what runs beside a turn, with made-up answers: strip, list, card and output at 1440, 1920 and 390 px; nothing outside moves.
 - `e2e/score-sub-agent-steps.spec.ts`, `sub-agent-scenes.ts` — what each sub-agent does now: the card and what stands beneath keep their place while steps change in an open page; pictures as below.
 - `e2e/score-pictures.spec.ts` — the pictures of a coding agent’s reply, real files in the folder of its room: nothing moves when they come, and why one isn’t shown; pictures with `SCORE_PICTURE_SHOTS=<folder>` and `SCORE_PICTURE_WIDTHS`.
+- `e2e/attached-pictures.spec.ts` — a tall and a small picture that a person attached, opened large from the message and from the box, dark and light, at two widths.
 - `e2e/score-work-status.spec.ts`, `work-status-scenes.ts` — every scene of “Work status” in a chat, a room, a goal and on Home; `SCORE_WORK_WIDTHS` and `SCORE_WORK_SHOTS` for pictures at more widths.
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.

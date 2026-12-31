@@ -4,6 +4,7 @@ import { ChipSaveOption } from '../knowledge/ChipSaveOption.tsx'
 import { isSupportedName } from '../knowledge/knowledge-files.ts'
 import { attachmentKey, attachmentName, isImage, type Attachment } from './attachments.ts'
 import type { SendingFile } from './composer-types.ts'
+import { AttachedPicture } from './LargePicture.tsx'
 
 /** Images, PDF, DOCX and text files can go to Knowledge; XLSX and anything else cannot. */
 function canSaveToKnowledge(item: { name: string; contentType: string }): boolean {
@@ -34,7 +35,7 @@ export function ComposerAttachments({
           className={`chat-attachment${item.kind === 'upload' && canSaveToKnowledge(item) ? ' has-save' : ''}`}
         >
           {item.kind === 'upload' && isImage(item.contentType) ? (
-            <img src={`/api/media/${encodeURIComponent(item.mediaId)}`} alt="" />
+            <AttachedPicture mediaId={item.mediaId} name={attachmentName(item)} />
           ) : (
             <span className="chat-attachment-icon" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">

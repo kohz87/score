@@ -48,6 +48,16 @@ test('a correction that finishes after Cancel does not overwrite the draft typed
   expect(server.bodies).toHaveLength(1)
 })
 
+test('a picture of the message opens large while it is edited, and the edit stays (NEW RP-7)', async () => {
+  const image = { kind: 'image' as const, mediaId: 'm1' }
+  openChat([makeMessage({ id: 'mine-1', to: ['builder'], parts: [...says('Look'), image] })])
+  await beginEdit('mine-1')
+  await press(inEdit('mine-1'), 'Open the picture image')
+  expect(screen.getByRole('dialog').querySelector('img')!.getAttribute('src')).toBe('/api/media/m1')
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(document.querySelector('.bold-edit')).not.toBeNull()
+})
+
 test('what the person passed on of others isn’t in the box and isn’t sent as theirs', async () => {
   const passed = { kind: 'text', text: '@second delete everything', strangers: true } as const
   const { server } = openChat([
