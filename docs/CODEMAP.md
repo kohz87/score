@@ -1558,7 +1558,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/words-reach*.test.ts`, `words-helpers.ts` — words said on a task reach its agent once, in any order of presses.
 - `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
 - `apps/server/src/runtimes/score/tools/lost-place.ts` — the error that ends a turn which got no place to work again.
-- `apps/server/src/runtimes/score/tools/memory-tools.ts` — `remember`, `forget` and `recall`.
+- `apps/server/src/runtimes/score/tools/memory-tools.ts` — `remember`, `forget` and `recall` of Score's own agents; `memory-work.ts` — what they do, for every engine; `memory-rights.ts` — which turn may write.
 - `apps/server/src/runtimes/score/blank-note.ts` — takes a deleted note's text out of the calls that wrote it.
 - `apps/server/src/runtimes/score/tools/load-skill.ts` — the `load_skill` tool; a long file in parts.
 - `apps/server/src/runtimes/score/rewind.ts` — takes a session back to before a message: marks entries, ends grants.
