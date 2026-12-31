@@ -111,6 +111,14 @@ test('a text that the shell keeps or reads from elsewhere to run it', () => {
       'kubectl exec p -- sh -c \'s"u"do ls\'',
       'any sh -c \'s"u"do ls\'',
     ],
+    ...['docker exec c "$SHELL" -c \'s"u"do ls\'', 'docker exec c $(which sh) -lc \'s"u"do ls\''],
+    ...['strace /usr/bin/p[k]exec ls', 'strace /usr/bin/s[!x]do ls', 'strace /usr/bin/[!x]udo ls'],
+    ...[
+      'ln -s /usr/bin/[s]udo x',
+      'strace s@(u)do ls',
+      'strace /usr/bin/p[kexec ls',
+      'strace /usr/bin/sud* ls',
+    ],
     ...['echo \'s"u"do ls\' | docker exec -i c sh', 'ssh h \'s"u"do\'', 'any x ${a:-s"u"do} ls'],
     // Words of a variable, or of the shell, that come before the name.
     ...[
@@ -140,7 +148,7 @@ test('a text that the shell keeps or reads from elsewhere to run it', () => {
       '"$DIR/tool" a',
       '"$(git rev-parse --show-toplevel)/tool"',
     ],
-    ...['ssh "$USER@$HOST" uptime', 'grep -rn bash "foo (bar"', 'ls run*'],
+    ...['ssh "$USER@$HOST" uptime', 'grep -rn bash "foo (bar"', 'ls a[0-9]*.t?t src/s*'],
   ]
   for (const command of fine) expect(may(command), command).toBe(true)
 })
@@ -154,9 +162,20 @@ test('the message of a commit may name files in other letters; nothing else may'
       ...[`curl "${text}"`, `git commit -m "$(cat "${text}")"`, `git clone "${text}"`],
       ...[`curl "${text}"; git commit -m "${text}"`, `git commit -m "${text}" && cat "${text}"`],
       `git commit -m ok "${text}"`,
+      ...[`git() { cat "$2"; }; git commit -m "${text}"`, `alias git=cat; git commit -m "${text}"`],
+      ...[
+        `X=1 git commit -m "${text}"`,
+        `git commit -m "${text}"; cat "$_"`,
+        `git commit -F -m "${text}"`,
+      ],
     ])
       expect(may(other), other).toBe(false)
   }
+  // An address stays one with quotes in the middle of it.
+  for (const command of ['curl https://ex"ä"mple.org/a', "curl 'https://ex'ä'mple.org/a'"])
+    expect(may(command), command).toBe(false)
+  expect(may(`curl -d '{"name":"Müller"}' https://example.org/a`)).toBe(true)
+  expect(may(`git add a b/c.ts && git commit -am 'Menü.tsx'`)).toBe(true)
   // A letter that only looks like another is refused there too.
   expect(may('git commit -m "src/p\u{430}y.ts"')).toBe(false)
 })

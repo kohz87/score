@@ -1,5 +1,5 @@
 import { SHELLS } from './carriers.ts'
-import { isMessage, RIGHTS, STARTS_OTHERS, takesAnything } from './plain-programs.ts'
+import { RIGHTS, STARTS_OTHERS, takesAnything } from './plain-programs.ts'
 import { split, type Simple } from './split.ts'
 import { decode, programOf } from './words.ts'
 
@@ -22,8 +22,9 @@ class Budget {
 /** What nobody can read here: outside quotes it may be several words, within them it is one. No command on a card holds these signs. */
 const GAP = '\u{E000}'
 const ONE = '\u{E002}'
-/** The shell looks it up among the files. */
+/** The shell looks it up among the files: a star is any signs, `?` and `[…]` are one. */
 const FILES = '\u{E001}'
+const SIGN = '\u{E003}'
 /** Only as the name of a program: `please` is an ordinary word too. */
 const RIGHTS_BY_NAME = new Set(['ksu', 'please', 'super', 'calife'])
 /** They take a text and work on it, unlike the others that start programs. */
@@ -60,6 +61,25 @@ function endOf(text: string, from: number, quoted: boolean): number {
   name.lastIndex = from
   return from + (name.exec(text)?.[0].length ?? 0)
 }
+/** Behind the `]` of `[ab]`, `[!a]`, `[]a]` or `[[:alpha:]]`; 0: it isn't closed, so the bracket is only a sign. */
+function listEnd(text: string, from: number): number {
+  let at = from + (/[!^]/.test(text[from + 1] ?? '') ? 2 : 1)
+  if (text[at] === ']') at += 1
+  while (at < text.length) {
+    const sign = text[at]!
+    const next = text[at + 1] ?? ''
+    if (sign === ']') return at + 1
+    if (sign === '[' && /[:.=]/.test(next)) {
+      // `[:alpha:]` and `[.hyphen.]` are short; further on nobody looks.
+      const long = text.slice(at + 2, at + 24).indexOf(`${next}]`)
+      at += long < 0 ? 1 : long + 4
+    } else if (sign === '"' || sign === "'") {
+      at = Math.max(at, text.indexOf(sign, at + 1)) + 1
+    } else if (sign === '\\') at += 2
+    else at = sign === '$' || sign === '`' ? Math.max(at + 1, endOf(text, at, false)) : at + 1
+  }
+  return 0
+}
 const wide = (text: string) =>
   text.replace(/\\U([0-9a-f]{1,8})/gi, (all, hex: string) =>
     all[1] === 'U' && parseInt(hex, 16) < 0x110000 ? String.fromCodePoint(parseInt(hex, 16)) : all,
@@ -79,6 +99,8 @@ function spell(raw: string, budget: Budget): Spelled {
   budget.spend(raw.length)
   const done: Spelled = { text: '', open: '', instead: [] }
   let quoted = false
+  /** Open brackets of `@(a|b)`, `+(a)` and the like: one of these, or whatever else. */
+  let choices = 0
   for (let at = 0; at < raw.length;) {
     const sign = raw[at]!
     const next = raw[at + 1] ?? ''
@@ -110,8 +132,24 @@ function spell(raw: string, budget: Budget): Spelled {
     } else if ((sign === '<' || sign === '>') && next === '(') {
       done.text += GAP
       at = closing(raw, at + 1, false)
+    } else if (next === '(' && /[@+?*!]/.test(sign)) {
+      done.text += '{'
+      choices += 1
+      at += 2
+    } else if (choices > 0 && (sign === '|' || sign === ')')) {
+      done.text += sign === '|' ? ',' : `,${FILES}}`
+      choices -= sign === '|' ? 0 : 1
+      at += 1
+    } else if (sign === '[') {
+      const stop = listEnd(raw, at)
+      // One that nobody closes is looked for to the end each time.
+      budget.spend((stop || raw.length) - at)
+      done.text += stop ? SIGN : FILES
+      done.open += raw.slice(at, stop || at + 1)
+      at = stop || at + 1
     } else {
-      done.text += /[*?[]/.test(sign) ? FILES : sign === '$' && next === '"' ? '' : sign
+      done.text +=
+        sign === '?' ? SIGN : sign === '*' ? FILES : sign === '$' && next === '"' ? '' : sign
       done.open += sign
       at += 1
     }
@@ -142,16 +180,16 @@ function mayTakeRights(text: string, budget: Budget): boolean {
     let places = START
     /** Of each open brace: where it began, and where its parts so far lead to. */
     const braces: { before: Places; after: Places; isList: boolean }[] = []
-    for (const [at, sign] of signs.entries()) {
+    for (const sign of signs) {
       const brace = braces.at(-1)
       if (IN_NAME.has(sign)) {
         const here = where.get(sign) ?? 0
         places = [0, (places[0] & here) << 1, ((places[1] | places[2]) & here) << 1]
         continue
       }
-      // `ls run*` is a file, unless the whole name stands before the star.
-      if (places[2] & end && !(signs[at - 1] === FILES)) return true
+      if (places[2] & end) return true
       if (sign === GAP || sign === ONE || sign === FILES) places = both(later(places), START)
+      else if (sign === SIGN) places = [0, places[0] << 1, (places[1] | places[2]) << 1]
       else if (sign === '{') {
         braces.push({ before: places, after: NOWHERE, isList: false })
       } else if (sign === ',' && brace) {
@@ -164,7 +202,7 @@ function mayTakeRights(text: string, budget: Budget): boolean {
         places = brace.isList ? both(brace.after, places) : later(brace.before)
       } else places = START
     }
-    return (places[2] & end) !== 0 && signs.at(-1) !== FILES
+    return (places[2] & end) !== 0
   })
 }
 function putsRights(raw: string, budget: Budget): boolean {
@@ -177,14 +215,14 @@ function isHidden(raw: string, isHome: boolean, budget: Budget): boolean {
   if (raw === '[' || raw === '[[') return false
   const own = isHome ? raw.replace(/^\$(?:HOME|\{HOME\})(?=\/)/, '') : raw
   const { text } = spell(own, budget)
-  if (/[{*]/.test(text) || text.includes(GAP) || text.includes(FILES)) return true
+  if (['{', GAP, FILES, SIGN].some((sign) => text.includes(sign))) return true
   const name = text.slice(text.lastIndexOf('/') + 1)
   return name.includes(ONE) || !isAscii(name) || RIGHTS_BY_NAME.has(name.toLowerCase())
 }
 
 const nameOf = (word: string | undefined) => (word === undefined ? '' : programOf(word).name)
 /** The words that a shell reads again, here or elsewhere, and whether it reads what comes over a pipe too. */
-function handed({ words, program }: Simple): { texts: readonly string[]; reads: boolean } {
+function handed({ words, tokens, program }: Simple): { texts: readonly string[]; reads: boolean } {
   const name = nameOf(words[program])
   const own = words.slice(program + 1)
   if (FETCHERS.has(name))
@@ -193,8 +231,12 @@ function handed({ words, program }: Simple): { texts: readonly string[]; reads: 
       : { texts: [], reads: false }
   if (RUN_TEXT.has(name) || SHELLS.has(name) || (STARTS_OTHERS.has(name) && !WORK_ON_TEXT.has(name) && !CONTAINERS.has(name))) // prettier-ignore
     return { texts: name === 'alias' ? own.map((word) => word.replace(/^[^=]*=/, '')) : own, reads: true } // prettier-ignore
-  // `docker exec c sh -c '…'`, and the same behind a program that Score doesn't know.
-  const shell = takesAnything(name) ? -1 : own.findIndex((word) => /^(?:.*sh|busybox)$/.test(nameOf(word))) // prettier-ignore
+  // `docker exec c sh -c '…'`, also with "$SHELL", and the same behind a program that Score doesn't know.
+  const isShell = (word: string, at: number) => {
+    const { expands, hides } = tokens[program + 1 + at]!
+    return /^(?:.*sh|busybox)$/.test(nameOf(word)) || ((expands || hides) && /^-\w*c/.test(own[at + 1] ?? '')) // prettier-ignore
+  }
+  const shell = takesAnything(name) ? -1 : own.findIndex(isShell)
   const rest = shell < 0 ? [] : own.slice(shell + 1)
   return {
     texts: rest.some((word) => /^-\w*c/.test(word)) ? rest : [],
@@ -241,11 +283,3 @@ const isPutTogether = (word: string, budget: Budget) =>
   [word, word.replace(/^["']+/, ''), word.replace(/["'\\]/g, '')].some((one) =>
     putsRights(one, budget),
   )
-
-/** The messages of its commits, as written: nothing in them is run, fetched or opened. */
-export const messagesOf = (command: string): string[] =>
-  split(command).commands.flatMap(({ words, tokens, program, level }) => {
-    if (level > 0 || nameOf(words[program]) !== 'git') return []
-    const own = tokens.slice(program + 1)
-    return own.filter(({ expands, hides }, at) => !expands && !hides && isMessage(own, at)).map(({ raw }) => raw) // prettier-ignore
-  })

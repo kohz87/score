@@ -1,6 +1,7 @@
 import { approvalReasons, UNTIL_TURN_ENDS, type Approval } from '@score/contract'
 import { checkCommand } from './domain/engine/command-check/check.ts'
-import { isReadable, MAX_SIGNS, messagesOf } from './domain/engine/command-check/names.ts'
+import { isReadable, MAX_SIGNS } from './domain/engine/command-check/names.ts'
+import { split } from './domain/engine/command-check/split.ts'
 import { isAlike, isAscii, otherSigns } from './phone/api/alike.ts'
 import { answeredOnPhone, isCommand } from './telegram/approval-text.ts'
 import { isPlainCommand, namesRights } from './telegram/plain-command.ts'
@@ -47,12 +48,19 @@ export function commandOnPhone(approval: Approval): string[] | null {
   }
 }
 
-/** Looks like another one: in it, or in the message of a commit, where only the names of files may have other letters. */
+/** Nothing but a commit with one message: no variable, no other program, no other option. */
+const COMMIT =
+  /^(?:cd [\w./-]+ && )?(?:git add [\w./ -]+ && )?git commit -a?m (?:"[^"$`\\]*"|'[^']*')$/
+
+/** Looks like another one, as written or as the shell puts it together: `ex"ä"mple.org`. The message of a commit may name files. */
 function mayDeceive(command: string): boolean {
   if (isAscii(command)) return false
-  const messages = messagesOf(command)
-  const rest = messages.reduce((left, message) => left.replace(message, () => ' '), command)
-  return isAlike(rest) || messages.some((message) => isAlike(message, true))
+  if (COMMIT.test(command)) return isAlike(command, true)
+  if (isAlike(command)) return true
+  const { commands } = split(command)
+  return commands.some(({ tokens, targets }) =>
+    [...tokens, ...targets.map(({ word }) => word)].some(({ value }) => isAlike(value)),
+  )
 }
 
 function linesOf(approval: Approval): string[] | null {

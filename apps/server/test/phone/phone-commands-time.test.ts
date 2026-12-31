@@ -72,6 +72,7 @@ const PIECES = [
     'e\u{301}',
     '\u{200D}',
   ],
+  ...['[!', '[[:a', '[a', '?', '@(', '@(a|', '!(', "['", '[u]'],
   ...['git commit -m "é" ', 'a=', 'a ', '"$x"', '${a:-', '$HOME/'],
 ]
 const WRAPS: ((text: string) => string)[] = [
