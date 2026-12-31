@@ -13,6 +13,11 @@ const MAX_HELLO_BYTES = 1024
 /** Connections that haven't said who they are. */
 const MAX_STRANGERS = 16
 
+/** Answers that lie here because nobody reads them. The bridge passes each on at once. */
+const MAX_UNREAD = 256
+/** The same in bytes: eight pictures of a screen at once fit. */
+const MAX_UNREAD_BYTES = 32 * 1024 * 1024
+
 /** What is said on one connection, once it is known whose it is. */
 export interface LineSession {
   /** False: this isn't what was expected there, so the line is cut. */
@@ -117,6 +122,14 @@ export class AskSocket {
       clearTimeout(hello)
     }
     let session: LineSession | null = null
+    let unread = 0
+    const say = (value: object) => {
+      if (!socket.writable) return
+      if (unread >= MAX_UNREAD || socket.writableLength > MAX_UNREAD_BYTES)
+        return void socket.destroy()
+      unread += 1
+      socket.write(`${JSON.stringify(value)}\n`, () => (unread -= 1))
+    }
     socket.on('error', () => socket.destroy())
     socket.on('close', () => {
       known()
@@ -132,9 +145,7 @@ export class AskSocket {
       // Used: whoever comes with it next is a stranger.
       this.tokens.delete(data.token)
       known()
-      session = make(
-        (value) => void (socket.writable && socket.write(`${JSON.stringify(value)}\n`)),
-      )
+      session = make(say)
       socket.write('{"t":"ok"}\n')
       return true
     }
@@ -153,6 +164,7 @@ export class AskSocket {
         pieces = []
         size = 0
         if (!line(text)) return void socket.destroy()
+        if (socket.destroyed) return
         rest = rest.subarray(end + 1)
       }
     })

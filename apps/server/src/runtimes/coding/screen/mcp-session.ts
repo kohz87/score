@@ -6,6 +6,8 @@ import { SCREEN_SERVER, type ScreenAnswer, type ScreenTurn } from './types.ts'
 
 const MAX_OPEN = 8
 const MAX_CALLS = 2000
+/** Whatever is asked, calls too: a program that asks more is out of order, and the line is cut. */
+const MAX_ASKED = 10_000
 const TOO_MANY = 'Too many calls at once. Wait for the answers first.'
 const SCREEN = {
   name: SCREEN_SERVER,
@@ -50,6 +52,7 @@ const contentOf = ({ text, png, jpeg, failed }: ScreenAnswer) => ({
 export class McpSession {
   private readonly open = new Map<string | number, AbortController>()
   private calls = 0
+  private asked = 0
 
   constructor(
     private readonly send: (frame: object) => void,
@@ -70,6 +73,7 @@ export class McpSession {
       return true
     }
     if (method === undefined) return true
+    if (++this.asked > MAX_ASKED) return false
     if (method === 'initialize')
       this.answer(id, {
         protocolVersion: VersionSchema.safeParse(params).data?.protocolVersion ?? '2025-11-25',

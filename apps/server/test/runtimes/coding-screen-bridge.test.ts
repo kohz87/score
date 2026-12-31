@@ -1,4 +1,5 @@
 import fc from 'fast-check'
+import net from 'node:net'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -216,4 +217,35 @@ test('NEW LD-12: whatever a tool answers, the program gets content alone: words,
     }),
     { numRuns: 50 },
   )
+})
+
+test('who asks and never reads is cut off, and little of it stays in Score', async () => {
+  const socket = await line.listen()
+  let sessions = 0
+  let ended = false
+  const token = line.expectSession((send) => {
+    sessions += 1
+    const session = new McpSession(send, { tools: SCREEN_TOOLS, call: () => Promise.resolve({ text: '' }) }, undefined) // prettier-ignore
+    return { heard: (frame) => session.heard(frame), end: () => void (ended = true) }
+  })
+  const client = net.connect(socket)
+  client.on('error', () => undefined)
+  client.pause()
+  client.write(`${JSON.stringify({ t: 'hello', token })}\n`)
+  await expect.poll(() => sessions).toBe(1)
+  const before = process.memoryUsage().rss
+  for (let n = 0; n < 60 && !ended; n += 1) {
+    client.write(Array.from({ length: 500 }, (_, k) => `${JSON.stringify({ t: 'm', m: { id: n * 500 + k, method: 'tools/list' } })}\n`).join('')) // prettier-ignore
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  await expect.poll(() => ended).toBe(true)
+  expect(process.memoryUsage().rss - before).toBeLessThan(60 * 1024 * 1024)
+  client.destroy()
+})
+
+test('who reads everything but asks without end is cut off too', () => {
+  const session = new McpSession(() => undefined, { tools: [], call: () => Promise.resolve({ text: '' }) }, undefined) // prettier-ignore
+  let heard = 0
+  while (heard < 20_000 && session.heard({ t: 'm', m: { id: heard, method: 'ping' } })) heard += 1
+  expect(heard).toBe(10_000)
 })
