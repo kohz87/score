@@ -58,7 +58,9 @@ test.runIf(findBwrap().ok)(
       )
       expect(await box.ended).toBe('The screen ended by itself.')
       const wrote = [...said.matchAll(/^wrote (\S+) (\d+)$/gm)].map(([, path, bytes]) => [path, Number(bytes)]) // prettier-ignore
-      expect(wrote.sort()).toEqual(['/dev/shm', '/home', '/tmp'].map((path) => [path, ROOM_BYTES]))
+      expect(wrote.sort(), said).toEqual(
+        ['/dev/shm', '/home', '/tmp'].map((path) => [path, ROOM_BYTES]),
+      )
       expect(files()).toEqual(before)
     } finally {
       rmSync(base, { recursive: true, force: true })

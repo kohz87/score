@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
 import type { FolderRules } from '@score/contract'
 import { redactBounded } from '../../../redact.ts'
 import { escapeUnseen } from '../../score/tools/card.ts'
+import { endMarked, processes } from './end-marked.ts'
 import { drawn, MadeUpSession, type Question } from './made-up-calls.ts'
 import type { Check, FolderChecks } from './rules-files.ts'
 
@@ -51,31 +51,6 @@ const shown = (words: string): string | null => {
  */
 export const MARK = 'INVOCATION_ID'
 export const newMark = (): string => randomUUID().replaceAll('-', '')
-/** Ends what a check has left behind. It isn't there without /proc, where the group is all that Score can end. */
-function endAll(mark: string): void {
-  const mine = `${MARK}=${mark}`
-  // Again, for what was just being started.
-  for (let round = 0; round < 5; round += 1) {
-    let ended = 0
-    let ids: string[]
-    try {
-      ids = readdirSync('/proc').filter((name) => /^\d+$/.test(name))
-    } catch {
-      return
-    }
-    for (const id of ids)
-      try {
-        // Another person's process can't be read, and none of it is Score's.
-        if (!readFileSync(`/proc/${id}/environ`, 'utf8').split('\0').includes(mine)) continue
-        process.kill(Number(id), 'SIGKILL')
-        ended += 1
-      } catch {
-        // It has ended.
-      }
-    if (ended === 0) return
-  }
-}
-
 function askCheck(
   check: Check,
   question: string,
@@ -89,6 +64,7 @@ function askCheck(
       : ['/bin/sh', ['-c', check.command]]
     const mark = newMark()
     const env = { ...at.env, CLAUDE_PROJECT_DIR: at.folder, [MARK]: mark }
+    const before = new Set(processes())
     const child = spawn(file, args, {
       ...{ cwd: at.folder, env, detached: true },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -106,8 +82,7 @@ function askCheck(
       } catch {
         // It has ended.
       }
-      endAll(mark)
-      resolve(said)
+      void endMarked(`${MARK}=${mark}`, before).then(() => resolve(said))
     }
     const stop = () => end({ is: 'broken', words: null })
     const timer = setTimeout(stop, at.ms)
