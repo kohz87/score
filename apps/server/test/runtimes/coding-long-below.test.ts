@@ -1,6 +1,8 @@
 import type { Message } from '@score/contract'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { messageFromRow, storeMessage } from '../../src/domain/rooms.ts'
+import { subagentRowsOf } from '../../src/domain/subagent-rows.ts'
+import { readWork } from '../../src/runtimes/coding/long-work/work-store.ts'
 import { allEnded, begin, nothingLeft, reboot, stop, until } from './coding-long-helpers.ts'
 import {
   beforeEachHarness,
@@ -172,20 +174,47 @@ test('a restart after a message was read and before the first word about it: tha
   expect(agents().map((one) => [one.streaming, one.goesOn === true])).toEqual([[false, true], [false, false]]) // prettier-ignore
 })
 
-test('an agent in the background that began above works on there, ends there, and the changed file stands once', async () => {
+async function helperAtWork() {
   await begin()
   await say('@coder [long:below-cards]')
   await has('I start with')
   await say('@coder is the date in?')
   await has('Yes, the date is in.')
-  const helper = () =>
-    agents()[0]!.parts.find((part) => part.kind === 'tool' && part.tool === 'Agent')
   expect(agents()).toHaveLength(2)
-  expect(helper()).toMatchObject({ status: 'ok', subagent: { status: 'running' } })
+}
+/** The agent in the background, as its step, the card "Subagents" and Work status have it. */
+const helper = () => {
+  const part = agents()[0]!.parts.find((one) => one.kind === 'tool' && one.tool === 'Agent')
+  const [run] = runs()
+  const job = String(db.sqlite.prepare('SELECT job_id FROM message_runs WHERE run_id = ?').get(run!.id)!['job_id']) // prettier-ignore
+  return {
+    step: part?.kind === 'tool' ? part.subagent : undefined,
+    card: subagentRowsOf(db.sqlite, job).map(({ state }) => state),
+    work: readWork(db.sqlite, run!.id)?.agents.map(({ state }) => state),
+  }
+}
+
+test('an agent in the background that began above works on there, ends there, and the changed file stands once', async () => {
+  await helperAtWork()
+  await until(() => expect(helper()).toMatchObject({ step: { status: 'running' }, card: ['running'], work: ['running'] })) // prettier-ignore
   await say('@coder when is it ready?')
   await allEnded()
-  expect(helper()).toMatchObject({ subagent: { status: 'done', toolCalls: 2 } })
+  expect(helper()).toMatchObject({ step: { status: 'done', toolCalls: 2 }, card: ['done'] })
   expect(agents().map(({ beganAbove }) => beganAbove ?? false)).toEqual([false, true, true])
+})
+
+test('one that never told its end counts as done after a turn that ended well', async () => {
+  await helperAtWork()
+  await say('@coder when is it ready? never mind the others')
+  await allEnded()
+  await until(() => expect(helper()).toMatchObject({ step: { status: 'done' }, card: ['done'], work: ['done'] })) // prettier-ignore
+})
+
+test('one that works when Score restarts doesn’t go on, and says so', async () => {
+  await helperAtWork()
+  await reboot()
+  await allEnded()
+  await until(() => expect(helper()).toMatchObject({ step: { status: 'failed' }, card: ['failed'], work: ['stopped'] })) // prettier-ignore
 })
 
 test('deleting what stands below takes the line under the part above away', async () => {

@@ -192,10 +192,11 @@ export class WorkState {
   }
 
   /** The turn is over: what was open was stopped with it. */
-  end(at: string): void {
+  /** `isWell`: the turn ended well. Then an own agent that never told its end counts as done, as on its card (`endSubagentsOfRun`). */
+  end(at: string, isWell = false): void {
     this.over = true
     for (const id of [...this.commands.keys()]) this.finish(id, 'stopped', at, null)
-    for (const id of [...this.agents.keys()]) this.finish(id, 'stopped', at, null)
+    for (const id of [...this.agents.keys()]) this.finish(id, isWell ? 'done' : 'stopped', at, null)
   }
 
   value(at: string): LongWork {

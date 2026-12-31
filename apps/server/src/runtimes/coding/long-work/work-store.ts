@@ -165,8 +165,8 @@ export class WorkKeeper {
     return file === null ? null : outputOf(file, commandId)
   }
 
-  end(): void {
-    this.state.end(new Date().toISOString())
+  end(isWell = false): void {
+    this.state.end(new Date().toISOString(), isWell)
     this.save()
   }
 

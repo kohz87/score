@@ -1,4 +1,5 @@
-import { endSubagentRow, startSubagent } from '../../domain/subagent-rows.ts'
+import { endSubagentRow, endSubagentSteps, startSubagent } from '../../domain/subagent-rows.ts'
+import type { DatabaseSync } from 'node:sqlite'
 import { SubagentSummarySchema, type SubagentSummary } from '@score/contract'
 import { z } from 'zod'
 import { appendRunMessage, liveActivityDraft, noteProgramHeard } from '../../domain/message-runs.ts'
@@ -157,14 +158,18 @@ export function eventObservation(
           const call = translation.calls.get(event.callId)
           if (!call) break
           translation.calls.delete(event.callId)
-          drafts.push(
-            ...endSubagentRow(
-              sqlite,
-              `${runId}:${event.callId}`,
-              event.ok ? 'done' : 'failed',
-              now,
-            ),
-          )
+          // The call of an agent in the background ends at once, and the agent itself goes on: its own end is told later.
+          if (!event.ok || !agentRuns(sqlite, runId, event.callId))
+            drafts.push(
+              ...endSubagentRow(
+                sqlite,
+                `${runId}:${event.callId}`,
+                event.ok ? 'done' : 'failed',
+                now,
+              ),
+            )
+          // An agent whose call failed doesn't work any more, whether the program says so or not.
+          if (!event.ok) endSubagentSteps(sqlite, runId, 'failed', call.seq)
           sqlite
             .prepare(
               `UPDATE tool_calls SET status = ?, ended_at = ?, duration_ms = ?, result_preview = ? WHERE run_id = ? AND seq = ?`,
@@ -210,6 +215,9 @@ export function eventObservation(
           }
           break
         case 'subagent':
+          // Its card too, also when the run may store no more details.
+          if (event.status !== 'running')
+            drafts.push(...endSubagentRow(sqlite, `${runId}:${event.callId}`, event.status, now))
           // The sub-agent's own status lands on the Agent call's row (PLAN 8.7); it never changes the run.
           if (chargeObservation(sqlite, runId, 512)) {
             const row = sqlite
@@ -245,6 +253,16 @@ export function eventObservation(
     },
   }
 }
+
+/** Whether the agent that this call started was last said to work. */
+const agentRuns = (sqlite: DatabaseSync, runId: string, callId: string): boolean =>
+  readStoredSubagent(
+    (
+      sqlite
+        .prepare('SELECT subagent FROM tool_calls WHERE run_id = ? AND call_id = ?')
+        .get(runId, callId) as { subagent: string | null } | undefined
+    )?.subagent ?? null,
+  )?.status === 'running'
 
 function readStoredSubagent(stored: string | null): SubagentSummary | null {
   try {

@@ -1,5 +1,5 @@
 import { closeRunApprovals } from '../../domain/approval-runs.ts'
-import { endRunningSubagentsOf } from '../../domain/subagent-rows.ts'
+import { endSubagentsOfRun } from '../../domain/subagent-rows.ts'
 import { keepCodingTokens } from '../../domain/coding-tokens.ts'
 import { sizeHolds } from '../../domain/coding-context.ts'
 import { completeRunMessage } from '../../domain/message-runs.ts'
@@ -59,9 +59,9 @@ export function terminalObservation(
       // Before the reply is completed: it shows them.
       endProgramTools(sqlite, runId, info.status, now)
       // Stop ends a subagent with no word from it. Nothing of this run is still working.
-      const stoppedSubagents = translation.subagentJobId
-        ? endRunningSubagentsOf(sqlite, translation.subagentJobId, agentId, now)
-        : []
+      const { subagentJobId: jobId } = translation
+      const isWell = info.status === 'completed'
+      const endedSubagents = endSubagentsOfRun(sqlite, { id: runId, jobId, agentId, isWell }, now)
       // The program said the totals of its session. What `runs` keeps, and limits and speeds are told from, is this run's share.
       const share = usage ? keepCodingTokens(sqlite, runId, usage) : null
       // A session's one count, of no named model, is what `input` and `output` are too; Claude Code has those for the turn.
@@ -82,7 +82,7 @@ export function terminalObservation(
         // After the run's own end, which says why they closed.
         ...closeRunApprovals(sqlite, runId, now),
         ...closeRunQuestions(sqlite, runId, now),
-        ...stoppedSubagents,
+        ...endedSubagents,
         ...(changed ? [runDraft(sqlite, runId)] : []),
         ...completeRunMessage(sqlite, runId, now, {
           output: info.output ?? null,

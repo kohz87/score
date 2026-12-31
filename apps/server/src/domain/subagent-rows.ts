@@ -93,6 +93,43 @@ export function endRunningSubagentsOf(
   return running.flatMap(({ id }) => endSubagentRow(sqlite, id, 'failed', now))
 }
 
+/** The steps of the run that started an agent which was last said to work: all of them, or one. */
+export function endSubagentSteps(
+  sqlite: DatabaseSync,
+  runId: string,
+  state: 'done' | 'failed',
+  seq: number | null = null,
+): void {
+  sqlite
+    .prepare(
+      `UPDATE tool_calls SET subagent = json_set(subagent, '$.status', ?1)
+       WHERE run_id = ?2 AND (?3 IS NULL OR seq = ?3)
+         AND json_valid(subagent) AND json_extract(subagent, '$.status') = 'running'`,
+    )
+    .run(state, runId, seq)
+}
+
+/**
+ * The agents of a coding program's run that is over, on the card and in the step of the reply. One that never told its end counts as done
+ * after a turn that ended well, as every step does that a program leaves open (`endProgramTools`); otherwise as failed.
+ */
+export function endSubagentsOfRun(
+  sqlite: DatabaseSync,
+  run: { id: string; jobId: string | null; agentId: string; isWell: boolean },
+  now: string,
+): DomainEventDraft[] {
+  const state = run.isWell ? 'done' : 'failed'
+  endSubagentSteps(sqlite, run.id, state)
+  if (run.jobId === null) return []
+  return sqlite
+    .prepare(
+      `SELECT id FROM subagents WHERE job_id = ?1 AND profile = ?2 AND state = 'running'
+       AND substr(id, 1, length(?3) + 1) = ?3 || ':'`,
+    )
+    .all(run.jobId, run.agentId, run.id)
+    .flatMap(({ id }) => endSubagentRow(sqlite, String(id), state, now))
+}
+
 export function setSubagentCost(
   sqlite: DatabaseSync,
   id: string,

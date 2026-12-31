@@ -65,8 +65,8 @@ export interface LongTurn {
   first(prompt: string): string
   attach(input: ProgramInput): void
   stop(): void
-  /** Any number of times. */
-  end(): void
+  /** Any number of times; the first one counts. `isWell`: the turn ended well. */
+  end(isWell?: boolean): void
 }
 
 /** Long work of an agent: only behind its own switch, which a person turns with the password (decision 245). */
@@ -317,7 +317,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         look()
       },
       stop: () => host?.stop(),
-      end: () => {
+      end: (isWell = false) => {
         if (over) return
         over = true
         each(
@@ -327,7 +327,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
           () => host?.end(),
           () => clock.stop(),
           () => this.endAsker(runId),
-          () => keeper.end(),
+          () => keeper.end(isWell),
           () => this.keepers.delete(runId),
           () => this.taskStops.delete(runId),
           () => places.close(),

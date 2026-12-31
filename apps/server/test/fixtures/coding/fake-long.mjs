@@ -191,7 +191,8 @@ export async function playLong(args, begun) {
       break
     }
     case 'below-cards': {
-      // It changes a file and starts an agent in the background; a question is read while that one works, and it ends after the next.
+      // It changes a file and starts an agent in the background; a question is read while that one works, and it ends after the next, or
+      // never says so (`never`).
       const says = (text) => blocks('assistant', [{ type: 'text', text }])
       says('I start with the tests of the import.')
       const [was, is] = ['import dates later', 'import dates now']
@@ -211,11 +212,13 @@ export async function playLong(args, begun) {
       life(one.uuid, 'started')
       says('Yes, the date is in. I wait for the agent that looks for others.')
       const two = await next(user)
-      system('task_updated', { task_id: 'helper', patch: { status: 'completed' } })
-      system('task_notification', {
-        ...{ ...of, status: 'completed', summary: 'Two more.', output_file: '/tmp/made-up' },
-        usage: { total_tokens: 900, tool_uses: 2, duration_ms: 4000 },
-      })
+      const isTold = !JSON.stringify(two).includes('never')
+      if (isTold) system('task_updated', { task_id: 'helper', patch: { status: 'completed' } })
+      if (isTold)
+        system('task_notification', {
+          ...{ ...of, status: 'completed', summary: 'Two more.', output_file: '/tmp/made-up' },
+          usage: { total_tokens: 900, tool_uses: 2, duration_ms: 4000 },
+        })
       life(two.uuid, 'started')
       says('It is ready.')
       for (const line of [one, two]) life(line.uuid, 'completed')

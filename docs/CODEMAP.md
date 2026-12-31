@@ -2320,6 +2320,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/live-messages.ts` — what the person writes while a turn is at work, read by that turn.
 - `apps/server/src/domain/reply-split.ts` — ends the reply so far and lets the turn go on in a new message below what it read (decision 277).
 - `apps/server/src/domain/reply-parts.ts` — the parts of such a reply: which steps are whose, and the whole answer.
+- `apps/server/src/domain/said-reply.ts` — its last words and what stands above them, for a place with little room: the end is never lost.
+- `apps/server/test/runtimes/coding-subagent-cards.test.ts` — the card, the step and the work status of Claude Code’s own agents, line by line, also as recorded.
 - `apps/server/migrations/0184_reply_parts.sql` — those parts, `goes_on` and `began_above` of a message, and which messages a turn read late.
 - `apps/server/test/domain/reply-below.property.test.ts`, `reply-parts.test.ts` — their order under any mix of events, and who gets the whole answer; `reply-below-rest.test.ts`, `reply-below-asked.test.ts`, `code/run-changes-below.test.ts` — its steps, retry, shortenings, notice, files and whoever asked; `apps/server/test/helpers/reply-below.ts`, `go-on-below.ts` — their helpers.
 - `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys; `output-file.ts` — reads it, only from the program's own folder.

@@ -155,6 +155,8 @@ test('an answer stands below its question while the agent works, and after a rel
   const above = messages.nth(1).locator('.chat-step-head').first()
   await expect(above).toContainText('working')
   await expect(above).toContainText('Look for other dates')
+  // The card of the agents says the same; on a phone its rows are closed.
+  await expect(chat.getByText('Subagents · 0 of 1 done')).toBeVisible()
   const card = chat.getByText('Changed 1 file')
   await expect(card).toHaveCount(0)
   await picture('agent-above')
@@ -168,6 +170,7 @@ test('an answer stands below its question while the agent works, and after a rel
   }
   await oneCardAtTheEnd()
   await expect(above).toContainText('done')
+  await expect(chat.getByText('Subagents · 1 of 1 done')).toBeVisible()
   await picture('files-below')
   await page.reload()
   await oneCardAtTheEnd()

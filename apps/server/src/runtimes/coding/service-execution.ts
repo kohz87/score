@@ -406,7 +406,7 @@ export class CodingRuntimeExecution extends CodingRuntimeMemory {
       const notice = await this.noticeOf(entry, driver, parser.notes?.(), info.status)
       if (notice !== '') info.notice = notice
       // What stood open went with the program.
-      long?.end()
+      long?.end(info.status === 'completed')
       steps.end()
       await entry.endScreen?.()
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
