@@ -63,8 +63,11 @@ forEachRoomViewport((at, viewport) => {
     const state = await openBoldRoom(page)
     await openJob(page, /Activity feed/)
     const own = message(page, 'message-action')
-    await own.hover()
-    await own.getByRole('button', { name: 'Edit message from You' }).click()
+    // The chat may still scroll away from under the mouse, and the buttons go with the hover.
+    await expect(async () => {
+      await own.hover()
+      await own.getByRole('button', { name: 'Edit message from You' }).click({ timeout: 1000 })
+    }).toPass()
     // RT.U1-19: in the message's own place; the message box below has no part in it.
     const box = own.getByRole('textbox', { name: 'Your message' })
     await expect(box).toHaveValue('Please add pagination.')
