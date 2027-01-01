@@ -62,6 +62,17 @@ function show(first: Devices, changes: Record<string, Partial<Devices>> = {}) {
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } })
 const text = () => document.body.textContent
 
+test('at the address of the network door it says where phones are linked', async () => {
+  const message =
+    'Phones are linked and removed on the computer that Score runs on, not at this address.'
+  serve({
+    'GET settings/devices': () =>
+      Response.json({ error: { code: 'forbidden', message } }, { status: 403 }),
+  })
+  renderInRoom(<DevicesPage />)
+  expect((await screen.findByRole('alert', {}, { timeout: 5000 })).textContent).toBe(message)
+})
+
 test('it is off, says that nothing listens, and goes on only with the password', async () => {
   const server = show(shut, { 'PUT settings/devices/door': { door: open.door } })
   const box = await screen.findByRole<HTMLInputElement>('checkbox')

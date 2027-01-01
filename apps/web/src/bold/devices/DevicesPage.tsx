@@ -1,5 +1,6 @@
 import type { Devices } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
+import { ApiError } from '../../data/api.ts'
 import { AppCard } from './AppCard.tsx'
 import { DoorCard } from './DoorCard.tsx'
 import { devicesQuery } from './devices-queries.ts'
@@ -17,11 +18,15 @@ export function DevicesPage() {
         For the Score app on your phone. The web version never needs any of this.
       </p>
       {devices.isPending && <p role="status">Loading devices…</p>}
-      {devices.isError && !devices.data && <p role="alert">Couldn’t load the devices.</p>}
+      {devices.isError && !devices.data && <p role="alert">{whyNot(devices.error)}</p>}
       {devices.data && <Cards devices={devices.data} />}
     </div>
   )
 }
+/** Through the network door Score refuses this page, and says where it opens. */
+const whyNot = (error: Error) =>
+  error instanceof ApiError && error.status === 403 ? error.message : 'Couldn’t load the devices.'
+
 const Cards = ({ devices }: { devices: Devices }) => (
   <>
     <DoorCard door={devices.door} phones={devices.phones.length} />
