@@ -70,12 +70,16 @@ export function createBox(policy: RootPolicy): Box {
   return box
 }
 
-/** The test's own Git: none of this computer's settings, and a fixed name and time. */
+/**
+ * The test's own Git: none of this computer's settings, and a fixed name and time. After a commit Git would look after the repository on its
+ * own, in a process that goes on: its `maintenance.lock` came and went while a test compared the folder.
+ */
 export function gitIn(root: string, args: string[], input?: string | Buffer): string {
   const env = {
     ...{ PATH: '/usr/bin:/bin', HOME: '/nowhere', GIT_CONFIG_NOSYSTEM: '1', LC_ALL: 'C' },
     ...{ GIT_AUTHOR_NAME: 'builder', GIT_AUTHOR_EMAIL: 'b@example.com' },
     ...{ GIT_COMMITTER_NAME: 'builder', GIT_COMMITTER_EMAIL: 'b@example.com' },
+    ...{ GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false' },
   }
   return execFileSync('git', args, {
     cwd: root,
