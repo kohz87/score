@@ -50,11 +50,19 @@ WHERE w.kind = 'job' AND w.source = 'strangers' AND j.source IS NULL
 -- Files. Whatever else may have marked some where such a chat worked, while it still had turns, keeps it closed: it may have read them,
 -- also when the mark is gone or the chat's own has replaced it. `since`: until then the chat's own look there had found none, which is
 -- up to the mark where it worked at that moment, else the start of its last turn there before it; '' where it came only later.
+-- A turn without a `work_copy` names no folder: before 30 Dec 2026 only a copy was written down, so it may have worked in the agent's own
+-- folder or in the project, and later ones never began. When all of them are from before the mark and just one folder of the chat is
+-- named by no turn, one of them looked there, nobody knows which: the start of the first one counts.
 CREATE TABLE freed_places (id TEXT NOT NULL, folder TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (id, folder)) STRICT, WITHOUT ROWID;
 INSERT INTO freed_places
   SELECT p.id, p.folder, COALESCE((SELECT iif(COALESCE(r.ended_at, '9999') >= p.since, p.since, r.started_at)
     FROM message_runs m JOIN runs r ON r.id = m.run_id WHERE m.job_id = p.id AND m.work_copy = p.folder
-      AND r.started_at <= strftime('%Y-%m-%dT%H:%M:%fZ', p.since, '+1 seconds') ORDER BY r.started_at DESC LIMIT 1), '')
+      AND r.started_at <= strftime('%Y-%m-%dT%H:%M:%fZ', p.since, '+1 seconds') ORDER BY r.started_at DESC LIMIT 1),
+    (SELECT min(p.since, min(r.started_at)) FROM message_runs m JOIN runs r ON r.id = m.run_id WHERE m.job_id = p.id AND m.work_copy IS NULL
+      HAVING max(r.started_at) <= strftime('%Y-%m-%dT%H:%M:%fZ', p.since, '+1 seconds')
+        AND NOT EXISTS (SELECT 1 FROM message_runs n WHERE n.job_id = p.id AND n.work_copy = p.folder)
+        AND (SELECT count(*) FROM program_folders q WHERE q.job_id = p.id
+          AND NOT EXISTS (SELECT 1 FROM message_runs n WHERE n.job_id = p.id AND n.work_copy = q.folder)) = 1), '')
   FROM (SELECT f.id, f.since, p.folder FROM freed_chats f JOIN program_folders p ON p.job_id = f.id
     UNION SELECT f.id, f.since, m.work_copy FROM freed_chats f JOIN message_runs m ON m.job_id = f.id WHERE m.work_copy IS NOT NULL) p;
 -- Other work that may have had words of strangers. `folder` NULL: nobody can say where it was.

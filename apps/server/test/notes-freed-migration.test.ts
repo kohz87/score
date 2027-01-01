@@ -284,6 +284,61 @@ test('where it came only later, mail from before the mark counts as well, and a 
   )
 })
 
+test('turns from before Score wrote down where they work looked into the one folder that no other turn names, the first of them at the earliest', () => {
+  const { sqlite } = before()
+  const freed = (work: (chats: Chats) => void) => {
+    let free = false
+    trying(sqlite, (chats) => {
+      chats.wrong('work')
+      chats.turn('work', 8, -1000, -990)
+      chats.turn('work', 9, -900, -890)
+      chats.add('program_folders', { job_id: 'work', folder: '/p/own' })
+      // Of chats that are gone by now, over before it first looked.
+      chats.run('old', 'claude-code', -1100, -1001)
+      chats.run('older', 'score', -1300, -1200)
+      chats.step('older', 'write_file', at(-1250))
+      work(chats)
+      const was = marksOf(sqlite)
+      sqlite.exec(SQL)
+      free = !strangersIn(sqlite, 'job').includes('work')
+      if (free) expect(strangersIn(sqlite, 'file')).toEqual([])
+      else expect(marksOf(sqlite)).toEqual(was)
+    })
+    return free
+  }
+  expect(freed(() => undefined)).toBe(true)
+  const gone = (from: number, to: number) => freed(({ run }) => void run('gone', 'codex', from, to))
+  expect(gone(-1010, -999), 'over the first look').toBe(false)
+  // The second of them may have worked in the project.
+  expect(gone(-950, -940), 'between the two').toBe(false)
+  expect(gone(-500, -400), 'between the last look and the mark').toBe(false)
+  expect(
+    freed(({ add }) => add('program_folders', { job_id: 'work', folder: '/p/else' })),
+    'two such folders',
+  ).toBe(false)
+  expect(
+    freed(({ turn }) => void turn('work', 10, END + 1, END + 2)),
+    'one after the mark too',
+  ).toBe(false)
+  const only = () =>
+    sqlite.exec(
+      "UPDATE runs SET started_at = '" +
+        at(END + 1) +
+        "', ended_at = '" +
+        at(END + 2) +
+        "' WHERE id IN ('work-8', 'work-9')",
+    )
+  expect(freed(only), 'only after the mark').toBe(false)
+  // A folder that a turn names, though only after the mark, isn't the one that they looked into.
+  const late = ({ room, turn, mark }: Chats) => {
+    room('mail')
+    turn('mail', 1, -1100, -1050, { folder: '/p/late' })
+    mark('mail', 'strangers', at(-1100))
+    turn('work', 10, END + 1, END + 2, { folder: '/p/late' })
+  }
+  expect(freed(late), 'a named folder it came to later').toBe(false)
+})
+
 test('of two marks the earlier moment stays', () => {
   const { sqlite } = before()
   trying(sqlite, (chats) => {
