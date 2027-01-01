@@ -4,8 +4,9 @@ import { enterThroughDoor } from '../auth/door-passage.ts'
 import { listenDual } from '../dual-listener.ts'
 import { buildDoorGuide } from '../http/https-guide.ts'
 import type { DoorCertificate } from './certificate.ts'
+import { watchStrangers, type StrangerLimits } from './strangers.ts'
 
-/** Connections at one address. Whoever fills them keeps others out of this door, and nobody out of Score itself. */
+/** Connections at one address of the door, in all. Strangers can have half of them (`strangers.ts`). */
 const MOST = 256
 
 export interface DoorListener {
@@ -28,8 +29,14 @@ export async function openDoorAt(options: {
   home: string
   ownAuthority: boolean
   onError(this: void, error: unknown): void
+  /** For the tests, which can't wait as long. */
+  limits?: StrangerLimits
 }): Promise<DoorListener> {
   const { address, port, origin, certificate, app, home, ownAuthority, onError } = options
+  const strangers = watchStrangers(
+    (request) => app.pairing.isPaired(request.headers.cookie),
+    options.limits,
+  )
   const server = createServer(
     {
       ...{ cert: certificate.cert, key: certificate.key, minVersion: 'TLSv1.2' },
@@ -38,6 +45,7 @@ export async function openDoorAt(options: {
     },
     (request, response) => {
       enterThroughDoor(request, origin)
+      strangers.asks(request, response)
       app.routing(request, response)
     },
   )
@@ -53,6 +61,7 @@ export async function openDoorAt(options: {
       ...{ host: address, port },
     })
     listener.maxConnections = MOST
+    listener.on('connection', strangers.enter)
     // One connection that couldn't be taken (no more files may be opened) must not end Score.
     listener.on('error', onError)
     return {

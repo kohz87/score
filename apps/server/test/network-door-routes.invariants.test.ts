@@ -5,7 +5,7 @@ import { originAt } from '../src/network-door/settings.ts'
 import { startServer } from '../src/start-server.ts'
 import { parseRouteTree, type Route } from './helpers/route-tree.ts'
 import { HOOK_PATH } from '../src/auth/remote.ts'
-import { ask, cleanup, HOME, pairAt, scoreWithDoor, web } from './network-door-helpers.ts'
+import { ask, cleanup, HOME, pairAt, raw, scoreWithDoor, web } from './network-door-helpers.ts'
 import { directory, origin, tlsEnv } from './remote-helpers.ts'
 
 // Invariant (decision 280): every registered route answers a stranger at the network door as remote mode answers one, or more
@@ -86,6 +86,34 @@ test('a stranger gets the same answer at every route as in remote mode, and nowh
   expect(wrong).toEqual([])
   expect(refused).toBeGreaterThan(200)
 }, 60_000)
+
+test('a stranger gets nothing from any GET route, however the request line names it', async () => {
+  const host = `${HOME}:${door.port}`
+  const status = async (line: string, plain = false) => {
+    const text = `${line} HTTP/1.1\r\nhost: ${host}\r\nconnection: close\r\n\r\n`
+    return Number((await raw(HOME, door.port, text, plain)).split(' ')[1])
+  }
+  const open: string[] = []
+  const wrong: string[] = []
+  const gets = table(door.app).filter(({ method }) => method === 'GET')
+  expect(gets.length).toBeGreaterThan(100)
+  for (const { path } of gets) {
+    const url = concrete(path)
+    const usual = await status(`GET ${url}`)
+    if (usual < 400) open.push(path)
+    else if (usual !== 401) wrong.push(`${path}: ${usual}`)
+    for (const before of ['http://x', `https://${host}`]) {
+      const named = await status(`GET ${before}${url}`)
+      if (named !== 400) wrong.push(`${before}${url}: ${named}`)
+    }
+  }
+  for (const line of ['OPTIONS *', 'GET http://x/', 'GET http://x/setup/https/score-ca.crt'])
+    for (const plain of [false, true])
+      if ((await status(line, plain)) !== 400) wrong.push(`${line}, plain ${plain}`)
+  expect(wrong).toEqual([])
+  const files = ['/assets/app.js', '/index.html']
+  expect(open.sort()).toEqual(['/', '/*', '/api/health', '/api/session', ...files, '/pair'].sort())
+}, 120_000)
 
 test('a foreign or missing origin is refused at every route that changes something, as in remote mode', async () => {
   const wrong: string[] = []

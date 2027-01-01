@@ -1,6 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
+import { SecurityPassword } from './auth/security-password.ts'
 import type { Config } from './config.ts'
 import {
   createNetworkDoor,
@@ -56,5 +57,9 @@ export function askedPairingLink(
     .replace(/^\[|\].*$/g, '')
     .replace(/^([^:]+):\d+$/, '$1')
   const at = server.networkDoor?.at(host) ?? { problem: 'This Score has no network door.' }
-  return 'problem' in at ? `! ${at.problem}` : `${at.origin}/pair#${pairing.createToken(at.origin)}`
+  if ('problem' in at) return `! ${at.problem}`
+  // It guards pairing and the list of browsers, so it is there before the first one that isn't the owner's.
+  if (!new SecurityPassword(home).isSet())
+    return '! Set a security password first, then ask for the link again: scripts/score password'
+  return `${at.origin}/pair#${pairing.createToken(at.origin)}`
 }

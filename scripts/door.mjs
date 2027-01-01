@@ -3,6 +3,7 @@
 import { X509Certificate } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { hasLimits } from '../apps/server/src/network-door/certificate.ts'
 import { PASSWORD_FILE } from '../apps/server/src/auth/password-store.ts'
 import {
   hostKind,
@@ -53,7 +54,7 @@ function add(host) {
   console.log(`Score opens at ${originAt(host, next.port)}`)
   if (!existsSync(join(home, PASSWORD_FILE)))
     console.log(
-      'Set the security password now, before you give anybody a link: scripts/score password\n(Else the first person who opens Settings there can choose it.)',
+      'Set the security password now: scripts/score password\n(It guards pairing and the list of browsers. scripts/score pair gives no link for this address before.)',
     )
 }
 
@@ -89,17 +90,23 @@ function show() {
           .map((host) => `Set, and open when Score runs: ${originAt(host, now.port)}`)
           .join('\n'),
   )
-  if (now.hosts.some((host) => hostKind(host) === 'home')) authority()
+  authority(now.hosts.some((host) => hostKind(host) === 'home'))
 }
 
 /** What the other computers install, and how to know it is the right one. */
-function authority() {
+function authority(isUsed) {
   let file
   try {
     file = new X509Certificate(readFileSync(join(home, 'tls', 'ca.crt')))
   } catch {
     return
   }
+  // Said also when only Tailscale is used here: computers that trusted it once still do.
+  if (!hasLimits(file))
+    return console.log(
+      'Score’s certificate authority is from before it had limits: whoever gets its key could pretend to be any website to the computers that trust it. Make a new one: scripts/score tls --new-ca. Then install the new ca.crt there and remove the old one.',
+    )
+  if (!isUsed) return
   console.log(
     `Certificate authority for the other computers: ${join(home, 'tls', 'ca.crt')}\n  SHA-256 ${file.fingerprint256}\n  SHA-1   ${file.fingerprint}`,
   )

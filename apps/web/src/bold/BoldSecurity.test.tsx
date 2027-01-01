@@ -130,7 +130,9 @@ test('unlocked: devices, actions without a password, script tag, and the old box
   expect(document.querySelector('input[type="password"]')).toBeNull()
   expect(screen.queryByText(/password above/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'End curl/8.18.0' }))
-  await screen.findByText('Pairing ended.')
+  await screen.findByText(
+    /^Pairing ended\. If a passkey was added there, remove it under Passkeys too\.$/,
+  )
   const revoke = calls.find((call) => call.url.endsWith('/revoke'))!
   expect(revoke.body).toEqual({})
   fireEvent.click(screen.getByRole('button', { name: 'Get a pairing link' }))

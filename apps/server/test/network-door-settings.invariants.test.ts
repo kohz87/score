@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { doorKey, isDoorKey } from '../src/auth/door-passage.ts'
+import { SecurityPassword } from '../src/auth/security-password.ts'
 import { addressKind, parseAddress } from '../src/net/address.ts'
 import { addressesOf } from '../src/network-door/addresses.ts'
 import {
@@ -119,9 +120,10 @@ test('a door’s key never is another’s: it has the address in it, and its mar
   )
 })
 
-test('the link for `pair <address>`: for that address, else a reason; the file is used once', () => {
+test('the link for `pair <address>`: for that address, else a reason; the file is used once', async () => {
   const home = folder()
   mkdirSync(home, { recursive: true })
+  await new SecurityPassword(home).set('made-up password', undefined)
   const made: (string | undefined)[] = []
   const app = { pairing: { createToken: (door?: string) => (made.push(door), 'token') } }
   const networkDoor = {

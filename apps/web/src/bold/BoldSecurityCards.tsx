@@ -59,6 +59,9 @@ function deviceMeta(browser: PairedBrowser): string {
   return `${browser.address} · last seen ${seen} · access until ${shortDate(browser.expiresAt)}`
 }
 
+/** Ending a pairing leaves passkeys, which open Score as before. */
+const AND_PASSKEYS = ' If a passkey was added there, remove it under Passkeys too.'
+
 export function DevicesCard() {
   const browsers = useBrowsers()
   const onLocked = useOnLocked()
@@ -79,14 +82,17 @@ export function DevicesCard() {
   })
   const revoke = useMutation({
     mutationFn: (id: string) => post(`session/browsers/${id}/revoke`),
-    onSuccess: () => done('Pairing ended.'),
+    onSuccess: () => done(`Pairing ended.${AND_PASSKEYS}`),
     onError: onLocked,
   })
   const revokeOthers = useMutation({
     mutationFn: async () =>
       RevokeOthersResponseSchema.parse(await post('session/browsers/revoke-others')),
     onSuccess: ({ revoked }) =>
-      done(revoked === 1 ? 'Ended 1 other device.' : `Ended ${revoked} other devices.`),
+      done(
+        (revoked === 1 ? 'Ended 1 other device.' : `Ended ${revoked} other devices.`) +
+          (revoked ? AND_PASSKEYS : ''),
+      ),
     onError: onLocked,
   })
   const busy = renew.isPending || revoke.isPending || revokeOthers.isPending

@@ -50,9 +50,9 @@ a.button { display: inline-block; background: #12131A; color: #fff; text-decorat
 `
 
 const DEVICE_STEPS = `<h3>Windows</h3>
-<p>Open the file, choose Install Certificate, Local Machine, then place it in <em>Trusted Root Certification Authorities</em>. Restart the browser.</p>
+<p>Open the file, choose Install Certificate, <em>Current User</em>, Place all certificates in the following store, <em>Trusted Root Certification Authorities</em>. Windows shows a thumbprint and asks. Restart the browser.</p>
 <h3>macOS</h3>
-<p>Open the file (Keychain Access opens), add it to the <em>System</em> keychain, double-click it, expand Trust and set <em>Always Trust</em>. Restart the browser.</p>
+<p>Open the file (Keychain Access opens), add it to the <em>login</em> keychain, double-click it, expand Trust and set <em>Always Trust</em>. Restart the browser.</p>
 <h3>iOS and iPadOS</h3>
 <p>Open the file in Safari and allow the profile download. Settings, General, VPN &amp; Device Management: install the profile. Then Settings, General, About, Certificate Trust Settings: switch on full trust for Score's certificate authority.</p>
 <h3>Android</h3>
@@ -71,7 +71,7 @@ function doorPage(origin: string): string {
 <section class="card">
 <h2>Once on each computer: Score's certificate authority</h2>
 <p><a href="${CA_PATH}">Download Score's certificate authority (score-ca.crt)</a>. It lets this computer recognise that Score is really the one it talks to. It is a public file without any secret, and it is only meant for computers that open this Score.</p>
-<p>Your computer will trust every certificate that this authority signs, so install it only if you know whose Score this is. Compare the fingerprint your computer shows with the one that <code>scripts/score door</code> shows on the computer Score runs on.</p>
+<p>Your computer will trust what this authority signs for addresses in home networks and for the names Score was set up with, so install it only if you know whose Score this is. Compare the fingerprint your computer shows with the one that <code>scripts/score door</code> shows on the computer Score runs on.</p>
 ${DEVICE_STEPS}
 <p>Then open <a href="${origin}/">${origin}</a> with the pairing link you were given.</p>
 </section>

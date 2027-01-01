@@ -26,7 +26,7 @@ import { postMessage } from './http/rooms/post-message.ts'
 import { stopMessage } from './http/rooms/stop-message.ts'
 import { newTask, openingFor } from './http/tasks.ts'
 import type { MediaStore } from './media/store.ts'
-import { DOOR_PORT } from './network-door/settings.ts'
+import { DOOR_PORT, readSettings } from './network-door/settings.ts'
 import { buildAppApi } from './phone/api/app.ts'
 import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
 import { allPages } from './phone/api/outside-memory.ts'
@@ -125,7 +125,12 @@ export function registerPhones(
   const door = createDoor({
     ...{ db, clock, onError, sealer: homeSealer(config.home) },
     host: deps.fake ? '127.0.0.1' : '0.0.0.0',
-    taken: [config.port, ...(config.remote ? [config.remote.bridgePort] : []), ...NEVER],
+    // Looked up each time: the network door's port can be changed while Score runs.
+    get taken() {
+      const bridge = config.remote ? [config.remote.bridgePort] : []
+      const other = readSettings(config.home)
+      return [config.port, ...bridge, ...NEVER, ...('port' in other ? [other.port] : [])]
+    },
     api: async () => (await (api ??= buildAppApi(apiDeps))).server,
     outside: { dir: resolveJournalDir(config), scope: legacyJournalScope(realHome(config.home)) },
     // One line for an hour, and nothing in it that a stranger chose.

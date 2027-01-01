@@ -24,7 +24,7 @@ function seenAt(peer: string, door: string | undefined): string {
 
 export class PairingService {
   /** One unused link for each address: '' is Score's own, the others are addresses of the network door. */
-  readonly #tokens = new Map<string, { hash: Buffer; expiresAt: number }>()
+  readonly #tokens = new Map<string, { hash: Buffer; expiresAt: number; by?: string | undefined }>()
   readonly #attempts = new Map<string, Attempt>()
   #global: Attempt = { count: 0, until: 0, window: 0 }
   readonly #streams = new Map<string, Set<() => void>>()
@@ -42,19 +42,26 @@ export class PairingService {
     readonly remote = false,
   ) {}
 
-  /** `door`, here and below: the address of the network door this is about. Without one it is Score's own port. */
-  createToken(door = ''): string {
+  /**
+   * `door`, here and below: the address of the network door this is about. Without one it is Score's own port. `by` is the session
+   * that asked for the link: the link ends with it, so a browser that was removed can't come back by one it made before.
+   */
+  createToken(door = '', by?: string): string {
     const token = randomBytes(32).toString('base64url')
     registerKnownSecret(token)
-    this.#tokens.set(door, { hash: hashSecret(token), expiresAt: this.clock() + PAIRING_TTL_MS })
+    this.#tokens.set(door, {
+      ...{ hash: hashSecret(token), expiresAt: this.clock() + PAIRING_TTL_MS, by },
+    })
     return token
   }
 
   pair(token: string, peer = '', label = 'Browser', door?: string): string {
-    this.limitSignIn(peer, door)
     const wanted = this.#tokens.get(door ?? '')
     const matches = timingSafeEqual(hashSecret(token), wanted?.hash ?? Buffer.alloc(32))
     if (!wanted || this.clock() >= wanted.expiresAt || !matches) {
+      // Only wrong ones count, and the right one is taken however many there were: 256 bits need no lock, and with one
+      // somebody who guesses would keep everybody else from pairing.
+      this.countFailure(peer, door)
       throw new HttpError(
         401,
         'pairing_failed',
@@ -65,8 +72,8 @@ export class PairingService {
     return this.createSession(peer, label, door)
   }
 
-  /** Counts one sign-in attempt against the pairing rate limits (remote mode and the network door, like `pair`). */
-  limitSignIn(peer: string, door?: string): void {
+  /** One sign-in that failed. Refuses in other words when there were too many (remote mode and the network door). */
+  countFailure(peer: string, door?: string): void {
     if (this.remote || door !== undefined) this.limitAttempts(peer)
   }
 
@@ -306,6 +313,7 @@ export class PairingService {
     this.#cookieSentAt.delete(hash)
     this.#freshAuthAt.delete(hash)
     this.#unlockedUntil.delete(hash)
+    for (const [door, { by }] of this.#tokens) if (by === hash) this.#tokens.delete(door)
     const listeners = this.#revoked.get(hash)
     this.#revoked.delete(hash)
     if (listeners) for (const callback of listeners) callback()

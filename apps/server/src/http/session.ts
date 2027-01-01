@@ -132,6 +132,13 @@ export function registerSessionRoutes(
       .object({ password: z.unknown(), current: z.unknown().optional() })
       .parse(request.body)
     const first = !security.isSet()
+    // Whoever chooses it holds the keys to pairing. At the door that could be anybody who was let in.
+    if (first && passageOf(request))
+      throw new HttpError(
+        403,
+        'host_only',
+        'The first security password is set on the computer Score runs on: scripts/score password',
+      )
     await security.set(body.password, body.current, sessionOf(request.headers.cookie))
     // Setting the first password opens the section it now guards (the person just chose it).
     if (first) pairing.unlock(request.headers.cookie, UNLOCK_MS)
@@ -166,7 +173,10 @@ export function registerSessionRoutes(
     const address = chosen ?? own
     // A link counts at its own address only.
     const door = passageOf(request) || doors.origins().includes(address) ? address : undefined
-    const token = pairing.createToken(door)
+    // The password took a moment to check, and the browser may have been removed in it.
+    const by = pairing.pairedSession(request.headers.cookie)
+    if (by === undefined) throw new HttpError(401, 'not_paired', 'Pair this browser first.')
+    const token = pairing.createToken(door, by)
     return PairingLinkSchema.parse({
       url: `${address}/pair#${token}`,
       expiresAt: new Date(pairing.tokenExpiresAt(door)).toISOString(),
@@ -270,12 +280,13 @@ export function registerSessionRoutes(
       const service = needed()
       const { response } = ResponseBody.parse(request.body)
       const door = passageOf(request)?.origin
-      pairing.limitSignIn(request.ip, door)
-      const used = await service.authenticate({
-        origin: originOf(request),
-        peer: request.ip,
-        response,
-      })
+      const used = await service
+        .authenticate({ origin: originOf(request), peer: request.ip, response })
+        .catch((error: unknown) => {
+          // Each try needs a challenge of its own, and those are limited above.
+          pairing.countFailure(request.ip, door)
+          throw error
+        })
       // An already paired browser proving itself again (the web terminal's second factor) keeps its session: it only
       // becomes "fresh", and no second pairing is created.
       if (pairing.pairedSession(request.headers.cookie) !== undefined) {

@@ -670,7 +670,40 @@ tls_folder() {
 
 tls_host_name() { hostname 2>/dev/null | tr -d '\n' | tr -c 'A-Za-z0-9.-' '-' | grep . || echo score; }
 
-# The certificate authority: made once and kept, or replaced with "1".
+# What Score's authority may sign for. Other computers trust it for years, so its key must not open websites to whoever gets it: home
+# networks, Tailscale's numbers, this computer, names that only home networks have, and the names and addresses in $1 (subjectAltName).
+tls_limits() {
+  local out="critical" one
+  local -a given=()
+  for one in 10.0.0.0/255.0.0.0 172.16.0.0/255.240.0.0 192.168.0.0/255.255.0.0 100.64.0.0/255.192.0.0 \
+    127.0.0.0/255.0.0.0 ::1/ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff fc00::/fe00::; do
+    out+=",permitted;IP:$one"
+  done
+  # Without a name in the list every name would be allowed.
+  for one in localhost local lan internal home.arpa; do out+=",permitted;DNS:$one"; done
+  IFS=',' read -r -a given <<<"$1"
+  for one in "${given[@]}"; do
+    case "$one" in
+      DNS:*) out+=",permitted;$one" ;;
+      IP:*:*) out+=",permitted;$one/ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff" ;;
+      IP:*) out+=",permitted;$one/255.255.255.255" ;;
+    esac
+  done
+  echo "$out"
+}
+
+# Authorities from before decision 280 may sign for every website.
+tls_has_limits() {
+  openssl x509 -in "$tls_dir/ca.crt" -noout -ext nameConstraints 2>/dev/null | grep -q 'Name Constraints: critical'
+}
+
+tls_say_old() {
+  echo "Score's certificate authority is from before it had limits: whoever gets its key could pretend to be any website to the" >&2
+  echo "computers that trust it. Make a new one: scripts/score tls --new-ca. Then install the new ca.crt on each of them and" >&2
+  echo "remove the old one (\"Score local CA\") there." >&2
+}
+
+# The certificate authority: made once and kept, or replaced with "1". $2: what it has to sign for.
 tls_authority() {
   local new_ca="$1" safe_name
   safe_name="$(tls_host_name)"
@@ -679,36 +712,44 @@ tls_authority() {
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -days 3650 \
       -keyout "$tls_dir/ca.key" -out "$tls_dir/ca.crt" \
       -subj "/CN=Score local CA ($safe_name)" \
-      -addext "basicConstraints=critical,CA:TRUE" \
+      -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
       -addext "keyUsage=critical,keyCertSign,cRLSign" \
-      -addext "subjectKeyIdentifier=hash" 2>/dev/null
+      -addext "nameConstraints=$(tls_limits "$2")" \
+      -addext "subjectKeyIdentifier=hash" 2>/dev/null || { echo "openssl couldn't make the certificate authority." >&2; return 1; }
     echo "Created a new certificate authority."
   else
     echo "Keeping the existing certificate authority (use --new-ca to replace it)."
+    tls_has_limits || tls_say_old
   fi
   chmod 600 "$tls_dir/ca.key"
 }
 
 # A certificate $1.crt with its key $1.key, for the names and addresses in $2 (subjectAltName), signed by that authority.
 tls_issue() {
-  local base="$1" san="$2" ext_file csr new
-  # Put in place whole: a running Score may read the files at any moment.
+  local base="$1" san="$2" new done=0
+  # Put in place whole, and only when it counts: a running Score may read the files at any moment.
   new="$(mktemp -d "$tls_dir/new.XXXXXX")"
-  ext_file="$(mktemp "$tls_dir/ext.XXXXXX")"
-  csr="$(mktemp "$tls_dir/csr.XXXXXX")"
   printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" \
     "extendedKeyUsage=serverAuth" "subjectAltName=$san" "subjectKeyIdentifier=hash" \
-    "authorityKeyIdentifier=keyid" >"$ext_file"
-  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 \
-    -keyout "$new/key" -out "$csr" -subj "/CN=$(tls_host_name)" 2>/dev/null
-  openssl x509 -req -in "$csr" -CA "$tls_dir/ca.crt" -CAkey "$tls_dir/ca.key" -CAcreateserial \
-    -days 825 -sha256 -extfile "$ext_file" -out "$new/crt" 2>/dev/null
-  rm -f "$ext_file" "$csr"
-  chmod 600 "$new/key"
-  chmod 644 "$new/crt" "$tls_dir/ca.crt"
-  mv -f "$new/key" "$base.key"
-  mv -f "$new/crt" "$base.crt"
+    "authorityKeyIdentifier=keyid" >"$new/ext"
+  # The common name is no name of a computer: some programs hold that against the limits of the authority too.
+  if openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 \
+    -keyout "$new/key" -out "$new/csr" -subj "/CN=Score server" 2>/dev/null &&
+    openssl x509 -req -in "$new/csr" -CA "$tls_dir/ca.crt" -CAkey "$tls_dir/ca.key" -CAcreateserial \
+      -days 825 -sha256 -extfile "$new/ext" -out "$new/crt" 2>/dev/null &&
+    openssl verify -CAfile "$tls_dir/ca.crt" "$new/crt" >/dev/null 2>&1; then
+    chmod 600 "$new/key"
+    chmod 644 "$new/crt" "$tls_dir/ca.crt"
+    mv -f "$new/key" "$base.key"
+    mv -f "$new/crt" "$base.crt"
+    done=1
+  fi
+  rm -f "$new/ext" "$new/csr" "$new/key" "$new/crt"
   rmdir "$new"
+  [[ "$done" == 1 ]] && return 0
+  echo "Score's certificate authority can't sign for all of this: $san" >&2
+  echo "Make one that can: scripts/score tls --new-ca, with the same settings. Every device then needs the new ca.crt." >&2
+  return 1
 }
 
 # The certificate for one home address of the network door. Nothing that local or remote mode serves is touched.
@@ -723,7 +764,7 @@ door_certificates() {
   for crt in "$tls_dir/door"/*.crt; do
     [[ -f "$crt" ]] || continue
     san="$(openssl x509 -in "$crt" -noout -ext subjectAltName | sed -nE 's/^ *IP Address:([0-9A-Fa-f.:]+)$/\1/p')"
-    [[ -z "$san" ]] || tls_issue "${crt%.crt}" "IP:$san"
+    [[ -z "$san" ]] || tls_issue "${crt%.crt}" "IP:$san" || return 1
   done
 }
 
@@ -766,9 +807,9 @@ cmd_tls() {
   add_san 127.0.0.1
   for item in "${sans[@]}"; do san+="${san:+,}$item"; done
 
-  tls_authority "$new_ca"
-  tls_issue "$tls_dir/server" "$san"
-  if [[ "$new_ca" == 1 ]]; then door_certificates; fi
+  tls_authority "$new_ca" "$san" || return 1
+  tls_issue "$tls_dir/server" "$san" || return 1
+  if [[ "$new_ca" == 1 ]]; then door_certificates || return 1; fi
 
   cat <<EOT
 Certificate files in $tls_dir:
@@ -801,8 +842,13 @@ cmd_door() {
     home)
       address="$(door pick "$@")" || return 1
       tls_folder || return 1
-      tls_authority 0
-      door_certificate "$address"
+      if [[ -f "$tls_dir/ca.crt" ]] && ! tls_has_limits; then
+        tls_say_old
+        echo "The door to your home network stays shut until then. After it, run this command again." >&2
+        return 1
+      fi
+      tls_authority 0 "IP:$address" || return 1
+      door_certificate "$address" || return 1
       door add "$address" || return 1
       ;;
     tailscale)

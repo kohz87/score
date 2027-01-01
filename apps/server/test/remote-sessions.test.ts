@@ -9,9 +9,18 @@ import { loadConfig } from '../src/config.ts'
 import { getEpoch, migrate, openDatabase } from '../src/db/index.ts'
 import { createIngest } from '../src/hub/ingest.ts'
 import { readStream } from './hub/sse-helpers.ts'
-import { cleanup, directory, env, headers, makeApp, pair } from './remote-helpers.ts'
+import {
+  cleanup,
+  directory,
+  env,
+  headers,
+  makeApp,
+  pair,
+  setPassword,
+  unlock,
+} from './remote-helpers.ts'
 
-test('pairing attempts have bounded peer backoff and global limits that recover', async () => {
+test('wrong pairing attempts have bounded peer backoff and global limits that recover; the right link always works', async () => {
   let now = 1000
   const app = makeApp(() => now)
   for (let i = 0; i < 5; i++)
@@ -25,17 +34,22 @@ test('pairing attempts have bounded peer backoff and global limits that recover'
         })
       ).statusCode,
     ).toBe(401)
+  const from = async (remoteAddress: string, token: string) =>
+    (
+      await app.inject({
+        ...{ method: 'POST', url: '/api/session/pair', remoteAddress, headers },
+        payload: { token },
+      })
+    ).statusCode
   const token = app.pairing.createToken()
-  expect(
-    (await app.inject({ method: 'POST', url: '/api/session/pair', headers, payload: { token } }))
-      .statusCode,
-  ).toBe(429)
+  expect(await from('127.0.0.1', 'wrong')).toBe(429)
+  // Whoever guesses locks out neither itself nor anybody else who has a link, and the link isn't used up.
+  expect(await from('127.0.0.1', token)).toBe(204)
+  expect(await from('127.0.0.1', token)).toBe(429)
   now += 60_000
-  expect(
-    (await app.inject({ method: 'POST', url: '/api/session/pair', headers, payload: { token } }))
-      .statusCode,
-  ).toBe(204)
-  for (let i = 0; i < 59; i++)
+  expect(await from('127.0.0.1', 'wrong')).toBe(401)
+  now += 60_000
+  for (let i = 0; i < 60; i++)
     expect(
       (
         await app.inject({
@@ -58,18 +72,48 @@ test('pairing attempts have bounded peer backoff and global limits that recover'
       })
     ).statusCode,
   ).toBe(429)
+  expect(await from('192.168.2.1', app.pairing.createToken())).toBe(204)
+  // A family that pairs many browsers in a minute isn't somebody who guesses.
   now += 60_000
-  expect(
+  for (let i = 0; i < 70; i++)
+    expect(await from('192.168.2.1', app.pairing.createToken())).toBe(204)
+})
+
+test('a link that a browser made ends with that browser, and no other link does', async () => {
+  const app = makeApp()
+  const [owner, lost] = [await pair(app), await pair(app)]
+  await setPassword(app, owner)
+  const made = async (cookie: string) => {
+    await unlock(app, cookie)
+    const url = '/api/session/pairing-links'
+    const answer = await app.inject({
+      ...{ method: 'POST', url, headers: { ...headers, cookie }, payload: {} },
+    })
+    return answer.json<{ url: string }>().url.split('#')[1]!
+  }
+  const use = async (token: string) =>
     (
       await app.inject({
-        method: 'POST',
-        url: '/api/session/pair',
-        remoteAddress: '192.168.2.1',
-        headers,
-        payload: { token: app.pairing.createToken() },
+        ...{ method: 'POST', url: '/api/session/pair', headers, payload: { token } },
       })
-    ).statusCode,
-  ).toBe(204)
+    ).statusCode
+  const removeOthers = () =>
+    app.inject({
+      ...{ method: 'POST', url: '/api/session/browsers/revoke-others' },
+      ...{ headers: { ...headers, cookie: owner }, payload: {} },
+    })
+  const theirs = await made(lost)
+  await unlock(app, owner)
+  expect((await removeOthers()).json()).toEqual({ revoked: 1 })
+  expect(await use(theirs)).toBe(401)
+  const [third, mine] = [await pair(app), await made(owner)]
+  expect((await removeOthers()).json()).toEqual({ revoked: 1 })
+  expect(third).toBeTruthy()
+  expect(await use(mine)).toBe(204)
+  // One from Score's own computer belongs to no browser.
+  const own = app.pairing.createToken()
+  await removeOthers()
+  expect(await use(own)).toBe(204)
 })
 
 test('a browser cannot renew past absolute expiry, and idle expiry is server enforced', async () => {

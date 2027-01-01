@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import { createServer, type AddressInfo } from 'node:net'
+import { connect as netConnect, createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { TLSSocket } from 'node:tls'
+import { connect as tlsConnect, type TLSSocket } from 'node:tls'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, expect, vi } from 'vitest'
 import { loadConfig } from '../src/config.ts'
@@ -13,6 +13,7 @@ import { certificateFiles } from '../src/network-door/certificate.ts'
 import { originAt, writeSettings } from '../src/network-door/settings.ts'
 import { startServer } from '../src/start-server.ts'
 import { namedCert, namedKey } from './fixtures/tls.ts'
+import { unlimited } from './unlimited-authority.ts'
 
 // Made-up addresses of the network door, each answered by a loopback address of its own. No test touches a real network.
 export const HOME = '192.168.1.20'
@@ -35,6 +36,28 @@ export function folder(): string {
   return dir
 }
 
+const openssl = (...args: string[]) => execFileSync('openssl', args, { stdio: 'ignore' })
+const NEW_KEY = [
+  'req',
+  '-x509',
+  '-newkey',
+  'ec',
+  '-pkeyopt',
+  'ec_paramgen_curve:prime256v1',
+  '-nodes',
+]
+
+/** A made-up authority where the launcher would put the real one; without limits it is one from before decision 280. */
+export function authorize(home: string, limits = true): void {
+  mkdirSync(join(home, 'tls'), { recursive: true })
+  if (!limits) return unlimited(join(home, 'tls'))
+  openssl(
+    ...[...NEW_KEY, '-days', '30', '-subj', '/CN=made-up authority'],
+    ...['-addext', 'nameConstraints=critical,permitted;IP:192.168.0.0/255.255.0.0'],
+    ...['-keyout', join(home, 'tls', 'ca.key'), '-out', join(home, 'tls', 'ca.crt')],
+  )
+}
+
 /** A made-up certificate where the launcher would put the real one. */
 export function certify(home: string, host: string, days = 30, names = `IP:${host}`): void {
   const files = certificateFiles(home, host)
@@ -44,14 +67,12 @@ export function certify(home: string, host: string, days = 30, names = `IP:${hos
     writeFileSync(files.key, namedKey)
     return
   }
-  execFileSync(
-    'openssl',
-    [
-      ...['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes'],
-      ...['-days', String(days), '-subj', '/CN=made-up', '-addext', `subjectAltName=${names}`],
-      ...['-keyout', files.key, '-out', files.cert],
-    ],
-    { stdio: 'ignore' },
+  const [ca, key] = [join(home, 'tls', 'ca.crt'), join(home, 'tls', 'ca.key')]
+  if (!existsSync(ca)) authorize(home)
+  openssl(
+    ...[...NEW_KEY, '-CA', ca, '-CAkey', key, '-days', String(days), '-subj', '/CN=made-up'],
+    ...['-addext', `subjectAltName=${names}`, '-addext', 'basicConstraints=critical,CA:FALSE'],
+    ...['-keyout', files.key, '-out', files.cert],
   )
 }
 
@@ -110,6 +131,22 @@ export function ask(
     )
     request.on('error', reject)
     request.end(text)
+  })
+}
+
+/** What comes back for these very bytes, until the other side ends or it was told all. Several requests may be in them. */
+export function raw(host: string, port: number, text: string, plain = false): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const at = { host: LOOPBACK[host]!, port }
+    const socket = plain ? netConnect(at) : tlsConnect({ ...at, rejectUnauthorized: false })
+    let all = ''
+    socket.on('error', reject)
+    socket.on('data', (chunk: Buffer) => {
+      all += chunk.toString('latin1')
+      if (all.includes('text/event-stream')) socket.destroy()
+    })
+    socket.on('close', () => resolve(all))
+    socket.write(text)
   })
 }
 

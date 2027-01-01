@@ -178,6 +178,8 @@ export function createDoor(options: DoorOptions) {
       listener?.drop(id)
       if (!was) throw new HttpError(404, 'not_found', 'Couldn’t find that phone.')
     },
+    /** The port it has or would have: whatever else listens in the network can't have it. */
+    port: (): number => db.read(doorOf).port,
     unlink,
     drop: (id: string) => listener?.drop(id),
     guestOf: (socket: unknown): Guest | null => listener?.guestOf(socket) ?? null,

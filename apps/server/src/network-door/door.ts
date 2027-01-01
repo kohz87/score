@@ -62,6 +62,8 @@ export function createNetworkDoor(options: NetworkDoorOptions) {
   async function lookAt(host: string, port: number, addresses: string[]): Promise<string | null> {
     if (!options.hasPages) return 'Score was started without its built pages (pnpm build)'
     if (port === options.ownPort) return `Score itself has port ${port}`
+    if (port === app?.phoneDoor?.port())
+      return `the door for phones has port ${port}, which a router may forward. Run: scripts/score door port <number>`
     const isOpen = () => [...open.values()].some((one) => one.host === host)
     const found = readCertificate(home, host, now(), certificates.get(host))
     if ('problem' in found) {

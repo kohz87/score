@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, expect, test } from 'vitest'
 import { readCertificate } from '../../src/network-door/certificate.ts'
 import { namedCert, namedKey } from '../fixtures/tls.ts'
+import { unlimited } from '../unlimited-authority.ts'
 import { makeRig, score } from '../launcher-service-helpers.ts'
 
 // `scripts/score door` and `pair <address>` (decision 280), with a made-up `tailscale` and a home of its own.
@@ -104,6 +105,27 @@ test('door home makes the authority and a certificate for that address alone, an
   expect(run(['door', 'port', '8799']).code).toBe(0)
   expect(run(['door', 'off']).code).toBe(0)
   expect(settings()).toEqual({ port: 8799, hosts: [] })
+}, 60_000)
+
+test('with an authority from before the limits no home address is opened, and door says what to do', () => {
+  const { home, run, settings } = rig()
+  mkdirSync(join(home, 'tls'), { recursive: true })
+  unlimited(join(home, 'tls'))
+  const before = readFileSync(join(home, 'tls', 'ca.crt'), 'utf8')
+  const refused = run(['door', 'home', '192.168.1.20'])
+  expect(refused.code).toBe(1)
+  expect(refused.err).toContain('scripts/score tls --new-ca')
+  expect(existsSync(join(home, 'network-door.json'))).toBe(false)
+  expect(existsSync(join(home, 'tls', 'door', '192.168.1.20.crt'))).toBe(false)
+  expect(readFileSync(join(home, 'tls', 'ca.crt'), 'utf8')).toBe(before)
+  // At a ts.net name it has no part, but the word about it is said there too.
+  expect(run(['door', 'tailscale']).code).toBe(0)
+  expect(run(['door']).out).toContain('scripts/score tls --new-ca')
+  expect(run(['tls', '--new-ca']).code).toBe(0)
+  const opened = run(['door', 'home', '192.168.1.20'])
+  expect(opened.code, opened.err).toBe(0)
+  expect(run(['door']).out).not.toContain('--new-ca')
+  expect(settings()).toEqual({ port: 8798, hosts: [NAME, '192.168.1.20'] })
 }, 60_000)
 
 test('door refuses every address that isn’t for it, and writes nothing', () => {

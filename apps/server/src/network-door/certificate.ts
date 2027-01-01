@@ -24,6 +24,15 @@ export function certificateFiles(home: string, host: string): { cert: string; ke
   return { cert: `${base}.crt`, key: `${base}.key` }
 }
 
+/** `2.5.29.30`, critical: the extension in which an authority says for which names and addresses it may sign. */
+const LIMITS = Buffer.from('0603551d1e0101ff', 'hex')
+
+/**
+ * Whether what this authority signs counts only for home addresses and the names it was made for (`tls_authority` in
+ * `scripts/score`). The other computers trust it for good, so without limits its key would open every website to whoever has it.
+ */
+export const hasLimits = (authority: X509Certificate): boolean => authority.raw.includes(LIMITS)
+
 const commandFor = (host: string): string =>
   hostKind(host) === 'tailscale'
     ? 'scripts/score door tailscale'
@@ -38,9 +47,11 @@ export function readCertificate(
 ): DoorCertificate | { problem: string } {
   const files = certificateFiles(home, host)
   const again = `Run: ${commandFor(host)}`
+  const isHome = hostKind(host) === 'home'
+  const authority = join(home, 'tls', 'ca.crt')
   let found: DoorCertificate
   try {
-    const signature = [files.cert, files.key]
+    const signature = [files.cert, files.key, ...(isHome ? [authority] : [])]
       .map((path) => statSync(path))
       .map(({ mtimeMs, size, ino }) => `${mtimeMs}:${size}:${ino}`)
       .join('|')
@@ -48,9 +59,19 @@ export function readCertificate(
     else {
       const [cert, key] = [readFileSync(files.cert), readFileSync(files.key)]
       const read = new X509Certificate(cert)
-      const names = hostKind(host) === 'tailscale' ? read.checkHost(host) : read.checkIP(host)
+      const names = isHome ? read.checkIP(host) : read.checkHost(host)
       if (!names || !read.checkPrivateKey(createPrivateKey(key)))
         return { problem: `its certificate is for something else. ${again}` }
+      if (isHome) {
+        const signer = new X509Certificate(readFileSync(authority))
+        if (!hasLimits(signer))
+          return {
+            problem:
+              'Score’s certificate authority is from before it had limits. Run: scripts/score tls --new-ca, and install the new ca.crt on the other computers',
+          }
+        if (!read.verify(signer.publicKey))
+          return { problem: `its certificate is from another authority. ${again}` }
+      }
       found = { cert, key, signature, until: Date.parse(read.validTo) }
     }
   } catch (error) {
