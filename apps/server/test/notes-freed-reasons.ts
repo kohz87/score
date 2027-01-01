@@ -298,6 +298,21 @@ export const REASONS: Record<string, Reason> = {
     mark('other', 'strangers', at(minute - 1))
     if (minute < MARK) mark('work', 'strangers', at(minute))
   },
+  'an agent of Score whose folder was changed while it worked': (
+    { add, room, turn, step, mark },
+    minute,
+  ) => {
+    add('model_providers', provider)
+    add('agent_profiles', { ...profile, workspace: '/p/own', updated_at: at(-5) })
+    room('other')
+    step(
+      turn('other', 1, -10, minute + 1, { runtime: 'score', run: { profile: 's' } }),
+      'terminal',
+      at(-8),
+    )
+    mark('other', 'strangers', at(-9))
+    if (minute < MARK) mark('work', 'strangers', at(minute))
+  },
   'a marked file that nobody here wrote': ({ file, mark }, minute) => {
     file('mail.txt', at(minute === SECOND + 5 ? END + 5 : -5))
     if (minute < MARK) mark('work', 'strangers', at(minute))

@@ -93,6 +93,22 @@ test('words of other languages stay, and the card names their letters', () => {
   expect(otherSigns('ls')).toBeNull()
 })
 
+test('signs to search for may stand between two choices; a path or an address with a false letter still may not', () => {
+  for (const command of [
+    'npm test 2>&1 | grep -E "✓\\|×"',
+    "grep '✓\\|×' out.log | tail -5",
+    "grep -E '(✓|×)+ done' out.log",
+  ])
+    expect(cardOf(command).onlyInScore, command).toBeNull()
+  for (const command of [
+    'cat "src/о\\|re.ts"',
+    'curl "https://ex\\(аmple.org"',
+    'rm "a\\|ео.ts"',
+    'cat "C:\\✓\\x"',
+  ])
+    expect(may(command), command).toBe(false)
+})
+
 /** English letters and signs, and what is drawn like them. */
 const TWINS: Record<string, string> = {
   ...{ a: '\u{430}', c: '\u{441}', e: '\u{435}', o: '\u{43E}', p: '\u{440}', x: '\u{445}' },

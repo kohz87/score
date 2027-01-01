@@ -339,6 +339,46 @@ test('turns from before Score wrote down where they work looked into the one fol
   expect(freed(late), 'a named folder it came to later').toBe(false)
 })
 
+test('a turn that waited for its agent looked when it began, not when it was admitted', () => {
+  const { sqlite } = before()
+  const B = '/p/b'
+  // Its second agent was asked before the mark. Mail had been in that folder, in a chat that was over by then.
+  const freed = (
+    begins: number,
+    work: (chats: Chats) => void,
+    folder: string | undefined = B,
+    mail = -60,
+  ) => {
+    let free = false
+    trying(sqlite, (chats) => {
+      chats.wrong('work')
+      chats.room('mail')
+      chats.turn('mail', 1, mail, mail + 5, { folder: B })
+      chats.mark('mail', 'strangers', at(mail))
+      chats.step(chats.turn('work', 5, 1, 40, folder ? { folder } : {}), 'Bash', at(begins), 'ls')
+      if (!folder) chats.add('program_folders', { job_id: 'work', folder: B })
+      work(chats)
+      const was = marksOf(sqlite)
+      sqlite.exec(SQL)
+      free = !strangersIn(sqlite, 'job').includes('work')
+      if (!free) expect(marksOf(sqlite)).toEqual(was)
+    })
+    return free
+  }
+  const edited = ({ file }: Chats) => file('mail.txt', at(31), { folder: B })
+  const nothing = () => undefined
+  const nowhere = (begins: number) =>
+    freed(begins, ({ turn }) => void turn('work', 4, -20, -10), '')
+  // It edited the mail; the mail is gone; its folder wasn’t noted.
+  expect([freed(32, edited), freed(32, nothing), nowhere(32)]).toEqual([false, false, false])
+  // With a step from before the mark it had begun, and had found nothing.
+  expect([freed(2, nothing), nowhere(2)]).toEqual([true, true])
+  // Else its last turn there before counts.
+  const earlier = (mail: number) =>
+    freed(32, ({ turn }) => void turn('work', 4, -100, -90, { folder: B }), B, mail)
+  expect([earlier(-60), earlier(-200)]).toEqual([false, true])
+})
+
 test('of two marks the earlier moment stays', () => {
   const { sqlite } = before()
   trying(sqlite, (chats) => {

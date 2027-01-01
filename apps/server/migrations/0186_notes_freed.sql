@@ -53,24 +53,30 @@ WHERE w.kind = 'job' AND w.source = 'strangers' AND j.source IS NULL
 -- A turn without a `work_copy` names no folder: before 30 Dec 2026 only a copy was written down, so it may have worked in the agent's own
 -- folder or in the project, and later ones never began. When all of them are from before the mark and just one folder of the chat is
 -- named by no turn, one of them looked there, nobody knows which: the start of the first one counts.
+-- `runs.started_at` is when a turn was admitted; it may wait long for its agent, and looks only when it begins. So it counts as from before
+-- the mark when it had ended by then or had made a step.
 CREATE TABLE freed_places (id TEXT NOT NULL, folder TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (id, folder)) STRICT, WITHOUT ROWID;
 INSERT INTO freed_places
   SELECT p.id, p.folder, COALESCE((SELECT iif(COALESCE(r.ended_at, '9999') >= p.since, p.since, r.started_at)
     FROM message_runs m JOIN runs r ON r.id = m.run_id WHERE m.job_id = p.id AND m.work_copy = p.folder
-      AND r.started_at <= strftime('%Y-%m-%dT%H:%M:%fZ', p.since, '+1 seconds') ORDER BY r.started_at DESC LIMIT 1),
+      AND (COALESCE(r.ended_at, '9999') <= p.mark OR EXISTS (SELECT 1 FROM tool_calls t WHERE t.run_id = r.id AND t.started_at <= p.mark))
+    ORDER BY r.started_at DESC LIMIT 1),
     (SELECT min(p.since, min(r.started_at)) FROM message_runs m JOIN runs r ON r.id = m.run_id WHERE m.job_id = p.id AND m.work_copy IS NULL
-      HAVING max(r.started_at) <= strftime('%Y-%m-%dT%H:%M:%fZ', p.since, '+1 seconds')
+      HAVING min(COALESCE(r.ended_at, '9999') <= p.mark OR EXISTS (SELECT 1 FROM tool_calls t WHERE t.run_id = r.id AND t.started_at <= p.mark))
         AND NOT EXISTS (SELECT 1 FROM message_runs n WHERE n.job_id = p.id AND n.work_copy = p.folder)
         AND (SELECT count(*) FROM program_folders q WHERE q.job_id = p.id
           AND NOT EXISTS (SELECT 1 FROM message_runs n WHERE n.job_id = p.id AND n.work_copy = q.folder)) = 1), '')
-  FROM (SELECT f.id, f.since, p.folder FROM freed_chats f JOIN program_folders p ON p.job_id = f.id
-    UNION SELECT f.id, f.since, m.work_copy FROM freed_chats f JOIN message_runs m ON m.job_id = f.id WHERE m.work_copy IS NOT NULL) p;
+  FROM (SELECT f.id, f.since, strftime('%Y-%m-%dT%H:%M:%fZ', f.since, '+1 seconds') AS mark, p.folder
+      FROM freed_chats f JOIN program_folders p ON p.job_id = f.id
+    UNION SELECT f.id, f.since, strftime('%Y-%m-%dT%H:%M:%fZ', f.since, '+1 seconds'), m.work_copy
+      FROM freed_chats f JOIN message_runs m ON m.job_id = f.id WHERE m.work_copy IS NOT NULL) p;
 -- Other work that may have had words of strangers. `folder` NULL: nobody can say where it was.
 CREATE TABLE freed_others (folder TEXT, since TEXT NOT NULL, until TEXT NOT NULL) STRICT;
 INSERT INTO freed_others
   SELECT p.folder, min(r.started_at), max(COALESCE(r.ended_at, '9999'))
   FROM outside_words w JOIN message_runs m ON m.job_id = w.id JOIN runs r ON r.id = m.run_id
-    JOIN program_folders p ON p.job_id = w.id
+    JOIN (SELECT job_id, folder FROM program_folders UNION SELECT job_id, work_copy FROM message_runs WHERE work_copy IS NOT NULL) p
+      ON p.job_id = w.id
   WHERE w.kind = 'job' AND w.source = 'strangers' AND w.id NOT IN (SELECT id FROM freed_chats) GROUP BY w.id, p.folder
   UNION ALL
   -- Of a chat that was deleted with its room only the runs are left.
@@ -83,7 +89,7 @@ INSERT INTO freed_others
   SELECT NULL, '', h.at FROM orc_history h WHERE h.kind = 'pruned'
   UNION ALL
   -- Score's own agents write in the folder of their own, which may have been another one before their page was changed.
-  SELECT iif(a.updated_at < (SELECT min(since) FROM freed_places), a.workspace, NULL), r.started_at, COALESCE(r.ended_at, '9999')
+  SELECT iif(a.updated_at < (SELECT min(since) FROM freed_places) AND a.updated_at < r.started_at, a.workspace, NULL), r.started_at, COALESCE(r.ended_at, '9999')
   FROM runs r LEFT JOIN agent_profiles a ON a.id = r.profile
   WHERE r.runtime = 'score'
     AND r.started_at <= (SELECT max(until) FROM freed_chats) AND COALESCE(r.ended_at, '9999') >= (SELECT min(since) FROM freed_places)
