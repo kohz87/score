@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline'
 import { renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { guideOnly, serverOrigin } from './config.ts'
+import { askedPairingLink } from './start-server-network-door.ts'
 
 try {
   const config = loadConfig(process.env)
@@ -38,13 +39,9 @@ try {
     process.on('SIGUSR2', () => {
       try {
         const file = join(config.home, 'pair-link')
-        writeFileSync(
-          `${file}.tmp`,
-          `${pairingOrigin}/pair#${server.app.pairing.createToken()}\n`,
-          {
-            mode: 0o600,
-          },
-        )
+        writeFileSync(`${file}.tmp`, `${askedPairingLink(config.home, pairingOrigin, server)}\n`, {
+          mode: 0o600,
+        })
         renameSync(`${file}.tmp`, file)
       } catch (error) {
         process.stderr.write(`Could not write a pairing link: ${String(error)}\n`)

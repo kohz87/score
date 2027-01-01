@@ -40,6 +40,7 @@ import { backendLine, buildAgentBoxes, joinCodingMemory } from './start-server-c
 import { buildDesks } from './start-server-desks.ts'
 import { startKnowledge } from './start-server-knowledge.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
+import { buildNetworkDoor } from './start-server-network-door.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
 import { createServerPort, fakeJobs, fakeModeOf, joinFakeHermes } from './start-server-fake.ts'
 import { buildScoreParts, realClock } from './start-server-score.ts'
@@ -66,6 +67,7 @@ export async function startServer(
     codingUnits,
     hermesCopy,
     madeUp,
+    networkDoor: doorParts,
   }: StartServerOptions = {},
 ) {
   // First of all: no process started from here on may inherit a key (docs/invariants/v2-runtime.md R2-12b).
@@ -324,6 +326,8 @@ export async function startServer(
     // Nothing is admitted yet, so no turn can miss them.
     const parts = { port: composite, orchestrator: executor, boards, apps: apps.tools, ...notes }
     score.tools.connect(knowledge ? { ...parts, vault: knowledge } : parts)
+    const networkDoor = buildNetworkDoor(config, webAssets !== undefined, () => app, doorParts)
+    lifecycle.networkDoor = networkDoor
     codingMemory.of = joinCodingMemory(coding, database, knowledge)
     app = buildApp({
       config,
@@ -344,7 +348,7 @@ export async function startServer(
       sessionStore: new SqliteSessionStore(database),
       ...(bridge ? { bridge } : {}),
       ...(https ? { https } : {}),
-      ...(webAssets ? { webAssets } : {}),
+      ...{ ...(webAssets ? { webAssets } : {}), networkDoor },
     })
     lifecycle.app = app
     // What an earlier server left there is closed before anybody can ask.
@@ -423,7 +427,7 @@ export async function startServer(
     return {
       app,
       bridgeApp,
-      pairingToken: token,
+      ...{ pairingToken: token, networkDoor },
       orchestrator: executor,
       port: composite,
       ingest,

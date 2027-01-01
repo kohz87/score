@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { passageOf } from '../auth/door-passage.ts'
 import { humanGuard } from '../auth/human.ts'
 import { createFanout, type FanoutOptions } from '../hub/fanout.ts'
 import type { Ingest } from '../hub/ingest.ts'
@@ -26,7 +27,7 @@ export function registerStreamRoute(app: FastifyInstance, options: StreamRouteOp
     reply.hijack()
     reply.raw.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': options.remote ? 'no-store' : 'no-cache, no-transform',
+      'cache-control': options.remote || passageOf(request) ? 'no-store' : 'no-cache, no-transform',
       'x-accel-buffering': 'no',
     })
     const unwatch = app.pairing.watch(request.headers.cookie, () => reply.raw.destroy())

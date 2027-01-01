@@ -21,8 +21,7 @@ function secureAuthority(hostHeader: string | undefined, origins: readonly strin
   return new URL(origins[0] ?? 'https://localhost').host
 }
 
-function guidePage(secureUrl: string): string {
-  return `<!doctype html>
+const PAGE_HEAD = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -48,7 +47,42 @@ a.button { display: inline-block; background: #12131A; color: #fff; text-decorat
 </head>
 <body>
 <main>
+`
+
+const DEVICE_STEPS = `<h3>Windows</h3>
+<p>Open the file, choose Install Certificate, Local Machine, then place it in <em>Trusted Root Certification Authorities</em>. Restart the browser.</p>
+<h3>macOS</h3>
+<p>Open the file (Keychain Access opens), add it to the <em>System</em> keychain, double-click it, expand Trust and set <em>Always Trust</em>. Restart the browser.</p>
+<h3>iOS and iPadOS</h3>
+<p>Open the file in Safari and allow the profile download. Settings, General, VPN &amp; Device Management: install the profile. Then Settings, General, About, Certificate Trust Settings: switch on full trust for Score's certificate authority.</p>
+<h3>Android</h3>
+<p>Settings, Security, Encryption &amp; credentials, Install a certificate, CA certificate. Choose the downloaded file. (Some versions: Settings, search for &quot;CA certificate&quot;.)</p>
+<h3>Linux and Chrome</h3>
+<p>Chrome and Chromium: Settings, Privacy and security, Security, Manage certificates, Authorities, Import the file and trust it for websites. System-wide on Debian or Ubuntu: copy it to <code>/usr/local/share/ca-certificates/score-ca.crt</code> and run <code>sudo update-ca-certificates</code>. Firefox: Settings, Privacy &amp; Security, View Certificates, Authorities, Import.</p>`
+
+/** For a computer in the home network that came without https: where Score is, and the one file that it needs first. */
+function doorPage(origin: string): string {
+  return `${PAGE_HEAD}<section class="card">
+<h1>Score needs a secure (HTTPS) connection</h1>
+<p>This is a Score in your home network. It opens only at its https address.</p>
+<p><a class="button" href="${origin}/">Open the secure address</a></p>
+<p class="note">If your browser warns about the certificate there, do the step below once on this computer.</p>
+</section>
 <section class="card">
+<h2>Once on each computer: Score's certificate authority</h2>
+<p><a href="${CA_PATH}">Download Score's certificate authority (score-ca.crt)</a>. It lets this computer recognise that Score is really the one it talks to. It is a public file without any secret, and it is only meant for computers that open this Score.</p>
+<p>Your computer will trust every certificate that this authority signs, so install it only if you know whose Score this is. Compare the fingerprint your computer shows with the one that <code>scripts/score door</code> shows on the computer Score runs on.</p>
+${DEVICE_STEPS}
+<p>Then open <a href="${origin}/">${origin}</a> with the pairing link you were given.</p>
+</section>
+</main>
+</body>
+</html>
+`
+}
+
+function guidePage(secureUrl: string): string {
+  return `${PAGE_HEAD}<section class="card">
 <h1>Score needs a secure (HTTPS) connection</h1>
 <p>You reached Score over plain HTTP. Score only serves its app over HTTPS when it runs on your network, so this page is all that is shown here.</p>
 <p><a class="button" href="${secureUrl}">Open the secure address</a></p>
@@ -66,16 +100,7 @@ scripts/score stop
 scripts/score start</pre>
 <p>This creates a small local certificate authority and a certificate for this machine in <code>$SCORE_HOME/tls/</code> (default <code>~/.score/tls/</code>). Then install the authority on every device that opens Score, so the browser trusts it:</p>
 <p><a href="${CA_PATH}">Download Score's certificate authority (score-ca.crt)</a>. It contains only the public certificate. The private key never leaves the server.</p>
-<h3>Windows</h3>
-<p>Open the file, choose Install Certificate, Local Machine, then place it in <em>Trusted Root Certification Authorities</em>. Restart the browser.</p>
-<h3>macOS</h3>
-<p>Open the file (Keychain Access opens), add it to the <em>System</em> keychain, double-click it, expand Trust and set <em>Always Trust</em>. Restart the browser.</p>
-<h3>iOS and iPadOS</h3>
-<p>Open the file in Safari and allow the profile download. Settings, General, VPN &amp; Device Management: install the profile. Then Settings, General, About, Certificate Trust Settings: switch on full trust for Score's certificate authority.</p>
-<h3>Android</h3>
-<p>Settings, Security, Encryption &amp; credentials, Install a certificate, CA certificate. Choose the downloaded file. (Some versions: Settings, search for &quot;CA certificate&quot;.)</p>
-<h3>Linux and Chrome</h3>
-<p>Chrome and Chromium: Settings, Privacy and security, Security, Manage certificates, Authorities, Import the file and trust it for websites. System-wide on Debian or Ubuntu: copy it to <code>/usr/local/share/ca-certificates/score-ca.crt</code> and run <code>sudo update-ca-certificates</code>. Firefox: Settings, Privacy &amp; Security, View Certificates, Authorities, Import.</p>
+${DEVICE_STEPS}
 <p class="note">Running <code>scripts/score tls</code> again keeps the same authority and only renews the server certificate, so devices stay trusted. <code>scripts/score tls --new-ca</code> replaces both and every device must install the new file.</p>
 </section>
 <section class="card">
@@ -98,17 +123,16 @@ SCORE_PUBLIC_ORIGINS=https://your-name:8741</pre>
 
 function registerGuideRoutes(
   app: FastifyInstance,
-  { home, origins }: { home: string; origins: readonly string[] },
+  { home, page }: { home: string; page: (host: string | undefined) => string },
 ): void {
   app.get(GUIDE_PATH, async (request, reply) => {
-    const secureUrl = `https://${secureAuthority(request.headers.host, origins)}/`
     return reply
       .header('content-security-policy', GUIDE_CSP)
       .header('x-content-type-options', 'nosniff')
       .header('referrer-policy', 'no-referrer')
       .header('cache-control', 'no-store')
       .type('text/html; charset=utf-8')
-      .send(guidePage(secureUrl))
+      .send(page(request.headers.host))
   })
   // Only the public certificate, from one fixed path; the private key sits next to it and is never read here.
   app.get(CA_PATH, async (_request, reply) => {
@@ -137,9 +161,14 @@ function registerGuideRoutes(
   })
 }
 
+const fullGuide =
+  (config: Config) =>
+  (host: string | undefined): string =>
+    guidePage(`https://${secureAuthority(host, config.remote?.origins ?? [])}/`)
+
 /** The guide and CA download on the HTTPS app too (same page in both modes). */
 export function registerHttpsGuide(app: FastifyInstance, config: Config): void {
-  registerGuideRoutes(app, { home: config.home, origins: config.remote?.origins ?? [] })
+  registerGuideRoutes(app, { home: config.home, page: fullGuide(config) })
 }
 
 /** A plain-HTTP app: the guide, `426 https_required` under /api, and a redirect to the guide for everything else. */
@@ -150,15 +179,44 @@ export function buildGuideApp(
   const app = Fastify({ logger, trustProxy: false, forceCloseConnections: true })
   registerErrorHandlers(app)
   refuseForeignTargets(app)
-  registerGuideRoutes(app, { home: config.home, origins: config.remote?.origins ?? [] })
+  registerGuideRoutes(app, { home: config.home, page: fullGuide(config) })
+  sendToHttps(app, [GUIDE_PATH, CA_PATH], GUIDE_PATH, `the setup guide at ${GUIDE_PATH}`)
+  return app
+}
+
+/**
+ * Plain HTTP at an address of the network door (decision 280). In the home network: where to go, and the file to install once. At a
+ * ts.net name the certificate is known everywhere already, so there is only the way to the https address.
+ */
+export function buildDoorGuide({
+  home,
+  origin,
+  ownAuthority,
+}: {
+  home: string
+  origin: string
+  ownAuthority: boolean
+}): FastifyInstance {
+  const app = Fastify({ logger: false, trustProxy: false, forceCloseConnections: true })
+  registerErrorHandlers(app)
+  refuseForeignTargets(app)
+  if (ownAuthority) registerGuideRoutes(app, { home, page: () => doorPage(origin) })
+  const paths = ownAuthority ? [GUIDE_PATH, CA_PATH] : []
+  sendToHttps(app, paths, ownAuthority ? GUIDE_PATH : `${origin}/`, origin)
+  return app
+}
+
+/** Nothing but `paths` is answered over plain HTTP: `/api` is told so, and every other path goes to `location`. */
+function sendToHttps(
+  app: FastifyInstance,
+  paths: readonly string[],
+  location: string,
+  words: string,
+): void {
   // onRequest runs before body parsing, so no request body or content type can get past it.
   app.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?', 1)[0]!
-    if (
-      (request.method === 'GET' || request.method === 'HEAD') &&
-      [GUIDE_PATH, CA_PATH].includes(path)
-    )
-      return
+    if ((request.method === 'GET' || request.method === 'HEAD') && paths.includes(path)) return
     if (path === '/api' || path.startsWith('/api/'))
       return reply
         .code(426)
@@ -167,10 +225,9 @@ export function buildGuideApp(
         .send({
           error: {
             code: 'https_required',
-            message: `Score is only served over HTTPS. Open the setup guide at ${GUIDE_PATH}`,
+            message: `Score is only served over HTTPS. Open ${words}`,
           },
         })
-    return reply.code(308).header('location', GUIDE_PATH).header('cache-control', 'no-store').send()
+    return reply.code(308).header('location', location).header('cache-control', 'no-store').send()
   })
-  return app
 }

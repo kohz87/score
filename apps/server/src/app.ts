@@ -13,6 +13,7 @@ import { registerQuestionRoutes } from './http/questions.ts'
 import { registerErrorHandlers } from './errors.ts'
 import { refuseForeignTargets } from './request-target.ts'
 import { registerCsrfGuard } from './auth/csrf.ts'
+import { passageOf } from './auth/door-passage.ts'
 import { registerRemoteGuard } from './auth/remote.ts'
 import { PairingService } from './auth/pairing.ts'
 import { registerMcpCredentialGuard } from './mcp/routes.ts'
@@ -68,6 +69,7 @@ export function buildApp({
   goalPlace,
   https,
   webAssets,
+  networkDoor,
   security,
   coding,
   score,
@@ -127,7 +129,10 @@ export function buildApp({
   refuseForeignTargets(app)
   registerMcpCredentialGuard(app)
   registerRemoteGuard(app, config, new Set(webAssets ? [...webAssets.keys(), '/', '/pair'] : []))
-  if (config.remote) registerBridgeCredentialGuard(app)
+  registerBridgeCredentialGuard(
+    app,
+    (request) => config.remote !== undefined || passageOf(request) !== null,
+  )
   registerCsrfGuard(app, config)
   app.addHook('preClose', async () => app.pairing.close())
   const approvalsOutbox =
@@ -288,6 +293,7 @@ export function buildApp({
     updateFetcher,
     streamOptions,
     webAssets,
+    networkDoor,
     mediaStore,
     https,
     terminal,

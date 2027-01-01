@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { ShareCreateRequestSchema, ShareCreatedSchema, SharesResponseSchema } from '@score/contract'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
+import { passageOf } from '../auth/door-passage.ts'
 import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
@@ -84,7 +85,9 @@ export function registerShareRoutes(
         snapshot: buildShareSnapshot(sqlite, roomId, jobId, names, body.includeImages),
       })
     })
-    return ShareCreatedSchema.parse({ id, url: `${origin}/s/${token}`, expiresAt })
+    // The address this browser has open: the other door's may be out of its reach.
+    const url = `${passageOf(request)?.origin ?? origin}/s/${token}`
+    return ShareCreatedSchema.parse({ id, url, expiresAt })
   })
 
   const now = () => new Date(clock()).toISOString()

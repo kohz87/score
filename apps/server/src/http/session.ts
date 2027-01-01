@@ -1,7 +1,8 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { createHash } from 'node:crypto'
-import { readCookie, SESSION_COOKIE, sessionCookie } from '../auth/cookies.ts'
+import { doorCookie, readCookie, SESSION_COOKIE, sessionCookie } from '../auth/cookies.ts'
+import { doorSession, passageOf } from '../auth/door-passage.ts'
 import { RateLimiter } from '../shares/rate-limit.ts'
 import type { PairingService } from '../auth/pairing.ts'
 import { humanGuard } from '../auth/human.ts'
@@ -12,9 +13,12 @@ import type { PasskeyService } from '../auth/passkeys.ts'
 
 // Rate limits count per paired browser; the cookie's hash names it without keeping the secret.
 export function sessionKey(cookie: string | undefined): string {
-  return createHash('sha256')
-    .update(readCookie(cookie, SESSION_COOKIE) ?? '')
-    .digest('hex')
+  return (
+    doorSession(cookie) ??
+    createHash('sha256')
+      .update(readCookie(cookie, SESSION_COOKIE) ?? '')
+      .digest('hex')
+  )
 }
 
 const PairBodySchema = z.object({ token: z.string().max(256) })
@@ -36,7 +40,16 @@ export function registerSessionRoutes(
     enabled: false,
     unavailable: null,
   },
+  /** The network door (decision 280): addresses a link can be made for, besides `origins`. */
+  doors: { origins(): string[] } = { origins: () => [] },
 ): void {
+  // A browser of the door is told of its own address only, and gets a cookie that counts nowhere else.
+  const originsFor = (request: FastifyRequest): string[] => {
+    const door = passageOf(request)
+    return door ? [door.origin] : [...origins, ...doors.origins()]
+  }
+  const cookieFor = (request: FastifyRequest, id: string, maxAge?: number): string =>
+    passageOf(request) ? doorCookie(id, maxAge) : sessionCookie(id, maxAge, secure)
   const guarded = { preHandler: humanGuard(pairing) }
   const PasswordBody = z.object({ password: z.unknown() }).loose()
   const sessionOf = sessionKey
@@ -67,11 +80,9 @@ export function registerSessionRoutes(
   }
   app.post('/api/session/pair', async (request, reply) => {
     const { token } = PairBodySchema.parse(request.body)
-    const id = pairing.pair(token, request.ip, request.headers['user-agent'] ?? 'Browser')
-    return reply
-      .header('set-cookie', sessionCookie(id, undefined, secure))
-      .code(204)
-      .send()
+    const label = request.headers['user-agent'] ?? 'Browser'
+    const id = pairing.pair(token, request.ip, label, passageOf(request)?.origin)
+    return reply.header('set-cookie', cookieFor(request, id)).code(204).send()
   })
 
   app.get('/api/session', async (request) => ({
@@ -81,7 +92,7 @@ export function registerSessionRoutes(
   app.delete('/api/session', async (request, reply) => {
     pairing.revoke(request.headers.cookie)
     return reply
-      .header('set-cookie', sessionCookie('', 0, secure))
+      .header('set-cookie', cookieFor(request, '', 0))
       .code(204)
       .send()
   })
@@ -95,9 +106,9 @@ export function registerSessionRoutes(
 
   app.get('/api/session/security', guarded, async (request) => ({
     passwordSet: security?.isSet() ?? false,
-    origins: [...origins],
-    terminal: terminal.enabled,
-    terminalUnavailable: terminal.unavailable,
+    origins: originsFor(request),
+    terminal: terminal.enabled && !passageOf(request),
+    terminalUnavailable: passageOf(request) ? 'not at this address' : terminal.unavailable,
     // Reading the status never extends an unlock.
     unlockedUntil: unlockedUntilIso(request.headers.cookie),
     serverNow: new Date(pairing.now()).toISOString(),
@@ -138,22 +149,27 @@ export function registerSessionRoutes(
   // prints (minting one replaces any earlier unused token).
   app.post('/api/session/pairing-links', guarded, async (request) => {
     await authorize(request)
-    if (!origin) throw new HttpError(501, 'unsupported', 'Pairing links aren’t available here.')
+    const offered = originsFor(request)
+    const own = passageOf(request)?.origin ?? origin
+    if (!own) throw new HttpError(501, 'unsupported', 'Pairing links aren’t available here.')
     // Only a configured public origin may be put into a link; anything else is refused before a token is minted.
     const chosen = z
       .object({ origin: z.string().max(256).optional() })
       .loose()
       .parse(request.body ?? {}).origin
-    if (chosen !== undefined && !origins.includes(chosen))
+    if (chosen !== undefined && !offered.includes(chosen))
       throw new HttpError(
         400,
         'bad_request',
         'That isn’t one of the addresses Score is set up for.',
       )
-    const token = pairing.createToken()
+    const address = chosen ?? own
+    // A link counts at its own address only.
+    const door = passageOf(request) || doors.origins().includes(address) ? address : undefined
+    const token = pairing.createToken(door)
     return PairingLinkSchema.parse({
-      url: `${chosen ?? origin}/pair#${token}`,
-      expiresAt: new Date(pairing.tokenExpiresAt()).toISOString(),
+      url: `${address}/pair#${token}`,
+      expiresAt: new Date(pairing.tokenExpiresAt(door)).toISOString(),
     })
   })
 
@@ -192,7 +208,7 @@ export function registerSessionRoutes(
     app.get('/api/session/passkeys', guarded, async (request) => {
       const service = needed()
       requireUnlocked(request.headers.cookie)
-      const scheme = secure ? 'https' : 'http'
+      const scheme = secure || passageOf(request) ? 'https' : 'http'
       return {
         ...service.availability(`${scheme}://${request.headers.host ?? ''}`),
         items: service.list(),
@@ -253,7 +269,8 @@ export function registerSessionRoutes(
     app.post('/api/session/passkey/authentication', async (request, reply) => {
       const service = needed()
       const { response } = ResponseBody.parse(request.body)
-      pairing.limitSignIn(request.ip)
+      const door = passageOf(request)?.origin
+      pairing.limitSignIn(request.ip, door)
       const used = await service.authenticate({
         origin: originOf(request),
         peer: request.ip,
@@ -268,11 +285,9 @@ export function registerSessionRoutes(
       const id = pairing.createSession(
         request.ip,
         `${request.headers['user-agent'] ?? 'Browser'} (passkey: ${used.label})`,
+        door,
       )
-      return reply
-        .header('set-cookie', sessionCookie(id, undefined, secure))
-        .code(204)
-        .send()
+      return reply.header('set-cookie', cookieFor(request, id)).code(204).send()
     })
   }
 }

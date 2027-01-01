@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { BoldSecurity } from './BoldSecurity.tsx'
+import { PairCard } from './BoldSecurityCards.tsx'
 
 vi.mock('../data/query-client.ts', () => ({ useStreamQuery: () => ({ data: [] }) }))
 vi.mock('../routes/settings/TerminalSection.tsx', () => ({ OpenTerminals: () => null }))
@@ -229,4 +230,24 @@ test('a page that loads already unlocked doesn’t move focus', async () => {
   expect(document.activeElement).not.toBe(
     screen.getByRole('heading', { name: 'Remote access and security' }),
   )
+})
+
+test('where a link is for: this computer by its name, and two home addresses told apart (decision 280)', () => {
+  const at = (...origins: string[]) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PairCard origins={origins} />
+      </QueryClientProvider>,
+    )
+    const names = screen
+      .getAllByRole('radio')
+      .map((one) => one.closest('label')!.textContent.trim())
+    cleanup()
+    return names
+  }
+  const [own, named] = ['http://127.0.0.1:8740', 'https://box.example.ts.net:8798']
+  expect(at(own, 'https://192.168.1.20:8798', named)).toEqual(['This computer', 'LAN', 'ts.net'])
+  expect(at(own, 'https://192.168.1.20:8798', 'https://10.0.0.5:8798')).toEqual([
+    ...['This computer', 'LAN 192.168.1.20', 'LAN 10.0.0.5'],
+  ])
 })

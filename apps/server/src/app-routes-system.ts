@@ -65,6 +65,7 @@ export interface SystemRouteDeps {
   updateFetcher: UpdateFetcher | undefined
   streamOptions: Pick<StreamRouteOptions, 'heartbeatMs' | 'fanoutOptions'> | undefined
   webAssets: WebAssets | undefined
+  networkDoor: BuildAppOptions['networkDoor']
   mediaStore: MediaStore | undefined
   https: BuildAppOptions['https']
   terminal: BuildAppOptions['terminal']
@@ -88,6 +89,7 @@ export function registerSystemAndSessionRoutes({
   updateFetcher,
   streamOptions,
   webAssets,
+  networkDoor,
   mediaStore,
   https,
   terminal,
@@ -137,6 +139,11 @@ export function registerSystemAndSessionRoutes({
     terminal,
   })
   const pairingOrigin = config.remote || config.serveWeb ? serverOrigin(config) : config.webOrigin
+  const allowed = allowedOriginsFor(config)
+  const doors = { origins: () => networkDoor?.origins() ?? [] }
+  const passkeyOrigins = {
+    has: (origin: string) => allowed.has(origin) || doors.origins().includes(origin),
+  }
   registerSessionRoutes(
     app,
     app.pairing,
@@ -144,8 +151,9 @@ export function registerSystemAndSessionRoutes({
     pairingOrigin,
     securityPassword,
     config.remote ? config.remote.origins : [pairingOrigin],
-    db ? new PasskeyService(db, clock, allowedOriginsFor(config)) : undefined,
+    db ? new PasskeyService(db, clock, passkeyOrigins) : undefined,
     { enabled: app.hasDecorator('terminals'), unavailable: terminalUnavailable },
+    doors,
   )
   if (db)
     registerShareRoutes(app, {

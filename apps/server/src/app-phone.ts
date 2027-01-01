@@ -26,6 +26,7 @@ import { postMessage } from './http/rooms/post-message.ts'
 import { stopMessage } from './http/rooms/stop-message.ts'
 import { newTask, openingFor } from './http/tasks.ts'
 import type { MediaStore } from './media/store.ts'
+import { DOOR_PORT } from './network-door/settings.ts'
 import { buildAppApi } from './phone/api/app.ts'
 import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
 import { allPages } from './phone/api/outside-memory.ts'
@@ -34,7 +35,7 @@ import type { ProviderFor } from './runtimes/score/types.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 
 /** Ports that a router must never send to this computer, whatever Score has them for now. */
-const NEVER = [8740, 8741, 8750, 8795]
+const NEVER = [8740, 8741, 8750, 8795, DOOR_PORT]
 
 /** The very check that a new task goes through, so a list of agents never offers one that is refused then. */
 function whyNoTasks(sqlite: DatabaseSync, agentId: string): string | null {

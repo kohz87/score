@@ -5,7 +5,7 @@ import {
   BridgeHelloResponseSchema,
 } from '@score/contract'
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { ApprovalOutbox } from '../../domain/approval-outbox.ts'
 import { registerBridgeDecisionRoutes } from './decisions.ts'
@@ -58,11 +58,16 @@ function bearerHash(value: unknown): Buffer {
   return hashBridgeToken(parsed.data.slice(7))
 }
 
-export function registerBridgeCredentialGuard(app: FastifyInstance): void {
+export function registerBridgeCredentialGuard(
+  app: FastifyInstance,
+  /** Which requests it is for; without it, all. */
+  concerns: (request: FastifyRequest) => boolean = () => true,
+): void {
   // Browser mutations have their own credentials. A bridge bearer never authorizes an API call.
   app.addHook('onRequest', async (request) => {
     const path = request.routeOptions.url ?? request.url.split('?', 1)[0] ?? ''
     if (!path.startsWith('/api/') || request.headers.authorization === undefined) return
+    if (!concerns(request)) return
     const parsed = BearerSchema.safeParse(request.headers.authorization)
     if (!parsed.success) return
     // Reject the bridge credential format even after rotation removes its hash from the registry.

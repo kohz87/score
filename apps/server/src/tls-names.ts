@@ -71,9 +71,12 @@ export function namedCertificates(directory: string, now: () => number = Date.no
 export function renewTailscaleCertificates(
   directory: string,
   onError: (error: unknown) => void,
+  wanted: (name: string) => boolean = () => true,
 ): { stop(): void } {
   const renew = () => {
-    for (const name of certificateNames(directory).filter((n) => n.endsWith('.ts.net')))
+    for (const name of certificateNames(directory).filter(
+      (n) => n.endsWith('.ts.net') && wanted(n),
+    ))
       execFile(
         'tailscale',
         [

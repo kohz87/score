@@ -8,6 +8,7 @@ import type { acquireHomeLock, ScoreDb } from './db/index.ts'
 import type { HermesPort } from './hermes/index.ts'
 import type { FakeMode } from './start-server-fake.ts'
 import type { Ingest } from './hub/ingest.ts'
+import type { NetworkDoor } from './network-door/door.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 import type { PriceJob } from './domain/prices/job.ts'
@@ -42,6 +43,7 @@ export class ServerLifecycle {
   ingest: Ingest | undefined
   knowledge: KnowledgeVault | undefined
   logRotation: NodeJS.Timeout | undefined
+  networkDoor: NetworkDoor | undefined
   orchestrator: Orchestrator | undefined
   outbox: ApprovalOutbox | undefined
   port: HermesPort | undefined
@@ -122,6 +124,8 @@ export class ServerLifecycle {
     } finally {
       try {
         try {
+          // Its connections end here: an open stream would hold the app's close.
+          await this.networkDoor?.stop()
           await this.bridgeApp?.close()
         } finally {
           // Stop accepting first, but wait for the sockets only after the apps dropped the connections they were

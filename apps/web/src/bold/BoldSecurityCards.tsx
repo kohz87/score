@@ -14,12 +14,12 @@ import { QrCode } from '../components/QrCode.tsx'
 import { announceLogout } from '../data/session.ts'
 import { browsersKey, securityFailure, useOnLocked, useRefreshSecurity } from './security-lock.ts'
 
-/** "LAN" for a local address, "ts.net" for a Tailscale name, else the host itself. */
+/** "This computer", "LAN" for a local address, "ts.net" for a Tailscale name, else the host itself. */
 export function originLabel(origin: string): string {
   const host = new URL(origin).hostname
+  if (host === '127.0.0.1' || host === 'localhost' || host === '[::1]') return 'This computer'
   if (host.endsWith('.ts.net')) return 'ts.net'
-  if (/^(?:\d+\.){3}\d+$/.test(host) || host.endsWith('.local') || host === 'localhost')
-    return 'LAN'
+  if (/^(?:\d+\.){3}\d+$/.test(host) || host.endsWith('.local')) return 'LAN'
   return host
 }
 
@@ -251,6 +251,8 @@ export function PairCard({ origins }: { origins: readonly string[] }) {
                 }}
               />{' '}
               {originLabel(candidate)}
+              {origins.filter((one) => originLabel(one) === originLabel(candidate)).length > 1 &&
+                ` ${new URL(candidate).hostname}`}
             </label>
           ))}
         </fieldset>

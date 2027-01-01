@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { registerKnownSecret } from '../redact.ts'
 import { HttpError } from '../errors.ts'
 import { readCookie, SESSION_COOKIE, SESSION_MAX_AGE } from './cookies.ts'
+import { doorKey, doorSession, hostOf, isDoorKey } from './door-passage.ts'
 import { InMemorySessionStore, type SessionStore } from './session-store.ts'
 
 export const PAIRING_TTL_MS = 15 * 60 * 1000
@@ -16,9 +17,14 @@ function hashSecret(secret: string): Buffer {
   return createHash('sha256').update(secret).digest()
 }
 
+/** What the list of paired browsers shows: who asked, and for the network door also at which of its addresses. */
+function seenAt(peer: string, door: string | undefined): string {
+  return (door === undefined ? peer : `${peer} via ${hostOf(door)}`).slice(0, 100)
+}
+
 export class PairingService {
-  #tokenHash: Buffer | undefined
-  #tokenExpiresAt = 0
+  /** One unused link for each address: '' is Score's own, the others are addresses of the network door. */
+  readonly #tokens = new Map<string, { hash: Buffer; expiresAt: number }>()
   readonly #attempts = new Map<string, Attempt>()
   #global: Attempt = { count: 0, until: 0, window: 0 }
   readonly #streams = new Map<string, Set<() => void>>()
@@ -36,46 +42,52 @@ export class PairingService {
     readonly remote = false,
   ) {}
 
-  createToken(): string {
+  /** `door`, here and below: the address of the network door this is about. Without one it is Score's own port. */
+  createToken(door = ''): string {
     const token = randomBytes(32).toString('base64url')
     registerKnownSecret(token)
-    this.#tokenHash = hashSecret(token)
-    this.#tokenExpiresAt = this.clock() + PAIRING_TTL_MS
+    this.#tokens.set(door, { hash: hashSecret(token), expiresAt: this.clock() + PAIRING_TTL_MS })
     return token
   }
 
-  pair(token: string, peer = '', label = 'Browser'): string {
-    if (this.remote) this.limitAttempts(peer)
-    const matches = timingSafeEqual(hashSecret(token), this.#tokenHash ?? Buffer.alloc(32))
-    if (!this.#tokenHash || this.clock() >= this.#tokenExpiresAt || !matches) {
+  pair(token: string, peer = '', label = 'Browser', door?: string): string {
+    this.limitSignIn(peer, door)
+    const wanted = this.#tokens.get(door ?? '')
+    const matches = timingSafeEqual(hashSecret(token), wanted?.hash ?? Buffer.alloc(32))
+    if (!wanted || this.clock() >= wanted.expiresAt || !matches) {
       throw new HttpError(
         401,
         'pairing_failed',
         'This pairing link is invalid or has expired. Get a new one in the server terminal.',
       )
     }
-    this.#tokenHash = undefined
-    return this.createSession(peer, label)
+    this.#tokens.delete(door ?? '')
+    return this.createSession(peer, label, door)
   }
 
-  /** Counts one sign-in attempt against the pairing rate limits (remote mode only, like `pair`). */
-  limitSignIn(peer: string): void {
-    if (this.remote) this.limitAttempts(peer)
+  /** Counts one sign-in attempt against the pairing rate limits (remote mode and the network door, like `pair`). */
+  limitSignIn(peer: string, door?: string): void {
+    if (this.remote || door !== undefined) this.limitAttempts(peer)
+  }
+
+  /** Whether the rules of remote mode count for this session: how long it lasts, and that it is listed. */
+  private strict(hash: string): boolean {
+    return this.remote || isDoorKey(hash)
   }
 
   /**
    * A new paired-browser session with the same cookie id, limits and expiry as a pairing link. Callers have already
    * proven who is asking (a pairing token, a passkey assertion).
    */
-  createSession(peer = '', label = 'Browser'): string {
+  createSession(peer = '', label = 'Browser', door?: string): string {
     const id = randomBytes(32).toString('base64url')
-    const hash = hashSecret(id).toString('hex')
-    if (this.remote) {
+    const hash = door === undefined ? hashSecret(id).toString('hex') : doorKey(door, id)
+    if (this.strict(hash)) {
       this.sessions.createRemote({
         hash,
         id: randomUUID(),
         label: label.slice(0, 200),
-        address: peer.slice(0, 100),
+        address: seenAt(peer, door),
         createdAt: this.clock(),
         lastSeenAt: this.clock(),
         expiresAt: this.clock() + SESSION_ABSOLUTE_MS,
@@ -91,7 +103,7 @@ export class PairingService {
 
   /** `isPaired` for a session already named by its hash (sessionKey in http/session.ts); long-lived holders re-check it. */
   isHashPaired(hash: string): boolean {
-    if (!this.remote) return this.sessions.has(hash, this.clock())
+    if (!this.strict(hash)) return this.sessions.has(hash, this.clock())
     const session = this.sessions.getRemote(hash)
     if (session && this.clock() < Math.min(session.expiresAt, session.lastSeenAt + SESSION_IDLE_MS))
       return true
@@ -180,17 +192,16 @@ export class PairingService {
   }
 
   /** The token's expiry, for a link minted from a paired browser ("Pair another device"). */
-  tokenExpiresAt(): number {
-    return this.#tokenExpiresAt
+  tokenExpiresAt(door = ''): number {
+    return this.#tokens.get(door)?.expiresAt ?? 0
   }
 
-  /** Gives one paired browser a fresh lifetime (Settings › Remote access › Renew). Remote mode only. */
+  /** Gives one paired browser a fresh lifetime (Settings › Remote access › Renew). Not for browsers of this computer. */
   renewBrowser(id: string) {
-    if (!this.remote)
-      throw new HttpError(404, 'not_found', 'That paired browser is no longer listed.')
     const session = this.sessions.listRemote().find((candidate) => candidate.id === id)
     if (
       !session ||
+      !this.strict(session.hash) ||
       this.clock() >= Math.min(session.expiresAt, session.lastSeenAt + SESSION_IDLE_MS)
     )
       throw new HttpError(404, 'not_found', 'That paired browser is no longer listed.')
@@ -206,8 +217,8 @@ export class PairingService {
    * renewal), so the cookie never expires before the server-side session does. Undefined otherwise.
    */
   cookieRefresh(cookie: string | undefined): number | undefined {
-    if (!this.remote) return undefined
     const hash = this.sessionHash(cookie)
+    if (hash === undefined || !this.strict(hash)) return undefined
     const session = hash === undefined ? undefined : this.sessions.getRemote(hash)
     if (!hash || !session) return undefined
     const sent = this.#cookieSentAt.get(hash)
@@ -216,10 +227,10 @@ export class PairingService {
     return Math.max(0, Math.floor((session.expiresAt - this.clock()) / 1000))
   }
 
-  touch(cookie: string | undefined, address: string): void {
-    if (!this.remote || !this.isPaired(cookie)) return
-    const hash = this.sessionHash(cookie)!
-    this.sessions.touchRemote(hash, this.clock(), address.slice(0, 100))
+  touch(cookie: string | undefined, address: string, door?: string): void {
+    const hash = this.sessionHash(cookie)
+    if (hash === undefined || !this.strict(hash) || !this.isHashPaired(hash)) return
+    this.sessions.touchRemote(hash, this.clock(), seenAt(address, door))
     this.scheduleExpiry(hash)
   }
 
@@ -298,8 +309,8 @@ export class PairingService {
     const listeners = this.#revoked.get(hash)
     this.#revoked.delete(hash)
     if (listeners) for (const callback of listeners) callback()
-    if (this.remote) this.sessions.revokeRemote(hash)
-    else this.sessions.revoke(hash)
+    this.sessions.revokeRemote(hash)
+    if (!this.strict(hash)) this.sessions.revoke(hash)
     clearTimeout(this.#timers.get(hash))
     this.#timers.delete(hash)
     const streams = this.#streams.get(hash)
@@ -323,7 +334,7 @@ export class PairingService {
   /** Milliseconds a watched session may go on before it is looked at again; 0 or less when it has ended. */
   private untilExpiry(hash: string): number {
     // This computer's sessions have one far end and no last use, so an hourly look is enough.
-    if (!this.remote) return this.sessions.has(hash, this.clock()) ? 60 * 60 * 1000 : 0
+    if (!this.strict(hash)) return this.sessions.has(hash, this.clock()) ? 60 * 60 * 1000 : 0
     const session = this.sessions.getRemote(hash)
     if (!session) return 0
     return Math.min(session.expiresAt, session.lastSeenAt + SESSION_IDLE_MS) - this.clock()
@@ -358,6 +369,8 @@ export class PairingService {
   }
 
   private sessionHash(cookie: string | undefined): string | undefined {
+    const atDoor = doorSession(cookie)
+    if (atDoor !== undefined) return atDoor
     const result = SessionIdSchema.safeParse(readCookie(cookie, SESSION_COOKIE))
     return result.success ? hashSecret(result.data).toString('hex') : undefined
   }

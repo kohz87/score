@@ -1,4 +1,6 @@
 export const SESSION_COOKIE = 'score_session'
+/** At the network door (decision 280). `__Host-`: only over HTTPS, and no plain HTTP page of the same address can set it. */
+export const DOOR_COOKIE = '__Host-score_session'
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60
 
 export function readCookie(header: string | undefined, name: string): string | undefined {
@@ -18,5 +20,13 @@ export function readCookie(header: string | undefined, name: string): string | u
 }
 
 export function sessionCookie(id: string, maxAge = SESSION_MAX_AGE, secure = false): string {
-  return `${SESSION_COOKIE}=${encodeURIComponent(id)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`
+  return cookieLine(SESSION_COOKIE, id, maxAge, secure)
+}
+
+export function doorCookie(id: string, maxAge = SESSION_MAX_AGE): string {
+  return cookieLine(DOOR_COOKIE, id, maxAge, true)
+}
+
+function cookieLine(name: string, id: string, maxAge: number, secure: boolean): string {
+  return `${name}=${encodeURIComponent(id)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`
 }

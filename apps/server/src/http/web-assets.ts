@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join } from 'node:path'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { passageOf } from '../auth/door-passage.ts'
 
 const contentTypes: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -72,27 +73,24 @@ export function registerWebAssets(
 ): void {
   const source = assets.get('/index.html')!
   // Presentation metadata keeps the public session endpoint boolean-only.
-  const index = transport
-    ? {
-        ...source,
-        body: Buffer.from(
-          source.body
-            .toString('utf8')
-            .replace(/<html\b/i, `<html data-score-transport="${transport}"`),
-        ),
-      }
-    : source
+  const overTls = {
+    ...source,
+    body: Buffer.from(
+      source.body.toString('utf8').replace(/<html\b/i, '<html data-score-transport="tls"'),
+    ),
+  }
+  const indexFor = (request: FastifyRequest) => (transport || passageOf(request) ? overTls : source)
   for (const [path, asset] of assets)
-    app.get(path, async (_request, reply) => {
-      const result = path === '/index.html' ? index : asset
+    app.get(path, async (request, reply) => {
+      const result = path === '/index.html' ? indexFor(request) : asset
       const response = withSecurityHeaders(reply)
       // The worker controls the whole app, so it must be allowed to take the root scope.
       if (path === '/sw.js') response.header('service-worker-allowed', '/')
       return response.type(result.type).send(result.body)
     })
   for (const path of ['/', '/pair'])
-    app.get(path, async (_request, reply) =>
-      withSecurityHeaders(reply).type(index.type).send(index.body),
+    app.get(path, async (request, reply) =>
+      withSecurityHeaders(reply).type(source.type).send(indexFor(request).body),
     )
   app.get('/*', async (request, reply) => {
     const path = request.url.split('?', 1)[0]!
@@ -103,6 +101,6 @@ export function registerWebAssets(
       (extname(path) && !path.startsWith('/knowledge/'))
     )
       return reply.code(404).send({ error: { code: 'not_found', message: 'Not found' } })
-    return withSecurityHeaders(reply).type(index.type).send(index.body)
+    return withSecurityHeaders(reply).type(source.type).send(indexFor(request).body)
   })
 }

@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { tidyApps } from './apps/tidy.ts'
 import { tidyBoards } from './domain/boards/tidy.ts'
@@ -19,6 +20,7 @@ import { pruneAuxiliary } from './hub/retention-aux.ts'
 import { retireIngestKeys, retireMedia } from './hub/retire.ts'
 import { rotateLog } from './log-rotation.ts'
 import { retryUntilResolved } from './retry-until-resolved.ts'
+import { doorHasName } from './start-server-network-door.ts'
 import { renewTailscaleCertificates } from './tls-names.ts'
 import type { Config } from './config.ts'
 import type { ServerLifecycle } from './start-server-lifecycle.ts'
@@ -157,9 +159,16 @@ export function startBackgroundServices({
   lifecycle.spendSnapshots = setInterval(sampleSpend, 10 * 60 * 1000)
   lifecycle.spendSnapshots.unref()
   sampleSpend()
-  if (config.remote?.tlsNamesDir)
-    lifecycle.certificateRenewal = renewTailscaleCertificates(config.remote.tlsNamesDir, (error) =>
-      app?.log.warn({ err: error }, 'Could not renew a Tailscale certificate'),
+  if (app) void lifecycle.networkDoor?.start(app)
+  const namesDir =
+    config.remote?.tlsNamesDir ??
+    (lifecycle.networkDoor ? join(config.home, 'tls', 'tailscale') : undefined)
+  if (namesDir)
+    lifecycle.certificateRenewal = renewTailscaleCertificates(
+      namesDir,
+      (error) => app?.log.warn({ err: error }, 'Could not renew a Tailscale certificate'),
+      // In local mode only what the network door uses.
+      (name) => config.remote !== undefined || doorHasName(config.home, name),
     )
   // The launcher names the file its output goes to; without it (tests, dev) nothing is rotated.
   const logFile = process.env.SCORE_LOG_FILE

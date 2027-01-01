@@ -1,7 +1,8 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Config } from '../config.ts'
 import { HttpError } from '../errors.ts'
-import { readCookie, SESSION_COOKIE, sessionCookie } from './cookies.ts'
+import { doorCookie, readCookie, SESSION_COOKIE, sessionCookie } from './cookies.ts'
+import { hostOf, passageOf } from './door-passage.ts'
 
 const publicRoutes = new Set([
   'POST /api/session/pair',
@@ -23,24 +24,32 @@ export const HOOK_PATH = /^\/hooks\/trg_[a-f0-9]{24}$/
 /** RT.U3-16: the app asks how its work is doing, signed the same way. */
 export const HOOK_WORK_PATH = /^\/hooks\/trg_[a-f0-9]{24}\/work\/[A-Za-z0-9_-]{1,64}$/
 
+/** What no browser finds through the network door, whoever it is: doors of other programs, and a shell. */
+const NOT_THERE = ['/bridge', '/hooks', '/api/terminal']
+/** Phones get a key that lasts, and a port to the internet. That is decided on Score's own computer. */
+const PHONES = '/api/settings/devices'
+
+const under = (path: string, root: string): boolean => path === root || path.startsWith(`${root}/`)
+
+/** Remote mode's rules for every request that came from outside: in remote mode all, else those of the network door. */
 export function registerRemoteGuard(
   app: FastifyInstance,
   config: Config,
   assets: ReadonlySet<string>,
 ): void {
-  if (!config.remote) {
-    registerLocalHostGuard(app, config)
-    return
-  }
-  const authorities = new Set(config.remote.origins.map((origin) => new URL(origin).host))
+  const authorities = new Set(config.remote?.origins.map(hostOf))
+  const checkLocal = localHostCheck(config)
   // Handlers may set their own cache policy (media: private, 1 h); remote responses must never outlive the session.
-  app.addHook('onSend', async (_request, reply, payload) => {
-    reply.header('cache-control', 'no-store')
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (config.remote || passageOf(request)) reply.header('cache-control', 'no-store')
     return payload
   })
   app.addHook('onRequest', async (request, reply) => {
+    const door = passageOf(request)
+    if (!door && !config.remote) return checkLocal(request)
     reply.header('cache-control', 'no-store')
-    if (!request.headers.host || !authorities.has(request.headers.host))
+    const { host } = request.headers
+    if (!host || !(door ? host === hostOf(door.origin) : authorities.has(host)))
       throw new HttpError(403, 'forbidden', 'Score doesn’t accept requests for this host name.')
     const path = request.url.split('?', 1)[0]!
     // The route that will answer decides what is a page of the app, not how the address is spelled: only the app's own page
@@ -50,9 +59,7 @@ export function registerRemoteGuard(
     // Match raw paths exactly: encoded aliases and Fastify's automatic HEAD routes are private.
     if (
       publicRoutes.has(`${request.method} ${path}`) ||
-      (request.method === 'GET' && SHARE_PATH.test(path)) ||
-      (request.method === 'POST' && HOOK_PATH.test(path)) ||
-      (request.method === 'GET' && HOOK_WORK_PATH.test(path)) ||
+      (!door && isOpenToOthers(request.method, path)) ||
       (request.method === 'GET' && (assets.has(path) || (isPage && isAppPath(path))))
     )
       return
@@ -62,16 +69,42 @@ export function registerRemoteGuard(
         'not_paired',
         'Pair this browser to use Score. Open the pairing link shown in the server terminal.',
       )
-    if (path !== '/api/stream') app.pairing.touch(request.headers.cookie, request.ip)
+    if (door) refuseAtDoor(route ?? path)
+    if (path !== '/api/stream') app.pairing.touch(request.headers.cookie, request.ip, door?.origin)
     // Session routes set their own cookie (sign out clears it); everything else keeps the cookie as long as the session.
     // The stream hijacks its response and never sends this header, so it must not consume the refresh.
     if (!path.startsWith('/api/session') && path !== '/api/stream') {
       const maxAge = app.pairing.cookieRefresh(request.headers.cookie)
-      const id = readCookie(request.headers.cookie, SESSION_COOKIE)
+      const id = door ? door.sessionId : readCookie(request.headers.cookie, SESSION_COOKIE)
       if (maxAge !== undefined && id)
-        reply.header('set-cookie', sessionCookie(id, maxAge, Boolean(config.remote?.tlsCert)))
+        reply.header(
+          'set-cookie',
+          door
+            ? doorCookie(id, maxAge)
+            : sessionCookie(id, maxAge, Boolean(config.remote?.tlsCert)),
+        )
     }
   })
+}
+
+/** In remote mode also without a pairing: a shared page by its token, a trigger's call by its signature. */
+function isOpenToOthers(method: string, path: string): boolean {
+  return (
+    (method === 'GET' && (SHARE_PATH.test(path) || HOOK_WORK_PATH.test(path))) ||
+    (method === 'POST' && HOOK_PATH.test(path))
+  )
+}
+
+/** `route` is the one that would answer, so an address spelled in another way is the same here. */
+function refuseAtDoor(route: string): void {
+  if (NOT_THERE.some((root) => under(route, root)))
+    throw new HttpError(404, 'not_found', 'This isn’t available at this address.')
+  if (under(route, PHONES))
+    throw new HttpError(
+      403,
+      'forbidden',
+      'Phones are linked and removed on the computer that Score runs on, not at this address.',
+    )
 }
 
 const loopbackOn = (host: string, port: number): boolean =>
@@ -79,7 +112,7 @@ const loopbackOn = (host: string, port: number): boolean =>
 
 // Local mode answers only requests addressed to a loopback name on one of its own ports (the server's, and the dev web
 // server's that proxies to it), reads included: a page reaching this port through DNS rebinding carries its own name.
-function registerLocalHostGuard(app: FastifyInstance, config: Config): void {
+function localHostCheck(config: Config): (request: FastifyRequest) => void {
   const web = new URL(config.webOrigin)
   const ports = new Set([
     String(config.port),
@@ -92,13 +125,13 @@ function registerLocalHostGuard(app: FastifyInstance, config: Config): void {
     authorities.add(
       `${config.host.includes(':') ? `[${config.host}]` : config.host}:${config.port}`,
     )
-  app.addHook('onRequest', async (request) => {
+  return (request) => {
     const host = (request.headers.host ?? '').toLowerCase()
     // The socket's own port counts too: whatever port this listener really bound is, by definition, its own.
     const bound = request.socket.localPort
     if (!authorities.has(host) && !(bound !== undefined && loopbackOn(host, bound)))
       throw new HttpError(403, 'forbidden', 'Score doesn’t accept requests for this host name.')
-  })
+  }
 }
 
 // In-app paths (/b, /chat/…) get the same public index.html as "/", so an unpaired browser opening a bookmark sees

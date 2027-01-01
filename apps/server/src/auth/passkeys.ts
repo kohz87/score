@@ -86,7 +86,7 @@ export class PasskeyService {
     private readonly db: ScoreDb,
     private readonly clock: () => number = Date.now,
     /** Origins the browser may be on (the CSRF guard's list); a passkey ceremony from anywhere else is refused. */
-    private readonly allowedOrigins: ReadonlySet<string> = new Set(),
+    private readonly allowedOrigins: Pick<ReadonlySet<string>, 'has'> = new Set(),
   ) {}
 
   private rows(): Row[] {

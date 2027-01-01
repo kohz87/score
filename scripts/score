@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Score launcher: score start|stop|restart|status|run|service|logs|pair|password|look|tls. State lives in $SCORE_HOME (default ~/.score).
+# Score launcher: score start|stop|restart|status|run|service|logs|pair|password|look|tls|tailscale|door. State lives in $SCORE_HOME (default ~/.score).
 set -euo pipefail
 
 script="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -29,11 +29,13 @@ log_file="$home/score.log"
 # The browser address the running server printed (remote mode serves the browser on another host and port).
 url_file="$home/score.url"
 pair_file="$home/pair-link"
+# What a running Score says about the network door (decision 280); there only while it is set and Score runs.
+door_status="$home/network-door.status"
 port="${SCORE_PORT:-8740}"
 host="${SCORE_HOST:-127.0.0.1}"
 
 usage() {
-  echo "Usage: score start|stop|restart|status|run|service install|status|uninstall [--purge]|logs [-f]|pair|password|look reset|restore <backup>|installation status|confirm-move|confirm-copy|reset-history|tls [--new-ca]|tailscale" >&2
+  echo "Usage: score start|stop|restart|status|run|service install|status|uninstall [--purge]|logs [-f]|pair [address]|door [home [address]|tailscale|off [address]|port <number>]|password|look reset|restore <backup>|installation status|confirm-move|confirm-copy|reset-history|tls [--new-ca]|tailscale" >&2
   exit 2
 }
 
@@ -351,6 +353,9 @@ cmd_stop() {
   if stray_pid >/dev/null; then launcher_stop; else echo "Score stopped."; fi
 }
 
+# Where else Score is open, or why it isn't. Nothing when the network door is off.
+show_door() { [[ ! -s "$door_status" ]] || cat "$door_status"; }
+
 cmd_status() {
   local pid
   if service_installed; then
@@ -361,6 +366,7 @@ cmd_status() {
       else
         echo "Score is running as a service (pid ${pid:-?}) at http://$host:$port"
       fi
+      show_door
     else
       echo "Score is installed as a service but is not running (systemctl --user status score)."
       return 1
@@ -373,6 +379,7 @@ cmd_status() {
     else
       echo "Score is running (pid $pid) at http://$host:$port"
     fi
+    show_door
   else
     echo "Score is not running."
     return 1
@@ -587,18 +594,32 @@ cmd_logs() {
   if [[ "${1:-}" == "-f" ]]; then tail -n 100 -f "$log_file"; else tail -n 100 "$log_file"; fi
 }
 
+# `pair` makes a link for this computer, `pair <address>` one for an address of the network door.
 cmd_pair() {
-  local pid i
+  local pid i link want="${1:-}"
   if ! pid="$(running_pid)"; then
     echo "Score is not running. Start it with 'score start'." >&2
     return 1
   fi
-  rm -f "$pair_file"
+  rm -f "$pair_file" "$home/pair-for"
+  [[ -z "$want" ]] || (umask 077 && printf '%s\n' "$want" >"$home/pair-for")
   kill -USR2 "$pid"
   for ((i = 0; i < 50; i++)); do
     if [[ -f "$pair_file" ]]; then
-      echo "Pair this browser: $(<"$pair_file")"
+      link="$(<"$pair_file")"
       rm -f "$pair_file"
+      # A reason instead of a link.
+      if [[ "$link" == "! "* ]]; then
+        echo "${link#! }" >&2
+        return 1
+      fi
+      if [[ -n "$want" ]]; then
+        echo "Pairing link for one browser, once, within 15 minutes: $link"
+        echo "Whoever opens it can do everything in Score that you can. Send it only to that person."
+      else
+        echo "Pair this browser: $link"
+        show_door
+      fi
       return 0
     fi
     sleep 0.1
@@ -613,36 +634,109 @@ cmd_pair() {
 
 # Tailscale certificate (Let's Encrypt, for this machine's ts.net name) into $SCORE_HOME/tls/tailscale. Needs Tailscale
 # with MagicDNS and HTTPS certificates on, and `sudo tailscale set --operator=$USER` once. Score renews it daily.
-cmd_tailscale() {
+# Sets tailscale_name.
+fetch_tailscale_certificate() {
   command -v tailscale >/dev/null || { echo "Tailscale is not installed." >&2; return 1; }
   local name dir="$home/tls/tailscale"
+  tailscale_name=""
   name="$(tailscale status --json | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
   [[ "$name" =~ ^[a-z0-9.-]+\.ts\.net$ ]] || { echo "No ts.net name: turn on MagicDNS in the Tailscale admin console." >&2; return 1; }
   umask 077
   mkdir -p "$dir"
   chmod 700 "$dir"
-  tailscale cert --cert-file "$dir/$name.crt" --key-file "$dir/$name.key" "$name"
+  tailscale cert --cert-file "$dir/$name.crt" --key-file "$dir/$name.key" "$name" || return 1
   chmod 600 "$dir/$name.key"
   chmod 644 "$dir/$name.crt"
-  echo "Certificate for $name in $dir. Restart Score (it must listen on the Tailscale address too, e.g."
+  tailscale_name="$name"
+}
+
+cmd_tailscale() {
+  fetch_tailscale_certificate || return 1
+  local name="$tailscale_name" dir="$home/tls/tailscale"
+  echo "Certificate for $name in $dir. Score in local mode: scripts/score door tailscale opens it there."
+  echo "In remote mode restart Score (it must listen on the Tailscale address too, e.g."
   echo "SCORE_HOST=0.0.0.0 SCORE_REMOTE_ANY=1) and open https://$name:${SCORE_PORT:-8741}/"
+}
+
+# --- Score's own certificates, in $SCORE_HOME/tls ---------------------------------------------------------------
+tls_dir="$home/tls"
+
+tls_folder() {
+  command -v openssl >/dev/null || { echo "openssl is required (install the openssl package)." >&2; return 1; }
+  umask 077
+  mkdir -p "$tls_dir"
+  chmod 700 "$tls_dir"
+}
+
+tls_host_name() { hostname 2>/dev/null | tr -d '\n' | tr -c 'A-Za-z0-9.-' '-' | grep . || echo score; }
+
+# The certificate authority: made once and kept, or replaced with "1".
+tls_authority() {
+  local new_ca="$1" safe_name
+  safe_name="$(tls_host_name)"
+  if [[ "$new_ca" == 1 || ! -f "$tls_dir/ca.key" || ! -f "$tls_dir/ca.crt" ]]; then
+    rm -f "$tls_dir/ca.key" "$tls_dir/ca.crt" "$tls_dir/ca.srl"
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -days 3650 \
+      -keyout "$tls_dir/ca.key" -out "$tls_dir/ca.crt" \
+      -subj "/CN=Score local CA ($safe_name)" \
+      -addext "basicConstraints=critical,CA:TRUE" \
+      -addext "keyUsage=critical,keyCertSign,cRLSign" \
+      -addext "subjectKeyIdentifier=hash" 2>/dev/null
+    echo "Created a new certificate authority."
+  else
+    echo "Keeping the existing certificate authority (use --new-ca to replace it)."
+  fi
+  chmod 600 "$tls_dir/ca.key"
+}
+
+# A certificate $1.crt with its key $1.key, for the names and addresses in $2 (subjectAltName), signed by that authority.
+tls_issue() {
+  local base="$1" san="$2" ext_file csr new
+  # Put in place whole: a running Score may read the files at any moment.
+  new="$(mktemp -d "$tls_dir/new.XXXXXX")"
+  ext_file="$(mktemp "$tls_dir/ext.XXXXXX")"
+  csr="$(mktemp "$tls_dir/csr.XXXXXX")"
+  printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" \
+    "extendedKeyUsage=serverAuth" "subjectAltName=$san" "subjectKeyIdentifier=hash" \
+    "authorityKeyIdentifier=keyid" >"$ext_file"
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 \
+    -keyout "$new/key" -out "$csr" -subj "/CN=$(tls_host_name)" 2>/dev/null
+  openssl x509 -req -in "$csr" -CA "$tls_dir/ca.crt" -CAkey "$tls_dir/ca.key" -CAcreateserial \
+    -days 825 -sha256 -extfile "$ext_file" -out "$new/crt" 2>/dev/null
+  rm -f "$ext_file" "$csr"
+  chmod 600 "$new/key"
+  chmod 644 "$new/crt" "$tls_dir/ca.crt"
+  mv -f "$new/key" "$base.key"
+  mv -f "$new/crt" "$base.crt"
+  rmdir "$new"
+}
+
+# The certificate for one home address of the network door. Nothing that local or remote mode serves is touched.
+door_certificate() {
+  mkdir -p "$tls_dir/door"
+  tls_issue "$tls_dir/door/${1//:/-}" "IP:$1"
+}
+
+# All of them again, after the authority was replaced.
+door_certificates() {
+  local crt san
+  for crt in "$tls_dir/door"/*.crt; do
+    [[ -f "$crt" ]] || continue
+    san="$(openssl x509 -in "$crt" -noout -ext subjectAltName | sed -nE 's/^ *IP Address:([0-9A-Fa-f.:]+)$/\1/p')"
+    [[ -z "$san" ]] || tls_issue "${crt%.crt}" "IP:$san"
+  done
 }
 
 # Local certificate authority and server certificate for remote (HTTPS-only) mode, kept in $SCORE_HOME/tls.
 cmd_tls() {
-  local new_ca=0 tls_dir="$home/tls" host_name safe_name san="" entry item ext_file csr
+  local new_ca=0 san="" entry item
   local -a names=() sans=()
   case "${1:-}" in
     "") ;;
     --new-ca) new_ca=1 ;;
     *) usage ;;
   esac
-  command -v openssl >/dev/null || { echo "openssl is required (install the openssl package)." >&2; return 1; }
-  umask 077
-  mkdir -p "$tls_dir"
-  chmod 700 "$tls_dir"
-  host_name="$(hostname 2>/dev/null || echo score)"
-  safe_name="$(printf '%s' "$host_name" | tr -c 'A-Za-z0-9.-' '-')"
+  tls_folder || return 1
 
   # Subject alternative names: SCORE_HOST, the hosts of SCORE_PUBLIC_ORIGINS, localhost and 127.0.0.1. Only characters
   # that can occur in a host name or an IP address are accepted; anything else is skipped with a note.
@@ -672,32 +766,9 @@ cmd_tls() {
   add_san 127.0.0.1
   for item in "${sans[@]}"; do san+="${san:+,}$item"; done
 
-  if [[ "$new_ca" == 1 || ! -f "$tls_dir/ca.key" || ! -f "$tls_dir/ca.crt" ]]; then
-    rm -f "$tls_dir/ca.key" "$tls_dir/ca.crt" "$tls_dir/ca.srl"
-    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -days 3650 \
-      -keyout "$tls_dir/ca.key" -out "$tls_dir/ca.crt" \
-      -subj "/CN=Score local CA ($safe_name)" \
-      -addext "basicConstraints=critical,CA:TRUE" \
-      -addext "keyUsage=critical,keyCertSign,cRLSign" \
-      -addext "subjectKeyIdentifier=hash" 2>/dev/null
-    echo "Created a new certificate authority."
-  else
-    echo "Keeping the existing certificate authority (use --new-ca to replace it)."
-  fi
-  chmod 600 "$tls_dir/ca.key"
-
-  ext_file="$(mktemp "$tls_dir/ext.XXXXXX")"
-  csr="$(mktemp "$tls_dir/csr.XXXXXX")"
-  printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" \
-    "extendedKeyUsage=serverAuth" "subjectAltName=$san" "subjectKeyIdentifier=hash" \
-    "authorityKeyIdentifier=keyid" >"$ext_file"
-  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 \
-    -keyout "$tls_dir/server.key" -out "$csr" -subj "/CN=$safe_name" 2>/dev/null
-  openssl x509 -req -in "$csr" -CA "$tls_dir/ca.crt" -CAkey "$tls_dir/ca.key" -CAcreateserial \
-    -days 825 -sha256 -extfile "$ext_file" -out "$tls_dir/server.crt" 2>/dev/null
-  rm -f "$ext_file" "$csr"
-  chmod 600 "$tls_dir/server.key"
-  chmod 644 "$tls_dir/server.crt" "$tls_dir/ca.crt"
+  tls_authority "$new_ca"
+  tls_issue "$tls_dir/server" "$san"
+  if [[ "$new_ca" == 1 ]]; then door_certificates; fi
 
   cat <<EOT
 Certificate files in $tls_dir:
@@ -713,6 +784,52 @@ Next steps:
 EOT
 }
 
+# The network door (decision 280): Score in local mode, also at an address in the home network or at this computer's Tailscale name.
+door() { SCORE_HOME="$home" node "$root/scripts/door.mjs" "$@"; }
+
+cmd_door() {
+  local sub="${1:-}" address i
+  [[ $# -eq 0 ]] || shift
+  [[ $# -le 1 ]] || usage
+  case "$sub" in
+    "")
+      # A Score that was killed couldn't take its word back.
+      running_pid >/dev/null || rm -f "$door_status"
+      door show
+      return
+      ;;
+    home)
+      address="$(door pick "$@")" || return 1
+      tls_folder || return 1
+      tls_authority 0
+      door_certificate "$address"
+      door add "$address" || return 1
+      ;;
+    tailscale)
+      [[ $# -eq 0 ]] || usage
+      fetch_tailscale_certificate || return 1
+      address="$tailscale_name"
+      door add "$address" || return 1
+      ;;
+    off | port) door "$sub" "$@"; return ;;
+    *) usage ;;
+  esac
+  if ! running_pid >/dev/null; then
+    echo "Score isn't running; it opens there when it starts."
+    return 0
+  fi
+  # A running Score looks every five seconds.
+  for ((i = 0; i < 40; i++)); do
+    if grep -qF -- "$address" "$door_status" 2>/dev/null; then
+      door show
+      return 0
+    fi
+    sleep 0.25
+  done
+  echo "Score hasn't said anything about it yet. If it was started before this version was installed: scripts/score restart" >&2
+  return 1
+}
+
 case "${1:-}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
@@ -721,7 +838,8 @@ case "${1:-}" in
   service) shift; cmd_service "$@" ;;
   status) cmd_status ;;
   logs) shift; cmd_logs "${1:-}" ;;
-  pair) cmd_pair ;;
+  pair) shift; cmd_pair "${1:-}" ;;
+  door) shift; cmd_door "$@" ;;
   # Sets or resets the security password that guards pairing management (a forgotten one is reset only here).
   tls) shift; cmd_tls "${1:-}" ;;
   tailscale) cmd_tailscale ;;

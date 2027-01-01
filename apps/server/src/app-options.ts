@@ -19,6 +19,7 @@ import type { RunningGoals } from './domain/goals/work/runner.ts'
 import type { LookingRunner } from './domain/looking/runner.ts'
 import type { TellPhone } from './domain/telling/phone.ts'
 import type { TelegramService } from './telegram/service.ts'
+import type { NetworkDoor } from './network-door/door.ts'
 import type { Door } from './phone/door.ts'
 import type { TerminalOptions } from './http/terminal.ts'
 import type { TerminalManager } from './terminal/manager.ts'
@@ -96,6 +97,8 @@ export interface BuildAppOptions {
   /** TLS options for the browser listener; `SNICallback` serves named certificates (tls-names.ts). */
   https?: SecureContextOptions & Pick<TlsOptions, 'SNICallback'>
   webAssets?: WebAssets
+  /** The network door (decision 280): at which addresses it is open now. */
+  networkDoor?: Pick<NetworkDoor, 'origins'> | undefined
   /** Pairing-management password; defaults to one stored in the Score home when there is a database (a real server). */
   security?: SecurityPassword
   /** Coding agents (PLAN 7.2): Claude Code / Codex CLI as team members; without it there are none. */

@@ -5,13 +5,16 @@ const PEEK_TIMEOUT_MS = 10_000
 /** After the first byte: the TLS handshake (or the request line and headers) must complete in this time. */
 const FIRST_REQUEST_DEADLINE_MS = 15_000
 
+/** An app, or a server in front of one: what is fed with connections and never listens itself. */
+type Fed = { server: FastifyInstance['server']; ready(): PromiseLike<unknown> }
+
 /**
  * One port, both protocols (5.18): the first byte of a connection tells them apart. 0x16 is a TLS handshake record and
  * goes to the HTTPS app; anything else is plain HTTP and goes to the guide app. Neither app listens on its own.
  */
 export async function listenDual(
-  tlsApp: FastifyInstance,
-  plainApp: FastifyInstance,
+  tlsApp: Fed,
+  plainApp: Fed,
   {
     host,
     port,
