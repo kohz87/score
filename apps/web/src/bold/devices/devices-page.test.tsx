@@ -100,7 +100,7 @@ test('one press shuts it, without a password', async () => {
 test('what the router needs: this one port to this computer, never another, and no guess about the outside', async () => {
   show(open)
   const words = (await screen.findByText(/In your router/)).textContent
-  expect(words).toBe('In your router, forward this one port to this computer (192.168.1.20): TCP 41000 outside to 8797 here. This computer needs a fixed address for that, which most routers can give it (“DHCP reservation”).') // prettier-ignore
+  expect(words).toBe('In your router, forward this one port to the computer that Score runs on (192.168.1.20): TCP 41000 outside to 8797 there. That computer then needs a fixed address, which most routers can give it (“DHCP reservation”).') // prettier-ignore
   const never = screen.getByText(/Never forward/).textContent
   for (const port of ['8750', '8795', window.location.port]) expect(never).toContain(port)
   expect(never).not.toContain('8797')
@@ -119,9 +119,9 @@ test('port and outside address: only while it is off, and with the password', as
   type('Outside address', 'https://home.example.org')
   expect(button('Save').disabled).toBe(true)
   type('Outside address', 'Home.example.org:41000')
-  type('Port on this computer', '80')
+  type('Port on Score’s computer', '80')
   expect(button('Save').disabled).toBe(true)
-  type('Port on this computer', '8797')
+  type('Port on Score’s computer', '8797')
   fireEvent.click(button('Save'))
   expect(await screen.findByText('home.example.org:41000')).toBeDefined()
   expect(server.last()?.body).toEqual({ port: 8797, outside: { host: 'home.example.org', port: 41000 }, password: 'made-up' }) // prettier-ignore

@@ -39,7 +39,8 @@ Who is paired acts as the owner: that is the decision, and no flaw.
 
 ## What is left
 
-- **A paired person is the owner.** They can read every chat, give agents work and change settings. The security password guards pairing, the removal of browsers and, at a home address, the linking of phones; a phone is removed without it.
+- **A paired person is the owner.** They can read every chat, give agents work and change settings. The security password guards pairing, the removal of browsers and, at a home address, the linking of phones; a phone is removed, the door for phones shut and the look for new apps switched without it.
+- **A certificate warning that is clicked away.** Then somebody in the middle at home reads what goes over: the security password, and while a phone is linked the code too, with which a phone of theirs could get a key that lasts. Install `ca.crt`, and never link a phone behind a warning.
 - **Passkeys outlast a removed browser.** Whoever added one at a ts.net name signs in again with it until it is removed under Passkeys. That list doesn't say which browser added which.
 - **The router.** With the port forwarded, strangers reach the sign-in page, and a flaw in Node or OpenSSL would be theirs to use. Score can't see that it was done.
 - **The certificate authority.** A computer that installed `ca.crt` believes what `ca.key` signs for private and Tailscale addresses, `localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, and the names and

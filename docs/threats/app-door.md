@@ -38,6 +38,8 @@ for everybody: keep Node up to date. The handshakes run in Score's own process; 
 
 ## While a phone is linked
 
+The page with the code can also be open at a home address of the network door (decision 283); what that adds stands in [network-door.md](network-door.md), "What is left".
+
 | Attack | What stands against it | Test |
 |---|---|---|
 | Linking from the internet | The second listener has a random port nobody forwarded, and it answers only private, loopback and link-local addresses. It is there only while the code is on the screen, five minutes at most, and only while the door is open | `linking.test.ts` "only in the home network", "it is possible only while"; `gate.property.test.ts` "only what no router carries" |

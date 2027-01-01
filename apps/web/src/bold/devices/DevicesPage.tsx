@@ -23,7 +23,7 @@ export function DevicesPage() {
     </div>
   )
 }
-/** Through the network door Score refuses this page, and says where it opens. */
+/** At the ts.net name of the network door Score refuses this page, and says where it opens. */
 const whyNot = (error: Error) =>
   error instanceof ApiError && error.status === 403 ? error.message : 'Couldn’t load the devices.'
 

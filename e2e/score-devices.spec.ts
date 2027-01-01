@@ -73,7 +73,7 @@ for (const { width, colorScheme } of [
 
       await door(page).getByRole('button', { name: 'Change' }).click()
       const port = await freePort()
-      await door(page).getByLabel('Port on this computer').fill(String(port))
+      await door(page).getByLabel('Port on Score’s computer').fill(String(port))
       await door(page)
         .getByRole('textbox', { name: 'Outside address' })
         .fill('home.example.org:41000')

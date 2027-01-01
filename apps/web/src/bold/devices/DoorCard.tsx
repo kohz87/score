@@ -59,7 +59,7 @@ export function DoorCard({ door, phones }: { door: Door; phones: number }) {
             onNo={close}
           >
             <p>
-              Score then listens on port {door.port} of this computer, for linked phones only. A
+              Score then listens on port {door.port} of its computer, for linked phones only. A
               phone can write to your agents, give them tasks and answer what waits.
             </p>
           </Ask>
@@ -150,9 +150,10 @@ function Router({ door: { port, outside, home } }: { door: Door }) {
         <li>
           <span aria-hidden>1.</span>
           <span>
-            In your router, forward this one port to this computer{here}: TCP {from}
-            {from === port ? '' : ` outside to ${port} here`}. This computer needs a fixed address
-            for that, which most routers can give it (“DHCP reservation”).
+            In your router, forward this one port to the computer that Score runs on{here}: TCP{' '}
+            {from}
+            {from === port ? '' : ` outside to ${port} there`}. That computer then needs a fixed
+            address, which most routers can give it (“DHCP reservation”).
           </span>
         </li>
         <li>

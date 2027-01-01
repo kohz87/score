@@ -50,7 +50,7 @@ export function AddressForm({ door, onDone }: { door: Devices['door']; onDone: (
     >
       <div className="bold-devices-fields">
         <label>
-          <span className="lab">Port on this computer</span>
+          <span className="lab">Port on Score’s computer</span>
           <input
             className="field"
             inputMode="numeric"

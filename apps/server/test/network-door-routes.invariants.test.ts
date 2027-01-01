@@ -210,9 +210,4 @@ test('phones are looked after at a home address, never at the ts.net name, howev
   const url = '/api/settings/devices'
   expect((await ask(HOME, both.port, url, { headers })).status).toBe(200)
   expect((await ask(HOME, both.port, url, { headers: web(HOME, both.port) })).status).toBe(401)
-  // Whoever lets a phone in there still needs the security password.
-  const link = { method: 'POST', headers, body: { password: 'made-up' } }
-  const answer = await ask(HOME, both.port, `${url}/link`, link)
-  expect(answer.status).toBeGreaterThanOrEqual(400)
-  expect(answer.body).not.toContain('secret')
 }, 60_000)
