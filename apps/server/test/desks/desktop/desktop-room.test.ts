@@ -15,12 +15,26 @@ import { shortFolder } from '../made-up.ts'
 // NEW DT-14, LD-25: what a program of a desktop writes, from inside its real box, by a made-up one in the place of its Xvnc.
 
 const python = pdeathsigSupport().python!
-/** Tries every folder that it sees but those of the kernel, and says in which mounts it could write and how much each holds. */
+/**
+ * Tries every folder that it sees but those of the kernel, and says in which mounts it could write and how much each holds. Of a
+ * mount that is read-only as a whole it tries the top alone: a computer with much in /usr took longer than a screen may.
+ */
 const WRITES = `#!${python} -I
-import os, sys
+import os, re, sys
 found = {}
-for top, folders, _ in os.walk('/'):
-    if top == '/': folders.remove('proc')
+def folders():
+    # A space, a tab, a line end and a backslash are written there as \\040 and so on.
+    plain = lambda name: re.sub(r'\\\\([0-7]{3})', lambda code: chr(int(code[1], 8)), name)
+    with open('/proc/self/mountinfo') as file: mounts = [plain(line.split()[4]) for line in file]
+    for mount in sorted(set(mounts)):
+        if (mount + '/').startswith('/proc/'): continue
+        if not os.path.lexists(mount): print('lost', mount, file=sys.stderr)
+        if not os.path.isdir(mount): continue
+        for top, inside, _ in os.walk(mount):
+            # The mounts in it have their own turn.
+            inside[:] = [] if os.statvfs(top).f_flag & os.ST_RDONLY else [name for name in inside if not os.path.ismount(os.path.join(top, name))]
+            yield top
+for top in folders():
     try:
         with open(os.path.join(top, 'made-up-file'), 'w') as file: file.write('x')
     except OSError: continue
@@ -37,7 +51,8 @@ test.runIf(findBwrap().ok)(
     try {
       const place = deskPlace(base, 'builder', [], 'desktop')
       prepareDesk(base, place)
-      const tools = join(base, 'tools')
+      // The box shows it under its own name, which the list of mounts writes in another way.
+      const tools = join(base, 'made-up tools')
       mkdirSync(tools)
       writeFileSync(join(tools, 'screen'), WRITES, { mode: 0o700 })
       const programs = { node: localPrograms().node, screen: join(tools, 'screen'), browser: join(tools, 'browser') } // prettier-ignore
@@ -57,6 +72,8 @@ test.runIf(findBwrap().ok)(
         'desktop',
       )
       expect(await box.ended).toBe('The screen ended by itself.')
+      // A mount that the program doesn't find is one that it didn't try.
+      expect(said).not.toMatch(/^lost /m)
       const wrote = [...said.matchAll(/^wrote (\S+) (\d+)$/gm)].map(([, path, bytes]) => [path, Number(bytes)]) // prettier-ignore
       expect(wrote.sort(), said).toEqual(
         ['/dev/shm', '/home', '/tmp'].map((path) => [path, ROOM_BYTES]),

@@ -2328,6 +2328,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/said-reply.ts` — its last words and what stands above them, for a place with little room: the end is never lost.
 - `apps/server/test/runtimes/coding-subagent-cards.test.ts` — the card, the step and the work status of Claude Code’s own agents, line by line, also as recorded.
 - `apps/server/migrations/0185_step_words.sql` — the program’s own name for a step (decision 278).
+- `apps/server/migrations/0186_notes_freed.sql` — chats and files that only a tool of the program had closed to notes (decision 279).
 - `apps/server/migrations/0184_reply_parts.sql` — those parts, `goes_on` and `began_above` of a message, and which messages a turn read late.
 - `apps/server/test/domain/reply-below.property.test.ts`, `reply-parts.test.ts` — their order under any mix of events, and who gets the whole answer; `reply-below-rest.test.ts`, `reply-below-asked.test.ts`, `code/run-changes-below.test.ts` — its steps, retry, shortenings, notice, files and whoever asked; `apps/server/test/helpers/reply-below.ts`, `go-on-below.ts` — their helpers.
 - `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys; `output-file.ts` — reads it, only from the program's own folder.
@@ -2455,6 +2456,7 @@ likely to be the entry point for a change.
 - `apps/server/test/v2-home.test.ts` — every kind of home, and real starts on homes of Score 3, cut-off, moved and copied ones.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
 - `apps/server/test/program-steps-migration.test.ts` — migration 0182: which steps of Claude Code and Codex bring words from outside, and which older chats count as the web.
+- `apps/server/test/notes-freed-migration.test.ts` — migration 0186: which of those chats and files are freed (`notes-freed-helpers.ts`: the chat as rows; `notes-freed-reasons.ts`: what may be another reason).
 - `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/knowledge-tree-migration.test.ts` — migration 0144: an older database’s texts stay findable, also by folder and tag.
