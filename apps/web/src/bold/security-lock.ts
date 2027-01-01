@@ -19,7 +19,7 @@ export function securityFailure(error: unknown, action: string): string {
   if (code === 'too_many_attempts')
     return 'Too many wrong passwords. Wait 15 minutes and try again.'
   if (code === 'host_only')
-    return 'The first one is set on the computer Score runs on: scripts/score password'
+    return 'The first security password is set on the computer Score runs on. Run there: scripts/score password'
   if (code === 'password_not_set') return 'Set a security password first.'
   if (code === 'bad_request') return 'Use 8–256 characters for the security password.'
   if (code === 'passkeys_unavailable')

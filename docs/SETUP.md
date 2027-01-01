@@ -153,7 +153,7 @@ another address the door is shut, `scripts/score status` says so, and you run `s
 
 Before you trust it, compare the fingerprint that computer shows with the one `scripts/score door` shows on Score's computer: the file came by plain HTTP, and somebody in the same network could have
 changed it. Or carry `~/.score/tls/ca.crt` over on a USB stick. It is a public file. Its private key, `ca.key`, never leaves Score's computer: whoever has it could pretend to be a computer
-in a home network to those that trust it. It can't sign for websites, programs or mail of others. An authority that an older Score made has no such limits, so the door to your home network stays shut with it: run
+in a home network to those that trust it. As far as that computer's programs keep to its limits, it can't sign for websites, programs or mail of others. An authority that an older Score made has no such limits, so the door to your home network stays shut with it: run
 `scripts/score tls --new-ca`, install the new `ca.crt` on each computer and remove the old one there. Then open the pairing link.
 
 **If the browser warns where it didn't before,** stop. In another network, at a friend's for example, the same number can be another computer. Never click that warning away.
