@@ -87,7 +87,7 @@ for (const { width, colorScheme } of [
       await shot('3-switch-on')
       await door(page).getByRole('button', { name: 'Switch on' }).click()
       await expect(box).toBeChecked()
-      await expect(door(page)).toContainText(`TCP 41000 outside to ${port} here`)
+      await expect(door(page)).toContainText(`TCP 41000 outside to ${port} there`)
 
       await phones(page).getByRole('button', { name: 'Link a phone' }).click()
       await password(page).fill(SCORE_PASSWORD)
