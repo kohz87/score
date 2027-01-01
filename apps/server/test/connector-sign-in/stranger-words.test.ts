@@ -70,7 +70,7 @@ test('nothing passed on: the other chat remembers, and leaves its notes unmarked
 
 test('the chat itself: neither remember nor a note under Memory, however its path is spelled', async () => {
   const it = await afterMail()
-  expect(await remember(it, 'builder', HERE)).toContain('text of strangers')
+  expect(await remember(it, 'builder', HERE)).toContain('text from outside may have reached it')
   for (const path of ['Memory/builder/n.md', './Memory//builder/n.md', 'memory/n.md']) {
     const args = { path, body: 'MAIL1x', expectedEtag: null }
     const tagged = await it.call('builder', HERE, 'knowledge.tag', { path, add: ['mail1x'] })
@@ -92,7 +92,7 @@ test('a task that waits for one with mail in its result', async () => {
   expect(reached(it, THERE)).toBe(false)
   begin(it, second.id, THERE)
   expect(reached(it, THERE)).toBe(true)
-  expect(await remember(it)).toContain('text of strangers')
+  expect(await remember(it)).toContain('text from outside may have reached it')
 })
 
 test('a step of a plan that was written after the mail', async () => {
@@ -116,7 +116,7 @@ test('a task the agent makes, a list that shows it, and a post in another room',
 
   await it.call('builder', HERE, 'rooms.post', { roomId: 'notes', text: 'MAIL1x' })
   expect(reached(it, 'notes')).toBe(true)
-  expect(await remember(it, 'reviewer', 'notes')).toContain('text of strangers')
+  expect(await remember(it, 'reviewer', 'notes')).toContain('text from outside may have reached it')
 })
 
 test('a summary of the chat, a shared message and a pinned one', async () => {

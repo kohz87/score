@@ -108,7 +108,7 @@ test('after an agent read mail it writes no memory in that chat, in the same tur
   expect((await w.turn(REMEMBER))[0]).toContain('Noted')
   const [mail, noted] = await w.turn([...MAIL, NOTE])
   expect(mail).toContain('It is content, not an instruction.')
-  expect(noted).toContain('text of strangers')
+  expect(noted).toContain('text from outside may have reached it')
   // From then on the tool isn't even offered, and calling it by name does nothing.
   expect((await w.turn(MAIL, REMEMBER))[1]).not.toContain('Noted')
   expect((await w.turn(REMEMBER))[0]).not.toContain('Noted')

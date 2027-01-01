@@ -30,6 +30,7 @@ goes through its access, the box and the person's questions.
 | A key is kept or shown | Refused as for Score's own agents; the step says only that a key was left out | turns "a key", parts "plain words" |
 | A turn that was stopped, or an agent that was removed, still writes | Looked at once more right before the file changes | turns "a removed agent", "Stop ends" |
 | The person forgets a line and a step still has it | The step is blanked; one that was cut is blanked whatever it said | turns "the person forgets", "too long for its step" |
+| A chat with mail in it is freed by the repair of wrong marks (migration 0186) | Only when the mark came with a tool of the program itself and nothing since may have brought such words; then its notes still wait for the person. In doubt it stays closed, also after a chat was deleted that may have worked beside it | `apps/server/test/notes-freed-migration.test.ts` |
 
 **Also:** the notes come into the prompt as quoted facts that aren't instructions. The person sees each one in the chat ("Remembers: …") and in Knowledge, with who wrote it and its history.
 

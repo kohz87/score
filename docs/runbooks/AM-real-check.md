@@ -51,5 +51,5 @@ under its folder of projects, in one named after `$D/work/shop`.
 ## An update, and back
 Migration 0182 looks once at each marked chat of Claude Code and Codex, and frees none. Where only a tool of the program itself can have made the mark, the chat counts as one that read the web: its notes
 wait as suggestions. It stays closed to notes when anything else could be the reason: a server of others, a tool of Score, a trigger, a task, something shared, pinned or sent by Telegram, or a file with such words
-where it worked. The marks on files stay; "This folder is fine" in Settings takes them away. New chats go by the new rules. To go back to the version before, use the copy of the data folder from before the update: the older version
+where it worked. Migration 0186 looks once more and also frees chats that were closed by nothing but their own files, and those files. The other marks on files stay; "This folder is fine" in Settings takes them away. New chats go by the new rules. To go back to the version before, use the copy of the data folder from before the update: the older version
 doesn't open a database with a newer migration.
