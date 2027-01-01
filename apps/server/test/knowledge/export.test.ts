@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import JSZip from 'jszip'
 import {
@@ -16,6 +18,15 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 const root = () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'score-export-'))
   return dir
+}
+
+setFlagsFromString('--expose-gc')
+const gc = runInNewContext('gc') as () => void
+/** What is really held. The whole process's memory also counts what is free and only not swept up yet, which depends on the moment. */
+function held(): number {
+  gc()
+  const { heapUsed, arrayBuffers } = process.memoryUsage()
+  return heapUsed + arrayBuffers
 }
 
 describe('export limits and streaming', () => {
@@ -45,23 +56,25 @@ describe('export limits and streaming', () => {
     for (let i = 0; i < size / chunk.length; i++) fs.writeSync(fd, chunk)
     fs.closeSync(fd)
     const plan = await planExport(r, ['large.csv'], { all: true })
-    global.gc?.()
-    const before = process.memoryUsage().rss
+    const before = held()
     let peak = before
+    let looks = 0
     let total = 0
     const out = exportStream(r, plan, new Date())
     const dest = path.join(r, 'out.zip')
     const sink = fs.createWriteStream(dest)
+    const watch = setInterval(() => {
+      looks += 1
+      peak = Math.max(peak, held())
+    }, 50)
     await new Promise<void>((resolve, reject) => {
-      out.on('data', (buf: Buffer) => {
-        total += buf.length
-        peak = Math.max(peak, process.memoryUsage().rss)
-      })
+      out.on('data', (buf: Buffer) => (total += buf.length))
       out.on('error', reject)
       out.pipe(sink).on('finish', resolve)
-    })
+    }).finally(() => clearInterval(watch))
     expect(total).toBeGreaterThan(0)
-    expect(peak - before).toBeLessThan(size / 2)
+    expect(peak - before).toBeLessThan(size / 10)
+    expect(looks).toBeGreaterThan(5)
     const zip = await JSZip.loadAsync(fs.readFileSync(dest))
     expect((await zip.file('large.csv')!.async('nodebuffer')).length).toBe(size)
   })
