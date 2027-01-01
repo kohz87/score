@@ -37,6 +37,8 @@ test('startup opens and migrates the configured database before building and lis
     db: mocks.db,
     ingest: mocks.ingest,
     getEpoch: expect.any(Function),
+    // Always there, and closed until `scripts/score door` opens it (decision 280).
+    networkDoor: expect.any(Object),
   })
   expect(mocks.app.listen).toHaveBeenCalledExactlyOnceWith({ host: '127.0.0.1', port: 8740 })
   expect(mocks.port.start).toHaveBeenCalledExactlyOnceWith(mocks.ingest)

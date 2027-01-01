@@ -171,6 +171,8 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'knowledge/rights.ts',
     'net/address.ts',
     'redact.ts',
+    // Refuses a request whose address is no path (decision 280). It gives the app nothing.
+    'request-target.ts',
   ])
 })
 
