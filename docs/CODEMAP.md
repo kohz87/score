@@ -1726,6 +1726,7 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/no-real-programs.test.ts`, `apps/server/test/helpers/no-real-programs.ts`, `no-real-programs-setup.ts` — stand-ins for the real coding programs, first on the PATH of every test run (server tests and Playwright); a run that starts one is red (RT.CC-5).
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
 - `apps/server/src/app-route-port.ts` — the port the routes get: guarded, with the agent directory and the engines.
+- `apps/server/src/request-target.ts` — no listener takes a request line that names a host; every guard may then read the path. `apps/server/test/request-target.invariants.test.ts` asks every GET route so, by raw sockets.
 - `apps/server/src/app-bridge.ts` — the loopback bridge and MCP Fastify app.
 - `apps/server/src/app-routes-data.ts` — task, agent, profile, workspace, knowledge, MCP, settings and theme routes.
 - `apps/server/src/app-routes-collaboration.ts` — rooms, triggers, workspace, conversation and pause-hold route setup.

@@ -43,13 +43,17 @@ export function registerRemoteGuard(
     if (!request.headers.host || !authorities.has(request.headers.host))
       throw new HttpError(403, 'forbidden', 'Score doesn’t accept requests for this host name.')
     const path = request.url.split('?', 1)[0]!
+    // The route that will answer decides what is a page of the app, not how the address is spelled: only the app's own page
+    // (and nothing at all) may be had without a pairing, whatever route is added later.
+    const route = request.routeOptions.url
+    const isPage = route === undefined || route === '/*'
     // Match raw paths exactly: encoded aliases and Fastify's automatic HEAD routes are private.
     if (
       publicRoutes.has(`${request.method} ${path}`) ||
       (request.method === 'GET' && SHARE_PATH.test(path)) ||
       (request.method === 'POST' && HOOK_PATH.test(path)) ||
       (request.method === 'GET' && HOOK_WORK_PATH.test(path)) ||
-      (request.method === 'GET' && (assets.has(path) || isAppPath(path)))
+      (request.method === 'GET' && (assets.has(path) || (isPage && isAppPath(path))))
     )
       return
     if (!app.pairing.isPaired(request.headers.cookie))

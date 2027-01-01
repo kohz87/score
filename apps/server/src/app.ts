@@ -11,6 +11,7 @@ import { registerApprovalRoutes } from './http/approvals.ts'
 import { registerMediaRoutes } from './http/media.ts'
 import { registerQuestionRoutes } from './http/questions.ts'
 import { registerErrorHandlers } from './errors.ts'
+import { refuseForeignTargets } from './request-target.ts'
 import { registerCsrfGuard } from './auth/csrf.ts'
 import { registerRemoteGuard } from './auth/remote.ts'
 import { PairingService } from './auth/pairing.ts'
@@ -123,6 +124,7 @@ export function buildApp({
   })
   app.decorate('pairing', new PairingService(sessionStore, clock, Boolean(config.remote)))
   registerErrorHandlers(app)
+  refuseForeignTargets(app)
   registerMcpCredentialGuard(app)
   registerRemoteGuard(app, config, new Set(webAssets ? [...webAssets.keys(), '/', '/pair'] : []))
   if (config.remote) registerBridgeCredentialGuard(app)

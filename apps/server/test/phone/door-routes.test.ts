@@ -77,6 +77,8 @@ test('no other method, path, host or trick of HTTP gets anything else', async ()
     `GET / HTTP/1.1\r\nHost: a\r\n${head}\r\n`,
     `GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:8740\r\n${head}\r\n`,
     `GET http://127.0.0.1:8740/api/health HTTP/1.1\r\nHost: 127.0.0.1:8740\r\n${head}\r\n`,
+    `GET http://127.0.0.1:8740${APP_ROOT}/hello HTTP/1.1\r\nHost: 127.0.0.1:8740\r\n${head}\r\n`,
+    `OPTIONS * HTTP/1.1\r\nHost: a\r\n${head}\r\n`,
     `GET ${APP_ROOT}/../../api/health HTTP/1.1\r\nHost: a\r\n${head}\r\n`,
     `GET ${APP_ROOT}/%2e%2e/%2e%2e/api/health HTTP/1.1\r\nHost: a\r\n${head}\r\n`,
     `GET /app//v1/hello HTTP/1.1\r\nHost: a\r\n${head}\r\n`,

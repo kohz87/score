@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify'
 import { HttpError, registerErrorHandlers } from '../errors.ts'
 import type { Config } from '../config.ts'
+import { refuseForeignTargets } from '../request-target.ts'
 
 // The HTTPS setup guide. Remote mode is HTTPS-only (5.18): a plain-HTTP request, or any request while no certificate is
 // configured, gets this page instead of the app. It is static, shows no secrets and loads nothing from outside.
@@ -148,6 +149,7 @@ export function buildGuideApp(
 ): FastifyInstance {
   const app = Fastify({ logger, trustProxy: false, forceCloseConnections: true })
   registerErrorHandlers(app)
+  refuseForeignTargets(app)
   registerGuideRoutes(app, { home: config.home, origins: config.remote?.origins ?? [] })
   // onRequest runs before body parsing, so no request body or content type can get past it.
   app.addHook('onRequest', async (request, reply) => {

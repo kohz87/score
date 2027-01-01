@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify'
 import { createServer } from 'node:http'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
+import { refuseForeignTargets } from '../../request-target.ts'
 import { hangUp } from '../linking.ts'
 import { phoneOf, seen } from '../store.ts'
 import { chatRoutes } from './chats.ts'
@@ -119,6 +120,8 @@ export async function buildAppApi(
     if (!ANY_AGE.has(request.routeOptions.url) && !((build.data ?? 0) >= OLDEST_APP))
       throw new HttpError(426, 'app_too_old', APP_TOO_OLD)
   })
+  // After the hook above: who isn't known any more hears nothing at all.
+  refuseForeignTargets(app)
   app.setNotFoundHandler((_request, reply) =>
     reply.code(404).send(said('not_found', 'Couldn’t find that.')),
   )
