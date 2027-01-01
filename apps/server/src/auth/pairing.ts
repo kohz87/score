@@ -192,9 +192,12 @@ export class PairingService {
     const listeners = this.#revoked.get(hash) ?? new Set<() => void>()
     listeners.add(callback)
     this.#revoked.set(hash, listeners)
+    this.scheduleExpiry(hash)
     return () => {
       listeners.delete(callback)
-      if (!listeners.size) this.#revoked.delete(hash)
+      if (listeners.size) return
+      this.#revoked.delete(hash)
+      this.scheduleExpiry(hash)
     }
   }
 
@@ -291,8 +294,7 @@ export class PairingService {
       streams.delete(close)
       if (!streams.size) {
         this.#streams.delete(hash)
-        clearTimeout(this.#timers.get(hash))
-        this.#timers.delete(hash)
+        this.scheduleExpiry(hash)
       }
     }
   }
@@ -328,7 +330,9 @@ export class PairingService {
 
   private scheduleExpiry(hash: string): void {
     clearTimeout(this.#timers.get(hash))
-    if (!this.#streams.has(hash)) return
+    this.#timers.delete(hash)
+    // Without anybody who waits for its end, the next request finds out.
+    if (!this.#streams.has(hash) && !this.#revoked.has(hash)) return
     const remaining = this.untilExpiry(hash)
     if (remaining <= 0) {
       this.revokeHash(hash)

@@ -33,10 +33,10 @@ export async function openDoorAt(options: {
   limits?: StrangerLimits
 }): Promise<DoorListener> {
   const { address, port, origin, certificate, app, home, ownAuthority, onError } = options
-  const strangers = watchStrangers(
-    (request) => app.pairing.isPaired(request.headers.cookie),
-    options.limits,
-  )
+  const strangers = watchStrangers((request, ended) => {
+    const session = app.pairing.pairedSession(request.headers.cookie)
+    return session === undefined ? undefined : app.pairing.onRevoked(session, ended)
+  }, options.limits)
   const server = createServer(
     {
       ...{ cert: certificate.cert, key: certificate.key, minVersion: 'TLSv1.2' },

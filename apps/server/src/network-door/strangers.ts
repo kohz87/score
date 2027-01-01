@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Socket } from 'node:net'
+import { parseAddress, unwrapped } from '../net/address.ts'
 
 // Who may hold a connection of the network door (decision 280). A connection belongs to a stranger until a paired browser asks
-// something on it. Strangers have few places and little time, and when the places are full their oldest one ends: so somebody who only
+// something on it, and again when that browser is removed, signs out or its time is over: then it ends. Strangers have few places and little time, and when the places are full their oldest one ends: so somebody who only
 // holds connections keeps neither a paired browser out nor, for longer than a moment, a new one.
 
 export interface StrangerLimits {
@@ -23,18 +24,36 @@ export const STRANGER_LIMITS: StrangerLimits = {
 }
 
 interface Connection {
-  address: string
+  /** Where it came from, as strangers are counted. */
+  place: string
   socket: Socket
-  paired: boolean
+  /** Of a paired browser: stops waiting for the end of its session. */
+  paired: (() => void) | undefined
   timer: NodeJS.Timeout | undefined
   request: IncomingMessage | undefined
 }
 type End = Pick<Socket, 'remoteAddress' | 'remotePort'>
+/**
+ * Strangers are counted by address; in IPv6 by network, for every computer there has as many addresses as it likes. An IPv4 address
+ * written as an IPv6 one is the same address.
+ */
+export function placeOf(address: string): string {
+  const bytes = parseAddress(address.split('%', 1)[0]!)
+  if (!bytes) return address
+  const own = unwrapped(bytes)
+  return own.length === 4 ? own.join('.') : Buffer.from(own.subarray(0, 8)).toString('hex')
+}
+
+/** A sign-out, or the removal of oneself: who asks for its own end still gets the answer. */
+const asksForItsEnd = ({ method, url, complete }: IncomingMessage): boolean =>
+  complete && method !== 'GET' && /^\/api\/session(?=[/?]|$)/.test(url ?? '')
+
 /** TLS and HTTP see another socket than the listener, with the same other end. */
 const keyOf = (socket: End) => `${socket.remoteAddress} ${socket.remotePort}`
 
 export function watchStrangers(
-  isPaired: (request: IncomingMessage) => boolean,
+  /** Calls `ended` when the session of this request ends, or gives back undefined when it has none. */
+  watchSession: (request: IncomingMessage, ended: () => void) => (() => void) | undefined,
   limits: StrangerLimits = STRANGER_LIMITS,
 ) {
   /** The oldest first. */
@@ -47,11 +66,13 @@ export function watchStrangers(
   }
   function leave(key: string, one: Connection): void {
     clearTimeout(one.timer)
+    one.paired?.()
+    one.paired = undefined
     if (open.get(key) === one) open.delete(key)
   }
-  function makeRoom(address: string): void {
+  function makeRoom(place: string): void {
     const strangers = [...open].filter(([, one]) => !one.paired)
-    const same = strangers.filter(([, one]) => one.address === address)
+    const same = strangers.filter(([, one]) => one.place === place)
     const oldest =
       same.length >= limits.each ? same[0] : strangers.length >= limits.all && strangers[0]
     if (!oldest) return
@@ -64,12 +85,13 @@ export function watchStrangers(
     enter(socket: Socket): void {
       const address = socket.remoteAddress
       if (address === undefined) return void socket.destroy()
-      makeRoom(address)
+      const place = placeOf(address)
+      makeRoom(place)
       const key = keyOf(socket)
       const one: Connection = {
-        address,
+        place,
         socket,
-        paired: false,
+        paired: undefined,
         timer: undefined,
         request: undefined,
       }
@@ -82,7 +104,14 @@ export function watchStrangers(
       const one = open.get(keyOf(request.socket))
       if (!one) return
       one.request = request
-      one.paired = isPaired(request)
+      // Let go first: a session that is found to be over here gets its answer, and its other connections end.
+      one.paired?.()
+      one.paired = watchSession(request, () => {
+        one.paired = undefined
+        if (!asksForItsEnd(request) || response.writableFinished) return void one.socket.destroy()
+        if (!response.headersSent) response.setHeader('connection', 'close')
+        within(one, limits.bodyMs)
+      })
       if (one.paired) return clearTimeout(one.timer)
       within(one, limits.bodyMs)
       const isWhole = () => {

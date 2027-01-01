@@ -670,10 +670,15 @@ tls_folder() {
 
 tls_host_name() { hostname 2>/dev/null | tr -d '\n' | tr -c 'A-Za-z0-9.-' '-' | grep . || echo score; }
 
+# The one name that a certificate of Score's own has. It is no name of a computer, for some programs hold that against the authority's limits.
+tls_subject="Score server"
+
 # What Score's authority may sign for. Other computers trust it for years, so its key must not open websites to whoever gets it: home
 # networks, Tailscale's numbers, this computer, names that only home networks have, and the names and addresses in $1 (subjectAltName).
+# No program and no person: mail addresses and holders would be free if the list said nothing of them, so it has an address that can't
+# exist, and for the holder the section "holder". The extended key usage says the rest: for servers alone.
 tls_limits() {
-  local out="critical" one
+  local out="critical,permitted;email:nobody.invalid,permitted;dirName:holder" one
   local -a given=()
   for one in 10.0.0.0/255.0.0.0 172.16.0.0/255.240.0.0 192.168.0.0/255.255.0.0 100.64.0.0/255.192.0.0 \
     127.0.0.0/255.0.0.0 ::1/ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff fc00::/fe00::; do
@@ -692,9 +697,13 @@ tls_limits() {
   echo "$out"
 }
 
-# Authorities from before decision 280 may sign for every website.
+# Authorities from before decision 280 may sign for every website, program and person. hasLimits in network-door/certificate.ts asks the same.
 tls_has_limits() {
-  openssl x509 -in "$tls_dir/ca.crt" -noout -ext nameConstraints 2>/dev/null | grep -q 'Name Constraints: critical'
+  local has one
+  has="$(openssl x509 -in "$tls_dir/ca.crt" -noout -ext nameConstraints,extendedKeyUsage 2>/dev/null)" || return 1
+  for one in 'Name Constraints: critical' 'email:nobody.invalid' "DirName:CN *= *$tls_subject" 'TLS Web Server Authentication'; do
+    grep -q "$one" <<<"$has" || return 1
+  done
 }
 
 tls_say_old() {
@@ -711,11 +720,13 @@ tls_authority() {
     rm -f "$tls_dir/ca.key" "$tls_dir/ca.crt" "$tls_dir/ca.srl"
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -days 3650 \
       -keyout "$tls_dir/ca.key" -out "$tls_dir/ca.crt" \
-      -subj "/CN=Score local CA ($safe_name)" \
-      -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
-      -addext "keyUsage=critical,keyCertSign,cRLSign" \
-      -addext "nameConstraints=$(tls_limits "$2")" \
-      -addext "subjectKeyIdentifier=hash" 2>/dev/null || { echo "openssl couldn't make the certificate authority." >&2; return 1; }
+      -subj "/CN=Score local CA ($safe_name)" -extensions limits -config <(printf '%s\n' \
+        "[req]" "distinguished_name=req" "string_mask=utf8only" "[holder]" "CN=$tls_subject" "[limits]" \
+        "basicConstraints=critical,CA:TRUE,pathlen:0" \
+        "keyUsage=critical,keyCertSign,cRLSign" \
+        "extendedKeyUsage=serverAuth" \
+        "nameConstraints=$(tls_limits "$2")" \
+        "subjectKeyIdentifier=hash") 2>/dev/null || { echo "openssl couldn't make the certificate authority." >&2; return 1; }
     echo "Created a new certificate authority."
   else
     echo "Keeping the existing certificate authority (use --new-ca to replace it)."
@@ -732,9 +743,8 @@ tls_issue() {
   printf '%s\n' "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" \
     "extendedKeyUsage=serverAuth" "subjectAltName=$san" "subjectKeyIdentifier=hash" \
     "authorityKeyIdentifier=keyid" >"$new/ext"
-  # The common name is no name of a computer: some programs hold that against the limits of the authority too.
   if openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 \
-    -keyout "$new/key" -out "$new/csr" -subj "/CN=Score server" 2>/dev/null &&
+    -keyout "$new/key" -out "$new/csr" -subj "/CN=$tls_subject" 2>/dev/null &&
     openssl x509 -req -in "$new/csr" -CA "$tls_dir/ca.crt" -CAkey "$tls_dir/ca.key" -CAcreateserial \
       -days 825 -sha256 -extfile "$new/ext" -out "$new/crt" 2>/dev/null &&
     openssl verify -CAfile "$tls_dir/ca.crt" "$new/crt" >/dev/null 2>&1; then

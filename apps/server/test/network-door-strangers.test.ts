@@ -2,11 +2,12 @@ import { connect as netConnect } from 'node:net'
 import { connect as tlsConnect, type TLSSocket } from 'node:tls'
 import { expect, test, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
+import { SESSION_IDLE_MS } from '../src/auth/pairing.ts'
 import { loadConfig } from '../src/config.ts'
 import { readCertificate, type DoorCertificate } from '../src/network-door/certificate.ts'
 import { openDoorAt } from '../src/network-door/listener.ts'
 import { originAt } from '../src/network-door/settings.ts'
-import { STRANGER_LIMITS, type StrangerLimits } from '../src/network-door/strangers.ts'
+import { placeOf, STRANGER_LIMITS, type StrangerLimits } from '../src/network-door/strangers.ts'
 import {
   ask,
   certify,
@@ -20,13 +21,14 @@ import {
 
 // Who only holds connections of the network door keeps nobody else out of it (decision 280, threats/network-door.md).
 
-async function door(limits: Partial<StrangerLimits> = {}) {
+async function door(limits: Partial<StrangerLimits> = {}, clock?: () => number) {
   const home = folder()
   certify(home, HOME)
   const port = await freePort()
   const app = buildApp({
     config: loadConfig({ SCORE_HOME: home, SCORE_MODE: 'fake' }),
     logger: false,
+    ...(clock ? { clock } : {}),
   })
   await app.ready()
   const listener = await openDoorAt({
@@ -48,6 +50,8 @@ async function door(limits: Partial<StrangerLimits> = {}) {
     const socket = tlsConnect({ socket: raw, rejectUnauthorized: false })
     cleanup.push(() => void socket.destroy())
     socket.on('error', () => undefined)
+    // Unread bytes would hide that the other side has ended it.
+    socket.resume()
     await new Promise<void>((resolve) => socket.once('secureConnect', resolve))
     if (text) socket.write(text)
     return socket
@@ -115,6 +119,75 @@ test('a paired browser’s quiet connection and its stream stay', async () => {
   const stream = await hold(get(host, cookie, '/api/stream'))
   await new Promise((resolve) => setTimeout(resolve, 900))
   expect([quiet.destroyed, stream.destroyed]).toEqual([false, false])
+})
+
+/** A connection of this browser whose upload is held before its last byte. */
+const upload = (host: string, cookie: string) => {
+  const body = `--b\r\ncontent-disposition: form-data; name="file"; filename="a.txt"\r\ncontent-type: text/plain\r\n\r\nmade up\r\n--b--\r\n`
+  return `${write(host, cookie, 'POST', '/api/media')}content-type: multipart/form-data; boundary=b\r\ncontent-length: ${body.length}\r\n\r\n${body.slice(0, -1)}`
+}
+const write = (host: string, cookie: string, method: string, path: string) =>
+  `${method} ${path} HTTP/1.1\r\nhost: ${host}\r\norigin: https://${host}\r\nx-score-client: web\r\ncookie: ${cookie}\r\n`
+
+test('removing a browser ends all its connections, whatever they do, and no other', async () => {
+  const { app, port, host, hold } = await door()
+  const [lost, mine] = [await pairAt(app, HOME, port), await pairAt(app, HOME, port)]
+  const all = async (cookie: string) => [
+    await hold(get(host, cookie)),
+    await hold(get(host, cookie, '/api/stream')),
+    await hold(upload(host, cookie)),
+  ]
+  const [theirs, kept] = [await all(lost), await all(mine)]
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(ended([...theirs, ...kept])).toBe(0)
+  // The list doesn't say which of the two stands first.
+  const others = app.pairing.browsers(undefined).map(({ id }) => id)
+  const still = async (cookie: string) =>
+    (await ask(HOME, port, '/api/system', { headers: { cookie } })).status
+  app.pairing.revokeBrowser(others[0]!)
+  const [out, stays] = (await still(lost)) === 401 ? [theirs, kept] : [kept, theirs]
+  expect([await still(lost), await still(mine)].sort()).toEqual([200, 401])
+  await vi.waitFor(() => expect(ended(out)).toBe(3), { timeout: 2_000 })
+  expect(ended(stays)).toBe(0)
+})
+
+test('who signs out gets the answer, and then its connections end, this one too', async () => {
+  const { app, port, host, hold } = await door()
+  const cookie = await pairAt(app, HOME, port)
+  const [other, own] = [await hold(upload(host, cookie)), await hold(get(host, cookie))]
+  let answer = ''
+  own.on('data', (chunk: Buffer) => (answer += chunk.toString()))
+  await vi.waitFor(() => expect(answer).toContain('200 OK'))
+  answer = ''
+  own.write(`${write(host, cookie, 'DELETE', '/api/session')}\r\n`)
+  await vi.waitFor(() => expect(ended([other, own])).toBe(2), { timeout: 2_000 })
+  expect(answer).toContain('204 No Content')
+  expect(answer).toMatch(/set-cookie: __Host-score_session=;/i)
+})
+
+test('a session that runs out ends its connections by itself, without anybody asking', async () => {
+  let ahead = 0
+  const { app, port, host, hold } = await door({}, () => Date.now() + ahead)
+  const cookie = await pairAt(app, HOME, port)
+  const held = await hold(upload(host, cookie))
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  ahead = SESSION_IDLE_MS - 600
+  // A request would put the end off.
+  const inside = vi.spyOn(app.pairing, 'touch').mockImplementation(() => undefined)
+  const quiet = await hold(get(host, cookie))
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(ended([held, quiet])).toBe(0)
+  await vi.waitFor(() => expect(ended([held, quiet])).toBe(2), { timeout: 2_000 })
+  inside.mockRestore()
+})
+
+test('strangers are counted by address, in IPv6 by network', () => {
+  expect(placeOf('192.168.1.5')).toBe(placeOf('::ffff:192.168.1.5'))
+  expect(placeOf('::ffff:c0a8:105')).toBe(placeOf('192.168.1.5'))
+  expect(placeOf('192.168.1.5')).not.toBe(placeOf('192.168.1.6'))
+  expect(placeOf('fd00:1:2:3::1')).toBe(placeOf('fd00:1:2:3:aaaa:bbbb:cccc:dddd'))
+  expect(placeOf('fd00:1:2:3::1')).not.toBe(placeOf('fd00:1:2:4::1'))
+  expect(placeOf('fe80::1%eth0')).toBe(placeOf('fe80::2%eth0'))
 })
 
 test('plain HTTP is held no longer either', async () => {

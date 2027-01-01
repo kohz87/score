@@ -89,18 +89,23 @@ test('a second run keeps the CA and re-issues the server certificate; --new-ca r
 })
 
 /** What an OpenSSL client says to a certificate for `names` that somebody signed with the authority's stolen key. */
-function forged(home: string, names: string, extra: string[] = []): boolean {
+function forged(
+  home: string,
+  names: string,
+  extra: string[] = [],
+  { holder = '/CN=Score server', purpose = 'sslserver' } = {},
+): boolean {
   const dir = join(home, 'tls')
   const out = join(home, 'forged.crt')
   const ec = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes']
-  const signed = ['-CA', join(dir, 'ca.crt'), '-CAkey', join(dir, 'ca.key'), '-subj', '/CN=forged']
+  const signed = ['-CA', join(dir, 'ca.crt'), '-CAkey', join(dir, 'ca.key'), '-subj', holder]
   const san = names ? ['-addext', `subjectAltName=${names}`] : []
   execFileSync(
     'openssl',
     ['req', '-x509', ...ec, ...signed, ...san, ...extra, '-keyout', `${out}.key`, '-out', out],
     { stdio: 'ignore' },
   )
-  const { status } = spawnSync('openssl', ['verify', '-CAfile', join(dir, 'ca.crt'), out])
+  const { status } = spawnSync('openssl', ['verify', '-purpose', purpose, '-CAfile', join(dir, 'ca.crt'), out]) // prettier-ignore
   return status === 0
 }
 
@@ -153,6 +158,49 @@ test('the authority counts for home addresses and the names it was made for, and
   expect(x509(join(home, 'tls', 'server.crt'))).toContain('DNS:other.example.org')
 }, 60_000)
 
+test('the authority signs for servers alone: no program, no mail, no person, and nobody else’s name', () => {
+  const home = mkdtempSync(join(tmpdir(), 'score-tls-'))
+  homes.push(home)
+  const NAME = 'score-named.example.ts.net'
+  const env = { SCORE_HOST: '192.168.1.20', SCORE_PUBLIC_ORIGINS: `https://${NAME}:8741` }
+  const before = () => x509(join(home, 'tls', 'ca.crt'))
+  tls(home, [], env)
+  expect(before()).toContain('TLS Web Server Authentication')
+  const usage = (name: string) => [
+    ...['-addext', 'basicConstraints=critical,CA:FALSE', '-addext', `extendedKeyUsage=${name}`],
+    ...['-addext', 'keyUsage=critical,digitalSignature'],
+  ]
+  // What it is for, also at a name that remote mode was given.
+  for (const names of ['IP:192.168.1.20', `DNS:${NAME}`])
+    expect(forged(home, names, usage('serverAuth')), names).toBe(true)
+  for (const holder of [
+    '/CN=Big Software Ltd',
+    '/O=Big Software Ltd/CN=Score server',
+    '/CN=Score server/O=Bank',
+  ])
+    expect(forged(home, 'IP:192.168.1.20', usage('serverAuth'), { holder }), holder).toBe(
+      holder === '/CN=Score server/O=Bank',
+    )
+  const kinds = [
+    ['codesign', 'codeSigning'],
+    ['smimesign', 'emailProtection'],
+    ['sslclient', 'clientAuth'],
+  ]
+  for (const [purpose, name] of kinds)
+    for (const holder of ['/CN=Score server', '/CN=Big Software Ltd'])
+      for (const names of ['', 'email:boss@bank.example', 'IP:192.168.1.20']) {
+        const good = forged(home, names, usage(name!), { holder, purpose: purpose! })
+        // OpenSSL doesn't ask an authority whether it is for programs: "Score server" is the one name left there (threats note).
+        const isLeft = purpose === 'codesign' && holder === '/CN=Score server' && !/@/.test(names)
+        expect(good, `${purpose} ${holder} ${names}`).toBe(isLeft)
+      }
+  // Each limit stands for itself: the address is refused for a server too.
+  for (const mail of ['boss@bank.example', 'a@home.arpa'])
+    expect(forged(home, `email:${mail}`, usage('serverAuth'))).toBe(false)
+  const mine = { holder: '/CN=Score server/emailAddress=boss@bank.example' }
+  expect(forged(home, 'IP:192.168.1.20', usage('serverAuth'), mine)).toBe(false)
+}, 60_000)
+
 /** Whether a certificate for a home address counts that an authority under Score's has signed. */
 function intermediate(home: string): boolean {
   const at = (name: string) => join(home, name)
@@ -198,22 +246,31 @@ function intermediate(home: string): boolean {
   return status === 0
 }
 
-test('an authority from before the limits is kept and goes on signing, with a word to replace it', () => {
-  const home = mkdtempSync(join(tmpdir(), 'score-tls-'))
-  homes.push(home)
-  const dir = join(home, 'tls')
-  mkdirSync(dir)
-  unlimited(dir)
-  const before = fingerprint(join(dir, 'ca.crt'))
-  const run = spawnSync(launcher, ['tls'], {
-    env: { PATH: process.env.PATH!, HOME: home, SCORE_HOME: home, SCORE_HOST: '198.51.100.4' },
-    encoding: 'utf8',
-  })
-  expect(run.status, run.stderr).toBe(0)
-  expect(run.stderr).toContain('scripts/score tls --new-ca')
-  expect(fingerprint(join(dir, 'ca.crt'))).toBe(before)
-  execFileSync('openssl', ['verify', '-CAfile', join(dir, 'ca.crt'), join(dir, 'server.crt')])
-})
+test.each([
+  ['without any', []],
+  [
+    'that count for websites alone',
+    ['-addext', 'nameConstraints=critical,permitted;IP:0.0.0.0/0.0.0.0'],
+  ],
+])(
+  'an authority from before the limits is kept and goes on signing, with a word to replace it (%s)',
+  (_, extra) => {
+    const home = mkdtempSync(join(tmpdir(), 'score-tls-'))
+    homes.push(home)
+    const dir = join(home, 'tls')
+    mkdirSync(dir)
+    unlimited(dir, extra)
+    const before = fingerprint(join(dir, 'ca.crt'))
+    const run = spawnSync(launcher, ['tls'], {
+      env: { PATH: process.env.PATH!, HOME: home, SCORE_HOME: home, SCORE_HOST: '198.51.100.4' },
+      encoding: 'utf8',
+    })
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stderr).toContain('scripts/score tls --new-ca')
+    expect(fingerprint(join(dir, 'ca.crt'))).toBe(before)
+    execFileSync('openssl', ['verify', '-CAfile', join(dir, 'ca.crt'), join(dir, 'server.crt')])
+  },
+)
 
 test('score tls with an unknown option fails and writes nothing', () => {
   const home = mkdtempSync(join(tmpdir(), 'score-tls-'))

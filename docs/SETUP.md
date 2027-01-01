@@ -153,7 +153,7 @@ another address the door is shut, `scripts/score status` says so, and you run `s
 
 Before you trust it, compare the fingerprint that computer shows with the one `scripts/score door` shows on Score's computer: the file came by plain HTTP, and somebody in the same network could have
 changed it. Or carry `~/.score/tls/ca.crt` over on a USB stick. It is a public file. Its private key, `ca.key`, never leaves Score's computer: whoever has it could pretend to be a computer
-in a home network to those that trust it. It can't sign for websites. An authority that an older Score made has no such limit, so the door to your home network stays shut with it: run
+in a home network to those that trust it. It can't sign for websites, programs or mail of others. An authority that an older Score made has no such limits, so the door to your home network stays shut with it: run
 `scripts/score tls --new-ca`, install the new `ca.crt` on each computer and remove the old one there. Then open the pairing link.
 
 **If the browser warns where it didn't before,** stop. In another network, at a friend's for example, the same number can be another computer. Never click that warning away.
@@ -220,7 +220,7 @@ SCORE_HOST=192.168.1.20 SCORE_PUBLIC_ORIGINS=https://192.168.1.20:8741 scripts/s
 SCORE_REMOTE=1 SCORE_HOST=192.168.1.20 scripts/score start     # uses $SCORE_HOME/tls/server.{crt,key} automatically
 ```
 The CA may sign only for private and Tailscale addresses, `localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, and the hosts that
-these variables name when it is made. For another public name or address later, run it with `--new-ca`. One from an older Score has no such limits: it goes on
+these variables name when it is made, and only servers: no programs, no mail. For another public name or address later, run it with `--new-ca`. One from an older Score has no such limits: it goes on
 working, and the command says to replace it.
 `scripts/score tls` writes a local CA (`ca.crt`, `ca.key`; 10 years) and a server certificate (825 days, valid for
 `SCORE_HOST`, the hosts in `SCORE_PUBLIC_ORIGINS`, `localhost` and `127.0.0.1`) into `$SCORE_HOME/tls/` (0700, keys 0600).

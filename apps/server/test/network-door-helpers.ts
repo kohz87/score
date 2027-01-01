@@ -47,13 +47,28 @@ const NEW_KEY = [
   '-nodes',
 ]
 
-/** A made-up authority where the launcher would put the real one; without limits it is one from before decision 280. */
-export function authorize(home: string, limits = true): void {
+/** A made-up authority where the launcher would put the real one; without limits it is one from before decision 280, and `without` leaves out one of them. */
+export function authorize(home: string, limits = true, without: string | RegExp = /$^/): void {
   mkdirSync(join(home, 'tls'), { recursive: true })
   if (!limits) return unlimited(join(home, 'tls'))
+  const config = join(home, 'tls', 'made-up.cnf')
+  const own = 'permitted;email:nobody.invalid,permitted;dirName:holder'
+  writeFileSync(
+    config,
+    `[req]
+distinguished_name=req
+string_mask=utf8only
+[holder]
+CN=Score server
+[limits]
+basicConstraints=critical,CA:TRUE
+extendedKeyUsage=serverAuth
+nameConstraints=critical,${own},permitted;IP:192.168.0.0/255.255.0.0
+`.replace(without, ''),
+  )
   openssl(
     ...[...NEW_KEY, '-days', '30', '-subj', '/CN=made-up authority'],
-    ...['-addext', 'nameConstraints=critical,permitted;IP:192.168.0.0/255.255.0.0'],
+    ...['-config', config, '-extensions', 'limits'],
     ...['-keyout', join(home, 'tls', 'ca.key'), '-out', join(home, 'tls', 'ca.crt')],
   )
 }

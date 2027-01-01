@@ -24,14 +24,26 @@ export function certificateFiles(home: string, host: string): { cert: string; ke
   return { cert: `${base}.crt`, key: `${base}.key` }
 }
 
-/** `2.5.29.30`, critical: the extension in which an authority says for which names and addresses it may sign. */
-const LIMITS = Buffer.from('0603551d1e0101ff', 'hex')
+/** As they stand in the authority's certificate (DER), with their length before them. */
+const LIMITS = [
+  // `2.5.29.30`, critical: the extension with the names and addresses that it may sign for.
+  Buffer.from('0603551d1e0101ff', 'hex'),
+  // No mail address but one that can't exist, and no holder but Score's own certificates.
+  Buffer.from('\x81\x0enobody.invalid', 'latin1'),
+  Buffer.from('\xa4\x19\x30\x17\x31\x15\x30\x13\x06\x03\x55\x04\x03\x0c\x0cScore server', 'latin1'),
+]
+/** Nothing but servers: no programs, no mail, no people. */
+const FOR_SERVERS = '1.3.6.1.5.5.7.3.1'
 
 /**
  * Whether what this authority signs counts only for home addresses and the names it was made for (`tls_authority` in
- * `scripts/score`). The other computers trust it for good, so without limits its key would open every website to whoever has it.
+ * `scripts/score`). The other computers trust it for good, so without limits its key would open every website to whoever has it,
+ * and sign programs and mail in every name.
  */
-export const hasLimits = (authority: X509Certificate): boolean => authority.raw.includes(LIMITS)
+export const hasLimits = (authority: X509Certificate): boolean =>
+  LIMITS.every((limit) => authority.raw.includes(limit)) &&
+  // Node calls the extended key usage so.
+  authority.keyUsage?.join() === FOR_SERVERS
 
 const commandFor = (host: string): string =>
   hostKind(host) === 'tailscale'

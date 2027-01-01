@@ -57,6 +57,17 @@ test('an authority without limits opens no home address, and says what to do; ts
   const now = Date.now()
   expect(readCertificate(home, HOME, now)).toEqual({ problem: expect.stringContaining('scripts/score tls --new-ca') }) // prettier-ignore
   expect(readCertificate(home, NAMED, now)).not.toHaveProperty('problem')
+  // Each of the limits is asked for.
+  for (const one of [
+    'permitted;email:nobody.invalid,',
+    'permitted;dirName:holder,',
+    'extendedKeyUsage=serverAuth\n',
+    'critical,permitted;email',
+  ]) {
+    // prettier-ignore
+    authorize(home, true, one === 'critical,permitted;email' ? /critical,(?=permitted;email)/ : one)
+    expect(readCertificate(home, HOME, now), one).toEqual({ problem: expect.stringContaining('--new-ca') }) // prettier-ignore
+  }
   // A new authority alone isn't enough: the certificate has to be its own.
   authorize(home)
   expect(readCertificate(home, HOME, now)).toEqual({ problem: expect.stringContaining('another authority') }) // prettier-ignore
