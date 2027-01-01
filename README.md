@@ -108,12 +108,75 @@ signed in from Score with your ChatGPT account; for Claude Code run `claude` in 
 counts on your own plan. They take part in chats, rooms and tasks, but can't lead a team or be the main agent. Read what
 they can reach under [Security model](#security-model).
 
-### 4. From another computer or a phone's browser
+### 4. From other computers
 
-Score listens only on `127.0.0.1` by default. The quickest safe way in is an SSH tunnel:
-`ssh -N -L 8740:127.0.0.1:8740 <user>@<host>`, then open `http://127.0.0.1:8740`. For every day, open the
-**network door** to your home network or to family over Tailscale ([docs/SETUP.md](docs/SETUP.md) §6a), or turn on **remote mode**,
-which is always HTTPS, with Score's own certificate or one from Tailscale: [docs/SETUP.md](docs/SETUP.md) §6b.
+Score listens only on `127.0.0.1` until you open it. Choose the way that fits:
+
+| You want to use Score from | Use | On the other device |
+|---|---|---|
+| Another computer in your home network | the **network door** at your home address | install Score's certificate once |
+| Somewhere else, or a family member's computer | the **network door** through Tailscale | only Tailscale |
+| Your phone | the [Android app](#5-the-android-app) | the app |
+| A server without a screen | **remote mode**, [docs/SETUP.md](docs/SETUP.md) §6b | depends on the certificate |
+
+For a single visit an SSH tunnel is enough: `ssh -N -L 8740:127.0.0.1:8740 <user>@<host>`, then open `http://127.0.0.1:8740`.
+
+The network door is always HTTPS, on port 8798. It opens and closes without a restart, and Score goes on working at `http://127.0.0.1:8740`
+on its own computer. **Never forward port 8798 in your router**: it is made for your home network and Tailscale, not for the internet.
+
+**Whoever you connect acts as you.** Score has no accounts: a connected browser reads every chat and can do nearly everything you can.
+
+#### In your home network
+
+On the computer Score runs on, with your own address in place of `192.168.1.20`:
+
+```bash
+scripts/score password              # once, if you have no security password yet
+scripts/score door home             # finds the home address, makes a certificate, opens the door
+scripts/score door                  # shows where it is open, and the certificate's fingerprints
+scripts/score pair 192.168.1.20     # a link for one browser: works once, for 15 minutes
+```
+
+1. In your router, reserve this address for the computer ("DHCP reservation"), so that it doesn't change.
+2. On the other computer open `http://192.168.1.20:8798`, download the certificate and install it with the steps on that page.
+   Compare its fingerprint with the one `scripts/score door` shows before you trust it.
+3. Open the pairing link there. From then on, use `https://192.168.1.20:8798`.
+
+#### For family or away from home, through Tailscale
+
+You need [Tailscale](https://tailscale.com) on the computer Score runs on, with **MagicDNS** and **HTTPS Certificates** turned on in its admin console
+under **DNS**.
+
+1. **Before you share anything, limit access.** Sharing in Tailscale shares the whole computer, not one port, and the policy a new network
+   begins with allows everything. Under **Access controls**, replace that rule. `100.101.102.103` stands for this computer's
+   Tailscale address:
+
+   ```json
+   "grants": [
+     { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+     { "src": ["autogroup:shared"], "dst": ["100.101.102.103"], "ip": ["tcp:8798"] }
+   ]
+   ```
+
+   No other rule may have `*` or `autogroup:shared` as its source. Devices with tags need a rule of their own.
+2. Open the door there and make a link for each browser:
+
+   ```bash
+   sudo tailscale set --operator=$USER
+   scripts/score door tailscale          # gets the certificate and shows the address that ends in .ts.net
+   scripts/score pair box.example.ts.net
+   ```
+3. For family, choose this computer under **Machines**, then **Share**. They accept with a Tailscale account of their own and open
+   the pairing link. They install no certificate. Your own devices only need to be in your Tailscale network.
+4. Check from a shared device that another port of this computer, for example 22, doesn't answer.
+
+#### Closing it again
+
+`scripts/score door off 192.168.1.20` closes one address, `scripts/score door off` all of them. To remove one browser, use
+**Settings › Remote access and security**. The web terminal and linking phones work only on Score's own computer.
+
+If Score has a data folder of its own, put the same `SCORE_HOME=…` before each command. All the details: [docs/SETUP.md](docs/SETUP.md) §6a.
+What it guards against: [docs/threats/network-door.md](docs/threats/network-door.md).
 
 ### 5. The Android app
 
@@ -182,7 +245,7 @@ with access to the server's terminal (or `$SCORE_HOME`) can get.
 
 - The link is printed at startup, is valid for 15 minutes and works once. A newer link replaces an older one.
 - From a browser that is already paired: Settings › Remote access and security › **Pair another device** (needs the
-  security password). Or run `scripts/score pair`.
+  security password). Or run `scripts/score pair`, with an address of the network door behind it for a browser on another computer.
 - A paired browser stays paired for up to 30 days (7 days without use). Clearing cookies unpairs it.
 - The Android app is linked separately, in Settings › Devices.
 
@@ -224,6 +287,12 @@ this one its own folder. Don't mix the launcher and systemd for the same folder.
 
 **An agent has no shell or file tools.** Its sandbox is missing: Docker or its image, or bubblewrap. See
 [docs/SETUP.md](docs/SETUP.md), "Where the commands of Score's own agents run".
+
+**Another computer can't open Score at your home address.** Run `scripts/score door`: it says where Score is open, or what is missing, for
+example after the router gave this computer another address. A firewall must let TCP 8798 in from your home network.
+
+**The browser on the other computer warns about the certificate.** Score's certificate isn't installed there yet, or the browser wasn't
+restarted. If it warns where it didn't before, stop: in another network the same address can be another computer.
 
 **"Score doesn't accept requests for this host name."** In remote mode the address in the browser must match one of the
 `SCORE_PUBLIC_ORIGINS` exactly (scheme, host and port).
