@@ -16,11 +16,23 @@ const test = base.extend<{ page: Page }>({
     await browser.close()
   },
 })
-/** Lives as long as the document itself, so it tells a page that was kept from one that was loaded again. */
-const mark = (page: Page) => page.evaluate(() => void Object.assign(window, { kept: true }))
+/**
+ * Lives as long as the document itself, so it tells a page that was kept from one that was loaded again. Chrome drops a kept page that the
+ * service worker takes over, which it does once, on the first visit of all ("serviceworker-claimed"): so that comes first.
+ */
+const mark = async (page: Page) => {
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await page.evaluate(() => void Object.assign(window, { kept: true }))
+}
 /** A page that was kept doesn't load again, so nothing waits for that here. */
 const goBack = (page: Page) => page.goBack({ waitUntil: 'commit' })
-const isKept = (page: Page) => page.evaluate(() => 'kept' in window)
+const isKept = (page: Page) =>
+  page.evaluate(() => {
+    const [load] = performance.getEntriesByType('navigation') as unknown as {
+      notRestoredReasons?: unknown
+    }[]
+    return 'kept' in window || JSON.stringify([location.href, load?.notRestoredReasons ?? null])
+  })
 
 test('twelve pages in a row are all there, and the one before is kept', async ({ page }) => {
   test.setTimeout(180_000)
