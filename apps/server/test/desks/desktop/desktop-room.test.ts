@@ -15,12 +15,22 @@ import { shortFolder } from '../made-up.ts'
 // NEW DT-14, LD-25: what a program of a desktop writes, from inside its real box, by a made-up one in the place of its Xvnc.
 
 const python = pdeathsigSupport().python!
-/** Tries every folder that it sees but those of the kernel, and says in which mounts it could write and how much each holds. */
+/**
+ * Tries every folder that it sees but those of the kernel, and says in which mounts it could write and how much each holds. Of a
+ * mount that is read-only as a whole it tries the top alone: a computer with much in /usr took longer than a screen may.
+ */
 const WRITES = `#!${python} -I
 import os, sys
 found = {}
-for top, folders, _ in os.walk('/'):
-    if top == '/': folders.remove('proc')
+def folders():
+    with open('/proc/self/mountinfo') as file: mounts = [line.split()[4] for line in file]
+    for mount in sorted(set(mounts)):
+        if (mount + '/').startswith('/proc/') or not os.path.isdir(mount): continue
+        for top, inside, _ in os.walk(mount):
+            # The mounts in it have their own turn.
+            inside[:] = [] if os.statvfs(top).f_flag & os.ST_RDONLY else [name for name in inside if not os.path.ismount(os.path.join(top, name))]
+            yield top
+for top in folders():
     try:
         with open(os.path.join(top, 'made-up-file'), 'w') as file: file.write('x')
     except OSError: continue
