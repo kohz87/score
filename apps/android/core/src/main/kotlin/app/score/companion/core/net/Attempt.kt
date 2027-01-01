@@ -134,6 +134,7 @@ class Line(private val address: Address, private val tls: PinnedTls, times: Time
         val body = ask.json?.toRequestBody(JSON) ?: ask.file?.let(::FileBody)
         val request = Request.Builder().url(url).method(ask.method, body)
             .header("x-score-app", AppBuild.number.toString())
+            .apply { AppBuild.signer?.let { header("x-score-app-key", it) } }
             // Never unpacked, so an answer is never larger than what came.
             .header("accept-encoding", "identity")
             .header("user-agent", "score-app")

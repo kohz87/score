@@ -26,7 +26,7 @@ ignores fields and event names it doesn't know. An item of `GET /waiting` with a
   and 20 a minute until a linked phone has come from it. Wait 1, 2, 4 … up to 60 seconds between tries.
 - Try the home addresses first, then the one outside. Use one connection for requests and one for the stream.
 
-Every request carries `x-score-app: <build number>`. Every answer is JSON, but files and the stream. Errors are
+Every request carries `x-score-app: <build number>`, and since 0.4.1 `x-score-app-key`: the SHA-256 of the one certificate that signed the app, 64 small hex digits. It is left out when that isn't clear. It proves nothing and opens nothing; it only tells which newer app the phone could take. Every answer is JSON, but files and the stream. Errors are
 `{ "error": { "code", "message" } }`; `message` is a sentence for the person. Go by `code`, and by the status for one you don't know:
 
 | Status, code | Means |
@@ -183,7 +183,7 @@ in them is one. With a new task, `shared` is a text. The task needs its `agentId
 
 A Score from before this refuses `shared` with a 400, and its `hello` has no field `newest`. **So bring Score up to date before the app.**
 
-**A newer app.** `newest` is `AppNewestSchema` `{ build, version, size, sha256 }`, or null. It is the file with the highest build among `score-<version>-<build>.apk` in the folder `android-app` of Score's own folder, up to 25 MB; a person puts it there. Score
+**A newer app.** `newest` is `AppNewestSchema` `{ build, version, size, sha256 }`, or null. It is the file with the highest build among `score-<version>-<build>.apk` in the folder `android-app` of Score's own folder, up to 25 MB; a person puts it there. An app that Score fetched from GitHub and checked (decision 282) counts too, for a phone whose `x-score-app-key` is the key that signed it; of two with the same build this phone gets the checked one. `/update` needs the same header, or that app is a 404. Score
 says its size and SHA-256 and vouches for nothing else. The app compares both, and that the package, the build number and the **signer** are its own, before a person gets to open the file.
 
 ## Approving

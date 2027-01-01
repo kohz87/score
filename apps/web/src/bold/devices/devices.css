@@ -120,7 +120,21 @@
   height: auto;
 }
 
+/* Room for the longest words, and a button as wide as its longer label: a look changes nothing but the words. */
+[data-ui='bold'] .bold-devices-app > :last-child .setrow-text > .small {
+  min-height: 3.1em;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .bold-devices-app .btn {
+  min-width: 112px;
+}
+
 @media (max-width: 900px) {
+  [data-ui='bold'] .bold-devices-app > :last-child .setrow-text > .small {
+    min-height: 4.65em;
+  }
+
   [data-ui='bold'] .bold-devices-fields {
     grid-template-columns: minmax(0, 1fr);
   }

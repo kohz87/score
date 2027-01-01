@@ -135,12 +135,16 @@ The person chooses the main agent, an agent, a room or a new task, and may add w
 
 ## A newer app (`model/Updating.kt`, `keys/OwnApp.kt`, `files/Licences.kt`, `ui/AboutApp.kt`)
 
-The owner puts `score-<version>-<build>.apk` into `android-app` in Score's folder. `hello` names the newest with its size and SHA-256; the app shows one line under You › This phone, and one behind the bell until it was seen. It isn't counted there, for it waits for nobody. Nobody but the owner's Score is asked.
+Score fetches it from the releases of its own repository (below), or the owner puts `score-<version>-<build>.apk` into `android-app` in Score's folder. `hello` names the newest with its size and SHA-256; the app shows one line under You › This phone, and one behind the bell until it was seen. It isn't counted there, for it waits for nobody. Nobody but the owner's Score is asked.
 
 At a press the app gets the file over its pinned connection, compares size and SHA-256, and then package, build number and signer with its own. **The signer:** Android is asked in the old way and in the new one, for Android 10 and 13 look at the signature only then. All that sign the file now must be those that sign the running app. A file with a wrong number in its name is refused with its right name. What came belongs to the one app that Score named; when Score has another, it is begun anew. Only a file that passes can be saved, where the person says by Android's picker. They open it in the phone's Files app, where Android asks, and checks the signer once more.
 
 **Why saved and not opened.** To open the installer itself the app would need `REQUEST_INSTALL_PACKAGES` and a provider that hands files to others. That right would let whoever takes over the app ask for any other app to be installed. Saving costs the person two presses, once in a while, and the app keeps neither. The browser can't fetch it: the door speaks only to a linked key.
 **What is left:** between saving and opening, an app with the right to all files could change the file. For an update Android then refuses it, for the signer is another.
+
+**From GitHub to Score** (decision 282, `apps/server/src/domain/app-updates/`). Once a day, and some minutes after each start, Score reads the list of releases and takes the highest build among those tagged `app-v<version>-<build>` with the file `score-<version>-<build>.apk`. Only `api.github.com` and the host of release files are asked, over HTTPS, without a token and with the word "Score" for a name. Score checks the signature itself
+(scheme 2 alone, one signer, ECDSA with SHA-256; whatever is unclear is refused) against the one fingerprint in `key.ts`. Without a fingerprint nobody is asked. It then reads `assets/score-app.json` **in the signed file**, which the build writes: name, build, version, and `needs`, the level of Score that the app wants. An app with a higher level than `APP_LEVEL` is held back. The file lies in `android-app-github`, apart from the person's own folder, and is checked again each time it is read.
+**Who is told:** since 0.4.1 the app says with each request who signed it (`x-score-app-key`), and a fetched app is offered only to one of the same key. An older or a trial app says nothing and hears nothing, so it never fetches what it would have to refuse.
 
 **An app that is too old** (426) shows Score's sentence and the same steps, for `/hello` and `/update` answer an app of any age.
 

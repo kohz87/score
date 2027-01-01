@@ -796,7 +796,7 @@ likely to be the entry point for a change.
   - `providers.css` — all of it, on a phone too.
   - `providers-test-utils.tsx` and the `*.test.ts(x)` files — a made-up server; every state, the panel in any order, the cards.
 - `apps/web/src/bold/telegram/` — the card "Telegram" (RT.U5-2): `TelegramCard.tsx` (the bot, its token, trouble), `TelegramLink.tsx` (the code, who sent it, unlink), `TelegramChoices.tsx` (chat, what comes back, the approvals switch), `TelegramWriters.tsx` (which agents may write to the person), `TelegramAsk.tsx` (one decision with the password, protected), `telegram-queries.ts`, `telegram.css`.
-- `apps/web/src/bold/devices/` — Settings › Devices (decision 232): `DevicesPage.tsx`, `DoorCard.tsx` (the switch, trouble, the router), `AddressForm.tsx` (port and outside address), `PhonesCard.tsx` (linked phones, Remove), `LinkPhone.tsx` (QR code, the number, the yes), `devices-queries.ts`, `devices.css`. Its questions are `telegram/TelegramAsk.tsx`.
+- `apps/web/src/bold/devices/` — Settings › Devices (decision 232): `DevicesPage.tsx`, `DoorCard.tsx` (the switch, trouble, the router), `AddressForm.tsx` (port and outside address), `PhonesCard.tsx` (linked phones, Remove), `LinkPhone.tsx` (QR code, the number, the yes), `AppCard.tsx` (new versions of the app, decision 282), `devices-queries.ts`, `devices.css`. Its questions are `telegram/TelegramAsk.tsx`.
 - `apps/web/src/bold/BoldConnections.tsx` — Settings › Connections composition.
 - `apps/web/src/bold/connections/HermesCard.tsx` — Hermes reachability, version, gateway and agent-count card.
 - `apps/web/src/bold/connections/ModelProvidersCard.tsx` — "Hermes providers": the providers in Hermes, their list, connection panels, removal and local-model form.
@@ -1467,7 +1467,9 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/browser-desks.ts` — which session uses which browser, what it read and opened there; `DeskPart`, what the desks hand in.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
-- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check, on `domain/daily-check.ts`), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
+- `apps/server/src/domain/daily-check.ts` — when something is looked up once a day: a minute by chance, two tries more, Check now.
+- `apps/server/src/domain/app-updates/` — new versions of the phone app from GitHub (decision 282): `key.ts` (the one fingerprint), `releases.ts` (what is asked, and which release counts), `apk-file.ts` and `apk-signature.ts` (the parts of an apk; who signed it, scheme 2), `signed-app.ts` (a signed app and what it says of itself), `kept.ts` (the fetched files), `app-file.ts` (names and folders), `bytes.ts` (reading without going over an end), `app-updates.ts` (all of it together).
 - `apps/server/src/domain/prices/search-fee.ts` — what a provider takes for one web search, and what a search service costs, by hand, with the day it was looked up.
 - `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can), `services.ts` (Tavily's key and SearXNG's address: the only SQL on `search_services`), `program.ts` (what the search tool knows of Codex: the types between `runtimes/score` and `runtimes/coding`).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
@@ -1485,6 +1487,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/web-search.ts` — the setting "Web search", and what its two services need.
 - `apps/server/src/http/key-door.ts` — what every key and address a person types passes on its way in: the password, who could read it, the spelling, sealing.
 - `apps/server/test/prices/` — price tests; every list is made up.
+- `apps/server/test/app-updates/` — new app versions: `signed-app` (changed, odd and real files; `fixtures/app-updates/*.apk` were signed by Android's own tool with a throw-away key), `app-updates` (what is asked, taken, held back and kept), `made-up-apk.ts`. What a phone is offered: `test/phone/app-fetched.test.ts`, `app-no-key.test.ts`.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
 - `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Started by `start-server-score-sandboxes.ts`.
@@ -1673,7 +1676,7 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-network-door.ts` — the network door as Score starts it, and the link for `scripts/score pair <address>`.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
 - `apps/server/src/start-server-options.ts` — startup options (some for tests only: made-up coding units, model, computer and time) and the removed insecure-flag message.
-- `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), tools, engine, price job.
+- `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), tools, engine, price job, the look for new app versions.
 - `apps/server/src/start-server-team.ts` — makes the team room at the start or with the first agent, and takes out the agent "default" of a home without a Hermes.
 - `apps/server/src/start-server-score-tools.ts` — `buildScoreTools`: the only maker of the gate, the sandboxes, the runners and the MCP client; gives them to the engine, and to Code only `personBox`: a person's command in Docker without network.
 - `apps/server/src/start-server-score-sandboxes.ts` — Docker, this computer or fake mode's memory: clean-up, probes, what is ready.
@@ -2653,6 +2656,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/web-search.ts`, `web-sources.ts` — the setting for web search; a page as a link (section 24).
 - `packages/contract/src/telegram.ts` — the card "Telegram" (section 32); `approval-words.ts` — the words of a Score agent's question, the same on the card and in Telegram.
 - `packages/contract/src/waits.ts` — which needs of runs, connectors and report-backs wait for a person: one set of rules for the web's bell and the app's.
+- `packages/contract/src/app-updates.ts` — new versions of the app from GitHub, and the level of Score that an app can ask for (decision 282).
 - `packages/contract/src/devices.ts` — Settings › Devices (section 33); `phone-app.ts` — the API of the app (`docs/APP-API.md`), `phone-stream.ts` — its stream and notices, `phone-tasks.ts` — its shapes of what a task needs and of a Start, `phone-task-acts.ts` — of what a phone does to a task and of a new one, `phone-shared.ts` — of what comes from another app, and of the newer app, `phone-reports.ts` — of Reports, `phone-agents.ts` — of pausing agents and changing their model, `phone-screens.ts` — of the agents' screens, `phone-notes.ts` — of Knowledge.
 - `packages/contract/src/shared-browser.ts` — the shared browser's settings (section 27).
 - `packages/contract/src/watch-browser.ts` — the page of a recorded browser step.
@@ -2813,6 +2817,7 @@ likely to be the entry point for a change.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.
 - `scripts/license-policy.mjs` — allowed license policy.
+- `scripts/app-key.mjs`, `scripts/app-release.mjs`, `scripts/app-tools.mjs` — `scripts/score app-key` and `app-release`: the owner's signing key, and the signed app with the command that publishes it. `app-release.test.mjs` tests them.
 - `scripts/door.mjs` — `scripts/score door`: checks and writes the settings of the network door, and says where it is open.
 - `scripts/start.mjs` — production launcher for the built app.
 - `scripts/bold-frame-compare.mjs` — browser entry for the bold prototype-versus-app screenshot and metric run.

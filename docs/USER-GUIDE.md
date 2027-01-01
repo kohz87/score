@@ -635,6 +635,9 @@ A message that begins with a command, such as `/routine`, is refused from the ph
 
 Name an agent that isn't in a room, and **Add** under your message brings it in, as in Score. A task says when it starts, in your phone's own time.
 
+**New versions of the app.** Under **New versions of the app** Score looks for a newer one on GitHub once a day, and when you press **Check now**. It takes only one with the right signature, and your phone gets it from your Score: under You, **This phone**, it says that a newer app is ready. Turn **Look for new app versions on GitHub** off and Score asks only when you press the button; what it has fetched stays ready.
+**Not set up yet** means that this Score has no key to check an app with; then it never asks GitHub. **Needs a newer Score** means: update Score first, and the phones are told afterwards. An app with another signature, such as a trial app, isn’t told of it: remove it once, install the signed app and link the phone again.
+
 **Remove** locks a phone out at once, also while it is connected. Do that first when a phone is lost. Switching the door off ends every connection and keeps your
 phones linked. An open port is found by strangers sooner or later: they are turned away before Score reads anything of theirs, and when there are many a line says so.
 Somebody who shares your phone's public address, as in a café's Wi-Fi or with many mobile providers, can keep the phone from connecting while they try, but can't get in.

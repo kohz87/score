@@ -71,6 +71,23 @@ class DoorTest {
     }
 
     @Test
+    fun `each request says who signed the app, when that is known`() {
+        val home = server()
+        repeat(2) { home.enqueue(json("{}")) }
+        val door = door(listOf(at(home.port)))
+        val before = AppBuild.signer
+        try {
+            for (signer in listOf(null, "ab".repeat(32))) {
+                AppBuild.signer = signer
+                door.get()
+                assertEquals(signer, home.takeRequest().headers["x-score-app-key"])
+            }
+        } finally {
+            AppBuild.signer = before
+        }
+    }
+
+    @Test
     fun `away from home the outside one answers, and back at home the first`() {
         val (outside, home) = server() to server()
         repeat(2) { outside.enqueue(json("1")) }

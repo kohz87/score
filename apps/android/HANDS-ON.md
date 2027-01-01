@@ -90,7 +90,7 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 
 ## A newer app
 
-When a newer app lies in Score's folder `android-app` (`apps/android/README.md`), the app says so.
+When Score has fetched a newer app from GitHub, or one lies in its folder `android-app` (`apps/android/README.md`), the app says so. From GitHub only the signed app hears of one, not the trial app.
 
 32. *"A newer Score app is ready" stands under You and behind the bell.*
 33. Press it, then **Get it from Score**, then **Save it on the phone**, and choose Downloads. *It says "Saved."* **(phone)**

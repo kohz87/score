@@ -13,7 +13,7 @@ import { mainAgent } from '../../domain/main-agent/main.ts'
 import { HttpError } from '../../errors.ts'
 import { snapshot } from '../../hub/snapshot.ts'
 import { setSettings } from '../store.ts'
-import { asked, phoneIn, stillAllowed, type Part } from './context.ts'
+import { asked, phoneIn, signerOfApp, stillAllowed, type Part } from './context.ts'
 import { isTimezone } from './quiet.ts'
 import { newestResults } from './results.ts'
 import { homeScreen } from './screens.ts'
@@ -23,7 +23,7 @@ export const deviceRoutes: Part = (app, deps) => {
   const { db, clock, getEpoch } = deps
 
   app.get('/hello', async (request) => {
-    const newest = await deps.newestApp.look()
+    const newest = await deps.newestApp.look(signerOfApp(request))
     const phone = phoneIn(request)
     const build = Number(request.headers['x-score-app'] ?? 0)
     const { asOfSeq, data: epoch } = snapshot(db, getEpoch)

@@ -1,7 +1,7 @@
 import { HttpError } from '../../errors.ts'
-import type { Part } from './context.ts'
+import { signerOfApp, type Part } from './context.ts'
 
-// The app itself, for a phone that is linked: what a person put into Score's own folder for it (docs/ANDROID.md). It answers an app of any
+// The app itself, for a phone that is linked: what lies in Score's own folders for it (docs/ANDROID.md). It answers an app of any
 // age, for one that is too old needs it most.
 
 export const updateRoute: Part = (app, deps) => {
@@ -17,8 +17,8 @@ export const updateRoute: Part = (app, deps) => {
         reply.raw.once('close', () => (under = false))
       },
     },
-    async (_request, reply) => {
-      const newest = await deps.newestApp.take()
+    async (request, reply) => {
+      const newest = await deps.newestApp.take(signerOfApp(request))
       if (!newest) throw new HttpError(404, 'not_found', 'Score has no app ready any more.')
       return reply.header('content-type', 'application/octet-stream').send(newest.bytes)
     },

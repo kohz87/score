@@ -3,6 +3,7 @@ import { providerKeys, type EnvironmentKeys, type ProviderKeys } from './auth/pr
 import { homeSealer } from './auth/sealing.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
+import { createAppUpdates, type AppUpdates } from './domain/app-updates/app-updates.ts'
 import { connectorsChanged } from './domain/mcp-servers/changed.ts'
 import { listProviderRows } from './domain/model-providers.ts'
 import { providerRef } from './domain/model-provider-ref.ts'
@@ -51,6 +52,8 @@ export interface ScoreParts {
   }
   /** Undefined in fake mode, which asks nobody for prices. */
   priceJob: PriceJob | undefined
+  /** New versions of the phone app (decision 282). In fake mode it asks nobody. */
+  appUpdates: AppUpdates
 }
 
 export const realClock: Clock = {
@@ -156,8 +159,11 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     memory: tools.memory,
     onError,
   })
-  const priceJob = fake || deps.providers ? undefined : createPriceJob({ db, onError })
+  const network = !fake && !deps.providers
+  const priceJob = network ? createPriceJob({ db, onError }) : undefined
+  const { home, updateRepo: repo } = config
+  const appUpdates = createAppUpdates({ db, home, repo, network, onError })
   const asks = { clock, provider, priceCall, windowOf }
   const webSearch = { hasKey, models: searchModels, serviceFor, program }
-  return { engine, keys, provider, tools, asks, webSearch, priceJob }
+  return { engine, keys, provider, tools, asks, webSearch, priceJob, appUpdates }
 }

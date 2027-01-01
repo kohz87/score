@@ -1,5 +1,6 @@
 import type { Devices } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
+import { AppCard } from './AppCard.tsx'
 import { DoorCard } from './DoorCard.tsx'
 import { devicesQuery } from './devices-queries.ts'
 import { PhonesCard } from './PhonesCard.tsx'
@@ -25,5 +26,6 @@ const Cards = ({ devices }: { devices: Devices }) => (
   <>
     <DoorCard door={devices.door} phones={devices.phones.length} />
     <PhonesCard devices={devices} />
+    <AppCard />
   </>
 )

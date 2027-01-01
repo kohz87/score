@@ -64,6 +64,7 @@ export function startBackgroundServices({
   // Live mode only. The list that comes with Score counts until a newer one is there; without one models have no price.
   lifecycle.priceJob?.loadBundled()
   lifecycle.priceJob?.start()
+  lifecycle.appUpdates?.start()
   lifecycle.signIns?.start()
   app?.telegram?.start()
   // Opens only what a person has opened, and nothing here waits for it.

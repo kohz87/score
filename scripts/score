@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Score launcher: score start|stop|restart|status|run|service|logs|pair|password|look|tls|tailscale|door. State lives in $SCORE_HOME (default ~/.score).
+# Score launcher: score start|stop|restart|status|run|service|logs|pair|password|look|tls|tailscale|door|app-key|app-release. State lives in $SCORE_HOME (default ~/.score).
 set -euo pipefail
 
 script="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -35,7 +35,7 @@ port="${SCORE_PORT:-8740}"
 host="${SCORE_HOST:-127.0.0.1}"
 
 usage() {
-  echo "Usage: score start|stop|restart|status|run|service install|status|uninstall [--purge]|logs [-f]|pair [address]|door [home [address]|tailscale|off [address]|port <number>]|password|look reset|restore <backup>|installation status|confirm-move|confirm-copy|reset-history|tls [--new-ca]|tailscale" >&2
+  echo "Usage: score start|stop|restart|status|run|service install|status|uninstall [--purge]|logs [-f]|pair [address]|door [home [address]|tailscale|off [address]|port <number>]|password|look reset|restore <backup>|installation status|confirm-move|confirm-copy|reset-history|tls [--new-ca]|tailscale|app-key [show] <file>|app-release" >&2
   exit 2
 }
 
@@ -886,6 +886,16 @@ cmd_door() {
   return 1
 }
 
+# The signed phone app (decision 282). The password is typed here each time, shown nowhere, and lives only until the build ends.
+cmd_app_release() {
+  node "$root/scripts/app-release.mjs" ready || return 1
+  local SCORE_APP_KEYSTORE_PASSWORD
+  IFS= read -rsp 'Password of your signing key (nothing shows while you type): ' SCORE_APP_KEYSTORE_PASSWORD || true
+  echo
+  export SCORE_APP_KEYSTORE_PASSWORD
+  node "$root/scripts/app-release.mjs"
+}
+
 case "${1:-}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
@@ -907,5 +917,8 @@ case "${1:-}" in
   # 7.7a: tell Score a home at a new path is a moved folder (confirm-move) or a copy (confirm-copy); reset-history starts a
   # new run history when Score is holding all agent work (a copied home, a lost journal).
   installation) shift; SCORE_HOME="$home" exec node "$root/scripts/installation.mjs" "$@" ;;
+  # The owner's key for the phone app, and a signed app made with it. Neither publishes anything.
+  app-key) shift; exec node "$root/scripts/app-key.mjs" "$@" ;;
+  app-release) cmd_app_release ;;
   *) usage ;;
 esac

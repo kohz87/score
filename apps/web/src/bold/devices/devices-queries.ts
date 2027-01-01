@@ -1,4 +1,5 @@
 import {
+  AppUpdatesSchema,
   DevicesSchema,
   PhoneLinkCodeSchema,
   type ConfirmPhoneRequest,
@@ -51,3 +52,17 @@ export async function newLink(client: QueryClient, password: string) {
   await client.invalidateQueries({ queryKey: devicesQuery.queryKey })
   return code
 }
+
+export const appUpdatesQuery = {
+  queryKey: ['app-updates'],
+  queryFn: async ({ signal }: { signal: AbortSignal }) =>
+    AppUpdatesSchema.parse(await apiFetch(`${PATH}/app`, { signal })),
+}
+async function changeApp(client: QueryClient, path: string, method: string, body?: unknown) {
+  const updates = AppUpdatesSchema.parse(await apiFetch(PATH + path, send(method, body)))
+  await client.cancelQueries({ queryKey: appUpdatesQuery.queryKey })
+  client.setQueryData(appUpdatesQuery.queryKey, updates)
+}
+export const putAppUpdates = (client: QueryClient, on: boolean) =>
+  changeApp(client, '/app', 'PUT', { on })
+export const checkForApp = (client: QueryClient) => changeApp(client, '/app/check', 'POST')

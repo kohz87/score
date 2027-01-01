@@ -4,4 +4,8 @@ package app.score.companion.core
 object AppBuild {
     @Volatile
     var number: Int = 1
+
+    /** SHA-256 of the certificate that signed this app, in hex, for `x-score-app-key`: Android lets only the same hands replace it. Null: not known. */
+    @Volatile
+    var signer: String? = null
 }

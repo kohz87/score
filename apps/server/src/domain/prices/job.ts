@@ -3,16 +3,14 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
 import { guardedFetch, GuardedFetchError, TOTAL_MS } from '../../net/guarded-fetch.ts'
+import { createDailyCheck } from '../daily-check.ts'
 import { acceptPrices } from './accept.ts'
 import { parsePriceList } from './parse.ts'
 import { createPriceStore, type PriceListSource } from './store.ts'
 
 const ORIGIN = 'https://models.dev'
 const LIST_URL = `${ORIGIN}/api.json`
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
-const RETRY_MS = [HOUR, 6 * HOUR]
+const DAY = 24 * 60 * 60_000
 
 export const UNREACHABLE = "The price list couldn't be reached."
 export const TOO_LARGE = 'The price list is too large.'
@@ -58,40 +56,10 @@ export function createPriceJob(options: {
     },
     options.fetch,
   )
-  // A random minute of the day (UTC), so that not every installation asks at once.
-  const minute = Math.floor(random() * 24 * 60) * MINUTE
-  let started = false
-  let stopped = false
-  let failures = 0
-  let timer: NodeJS.Timeout | undefined
-  let running: { done: Promise<PriceCheck>; abort: AbortController } | null = null
-
-  function plan(ms: number): void {
-    clearTimeout(timer)
-    if (!started || stopped) return
-    timer = setTimeout(() => void due(), ms)
-    timer.unref()
-  }
-  function untilDaily(): number {
-    const now = clock()
-    const today = now - (now % DAY) + minute
-    return (today > now ? today : today + DAY) - now
-  }
-  async function due(): Promise<void> {
-    // Planned first, so that no error ends the daily check. A check plans again when it is done.
-    plan(untilDaily())
-    try {
-      if (store.updateDaily()) await checkNow()
-      if (!stopped) store.pruneLists(clock())
-    } catch (error) {
-      onError(error)
-    }
-  }
-
-  async function download(abort: AbortController): Promise<string> {
+  async function download(signal: AbortSignal): Promise<string> {
     const response = await get(LIST_URL, {
       headers: { 'User-Agent': 'Score' },
-      signal: abort.signal,
+      signal,
     })
     if (response.ok) return await response.text()
     await response.body?.cancel()
@@ -108,40 +76,31 @@ export function createPriceJob(options: {
     return judged.ok ? { ok: true } : judged
   }
 
-  async function check(abort: AbortController): Promise<PriceCheck> {
+  async function check(signal: AbortSignal): Promise<PriceCheck> {
     let text: string
     try {
-      text = await download(abort)
+      text = await download(signal)
     } catch (error) {
       const large = error instanceof GuardedFetchError && error.code === 'too_large'
       const reason = large ? TOO_LARGE : UNREACHABLE
-      if (!stopped) store.noteProblem(reason)
+      if (!signal.aborted) store.noteProblem(reason)
       return { ok: false, reason }
     }
-    if (stopped) return { ok: false, reason: UNREACHABLE }
+    if (signal.aborted) return { ok: false, reason: UNREACHABLE }
     return judge('models.dev', text, new Date(clock()).toISOString())
   }
 
-  async function checkNow(): Promise<PriceCheck> {
-    if (stopped) return { ok: false, reason: UNREACHABLE }
-    if (running) return running.done
-    const abort = new AbortController()
-    const done = (async () => {
-      let ok = false
-      try {
-        const result = await check(abort)
-        ok = result.ok
-        return result
-      } finally {
-        running = null
-        const retry = ok ? undefined : RETRY_MS[failures]
-        failures = retry === undefined ? 0 : failures + 1
-        plan(retry ?? untilDaily())
-      }
-    })()
-    running = { done, abort }
-    return done
-  }
+  const daily = createDailyCheck<PriceCheck>({
+    ...{ clock, random, onError, check, isOn: () => store.updateDaily() },
+    firstMs() {
+      const checkedAt = store.checkedAt()
+      const age = checkedAt === null ? Infinity : clock() - checkedAt
+      // A time in the future is a clock that was wrong once: it must not stop the checks.
+      return age > DAY || age < 0 ? 0 : null
+    },
+    stopped: { ok: false, reason: UNREACHABLE },
+    after: () => void store.pruneLists(clock()),
+  })
 
   return {
     loadBundled() {
@@ -165,21 +124,6 @@ export function createPriceJob(options: {
         onError(error)
       }
     },
-    start() {
-      if (started || stopped) return
-      started = true
-      const checkedAt = store.checkedAt()
-      const age = checkedAt === null ? Infinity : clock() - checkedAt
-      // A time in the future is a clock that was wrong once: it must not stop the checks.
-      if (age > DAY || age < 0) void due()
-      else plan(untilDaily())
-    },
-    checkNow,
-    async stop() {
-      stopped = true
-      clearTimeout(timer)
-      running?.abort.abort()
-      await running?.done.catch(() => {})
-    },
+    ...daily,
   }
 }

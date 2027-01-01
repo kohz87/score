@@ -11,6 +11,7 @@ import type { Ingest } from './hub/ingest.ts'
 import type { NetworkDoor } from './network-door/door.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
+import type { AppUpdates } from './domain/app-updates/app-updates.ts'
 import type { PriceJob } from './domain/prices/job.ts'
 import type { SignIns } from './domain/connector-sign-in/sign-ins.ts'
 import type { ScoreEngine } from './engines/registry.ts'
@@ -48,6 +49,7 @@ export class ServerLifecycle {
   outbox: ApprovalOutbox | undefined
   port: HermesPort | undefined
   priceJob: PriceJob | undefined
+  appUpdates: AppUpdates | undefined
   programs: Pick<ConnectorPrograms, 'close'> | undefined
   signIns: Pick<SignIns, 'start' | 'stop'> | undefined
   retention: NodeJS.Timeout | undefined
@@ -96,6 +98,7 @@ export class ServerLifecycle {
     clearInterval(this.deliverySweep)
     // Joined too: a check that is running ends its request now and writes nothing more.
     if (this.priceJob) this.track(this.priceJob.stop())
+    if (this.appUpdates) this.track(this.appUpdates.stop())
     // Joined too: a new token that isn't stored would be lost.
     if (this.signIns) this.track(this.signIns.stop())
     try {

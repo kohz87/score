@@ -178,7 +178,7 @@ export interface AppApiDeps extends ShownElsewhere {
   changeModel: ChangeModel
   /** What an agent of Score's own can answer with: the models of the connections that work, as the page lists them. */
   modelsFor: ModelsFor
-  /** The app that a person put into Score's folder for their phones. */
+  /** The app that a person put into Score's folder for their phones, or that Score fetched for a phone with this signature. */
   newestApp: ReturnType<typeof newestApp>
   onError(this: void, error: unknown): void
 }
@@ -190,6 +190,12 @@ declare module 'fastify' {
   }
 }
 export type Part = (app: FastifyInstance, deps: AppApiDeps) => void
+
+/** Who signed the app that asks, as it says itself (since 0.4.1); it decides only which newer app is offered to it. */
+export const signerOfApp = ({ headers }: FastifyRequest): string | undefined => {
+  const signer = headers['x-score-app-key']
+  return typeof signer === 'string' ? signer : undefined
+}
 
 export const phoneIn = (request: FastifyRequest): Phone => {
   if (!request.phone) throw new HttpError(401, 'not_linked', 'This phone isn’t linked.')

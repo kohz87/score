@@ -14,3 +14,6 @@ __pycache__/
 .DS_Store
 __pycache__/
 .pytest_cache/
+
+# A signing key never belongs in here (decision 282).
+*.p12

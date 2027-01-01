@@ -252,6 +252,7 @@ export async function startServer(
     })
     lifecycle.score = score.engine
     lifecycle.priceJob = score.priceJob
+    lifecycle.appUpdates = score.appUpdates
     lifecycle.signIns = score.tools.mcp.signIns
     lifecycle.programs = score.tools.mcp.programs
     fake?.makeTeam(database, score.keys)

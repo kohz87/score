@@ -17,6 +17,8 @@ The steps are in the README under "Upgrading".
   repeating jobs, can lead a room, and see the pictures in a chat.
 - **The network door.** Open Score also from other computers at home, or for family through Tailscale, by HTTPS and only for browsers you
   paired: `scripts/score door home`. Off by default. Steps in docs/SETUP.md §6a.
+- **New versions of the phone app** come from this repository's releases to your own Score, which checks the signature and offers them to your phones.
+  Settings, Devices has the switch.
 - **Sandboxes.** Their commands run in Docker or behind bubblewrap, chosen for each agent.
 - **Home and a main agent** that does what you ask or gives the work to others and brings back the result, with a rule for
   each kind of action. A morning brief and looking around by itself are off until you turn them on.

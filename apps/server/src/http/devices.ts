@@ -1,8 +1,10 @@
 import {
+  AppUpdatesSchema,
   ConfirmPhoneRequestSchema,
   DevicesPasswordRequestSchema,
   DevicesSchema,
   PhoneLinkCodeSchema,
+  PutAppUpdatesRequestSchema,
   PutDoorAddressRequestSchema,
   PutDoorRequestSchema,
 } from '@score/contract'
@@ -11,6 +13,8 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
+import type { AppUpdates } from '../domain/app-updates/app-updates.ts'
+import { HttpError } from '../errors.ts'
 import type { Door } from '../phone/door.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { sessionKey } from './session.ts'
@@ -23,9 +27,15 @@ const ROOT = '/api/settings/devices'
  */
 export function registerDeviceRoutes(
   app: FastifyInstance,
-  deps: { db: ScoreDb; clock: () => number; door: Door; security: SecurityPassword },
+  deps: {
+    db: ScoreDb
+    clock: () => number
+    door: Door
+    security: SecurityPassword
+    appUpdates: AppUpdates
+  },
 ): void {
-  const { db, clock, door, security } = deps
+  const { db, clock, door, security, appUpdates } = deps
   const onRequest = async (_: FastifyRequest, reply: FastifyReply) => {
     reply.header('Cache-Control', 'no-store')
   }
@@ -66,6 +76,21 @@ export function registerDeviceRoutes(
   app.delete(`${ROOT}/phones/:phoneId`, mutation, async (request) => {
     door.remove(z.object({ phoneId: z.uuid() }).parse(request.params).phoneId)
     return devices(request)
+  })
+
+  /** New versions of the app from GitHub (decision 282). Without a password: only what the owner signed is ever taken. */
+  const updates = async () => AppUpdatesSchema.parse(await appUpdates.status())
+  app.get(`${ROOT}/app`, { onRequest, preHandler: paired }, updates)
+  app.put(`${ROOT}/app`, mutation, async (request) => {
+    appUpdates.setOn(PutAppUpdatesRequestSchema.parse(request.body).on)
+    return updates()
+  })
+  app.post(`${ROOT}/app/check`, mutation, async () => {
+    if (!appUpdates.asks)
+      throw new HttpError(409, 'unsupported', 'This Score doesn’t ask GitHub for the app.')
+    // A look that failed is in the answer, as `lastProblem`.
+    await appUpdates.checkNow()
+    return updates()
   })
 
   // Without a receipt: it would hold the secret. Asked for twice, the first code just ends.

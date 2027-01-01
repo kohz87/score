@@ -9,6 +9,7 @@ import { resolveJournalDir, type Config } from './config.ts'
 import { legacyJournalScope } from './installation-identity.ts'
 import { realHome } from './start-server-state.ts'
 import type { ScoreDb } from './db/index.ts'
+import type { AppUpdates } from './domain/app-updates/app-updates.ts'
 import { filesBeside } from './app-phone-files.ts'
 import { modelsForPhones } from './app-phone-models.ts'
 import { newestApp } from './app-phone-update.ts'
@@ -67,6 +68,7 @@ export function registerPhones(
   > & {
     keys: Pick<ProviderKeys, 'describe'>
     provider: ProviderFor
+    appUpdates: AppUpdates
     db: ScoreDb
     ingest: Ingest
     media: MediaStore
@@ -107,7 +109,7 @@ export function registerPhones(
     whyNoTasks,
     openingFor,
     filesBeside: filesBeside(deps),
-    newestApp: newestApp(config.home),
+    newestApp: newestApp(config.home, deps.appUpdates.forPhones),
     notes: deps.knowledge,
     outsideMemory: (id) =>
       allPages((cursor) => port.listMemory(id, cursor === null ? {} : { cursor })),
@@ -142,5 +144,6 @@ export function registerPhones(
     await door.stop()
     await (await api?.catch(() => undefined))?.close()
   })
-  registerDeviceRoutes(app, { db, clock, door, security: deps.securityPassword })
+  const { appUpdates, securityPassword: security } = deps
+  registerDeviceRoutes(app, { db, clock, door, security, appUpdates })
 }

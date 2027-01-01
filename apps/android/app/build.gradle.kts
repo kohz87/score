@@ -158,5 +158,18 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 }
 tasks.matching { it.name in listOf("packageRelease", "bundleRelease", "signReleaseBundle") }.configureEach { dependsOn(checkReleaseKey) }
 
+/** What the app says of itself to Score, which reads it in the signed file before it offers the app to a phone (decision 282). */
+abstract class AppFacts : DefaultTask() {
+    @get:Input abstract val words: Property<String>
+    @get:OutputDirectory abstract val folder: DirectoryProperty
+
+    @TaskAction fun write() = folder.get().file("score-app.json").asFile.writeText(words.get())
+}
+val appFacts = tasks.register<AppFacts>("appFacts") {
+    words.set("""{"app":"${setting("score.applicationId")}","build":${setting("score.build").toInt()},"version":"${setting("score.version")}","needs":${setting("score.needs").toInt()}}""")
+    folder.set(layout.buildDirectory.dir("generated/app-facts"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(appFacts, AppFacts::folder) }
+
 apply(from = "licences.gradle.kts")
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(tasks.named("licencePage")) { made -> made.property("page") as DirectoryProperty } }

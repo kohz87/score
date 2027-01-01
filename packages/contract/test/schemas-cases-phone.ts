@@ -129,6 +129,8 @@ export const phoneCases = [
   ['PhoneSettingsSchema', settings, { ...settings, quiet: { ...quiet, from: '24:00' } }],
   ['LinkedPhoneSchema', phone, { ...phone, lastPlace: 'Singapore' }],
   ['PhoneLinkSchema', link, { ...link, asks: { name: 'My phone', number: '12' } }],
+  ['AppUpdatesSchema', { on: true, setUp: true, checkedAt: at, ready: { version: '0.4.1', build: 10 }, held: null, lastProblem: null }, { on: true, setUp: true, checkedAt: at, ready: { version: '0.4.1', build: 0 }, held: null, lastProblem: null }], // prettier-ignore
+  ['PutAppUpdatesRequestSchema', { on: false }, { on: 'no' }],
   ['DevicesSchema', { door, phones: [phone], link, acts: [act] }, { door, phones: [phone], link }],
   ['PutDoorRequestSchema', { on: true, password }, { on: true }],
   ['PutDoorAddressRequestSchema', { port: 8797, outside: null, password }, { port: 80, outside: null, password }], // prettier-ignore

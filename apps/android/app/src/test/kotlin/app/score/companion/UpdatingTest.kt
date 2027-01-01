@@ -9,6 +9,7 @@ import app.score.companion.core.AppBuild
 import app.score.companion.core.net.Attempt
 import app.score.companion.keys.lookedAt
 import app.score.companion.keys.looksAt
+import app.score.companion.keys.signerOf
 import app.score.companion.model.Getting
 import app.score.companion.model.Looked
 import app.score.companion.model.Stage
@@ -159,6 +160,21 @@ class UpdatingTest : MadeUpLive() {
         val both = app("app.score.companion", 1, "aa", "bb")
         assertEquals(Looked.Own, lookedAt(both, app("app.score.companion", 2, "bb", "aa"), 2))
         for (some in listOf(arrayOf("aa"), arrayOf("aa", "cc"))) assertEquals(Looked.Strange, lookedAt(both, app("app.score.companion", 2, *some), 2))
+    }
+
+    /** Score offers an app that it fetched only to one that the same key signed (decision 282). */
+    @Test
+    fun `the app says by which one key it was signed, and nothing when that isn't clear`() {
+        assertEquals(sha(byteArrayOf(0xaa.toByte())), signerOf(app("app.score.companion", 1, "aa")))
+        for (unclear in listOf(app("x", 1), app("x", 1, "aa", "bb"), app("x", 1, "aa").apply { signingInfo = null })) assertNull(signerOf(unclear))
+    }
+
+    /** Score reads this file in the signed app and never the manifest, so the two must agree. */
+    @Test
+    fun `what the app says to Score of itself is what it is`() {
+        val said = RuntimeEnvironment.getApplication().assets.open("score-app.json").use { it.readBytes().decodeToString() }
+        val needs = checkNotNull(Regex(""""needs":([1-9][0-9]*)\}$""").find(said)).groupValues[1]
+        assertEquals("""{"app":"${BuildConfig.APPLICATION_ID}","build":${BuildConfig.VERSION_CODE},"version":"${BuildConfig.VERSION_NAME}","needs":$needs}""", said)
     }
 
     /** What `getPackageArchiveInfo` of each Android needs before it looks for the signer (AOSP; 17 read in its own code, 16 unknown and taken for the worst). */

@@ -26,6 +26,7 @@ import app.score.companion.keys.Finger
 import app.score.companion.keys.KeystoreSealer
 import app.score.companion.keys.PhoneKeys
 import app.score.companion.keys.looksAt
+import app.score.companion.keys.ownSigner
 import app.score.companion.model.Phone
 import app.score.companion.told.PhoneTelling
 import java.io.File
@@ -56,6 +57,7 @@ open class CompanionApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppBuild.number = BuildConfig.VERSION_CODE
+        AppBuild.signer = ownSigner()
     }
 }
 
