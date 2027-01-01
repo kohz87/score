@@ -26,6 +26,9 @@ WHERE w.kind = 'job' AND w.source = 'strangers' AND j.source IS NULL
   AND NOT EXISTS (SELECT 1 FROM score_tasks t WHERE t.job_id = w.id)
   AND NOT EXISTS (SELECT 1 FROM passed_tasks p WHERE p.job_id = w.id)
   AND NOT EXISTS (SELECT 1 FROM room_pins p WHERE p.room_id = j.room_id)
+  -- What the main agent made of a mail, sent here by one press: it stands in the chat as a message of the person.
+  AND NOT EXISTS (SELECT 1 FROM home_suggestions h WHERE h.outside = 1 AND h.state = 'done'
+    AND json_extract(h.action, '$.do') = 'answer' AND json_extract(h.action, '$.roomId') = j.room_id)
   AND NOT EXISTS (SELECT 1 FROM telegram_asked a WHERE a.job_id = w.id OR a.job_id IS NULL AND a.room_id = j.room_id)
   AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.job_id = w.id AND (m.parts LIKE '%"kind":"ref"%'
     OR m.parts LIKE '%"kind":"shared"%' OR m.parts LIKE '%"strangers":true%' OR m.parts LIKE '%"via":"telegram"%'
@@ -35,18 +38,25 @@ WHERE w.kind = 'job' AND w.source = 'strangers' AND j.source IS NULL
   AND NOT EXISTS (SELECT 1 FROM message_runs m WHERE m.job_id = w.id AND (m.orchestration_attempt_id IS NOT NULL
     OR instr(char(10) || COALESCE(m.admission_input, ''), char(10) || 'Decisions pinned in this room:' || char(10)) > 0
     OR instr(char(10) || m.input || char(10) || COALESCE(m.admission_input, ''), char(10) || 'This is what came of the work you gave out') > 0))
-  -- An agent wrote into the chat from elsewhere (`rooms.post`): no turn here made that message.
+  AND NOT EXISTS (SELECT 1 FROM message_runs m JOIN turn_messages t ON t.turn_id = m.turn_id WHERE m.job_id = w.id
+    AND instr(char(10) || t.input, char(10) || 'This is what came of the work you gave out') > 0)
+  -- An agent wrote into the chat from elsewhere (`rooms.post`): no turn here made that message. Whenever: what a repeating job
+  -- found has the time of its run, not the one in which it was posted.
   AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.job_id = w.id AND m.author_kind = 'agent'
-    AND m.created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', w.at, '-1 seconds') AND m.parts LIKE '%"kind":"text"%'
+    AND m.parts LIKE '%"kind":"text"%'
     AND NOT EXISTS (SELECT 1 FROM message_runs r WHERE r.message_id = m.id)
     AND NOT EXISTS (SELECT 1 FROM reply_parts p WHERE p.message_id = m.id));
 
 -- Files. Whatever else may have marked some where such a chat worked, while it still had turns, keeps it closed: it may have read them,
--- also when the mark is gone or the chat's own has replaced it.
-CREATE TABLE freed_places (id TEXT NOT NULL, folder TEXT NOT NULL, PRIMARY KEY (id, folder)) STRICT, WITHOUT ROWID;
+-- also when the mark is gone or the chat's own has replaced it. `since`: until then the chat's own look there had found none, which is
+-- up to the mark where it worked at that moment, else the start of its last turn there before it; '' where it came only later.
+CREATE TABLE freed_places (id TEXT NOT NULL, folder TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (id, folder)) STRICT, WITHOUT ROWID;
 INSERT INTO freed_places
-  SELECT f.id, p.folder FROM freed_chats f JOIN program_folders p ON p.job_id = f.id
-  UNION SELECT f.id, m.work_copy FROM freed_chats f JOIN message_runs m ON m.job_id = f.id WHERE m.work_copy IS NOT NULL;
+  SELECT p.id, p.folder, COALESCE((SELECT iif(COALESCE(r.ended_at, '9999') >= p.since, p.since, r.started_at)
+    FROM message_runs m JOIN runs r ON r.id = m.run_id WHERE m.job_id = p.id AND m.work_copy = p.folder
+      AND r.started_at <= strftime('%Y-%m-%dT%H:%M:%fZ', p.since, '+1 seconds') ORDER BY r.started_at DESC LIMIT 1), '')
+  FROM (SELECT f.id, f.since, p.folder FROM freed_chats f JOIN program_folders p ON p.job_id = f.id
+    UNION SELECT f.id, f.since, m.work_copy FROM freed_chats f JOIN message_runs m ON m.job_id = f.id WHERE m.work_copy IS NOT NULL) p;
 -- Other work that may have had words of strangers. `folder` NULL: nobody can say where it was.
 CREATE TABLE freed_others (folder TEXT, since TEXT NOT NULL, until TEXT NOT NULL) STRICT;
 INSERT INTO freed_others
@@ -58,14 +68,17 @@ INSERT INTO freed_others
   -- Of a chat that was deleted with its room only the runs are left.
   SELECT NULL, r.started_at, COALESCE(r.ended_at, '9999') FROM runs r
   WHERE r.runtime IN ('claude-code', 'codex') AND r.origin = 'score' AND r.score_turn_id IS NOT NULL
-    AND r.started_at <= (SELECT max(until) FROM freed_chats) AND COALESCE(r.ended_at, '9999') >= (SELECT min(since) FROM freed_chats)
+    AND r.started_at <= (SELECT max(until) FROM freed_chats) AND COALESCE(r.ended_at, '9999') >= (SELECT min(since) FROM freed_places)
     AND NOT EXISTS (SELECT 1 FROM message_runs m WHERE m.run_id = r.id)
   UNION ALL
+  -- Of an orchestration that was cleared away not even those: only that it was there, and until when at most.
+  SELECT NULL, '', h.at FROM orc_history h WHERE h.kind = 'pruned'
+  UNION ALL
   -- Score's own agents write in the folder of their own, which may have been another one before their page was changed.
-  SELECT iif(a.updated_at < (SELECT min(since) FROM freed_chats), a.workspace, NULL), r.started_at, COALESCE(r.ended_at, '9999')
+  SELECT iif(a.updated_at < (SELECT min(since) FROM freed_places), a.workspace, NULL), r.started_at, COALESCE(r.ended_at, '9999')
   FROM runs r LEFT JOIN agent_profiles a ON a.id = r.profile
   WHERE r.runtime = 'score'
-    AND r.started_at <= (SELECT max(until) FROM freed_chats) AND COALESCE(r.ended_at, '9999') >= (SELECT min(since) FROM freed_chats)
+    AND r.started_at <= (SELECT max(until) FROM freed_chats) AND COALESCE(r.ended_at, '9999') >= (SELECT min(since) FROM freed_places)
     AND EXISTS (SELECT 1 FROM tool_calls t WHERE t.run_id = r.id AND t.tool IN ('write_file', 'edit_file', 'terminal'))
     AND COALESCE((SELECT max(EXISTS (SELECT 1 FROM outside_words w WHERE w.kind = 'job' AND w.id = j.job_id AND w.source = 'strangers')) FROM (
         SELECT m.job_id FROM message_runs m WHERE m.run_id = r.id AND m.job_id IS NOT NULL
@@ -80,7 +93,7 @@ SELECT o.folder, o.path FROM outside_files o WHERE o.source = 'strangers' AND o.
     AND o.at >= strftime('%Y-%m-%dT%H:%M:%fZ', r.started_at, '-3 seconds') AND o.at <= COALESCE(r.ended_at, '9999'));
 CREATE TABLE freed_not (id TEXT PRIMARY KEY) STRICT;
 INSERT INTO freed_not
-  SELECT DISTINCT f.id FROM freed_chats f JOIN freed_places p ON p.id = f.id JOIN freed_others o ON o.since <= f.until AND o.until >= f.since
+  SELECT DISTINCT f.id FROM freed_chats f JOIN freed_places p ON p.id = f.id JOIN freed_others o ON o.since <= f.until AND o.until >= p.since
     AND (o.folder IS NULL OR o.folder = p.folder OR substr(o.folder, 1, length(p.folder) + 1) = p.folder || '/'
       OR substr(p.folder, 1, length(o.folder) + 1) = o.folder || '/')
   UNION SELECT p.id FROM freed_places p JOIN (
@@ -89,6 +102,17 @@ INSERT INTO freed_not
       UNION SELECT folder FROM outside_windows WHERE source = 'strangers' AND job_id NOT IN (SELECT id FROM freed_chats)
     ) o ON o.folder = p.folder OR substr(o.folder, 1, length(p.folder) + 1) = p.folder || '/'
       OR substr(p.folder, 1, length(o.folder) + 1) = o.folder || '/';
+-- Nobody can say where it worked, so nobody can say what it read.
+INSERT INTO freed_not SELECT id FROM freed_chats WHERE id NOT IN (SELECT id FROM freed_places) ON CONFLICT DO NOTHING;
+-- A call of Score's tools that names no turn counts for all open turns of its agent, here too (`jobsOf`).
+CREATE TABLE freed_calls (agent_id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (agent_id, at)) STRICT, WITHOUT ROWID;
+INSERT OR IGNORE INTO freed_calls
+  SELECT m.agent_id, t.started_at FROM outside_words w JOIN message_runs m ON m.job_id = w.id JOIN tool_calls t ON t.run_id = m.run_id
+  WHERE w.kind = 'job' AND w.source = 'strangers' AND w.id NOT IN (SELECT id FROM freed_chats)
+    AND (lower(t.tool) GLOB 'mcp__score__*' OR lower(t.tool) GLOB 'score.*');
+INSERT INTO freed_not SELECT DISTINCT f.id FROM freed_chats f JOIN message_runs m ON m.job_id = f.id JOIN runs r ON r.id = m.run_id
+  JOIN freed_calls c ON c.agent_id = m.agent_id AND c.at >= r.started_at AND c.at <= COALESCE(r.ended_at, '9999')
+  WHERE true ON CONFLICT DO NOTHING;
 -- What keeps one closed keeps all closed that worked in the same place, and so on from there.
 WITH RECURSIVE closed(id) AS (
   SELECT id FROM freed_not
@@ -105,10 +129,17 @@ INSERT INTO outside_files (folder, path, source, at, how, mark)
   SELECT o.folder, o.path, 'web', o.at, o.how, o.mark FROM outside_files o JOIN freed_files x ON x.folder = o.folder AND x.path = o.path
   WHERE o.source = 'strangers' ON CONFLICT DO NOTHING;
 DELETE FROM outside_files WHERE source = 'strangers' AND (folder, path) IN (SELECT folder, path FROM freed_files);
+-- Of two marks the earlier moment stays.
+UPDATE outside_windows AS o SET at = (SELECT min(s.at) FROM outside_windows s
+    WHERE s.folder = o.folder AND s.path = o.path AND s.job_id = o.job_id)
+  WHERE source = 'web' AND job_id IN (SELECT id FROM freed_chats);
+UPDATE outside_words AS o SET at = (SELECT min(s.at) FROM outside_words s WHERE s.kind = 'job' AND s.id = o.id)
+  WHERE kind = 'job' AND source = 'web' AND id IN (SELECT id FROM freed_chats);
 UPDATE OR IGNORE outside_windows SET source = 'web' WHERE source = 'strangers' AND job_id IN (SELECT id FROM freed_chats);
 DELETE FROM outside_windows WHERE source = 'strangers' AND job_id IN (SELECT id FROM freed_chats);
 UPDATE OR IGNORE outside_words SET source = 'web' WHERE kind = 'job' AND source = 'strangers' AND id IN (SELECT id FROM freed_chats);
 DELETE FROM outside_words WHERE kind = 'job' AND source = 'strangers' AND id IN (SELECT id FROM freed_chats);
+DROP TABLE freed_calls;
 DROP TABLE freed_not;
 DROP TABLE freed_files;
 DROP TABLE freed_others;

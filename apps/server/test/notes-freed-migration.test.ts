@@ -251,6 +251,57 @@ test('a chat that may have read mail in one folder keeps those closed that worke
   })
 })
 
+test('where it came only later, mail from before the mark counts as well, and a chat without a known place stays closed', () => {
+  const { sqlite } = before()
+  const stays = (work: (chats: Chats) => void) =>
+    trying(sqlite, (chats) => {
+      chats.wrong('work')
+      work(chats)
+      const was = marksOf(sqlite)
+      sqlite.exec(SQL)
+      expect(marksOf(sqlite)).toEqual(was)
+    })
+  // The mark on the file is gone by now, with the file or because the person said that the folder is fine.
+  const mailIn = ({ room, turn, mark }: Chats, folder: string, from: number, to: number) => {
+    room('mail')
+    turn('mail', 1, from, to, { folder })
+    mark('mail', 'strangers', at(from))
+  }
+  stays((chats) => {
+    mailIn(chats, '/p/late', -60, -30)
+    chats.turn('work', 3, END + 1, END + 5, { folder: '/p/late' })
+  })
+  // It had worked there before, and was elsewhere when it was marked.
+  stays((chats) => {
+    chats.turn('work', 0, -100, -90, { folder: '/p/late' })
+    mailIn(chats, '/p/late', -60, -30)
+    chats.turn('work', 3, END + 1, END + 5, { folder: '/p/late' })
+  })
+  stays(() =>
+    sqlite.exec(
+      'UPDATE message_runs SET work_copy = NULL; DELETE FROM program_folders; DELETE FROM outside_files',
+    ),
+  )
+})
+
+test('of two marks the earlier moment stays', () => {
+  const { sqlite } = before()
+  trying(sqlite, (chats) => {
+    chats.wrong('work')
+    chats.turn('work', 3, END + 1, null, { folder: HERE })
+    sqlite.prepare("UPDATE outside_words SET at = ? WHERE source = 'web'").run(at(MARK + 1))
+    const window = { folder: HERE, path: '', job_id: 'work' }
+    chats.add('outside_windows', { ...window, source: 'strangers', at: at(END + 1) })
+    chats.add('outside_windows', { ...window, source: 'web', at: at(END + 2) })
+    sqlite.exec(SQL)
+    const { words, windows } = marksOf(sqlite)
+    expect([...words, ...windows].map(({ source, at: when }) => [source, when])).toEqual([
+      ['web', at(MARK, 1)],
+      ['web', at(END + 1)],
+    ])
+  })
+})
+
 test('a folder that only such a chat works in now is open as of the web', () => {
   const { sqlite } = before()
   trying(sqlite, (chats) => {

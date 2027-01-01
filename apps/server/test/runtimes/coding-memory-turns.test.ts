@@ -274,8 +274,8 @@ test('the program’s own tools don’t end its notes, the screen counts as the 
   await makeRoom()
   const [no] = await turn([{ tool: 'McpTaskCheck' }, remember('Four')])
   expect(no).toContain('can’t be written in this chat any more')
-  // Two ways out, and nothing said of it that may be untrue.
-  expect(no).toContain('themselves in Knowledge › Memory, or ask for it in a new chat')
+  // The way out that always works, and nothing said of it that may be untrue.
+  expect(no).toContain('write the line themselves in Knowledge › Memory.')
   expect(no).not.toMatch(/mail|strangers/)
   expect(waiting().map((one) => one['text'])).toEqual(['Two', 'Three'])
 })

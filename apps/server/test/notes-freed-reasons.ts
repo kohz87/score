@@ -26,7 +26,43 @@ export const BESIDE: Record<string, (chats: Chats) => void> = {
     step(turn('home', 1, 5, 700, { runtime: 'score', run: { profile: 's' } }), 'terminal', at(6))
     mark('home', 'strangers', at(6))
   },
+  'the same agent with mail elsewhere, while this chat had no turn': ({
+    room,
+    turn,
+    step,
+    mark,
+  }) => {
+    room('between')
+    step(turn('between', 1, 90, 110, { folder: '/p/mail' }), 'mcp__score__tasks_list', at(100))
+    mark('between', 'strangers', at(100))
+  },
+  'suggestions that were sent to another chat, or that hold nothing from outside': ({ add }) => {
+    add('home_suggestions', { ...suggestion, id: 'elsewhere', action: answerIn('r-mail') })
+    add('home_suggestions', { ...suggestion, id: 'inside', outside: 0, action: answerIn('r-work') })
+    add('home_suggestions', {
+      ...suggestion,
+      id: 'no',
+      state: 'not_now',
+      action: answerIn('r-work'),
+    })
+  },
+  'an orchestration that was cleared away before': ({ add }) =>
+    add('orc_history', { orchestration_id: 'old', kind: 'pruned', detail: '{}', at: at(-10) }),
   'a second chat with the same mistake': ({ wrong }) => wrong('twin'),
+}
+const answerIn = (roomId: string) =>
+  JSON.stringify({ do: 'answer', roomId, roomName: 'x', text: 'x' })
+const suggestion = {
+  agent_id: 's',
+  at: at(0),
+  title: 'x',
+  why: 'x',
+  source: '{}',
+  source_key: 'x',
+  pieces: '{}',
+  outside: 1,
+  state: 'done',
+  ended_at: at(1),
 }
 const provider = {
   id: 'p',
@@ -103,6 +139,55 @@ export const REASONS: Record<string, Reason> = {
     })
     mark('work', 'strangers', at(minute))
   },
+  'Telegram, when no job was named': ({ add, mark }, minute) => {
+    add('telegram_asked', {
+      message_id: 'gone',
+      telegram_id: 1,
+      room_id: 'r-work',
+      job_id: null,
+      at: at(minute),
+    })
+    mark('work', 'strangers', at(minute))
+  },
+  'a suggestion from mail that was sent here': ({ add, mark }, minute) => {
+    add('home_suggestions', {
+      ...suggestion,
+      id: 'mail',
+      action: answerIn('r-work'),
+      ended_at: at(minute),
+    })
+    mark('work', 'strangers', at(minute))
+  },
+  'a step of an orchestration': ({ mark }, minute, sqlite) => {
+    sqlite
+      .prepare("UPDATE message_runs SET orchestration_attempt_id = 'x' WHERE run_id = ?")
+      .run(here(minute))
+    mark('work', 'strangers', at(minute))
+  },
+  'an orchestration that was cleared away since': ({ add, mark }, minute) => {
+    add('orc_history', { orchestration_id: 'x', kind: 'pruned', detail: '{}', at: at(minute) })
+    if (minute < MARK) mark('work', 'strangers', at(minute))
+  },
+  'the result of a task that came while it worked': ({ add, mark }, minute) => {
+    const input = 'This is what came of the work you gave out. x'
+    add('turn_messages', { turn_id: `t-${here(minute)}`, message_id: 'm-work', input })
+    mark('work', 'strangers', at(minute))
+  },
+  'what a repeating job had found long before it was posted': ({ message, mark }, minute) => {
+    const by = { author_kind: 'agent', author_agent_id: 'b', created_at: at(-500) }
+    message('work', 'routine:x', '[{"kind":"text","text":"x"}]', by)
+    mark('work', 'strangers', at(minute))
+  },
+  'a call of its agent from another chat': ({ room, turn, step, mark }, minute) => {
+    room('other')
+    step(
+      turn('other', 1, minute - 1, minute + 1, { folder: '/p/mail' }),
+      'mcp__score__tasks_list',
+      at(minute),
+    )
+    mark('other', 'strangers', at(minute))
+    mark('work', 'strangers', at(minute, 1))
+  },
   'an agent that wrote from elsewhere': ({ message, mark }, minute) => {
     message('work', 'post', '[{"kind":"text","text":"x"}]', {
       author_kind: 'agent',
@@ -166,6 +251,13 @@ export const REASONS: Record<string, Reason> = {
     mark('work', 'strangers', at(minute))
   },
   'another chat in its folder': beside(HERE),
+  'another chat in its folder, which only its turns name': (chats, minute, sqlite) => {
+    sqlite.exec(
+      "UPDATE program_folders SET folder = '/p/else' WHERE job_id = 'work'; DELETE FROM outside_files",
+    )
+    beside(HERE)(chats, minute, sqlite)
+    chats.file('work.ts', at(SECOND, 500))
+  },
   'another chat below its folder': beside(`${HERE}/src`),
   'another chat above its folder': beside('/p'),
   'a chat in its folder that was deleted': ({ run, mark }, minute) => {
@@ -182,6 +274,16 @@ export const REASONS: Record<string, Reason> = {
       at(minute),
     )
     mark('other', 'strangers', at(minute - 1))
+    if (minute < MARK) mark('work', 'strangers', at(minute))
+  },
+  'an agent of Score that worked there in a chat that was deleted': (
+    { add, run, step, mark },
+    minute,
+  ) => {
+    add('model_providers', provider)
+    add('agent_profiles', { ...profile, workspace: HERE, updated_at: at(-100) })
+    run('gone', 'score', minute - 1, minute + 1, { profile: 's' })
+    step('gone', 'write_file', at(minute))
     if (minute < MARK) mark('work', 'strangers', at(minute))
   },
   'an agent of Score whose folder was changed since': ({ add, room, turn, step, mark }, minute) => {
