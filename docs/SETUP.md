@@ -121,7 +121,86 @@ sudo apt install -y bubblewrap
 codex exec --disable apps -m gpt-6.1-sol -s read-only "run: ls" # should list files, not fail with RTM_NEWADDR
 ```
 
+## 6a. From other computers: the network door (optional, decision 280)
+Score goes on working at `http://127.0.0.1:…` on its own computer exactly as before, and opens **also** at addresses you name, always by
+HTTPS, on port 8798. It is off until you name one. Nothing has to be restarted to open or close it.
+
+**Who you let in acts as you.** Score has no accounts: a paired browser reads every chat and can do nearly everything you can. Pair only people you would let sit at
+your own computer. Set the security password **before** the first link (`scripts/score password`), or the first person who opens Settings there can choose it.
+
+**Never forward this port on your router.** It is made for your home network and for Tailscale, not for the internet.
+
+### In your home network
+On the computer Score runs on:
+```bash
+scripts/score password                 # once, if you have none yet
+scripts/score door home                # finds this computer's home address, makes its certificate, opens the door
+scripts/score pair 192.168.1.20        # a link for one browser: works once, for 15 minutes
+```
+If the computer has several home addresses, the second command lists them; name one: `scripts/score door home 192.168.1.20`. If
+it has a firewall, allow TCP 8798 from your home network only.
+
+**A fixed address.** In the router, reserve this computer's address (often "DHCP reservation" or "always give this device the same IP address"). With
+another address the door is shut, `scripts/score status` says so, and you run `scripts/score door home` again.
+
+**Once on each other computer: the certificate.** Open `http://192.168.1.20:8798` there (with `http`). The page has a download, `score-ca.crt`, and these steps:
+- **Windows:** open the file, **Install Certificate**, **Current User**, **Place all certificates in the following store**, **Trusted Root Certification
+  Authorities**. Windows shows a thumbprint (SHA-1) and asks. Restart the browser.
+- **macOS:** open the file; Keychain Access adds it. Open the entry "Score local CA", **Trust**, **Always Trust**.
+- **Linux:** Chrome: **Settings**, **Privacy and security**, **Security**, **Manage certificates**, **Authorities**, **Import**, and trust it for websites. Firefox, on every
+  system: **Settings**, **Certificates**, **View Certificates**, **Authorities**, **Import**.
+
+Before you trust it, compare the fingerprint that computer shows with the one `scripts/score door` shows on Score's computer: the file came by plain HTTP, and somebody in the same network could have
+changed it. Or carry `~/.score/tls/ca.crt` over on a USB stick. It is a public file. Its private key, `ca.key`, never leaves Score's computer: whoever has it could pretend
+to be any website to the computers that trust it. Then open the pairing link there.
+
+**Who is in the same network,** guests on your Wi-Fi too, can reach the page that asks for a pairing link and the download, and no more. Most routers
+have a guest network that keeps guests away from your computers; use it.
+
+### For family elsewhere, through Tailscale
+They keep their own Tailscale network; you share this one computer with them.
+
+1. **First close the other ports.** Sharing shares the computer, not one port. The policy that a new tailnet begins with allows everything (`"src": ["*"]`), and `*` includes the people you
+   share with ([sharing](https://tailscale.com/kb/1084/sharing), [policy syntax](https://tailscale.com/kb/1337/policy-syntax)). They would reach SSH and every other program
+   that listens on the Tailscale address. In the admin console, **Access controls**, replace that rule **before** you share:
+   ```json
+   "grants": [
+     { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+     { "src": ["autogroup:shared"], "dst": ["100.101.102.103"], "ip": ["tcp:8798"] }
+   ]
+   ```
+   `100.101.102.103` stands for this computer's Tailscale address. Rules only add up, so no other rule, in `grants` or in `acls`, may have `*` or `autogroup:shared` as
+   its source. If you have devices with tags, give them a rule of their own (`"src": ["autogroup:tagged"]`), and keep what your policy has for
+   `ssh`. Check with a shared device that, for example, port 22 doesn't answer.
+2. On this computer, with MagicDNS and HTTPS certificates on (admin console, **DNS**) and `sudo tailscale set --operator=$USER` done once:
+   ```bash
+   scripts/score door tailscale         # fetches the ts.net certificate and opens the door there
+   scripts/score pair box.example.ts.net
+   ```
+3. In the admin console, **Machines**, this computer, **Share**, send the invitation. Your family accepts it with their own account (an
+   owner or admin of their network has to) and then opens your pairing link. They install no certificate.
+
+Score renews that certificate once a day while it runs, as far as it is due.
+
+### Seeing, changing and closing it
+```bash
+scripts/score door                      # where it is open, or what is missing; the fingerprints of ca.crt
+scripts/score door off 192.168.1.20     # one address; without an address, all
+scripts/score door port 8799            # another port; browsers there have to be paired again
+```
+`scripts/score status` and `scripts/score pair` show the addresses too. Paired browsers stand in Settings › Remote access and security, each with the address it
+uses ("192.168.1.31 via 192.168.1.20:8798"); remove one there. Closing an address doesn't unpair them: they work again when it opens.
+
+What doesn't work through this door, whoever is paired: the web terminal, linking phones, the trigger addresses for outside apps (`/hooks`), and the
+plugin door of Hermes. Shared pages (`/s/…`) need a paired browser. Passkeys work at the ts.net name, each for that address, and not at a number. A connector's
+sign-in with Google can't come back to a number: do that on Score's own computer. What stands against whom: [threats/network-door.md](threats/network-door.md).
+
+The settings are in `$SCORE_HOME/network-door.json`; remote mode (§6b) ignores them, for it listens on the network itself. `scripts/score tls --new-ca` makes a new authority and signs the
+door's certificates again; every computer then has to install the new `ca.crt`. A home certificate is valid for 825 days; two weeks before its end `status` says so, and `scripts/score
+door home <address>` makes a new one.
+
 ## 6b. Remote access (optional)
+Instead of §6a: Score as a whole on the network, for example on a server without a screen.
 Default is local only (`127.0.0.1`); a non-loopback `SCORE_HOST` without `SCORE_REMOTE=1` is refused. Build the web app first
 (`pnpm build`); remote mode serves `apps/web/dist` itself.
 

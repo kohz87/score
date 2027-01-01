@@ -427,6 +427,8 @@ Reports read `runs`, `tool_calls`, `approvals` and `tasks_proj` history, kept â‰
   serves only the HTTPS setup guide (`/setup/https`, `426 https_required` under `/api`, `308` elsewhere). Without a
   certificate Score starts in guide-only mode and serves nothing else. `SCORE_REMOTE_INSECURE_HTTP` was removed.
   Remote mode never touches Hermes configuration, keys, plugins or gateways.
+- **D7.2b The network door (decision 280, opt-in).** Local mode can also listen on named private or Tailscale addresses, HTTPS only. Its listener marks each request
+  (`auth/door-passage.ts`), and the guards hold marked requests to the rules of D7.2. Threats: `docs/threats/network-door.md`.
 - **D7.1 Human decisions** (approval decisions, grants, rule changes, credential actions) additionally require a
   **paired browser session**. On first run the server prints a one-time pairing URL **to its own terminal**. The
   browser exchanges it for an HttpOnly, SameSite=Strict session cookie. The server stores only a hash, never in a

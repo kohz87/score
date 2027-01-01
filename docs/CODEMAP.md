@@ -1347,6 +1347,7 @@ likely to be the entry point for a change.
 - `apps/server/src/telegram/tells.ts` — what agents write to the person: the switch and the list, the limits, the text, how it went; `apps/server/src/domain/telling/` — `turn.ts` (did the person ask for it or refuse it), `typed.ts` (the note of what they typed, made where the row is stored), `words.ts` (a yes or a no in a text), `phone.ts` (what the tool sees of Telegram); `apps/server/src/mcp/handlers/tell.ts` — the tool `person.tell` (decision 231).
 - `apps/server/src/app-telegram.ts` — puts Telegram together: the service, its routes, and the made-up one in fake mode; `app-key-door.ts` is the key door with everything it needs.
 - `apps/server/src/http/telegram.ts` — the routes of the card (section 32).
+- `apps/server/src/network-door/` — Score in local mode, also at named addresses by HTTPS (decision 280, `docs/threats/network-door.md`). `door.ts` opens and shuts it and says what is missing; `listener.ts` (one address), `certificate.ts`, `addresses.ts` (which of them this computer has now), `settings.ts` (the file; `scripts/door.mjs` uses it too).
 - `apps/server/src/phone/` — the door for the Android app (decision 232, `docs/threats/app-door.md`). `door.ts` opens and shuts it; `listener.ts` (TLS, whose key it is), `narrow.ts` (how many bytes before the handshake is done), `gate.ts` (who may begin a handshake; pure), `mark.ts` (the file outside the home that tells a backup), `linking.ts` (the second listener, while a QR code is shown), `proofs.ts` (which bytes are signed; pure), `certificate.ts` and `der.ts` (Score's certificate), `keys.ts`, `identity.ts` (Score's key, sealed), `places.ts` (home or outside), `strangers.ts` (their number), `store.ts` (the phones and the door in the database), `acts.ts` (what phones changed about the agents, for Settings › Devices).
 - `apps/server/src/phone/api/` — the API of the app, `docs/APP-API.md`: `routes.ts` (the list), `app.ts` (the application), `context.ts` (what it needs of Score: the seam; `stillAllowed`, the look before each write), `commands.ts` (which commands a phone may send), `shown-chats.ts` (which chats it sees), `chats.ts`, `sends.ts` (exactly once), `waiting.ts` and `card.ts` (approvals, questions), `alike.ts` (which letters and signs of other languages may stand where; pure), `tasks.ts`, `task-view.ts` (a task as the app shows it, and which of them wait), `task-moves.ts` (what can be done with a task) and `task-acts.ts` (doing it), `start-card.ts` and `start-tasks.ts` (a signed Start), `files.ts`, `device.ts`, `update.ts` (the app itself, for a phone that wants the newer one), `results.ts` (what was finished lately, for Home), `reports.ts` with `report-view.ts` (the figures of Reports for a phone; the second is pure) and `without-places.ts` (a reason without the addresses and files of the computer), `agents.ts` (pause, resume, model; decision 235), `screens.ts` with `screens-view.ts` and `screen-steps.ts` (the agents' screens, and what a step may say; decision 237) and `screens-stop.ts` (ending the work on one), Knowledge (decision 238): `notes.ts` (reading), `notes-view.ts` (a note as the phone gets it), `note-text.ts` (the shown text and changes to it; pure), `notes-write.ts` (every write), `notes-acts.ts` (what the writes have in common) and `memory.ts` (what agents remember), `quiet.ts`, `stream.ts`, `notices.ts`, `standing.ts` (what still waits, for a phone in the pocket; what only the web answers as notices), `views.ts`.
 - `apps/server/src/app-phone.ts` — puts the door together with the rest of Score; `app-phone-update.ts` — which app lies in Score's folder for the phones; `app-phone-files.ts` — how many files of a task's work its result doesn't show; `app-phone-models.ts` — which models a phone may choose for an agent; `app-phone-commands.ts` — which commands the app may approve, and the lines that say why care is needed (decision 274); `apps/server/src/http/devices.ts` — the routes of Settings › Devices (section 33).
@@ -1668,6 +1669,8 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-code.ts` — `buildServerCode`: the parts of Code with their routes, its clean-up, and its end before the sandboxes and the database; `codeOf` says where its box is.
 - `apps/server/src/start-server-knowledge.ts` — `startKnowledge`: the vault at start, and whether it is new.
 - `apps/server/src/start-server-guide.ts` — HTTPS setup-guide server.
+- `apps/server/src/auth/door-passage.ts` — which door a request came through, and the key of a session there (decision 280).
+- `apps/server/src/start-server-network-door.ts` — the network door as Score starts it, and the link for `scripts/score pair <address>`.
 - `apps/server/src/start-server-lifecycle.ts` — ordered shutdown of server resources and background jobs.
 - `apps/server/src/start-server-options.ts` — startup options (some for tests only: made-up coding units, model, computer and time) and the removed insecure-flag message.
 - `apps/server/src/start-server-score.ts` — builds Score's own runtime at start: keys, providers (scripted ones in fake mode), tools, engine, price job.
@@ -2505,6 +2508,12 @@ likely to be the entry point for a change.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites; `db-tables.ts`: every table after the newest migration.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
 - `apps/server/test/runtimes/coding-units-runtime-helpers.ts` — shared runtime harness, boot helpers, row readers and seeded recovery fixtures.
+- `apps/server/test/network-door-helpers.ts` — a made-up Score with its door on loopback addresses, made-up certificates, and a browser for it.
+- `apps/server/test/network-door-routes.invariants.test.ts` — every route at the door beside remote mode.
+- `apps/server/test/hermes/bridge/network-door.test.ts` — the bridge isn’t at the door.
+- `apps/server/test/network-door.test.ts` — cookies, links, certificates, addresses that come and go.
+- `apps/server/test/network-door-settings.invariants.test.ts` — which addresses and ports are taken.
+- `apps/server/test/scripts/score-door.test.ts` — `scripts/score door` and `pair <address>`.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
 - `apps/server/test/remote-helpers.ts` — shared remote config, app/pairing setup, cleanup and TLS fixtures for the feature-split remote suites.
 - `apps/server/test/score-memory-skills-migration.test.ts` — the memory and skills tables: rehearsal, and rows the contract reads.
@@ -2796,6 +2805,7 @@ likely to be the entry point for a change.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.
 - `scripts/license-policy.mjs` — allowed license policy.
+- `scripts/door.mjs` — `scripts/score door`: checks and writes the settings of the network door, and says where it is open.
 - `scripts/start.mjs` — production launcher for the built app.
 - `scripts/bold-frame-compare.mjs` — browser entry for the bold prototype-versus-app screenshot and metric run.
 - `scripts/bold-frame-paths.mjs` — output, build and prototype/board paths for the bold frame comparison.

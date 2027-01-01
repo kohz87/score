@@ -535,6 +535,8 @@ The gear opens Settings. Its sections, as listed on the left:
   browsers and open terminals (listed and closable). The **Terminal** is off unless Score started with `SCORE_TERMINAL=1`.
   It works only over HTTPS in remote mode, asks for the security password set on the host (`scripts/score password`), runs
   as your user, closes after 15 minutes idle, and at most two are open.
+  Score on another computer at home, or for family through Tailscale: [SETUP §6a](SETUP.md#6a-from-other-computers-the-network-door-optional-decision-280).
+  Whoever you pair acts as you. Each browser in the list shows the address it uses. At those addresses there is no terminal, and phones can't be linked.
 - **Devices**: the Score app on your phone: see [The app on your phone](#the-app-on-your-phone).
 - **Advanced**: every Hermes setting, with pending changes listed before they apply.
 - **System**: Score's version and updates, **Backups** and restore, **Library access**, **Shares** (read-only links, which

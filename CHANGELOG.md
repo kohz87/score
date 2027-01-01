@@ -15,6 +15,8 @@ The steps are in the README under "Upgrading".
 - **Score's own runtime.** Agents on Anthropic, OpenAI, Gemini, xAI, OpenRouter, NanoGPT or any OpenAI-compatible address,
   also a model on your own network. Keys are sealed on the server. These agents have memory, skills, helpers, tasks and
   repeating jobs, can lead a room, and see the pictures in a chat.
+- **The network door.** Open Score also from other computers at home, or for family through Tailscale, by HTTPS and only for browsers you
+  paired: `scripts/score door home`. Off by default. Steps in docs/SETUP.md §6a.
 - **Sandboxes.** Their commands run in Docker or behind bubblewrap, chosen for each agent.
 - **Home and a main agent** that does what you ask or gives the work to others and brings back the result, with a rule for
   each kind of action. A morning brief and looking around by itself are off until you turn them on.

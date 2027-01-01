@@ -480,6 +480,16 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
   Absent: Hermes is here or was once, and a version Score hasn't checked is said.
 - `POST /api/session/pair` `{ token: string }` → `204` + `Set-Cookie: score_session=…` (one-time token printed by
   the server on its terminal). `GET /api/session` → `{ paired: boolean }`. `DELETE /api/session` → `204`.
+- **The network door** (decision 280; local mode only, off by default). Score in local mode also answers at named addresses `https://<home address or ts.net name>:8798`.
+  Which rules count belongs to the request: what comes through the door is held to those of remote mode below (public list, exact `Host` and `Origin`, `no-store`, session
+  lifetimes, limits), and one local request beside it to those of local mode. Differences from remote mode:
+  - The cookie is `__Host-score_session` and counts only at the address that set it. A pairing token counts only at the address it was made for.
+  - `/hooks/*` and `/s/*` aren't public: `401 not_paired`. For a paired browser `/bridge/*`, `/hooks/*` and `/api/terminal/*` are `404 not_found`, and `/api/settings/devices*` is `403 forbidden`.
+  - `GET /api/session/security` through the door: `origins` has only its own address and `terminal` is false. On Score's own port `origins` lists the local address first, then the
+    open addresses of the door, and `POST /api/session/pairing-links` takes any of them as `origin`.
+  - `PairedBrowser.address` of its browsers is `<ip> via <host>:<port>`. They are listed, renewed and revoked from every address.
+  - `POST /api/rooms/:id/shares` answers with a `url` at the address it was asked at.
+  - Plain HTTP on that port: at a home address `/setup/https` and `/setup/https/score-ca.crt` as below, `426` under `/api`, else `308`; at a ts.net name only `426` and `308` to the https address.
 - **Remote access mode** (`SCORE_REMOTE=1`, ARCHITECTURE D7.2; absent in local mode). The server denies every request that
   lacks a paired session except this exact public list: `POST /api/session/pair`, the two passkey sign-in routes (5.28), `GET /api/session` (boolean only),
   `GET /api/health` (`{ ok, contract }` only) and the built static web assets (`GET` only). HEAD, encoded aliases, previews,

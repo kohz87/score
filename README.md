@@ -111,7 +111,8 @@ they can reach under [Security model](#security-model).
 ### 4. From another computer or a phone's browser
 
 Score listens only on `127.0.0.1` by default. The quickest safe way in is an SSH tunnel:
-`ssh -N -L 8740:127.0.0.1:8740 <user>@<host>`, then open `http://127.0.0.1:8740`. For every day, turn on **remote mode**,
+`ssh -N -L 8740:127.0.0.1:8740 <user>@<host>`, then open `http://127.0.0.1:8740`. For every day, open the
+**network door** to your home network or to family over Tailscale ([docs/SETUP.md](docs/SETUP.md) §6a), or turn on **remote mode**,
 which is always HTTPS, with Score's own certificate or one from Tailscale: [docs/SETUP.md](docs/SETUP.md) §6b.
 
 ### 5. The Android app
@@ -187,7 +188,7 @@ with access to the server's terminal (or `$SCORE_HOME`) can get.
 
 ## Security model
 
-- **Local by default.** Score listens on `127.0.0.1` only. Remote mode is always HTTPS, and only for the addresses you list.
+- **Local by default.** Score listens on `127.0.0.1` only, until you name other addresses (`scripts/score door`). Remote mode is always HTTPS, and only for the addresses you list.
 - **What leaves your computer.** What agents send to the model providers, connectors, search services and Telegram that you
   set up, and the pages they open. Score itself fetches a public price list once a day, which you can turn off in Settings.
 - **Keys and sign-ins are sealed** in Score's database and never shown again in full. The key to them lies in the same folder
