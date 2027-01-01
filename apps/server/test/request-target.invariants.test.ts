@@ -3,13 +3,17 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect as tlsConnect } from 'node:tls'
 import type { FastifyInstance } from 'fastify'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { buildBridgeApp } from '../src/app.ts'
 import { loadConfig } from '../src/config.ts'
 import { buildGuideApp } from '../src/http/https-guide.ts'
 import { startServer } from '../src/start-server.ts'
-import { parseRouteTree } from './helpers/route-tree.ts'
+import { addressOf, routesOf } from './helpers/registered-routes.ts'
 import { cleanup, directory, headers, makeApp, pair, tlsEnv } from './remote-helpers.ts'
+
+vi.mock('fastify', async (original) =>
+  (await import('./helpers/registered-routes.ts')).recording(await original()),
+)
 
 // Invariant: who isn't paired gets nothing from any GET route of remote mode, however the request line names it. The router takes
 // "GET http://x/api/system" for /api/system, so a guard that reads the line in another way than the router lets data out. Real
@@ -65,14 +69,15 @@ const ask = async (line: string) => statusOf(await raw(app, line, true, headers.
 const OPEN = ['/', '/*', '/api/health', '/api/session', '/assets/app.js', '/index.html', '/pair']
 
 test('unpaired, every GET route but the public ones is refused, in every form of the request line', async () => {
-  const paths = parseRouteTree(app.printRoutes({ commonPrefix: false }))
-    .filter(({ method }) => method === 'GET')
-    .map(({ path }) => path)
+  const routes = routesOf(app).filter(({ method }) => method === 'GET')
+  const paths = routes.map(({ path }) => path)
+  expect(paths).toContain('/api/knowledge/files/*')
   expect(paths.length).toBeGreaterThan(100)
   const answered: string[] = []
   const wrong: string[] = []
-  for (const path of paths) {
-    const url = path.replace(/:[A-Za-z]+/g, 'x').replace(/\*/g, 'x')
+  for (const route of routes) {
+    const { path } = route
+    const url = addressOf(route)
     const plain = await ask(`GET ${url}`)
     if (plain < 400) answered.push(path)
     // A token nobody gave, and a file that isn't there yet: the route itself says so.

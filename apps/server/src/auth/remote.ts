@@ -3,6 +3,7 @@ import type { Config } from '../config.ts'
 import { HttpError } from '../errors.ts'
 import { doorCookie, readCookie, SESSION_COOKIE, sessionCookie } from './cookies.ts'
 import { hostOf, passageOf } from './door-passage.ts'
+import { requirePaired } from './human.ts'
 
 const publicRoutes = new Set([
   'POST /api/session/pair',
@@ -39,6 +40,8 @@ export function registerRemoteGuard(
 ): void {
   const authorities = new Set(config.remote?.origins.map(hostOf))
   const checkLocal = localHostCheck(config)
+  /** Requests that need no pairing, as it was decided when they began. */
+  const open = new WeakSet<object>()
   // Handlers may set their own cache policy (media: private, 1 h); remote responses must never outlive the session.
   app.addHook('onSend', async (request, reply, payload) => {
     if (config.remote || passageOf(request)) reply.header('cache-control', 'no-store')
@@ -61,8 +64,10 @@ export function registerRemoteGuard(
       publicRoutes.has(`${request.method} ${path}`) ||
       (!door && isOpenToOthers(request.method, path)) ||
       (request.method === 'GET' && (assets.has(path) || (isPage && isAppPath(path))))
-    )
+    ) {
+      open.add(request.raw)
       return
+    }
     if (!app.pairing.isPaired(request.headers.cookie))
       throw new HttpError(
         401,
@@ -84,6 +89,12 @@ export function registerRemoteGuard(
             : sessionCookie(id, maxAge, Boolean(config.remote?.tlsCert)),
         )
     }
+  })
+  // Asked again once the body is there: that can take minutes, and the browser may have been removed in them. Every route reads
+  // its body before this (a parser of its own included), and one that took it as a stream would fail the test of this.
+  app.addHook('preHandler', async (request) => {
+    if ((config.remote || passageOf(request)) && !open.has(request.raw))
+      requirePaired(app.pairing, request.headers.cookie)
   })
 }
 

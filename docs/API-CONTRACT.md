@@ -481,6 +481,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 - `POST /api/session/pair` `{ token: string }` → `204` + `Set-Cookie: score_session=…` (one-time token printed by
   the server on its terminal). `GET /api/session` → `{ paired: boolean }`. `DELETE /api/session` → `204`.
 - **The request line.** On every listener a target that isn't a path (`GET http://host/…`, `OPTIONS *`) is `400 bad_request`.
+- **Removed while sending.** In remote mode and at the network door the pairing is asked for when a request begins and again when its body is there (`401 not_paired`).
 - **Too many wrong sign-ins** (`429 pairing_limited`): only failures count, and a right link or passkey works in spite of them.
 - **The network door** (decision 280; local mode only, off by default). Score in local mode also answers at named addresses `https://<home address or ts.net name>:8798`.
   Which rules count belongs to the request: what comes through the door is held to those of remote mode below (public list, exact `Host` and `Origin`, `no-store`, session

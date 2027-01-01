@@ -2508,6 +2508,8 @@ likely to be the entry point for a change.
 - `apps/server/test/db-helpers.ts` — shared temporary-home lifecycle, database opener, migration chains by name (`chainTo`), row and event helpers for the split database suites; `db-tables.ts`: every table after the newest migration.
 - `apps/server/test/execution-freeze-helpers.ts` — shared copy/reset homes, server runner, seeded rows and fence-store constructors for the split execution-freeze suites.
 - `apps/server/test/runtimes/coding-units-runtime-helpers.ts` — shared runtime harness, boot helpers, row readers and seeded recovery fixtures.
+- `apps/server/test/pairing-while-body.invariants.test.ts` — a browser removed before its last byte changes nothing, at every writing route.
+- `apps/server/test/helpers/registered-routes.ts` — every route as it was registered; the printed tree writes some of those that end in `/*` as one.
 - `apps/server/test/network-door-helpers.ts` — a made-up Score with its door on loopback addresses, made-up certificates, and a browser for it.
 - `apps/server/test/network-door-routes.invariants.test.ts` — every route at the door beside remote mode.
 - `apps/server/test/hermes/bridge/network-door.test.ts` — the bridge isn’t at the door.

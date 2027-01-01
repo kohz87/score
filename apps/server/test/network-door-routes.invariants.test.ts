@@ -1,12 +1,16 @@
-import { afterAll, beforeAll, expect, test } from 'vitest'
-import type { FastifyInstance } from 'fastify'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { loadConfig } from '../src/config.ts'
 import { originAt } from '../src/network-door/settings.ts'
 import { startServer } from '../src/start-server.ts'
-import { parseRouteTree, type Route } from './helpers/route-tree.ts'
+import { addressOf, routesOf as table } from './helpers/registered-routes.ts'
+import type { Route } from './helpers/route-tree.ts'
 import { HOOK_PATH } from '../src/auth/remote.ts'
 import { ask, cleanup, HOME, pairAt, raw, scoreWithDoor, web } from './network-door-helpers.ts'
 import { directory, origin, tlsEnv } from './remote-helpers.ts'
+
+vi.mock('fastify', async (original) =>
+  (await import('./helpers/registered-routes.ts')).recording(await original()),
+)
 
 // Invariant (decision 280): every registered route answers a stranger at the network door as remote mode answers one, or more
 // strictly. The routes are read from the running servers, so a new one is in it by itself.
@@ -16,8 +20,6 @@ let remote: Awaited<ReturnType<typeof startServer>>
 let routes: Route[]
 let keep: typeof cleanup
 
-const table = (app: FastifyInstance) => parseRouteTree(app.printRoutes({ commonPrefix: false }))
-const concrete = (path: string) => path.replace(/:[A-Za-z]+/g, 'x').replace(/\*/g, 'x')
 const mutating = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 /** Only in remote mode's own port: its setup guide, which the door has on plain HTTP. */
 const GUIDE = /^\/setup\/https/
@@ -45,7 +47,7 @@ afterAll(async () => {
 
 /** The same request at the door and in remote mode, each with its own host and, where `origin` says so, its own origin. */
 async function both(route: Route, origins: 'own' | 'none' | 'foreign', host?: string) {
-  const url = concrete(route.path)
+  const url = addressOf(route)
   const own = (mine: string): Record<string, string> =>
     origins === 'none' ? {} : { origin: origins === 'own' ? mine : 'https://evil.example' }
   const common = {
@@ -98,7 +100,7 @@ test('a stranger gets nothing from any GET route, however the request line names
   const gets = table(door.app).filter(({ method }) => method === 'GET')
   expect(gets.length).toBeGreaterThan(100)
   for (const { path } of gets) {
-    const url = concrete(path)
+    const url = addressOf({ method: 'GET', path })
     const usual = await status(`GET ${url}`)
     if (usual < 400) open.push(path)
     else if (usual !== 401) wrong.push(`${path}: ${usual}`)
@@ -120,7 +122,7 @@ test('a foreign or missing origin is refused at every route that changes somethi
   for (const route of routes.filter(({ method }) => mutating.has(method)))
     for (const origins of ['none', 'foreign'] as const) {
       const { door: here, remote: there } = await both(route, origins)
-      const open = HOOK_PATH.test(concrete(route.path)) || route.path.startsWith('/hooks/')
+      const open = HOOK_PATH.test(addressOf(route)) || route.path.startsWith('/hooks/')
       // Without a pairing 401 comes first; the two public ones show the 403.
       if (open ? ![401, 403].includes(here) : here !== there)
         wrong.push(`${route.method} ${route.path} ${origins}: door ${here}, remote ${there}`)
@@ -155,7 +157,10 @@ test('a paired browser changes nothing from a foreign or missing origin, at any 
   for (const { method, path } of routes.filter((one) => mutating.has(one.method)))
     for (const origin of [undefined, 'http://127.0.0.1:8740', `http://${HOME}:${door.port}`]) {
       const headers = { cookie, 'x-score-client': 'web', ...(origin ? { origin } : {}) }
-      const { status } = await ask(HOME, door.port, concrete(path), { method, headers })
+      const { status } = await ask(HOME, door.port, addressOf({ method: 'GET', path }), {
+        method,
+        headers,
+      })
       // 404: not at this address, whoever asks.
       if (status !== 403 && !(status === 404 && /^\/(hooks|api\/terminal)\//.test(path)))
         wrong.push(`${method} ${path} from ${origin}: ${status}`)
@@ -169,11 +174,17 @@ test('hooks, the terminal and phones aren’t there for a paired browser either,
   const missing = routes.filter(({ path }) => /^\/(hooks|api\/terminal)(\/|$)/.test(path))
   expect(missing.length).toBeGreaterThan(1)
   for (const { method, path } of missing)
-    for (const url of [concrete(path), concrete(path).replace('h', '%68').replace('/te', '/%74e')])
+    for (const url of [
+      addressOf({ method: 'GET', path }),
+      addressOf({ method: 'GET', path }).replace('h', '%68').replace('/te', '/%74e'),
+    ])
       expect((await ask(HOME, door.port, url, { method, headers })).status, url).toBe(404)
   const phones = table(door.app).filter(({ path }) => path.startsWith('/api/settings/devices'))
   expect(phones.length).toBeGreaterThan(1)
   for (const { method, path } of phones)
-    for (const url of [concrete(path), concrete(path).replace('devices', '%64evices')])
+    for (const url of [
+      addressOf({ method: 'GET', path }),
+      addressOf({ method: 'GET', path }).replace('devices', '%64evices'),
+    ])
       expect((await ask(HOME, door.port, url, { method, headers })).status, url).toBe(403)
 }, 60_000)
