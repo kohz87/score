@@ -72,7 +72,7 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun lookAtRights() = model.lookAtRights()
         override fun saw(approvalId: String, now: Glimpse) = model.deciding?.saw(approvalId, now) ?: Unit
         override fun tick(approvalId: String, n: Int, on: Boolean) = model.deciding?.tick(approvalId, n, on) ?: Unit
-        override fun approve(approvalId: String) = model.deciding?.approve(approvalId) ?: Unit
+        override fun approve(approvalId: String, forJob: Boolean) = model.deciding?.approve(approvalId, forJob) ?: Unit
         override fun refuse(approvalId: String) = model.deciding?.refuse(approvalId) ?: Unit
         override fun arrived() = model.arrived()
         override fun look(id: String) = model.arriving.look(id)

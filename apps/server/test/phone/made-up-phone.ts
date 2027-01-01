@@ -147,6 +147,12 @@ export class MadeUpPhone {
     const signature = this.#finger(approvalBytes(approved))
     return { choice: 'approve' as const, digest, signature, ...(ticked ? { ticked } : {}) }
   }
+  /** The same for the rest of the job: over what it covers too. */
+  approveForJob(card: AppApproval, covers = card.forJob!) {
+    const digest = cardDigest(card)
+    const signature = this.#finger(approvalBytes({ phoneId: this.id, approvalId: card.id, digest, covers })) // prettier-ignore
+    return { choice: 'approve_job' as const, digest, covers, signature }
+  }
   /** Start for these cards, as they stand on its screen. */
   start(cards: readonly AppStartCard[], now = false) {
     const tasks = cards.map((card) => ({ id: card.id, digest: startDigest(card) }))

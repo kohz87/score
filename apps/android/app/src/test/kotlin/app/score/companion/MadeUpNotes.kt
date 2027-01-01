@@ -106,7 +106,7 @@ class PlainPhone(folder: File, override val time: TimeSource.WithComparableMarks
     override fun keep(record: LinkRecord) = Unit
     override fun identity(): PhoneIdentity? = null
     override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = error("Not here")
-    override suspend fun approve(title: String, bytes: ByteArray) = error("Not here")
+    override suspend fun approve(title: String, bytes: ByteArray, why: String) = error("Not here")
     override fun forget() = Unit
 }
 

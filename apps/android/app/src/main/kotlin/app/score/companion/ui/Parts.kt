@@ -107,20 +107,21 @@ fun Chip(text: String, tone: Tone = Tone.PLAIN) {
     )
 }
 
-enum class ButtonLook { PLAIN, INK, YOU }
+/** `YOU_LINE`: for the person too, and not the first choice. */
+enum class ButtonLook { PLAIN, INK, YOU, YOU_LINE }
 
-/** `.b`, `.b.p`, `.b.a` */
+/** `.b`, `.b.p`, `.b.a`. `side`: the room beside its words. */
 @Composable
-fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, look: ButtonLook = ButtonLook.PLAIN, ink: Color? = null, isOn: Boolean = true, sign: Sign? = null) {
+fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, look: ButtonLook = ButtonLook.PLAIN, ink: Color? = null, isOn: Boolean = true, sign: Sign? = null, side: Dp = 18.dp) {
     val (ground, words) = when (look) {
-        ButtonLook.PLAIN -> Color.Transparent to colors.ink
+        ButtonLook.PLAIN, ButtonLook.YOU_LINE -> Color.Transparent to colors.ink
         ButtonLook.INK -> colors.ink to colors.ground
         ButtonLook.YOU -> colors.you to colors.onYou
     }
     val shape = RoundedCornerShape(24.dp)
     Box(
-        modifier.alpha(if (isOn) 1f else .45f).clip(shape).background(ground).border(BorderStroke(1.dp, if (look == ButtonLook.PLAIN) colors.line else ground), shape)
-            .clickable(isOn, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+        modifier.alpha(if (isOn) 1f else .45f).clip(shape).background(ground).border(BorderStroke(1.dp, if (look == ButtonLook.PLAIN) colors.line else if (look == ButtonLook.YOU_LINE) colors.you else ground), shape)
+            .clickable(isOn, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = side, vertical = 8.dp),
         Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

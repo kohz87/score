@@ -37,6 +37,7 @@ export let db: ScoreDb
 export let ingest: Ingest
 let port: EnginePort
 export let coding: CodingRuntime
+export let outbox: ApprovalOutbox
 export let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
 export let roomId: string
@@ -156,7 +157,7 @@ export async function boot(
     },
   })
   // The person's answers reach a program's questions through it (RT.CC-11).
-  const outbox = new ApprovalOutbox({ db, ingest, port: enginePort({ port, db, coding }) })
+  outbox = new ApprovalOutbox({ db, ingest, port: enginePort({ port, db, coding }) })
   app = awaitTurns(
     buildApp({
       outbox,

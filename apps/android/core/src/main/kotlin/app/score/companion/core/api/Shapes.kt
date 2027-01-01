@@ -182,6 +182,8 @@ class Approval(
     val digest: String = "",
     /** Why this phone can only refuse it; null: it can say yes. */
     val onlyInScore: String? = null,
+    /** What a yes for the rest of the job covers, in Score's words. Null: only a yes for once, or an older Score. Not in `digest`; that yes signs it. */
+    val forJob: String? = null,
 ) : WaitingItem { init { id(id); id(agentId); most(lines, MOST) } }
 
 @Serializable

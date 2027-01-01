@@ -31,6 +31,9 @@ const card = {
 const digest = cardDigest(card)
 const phoneId = '5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77'
 const bytes = approvalBytes({ phoneId, approvalId: card.id, digest })
+// The yes for the rest of the job, to the same card.
+const covers = 'Every command that runs “git” and nothing else that asks, in this job (on this computer, network on, folder /work/app)' // prettier-ignore
+const jobBytes = approvalBytes({ phoneId, approvalId: card.id, digest, covers })
 const listCard = {
   ...card,
   id: '8a1d2c0f-6f0b-4b0e-8f63-2a4b9d0c5e17',
@@ -70,6 +73,7 @@ writeFileSync(
       scoreProof: text(scoreProof(secret, linking, nonce)),
       number: linkNumber(secret, linking, nonce),
       ...{ card, digest, phoneId, approvalBytes: bytes.toString('hex') },
+      ...{ covers, jobBytes: jobBytes.toString('hex') },
       ...{ listCard, listDigest, ticked, callsBytes: callsBytes.toString('hex') },
       approvalSignature: text(sign('sha256', bytes, second.privateKey)),
       approvalKeySignature: text(sign('sha256', keyBytes, second.privateKey)),

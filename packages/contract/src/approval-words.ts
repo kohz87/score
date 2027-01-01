@@ -142,6 +142,12 @@ export const canApprove = (approval: Approval) =>
   placeLine(approval) !== null &&
   approvalReasons(approval).length > 0
 
+/** What `session` covers, in the server's words; null: nobody is offered it. */
+export const jobGrant = (approval: Approval) =>
+  approval.choices.includes('session') && canApprove(approval) && approval.grant?.trim()
+    ? approval.grant
+    : null
+
 /** Of a card about the box, what `boxWords` and the agent's own words leave to say. */
 export const boxFacts = ({ program, ...rest }: Parameters<typeof programFacts>[0]): string[] =>
   program ? programFacts({ ...rest, title: '', program: { ...program, words: null } }) : []

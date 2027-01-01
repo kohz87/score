@@ -69,7 +69,7 @@ class SwitchesTest {
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity() = own
         override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = own to null
-        override suspend fun approve(title: String, bytes: ByteArray): Signed = error("Not here")
+        override suspend fun approve(title: String, bytes: ByteArray, why: String): Signed = error("Not here")
         override fun forget() { forgotten += 1; record = null }
     }
 

@@ -1,4 +1,6 @@
 import {
+  AppJobWordsSchema,
+  jobGrant,
   onlyChoice,
   oneTimeYes,
   type AppApproval,
@@ -10,6 +12,7 @@ import {
 import type { DatabaseSync } from 'node:sqlite'
 import { chatName, nameOf } from '../../domain/plain-names.ts'
 import { cardDigest } from '../proofs.ts'
+import { isAlike } from './alike.ts'
 import type { ShownElsewhere } from './context.ts'
 import { shownChat } from './shown-chats.ts'
 
@@ -22,7 +25,7 @@ const KNOWN: Record<keyof Approval, true> = {
   ...{ agentId: true, subagentId: true, title: true, command: true, cwd: true, description: true },
   ...{ choices: true, sandbox: true, grant: true, closedReason: true, program: true, list: true },
   ...{ createdAt: true, expiresAt: true, decision: true, delivery: true, blocking: true },
-  // An offer for a computer: a yes on a phone counts once.
+  // `forAgent`: an offer for a computer. No yes of a phone counts for good.
   ...{ refs: true, forAgent: true },
 }
 /** The same of a list and of its calls. `next` is never offered here, and `serverAsksToo` only speaks of that. */
@@ -83,6 +86,13 @@ const CUT = /\n\[The rest was too long to show\.\]$/
 const asksWhole = ({ asks, calls }: AppCalls) =>
   asks === 'score' || calls.every(({ open, said }) => !open || (said !== null && !CUT.test(said)))
 
+/** What the wider yes covers, where the computer offers it too and every word of it can be shown; a list has none here. */
+function forJob(approval: Approval, showsAll: ShownElsewhere['showsAll']): string | null {
+  const words = approval.list ? null : jobGrant(approval)
+  const fits = words !== null && AppJobWordsSchema.safeParse(words).success
+  return fits && showsAll(words) && !isAlike(words) ? words : null
+}
+
 export function approvalCard(
   sqlite: DatabaseSync,
   approval: Approval,
@@ -117,8 +127,10 @@ export function approvalCard(
     shown.showsAll([card.agentName, card.title, words, ...card.lines].join('\n'))
   const onlyThere = given && list && onTheWeb(given, list) ? ON_THE_WEB : HERE
   const mayBe = whole && onlyThere === HERE
+  const wider = mayBe && approves ? forJob(approval, shown.showsAll) : null
   return {
     ...{ kind: 'approval', ...card, digest: cardDigest(card) },
     onlyInScore: mayBe ? (approves ? null : NO_KEY) : onlyThere,
+    ...(wider === null ? {} : { forJob: wider }),
   }
 }

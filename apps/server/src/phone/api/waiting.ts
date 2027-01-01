@@ -24,10 +24,13 @@ import { shownChat } from './shown-chats.ts'
 import { needIdOf, tasksThatWait, taskView, whatOf } from './task-view.ts'
 
 // What waits for the person, and their answers (decision 232). An approval counts only with a signature of the phone's second key over
-// the card as it is at that moment, and of a list also over what is ticked (decision 228).
+// the card as it is at that moment, and of a list also over what is ticked (decision 228). The yes for the rest of the job is signed
+// over what it covers too (decision 281).
 
 /** In all, for the app takes no more. What is answered on the phone comes first; tasks would fall out before anything else. */
 const MOST = 1_000
+const CHOICES = { approve: 'once', approve_job: 'session', refuse: 'deny' } as const
+const CHANGED = 'This changed since you read it. Look at it again.'
 const NOT_TICKED = 'Tick what may be done, or refuse the whole list.'
 export type WaitingDeps = Pick<
   AppApiDeps,
@@ -121,7 +124,7 @@ export const waitingRoutes: Part = (app, deps) => {
     const answer = asked(AppDecideRequestSchema, request.body)
     const phoneId = phoneIn(request).id
     const still = stillAllowed(request)
-    const choice = answer.choice === 'approve' ? 'once' : 'deny'
+    const choice = CHOICES[answer.choice]
     const ticked = answer.choice === 'approve' ? answer.ticked : undefined
     const list =
       choice === 'once' ? db.read((sqlite) => listAnswer(sqlite, approvalId, ticked)) : {}
@@ -134,9 +137,10 @@ export const waitingRoutes: Part = (app, deps) => {
       if ((current.list !== undefined) !== (ticked !== undefined)) throw new HttpError(400, 'bad_request', NOT_TICKED) // prettier-ignore
       const card = approvalCard(sqlite, current, phone.approvalKey !== null, deps)
       if (card.onlyInScore !== null) throw new HttpError(403, 'only_in_score', card.onlyInScore)
-      if (card.digest !== answer.digest)
-        throw new HttpError(409, 'changed', 'This changed since you read it. Look at it again.')
-      const said = { phoneId, approvalId, digest: card.digest, ticked }
+      const covers = answer.choice === 'approve_job' ? answer.covers : undefined
+      if (card.digest !== answer.digest || (covers !== undefined && covers !== card.forJob))
+        throw new HttpError(409, 'changed', CHANGED)
+      const said = { phoneId, approvalId, digest: card.digest, ticked, covers }
       if (!approvalSigned(phone.approvalKey!, said, answer.signature))
         throw new HttpError(403, 'not_signed', 'Score couldn’t check your fingerprint, so nothing was approved.') // prettier-ignore
     })

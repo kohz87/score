@@ -119,7 +119,7 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
         const val NOTES = 32L * 1024 * 1024
     }
 
-    override suspend fun approve(title: String, bytes: ByteArray): Signed = sign(title, "This says yes to it once.", bytes)
+    override suspend fun approve(title: String, bytes: ByteArray, why: String): Signed = sign(title, why, bytes)
 
     private inner class Second(override val spki: ByteArray) : ApprovalKey {
         override suspend fun sign(bytes: ByteArray): Signed =

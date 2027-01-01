@@ -4646,8 +4646,8 @@ question or MCP call has any of them, and no linked phone.
 - `LinkedPhone` `{ id, name, linkedAt, lastSeenAt, lastPlace, here, approves }`. `lastPlace` is `home` or `outside`; no address is kept.
 - `acts`: the last 20 things that phones changed about the agents (decisions 235 and 237), the newest first: `PhoneAct` `{ at, phone, act, agent, detail }`. `act` `stop`: a phone ended the work on this agent’s screen, one line for one press. `note_save`, `note_new`, `note_tag`, `note_move`, `note_delete`, `note_back`, `note_restore` (decision 238): `detail` is the path of the note and `agent` null; saves of one note within ten minutes are one line. `fact_correct`, `fact_forget`: `agent` is whose memory it was; its words are never said. They stay when the phone is removed.
 - Reports, pause, resume and the model on a phone go through the functions of `GET /api/reports`, the agents' and the team's pause, and `PATCH /api/agents/:id/profile` with `model` alone; a phone sees no other field of a profile.
-- What a phone does goes through the functions of the routes above: a message as `POST /api/rooms/:id/messages`, an approval as `POST /api/approvals/:id` with `once`
-  or `deny` only, a question as `POST /api/questions/:id/answer`, a task as `POST /api/tasks` and its actions, "Add" as `POST /api/rooms/:roomId/messages/:messageId/add`.
+- What a phone does goes through the functions of the routes above: a message as `POST /api/rooms/:id/messages`, an approval as `POST /api/approvals/:id` with `once`,
+  `session` for the rest of the job (decision 281) or `deny` only, a question as `POST /api/questions/:id/answer`, a task as `POST /api/tasks` and its actions, "Add" as `POST /api/rooms/:roomId/messages/:messageId/add`.
 - An approval with `list` needs `ticked` from a phone too, and never takes `remember`, `next` or a password there. A server's question gets its yes for this once
   as `answer`, and only where `remember` is null; any other is refused with `403 only_in_score`.
 - `restart` of a task takes words from now on in the same way as `request_changes`: its agent is told them.

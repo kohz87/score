@@ -161,6 +161,49 @@ test('a signature over some ticks is worth nothing for others, nor for the card 
   )
 })
 
+test('the yes for once, for the ticks and for the job never count as each other, whatever is in the words', () => {
+  const key = newKey()
+  const Ticks = fc.uniqueArray(fc.integer({ min: 1, max: 9 }), { maxLength: 3 })
+  const Said = fc.record({ phoneId: Field, approvalId: Field, digest: Field })
+  const Yes = fc.oneof(
+    Said,
+    fc.tuple(Said, Ticks).map(([said, ticked]) => ({ ...said, ticked })),
+    fc.tuple(Said, Field).map(([said, covers]) => ({ ...said, covers })),
+    // Words that are themselves what another yes signs, or a part of it.
+    fc.tuple(Said, Said).map(([said, other]) => ({ ...said, covers: approvalBytes(other).toString('latin1') })), // prettier-ignore
+    fc.tuple(Said, fc.nat(9)).map(([said, n]) => ({ ...said, covers: String(n) })),
+  )
+  const words = (yes: object) => JSON.stringify(Object.entries(yes).sort())
+  fc.assert(
+    fc.property(Yes, Yes, (yes, other) => {
+      expect(approvalBytes(yes).equals(approvalBytes(other))).toBe(words(yes) === words(other))
+    }),
+    { numRuns: 2000 },
+  )
+  fc.assert(
+    fc.property(Said, Field, Field, Ticks, (said, covers, others, ticked) => {
+      const sig = (yes: Parameters<typeof approvalBytes>[0]) =>
+        sign('sha256', approvalBytes(yes), key.privateKey).toString('base64url')
+      const all = [said, { ...said, ticked }, { ...said, covers }]
+      for (const one of all)
+        for (const as of all) expect(approvalSigned(key.spki, as, sig(one))).toBe(one === as)
+      // Words that read like the ticks: only the purpose tells them apart.
+      const [n] = [...ticked, 1]
+      expect(approvalSigned(key.spki, { ...said, covers: String(n) }, sig({ ...said, ticked: [n!] }))).toBe(false) // prettier-ignore
+      expect(approvalSigned(key.spki, { ...said, covers: others }, sig({ ...said, covers }))).toBe(covers === others) // prettier-ignore
+    }),
+    { numRuns: 60 },
+  )
+})
+test('an app that doesn’t know the words for the job makes the same digest as Score', () => {
+  fc.assert(
+    fc.property(Card, Field, (card, forJob) => {
+      const sent = { ...card, forJob }
+      expect(cardDigest(sent)).toBe(cardDigest(card))
+    }),
+  )
+})
+
 // The worked examples of docs/APP-API.md: the Android app has the same file, so both sides make the same bytes.
 const VectorsSchema = z
   .object({
@@ -182,6 +225,8 @@ const VectorsSchema = z
     callsBytes: z.string(),
     phoneId: z.string(),
     approvalBytes: z.string(),
+    covers: z.string(),
+    jobBytes: z.string(),
     approvalSignature: z.string(),
     approvalKeySignature: z.string(),
   })
@@ -202,6 +247,7 @@ test('the examples of docs/APP-API.md come out as they are written there', () =>
   expect(cardDigest(at.card)).toBe(at.digest)
   const said = { phoneId: at.phoneId, approvalId: at.card.id, digest: at.digest }
   expect(approvalBytes(said).toString('hex')).toBe(at.approvalBytes)
+  expect(approvalBytes({ ...said, covers: at.covers }).toString('hex')).toBe(at.jobBytes)
   expect(cardDigest(at.listCard)).toBe(at.listDigest)
   const ticked = { phoneId: at.phoneId, approvalId: at.listCard.id, digest: at.listDigest, ticked: at.ticked } // prettier-ignore
   expect(approvalBytes(ticked).toString('hex')).toBe(at.callsBytes)

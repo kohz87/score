@@ -77,9 +77,10 @@ class ScoreApi(private val door: Door, private val files: Door = door, private v
     suspend fun approve(yes: Yes, signature: ByteArray): Told<Unit> = post(
         "/waiting/approvals/${segment(yes.approvalId)}",
         JsonObject(buildMap {
-            put("choice", JsonPrimitive("approve"))
+            put("choice", JsonPrimitive(if (yes.covers == null) "approve" else "approve_job"))
             put("digest", JsonPrimitive(yes.digest))
             put("signature", JsonPrimitive(Base64Url.of(signature)))
+            yes.covers?.let { put("covers", JsonPrimitive(it)) }
             yes.ticked?.let { put("ticked", JsonArray(it.map(::JsonPrimitive))) }
         }).toString(),
     )

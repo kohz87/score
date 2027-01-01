@@ -9,10 +9,10 @@ and while you link, one more port that changes each time.
 
 ## Put it on the phone
 
-The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.3.0. Nothing has to be built.
+The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.4.0. Nothing has to be built.
 
 1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp YOU@ADDRESS:FOLDER/score-trial.apk .` (what you use for `ssh` to the computer with Score, and that folder).
-2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.3.0.* **(phone)**
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.4.0.* **(phone)**
 
 Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You (in a newer app: You, **This phone**) before step 3, so that it is linked anew and approving takes your PIN too.
 
@@ -37,8 +37,15 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 ## Approve
 
 12. Write to an agent: `Run exactly this command and nothing else: mkdir -p score-test && rm -rf score-test`. *A small card at the top says who asks for what, and the bell shows a number. Leave it alone: it goes after about eight seconds.* (It makes an empty folder and deletes it.)
-13. Press the bell, read the card, press **Approve**, give your finger. *"Approved.", and the agent goes on.* **(phone)**
+13. Press the bell, read the card, press **Approve once**, give your finger. *"Approved.", and the agent goes on.* **(phone)**
 14. Do step 12 again, press **Look** on that small card, then **Refuse**. *No finger is asked, and nothing is run.*
+
+### For the rest of the job (new in 0.4.0)
+
+- Do step 12 again and open the card. *Under "Refuse" and "Approve once" stands a line, "For the rest of this job", what that covers, and "Allow for this job".*
+- Press **Allow for this job**. *Android asks "Allow for this job?" and repeats what it covers, to its last word.* Give your finger. *"Allowed for this job."* **(phone)**
+- Write the same message in the same chat again. *It runs without asking you.*
+- With the largest letters in the phone's settings, look at such a card. *All words of the buttons are there.* **(phone)**
 
 ## Share
 

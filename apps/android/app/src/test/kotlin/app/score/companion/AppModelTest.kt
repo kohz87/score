@@ -72,7 +72,7 @@ class AppModelTest {
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity(): PhoneIdentity = HeldCertificate.Builder().ecdsa256().build().let { PhoneIdentity(it.certificate, it.keyPair.private) }
         override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = identity() to null
-        override suspend fun approve(title: String, bytes: ByteArray): Signed = error("Not here")
+        override suspend fun approve(title: String, bytes: ByteArray, why: String): Signed = error("Not here")
         override fun forget() { forgotten += 1; record = null }
     }
 

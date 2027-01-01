@@ -105,6 +105,10 @@ object MadeUp {
     fun signed(card: Approval, onlyInScore: String? = null) = card.run { Approval(id, agentId, agentName, title, command, lines, chatId, list, at, until, digestOf(this), onlyInScore) }
     val push = signed(Approval("a", "builder", "builder", "Push the release branch?", "git push origin release", listOf("Asked in Release 2.4", "It sends something to another computer."), "r1", at = AT, until = "2026-12-25T19:10:00Z"))
 
+    /** One that can be allowed for the rest of the job too. */
+    val check = with(Approval("j", "builder", "builder", "Run a command", "npm run check -- --changed", listOf("Asked in Release 2.4", "In the folder /work/release-notes", "It may use the network"), "r1", at = AT, until = "2026-12-26T06:40:00Z"), "Exactly this command, in this folder, until the job ends, 12 hours at most")
+    fun with(card: Approval, forJob: String) = signed(card).run { Approval(id, agentId, agentName, title, command, lines, chatId, list, at, until, digest, null, forJob) }
+
     val settings = PhoneSettings(waits = true, done = true, messages = false, hideDetails = true, quiet = PhoneSettings.Quiet(true, "22:00", "07:00", "UTC"))
     val inside = Inside(
         connection = Connection.Here(Place.HOME),
@@ -292,7 +296,7 @@ class Pressed : Presses {
     val saw = mutableListOf<Pair<String, Glimpse>>()
     override fun saw(approvalId: String, now: Glimpse) { saw += approvalId to now }
     override fun tick(approvalId: String, n: Int, on: Boolean) { all += "tick $approvalId $n $on" }
-    override fun approve(approvalId: String) { all += "approve $approvalId" }
+    override fun approve(approvalId: String, forJob: Boolean) { all += "approve $approvalId${if (forJob) " for the job" else ""}" }
     override fun refuse(approvalId: String) { all += "refuse $approvalId" }
     override fun look(id: String) { all += "look $id" }
     override fun sawNew() { all += "saw new" }

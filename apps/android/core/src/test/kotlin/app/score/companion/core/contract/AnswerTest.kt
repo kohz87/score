@@ -5,6 +5,7 @@ import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.Review
 import app.score.companion.core.answer.Yes
 import app.score.companion.core.answer.digestOf
+import app.score.companion.core.answer.jobWords
 import app.score.companion.core.answer.whyNotHere
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.ScoreApi
@@ -90,6 +91,24 @@ class AnswerTest {
         api.approve(yes, signature).good()
         assertEquals("conflict", refusal(api.approve(yes, signature)))
         assertEquals("conflict", refusal(api.refuse(card.id)))
+    }
+
+    @Test
+    fun `the yes for the rest of the job - what it covers is Score's words, and neither yes counts as the other`() = runBlocking {
+        val agent = score.tell("danger").jsonObject["id"]!!.jsonPrimitive.content
+        val card = card { it.agentId == agent }
+        assertEquals(card.digest, digestOf(card))
+        val covers = jobWords(card)!!
+        val once = read(card)
+        assertNull(once.yesForJob(card))
+        val review = once.saw(Glimpse(once.keyOf(once.pieces), once.pieces, 0, 100, 300, 100, 20))
+        val (job, single) = review.yesForJob(card)!! to review.yes(card)!!
+        assertEquals(covers, job.covers)
+        assertEquals("not_signed", refusal(api.approve(job, signed(single))))
+        assertEquals("not_signed", refusal(api.approve(single, signed(job))))
+        assertEquals("changed", refusal(Yes(card.id, card.digest, null, "$covers and more").let { api.approve(it, signed(it)) }))
+        api.approve(job, signed(job)).good()
+        assertEquals("conflict", refusal(api.approve(job, signed(job))))
     }
 
     @Test

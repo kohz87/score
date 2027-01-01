@@ -74,7 +74,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
     companion object {
         private val later = Instant.parse("2026-12-25T19:43:00Z")
         private fun inside(connection: Connection) = MadeUp.inside.copy(connection = connection)
-        private val newest = Newest(9, "0.3.0", 5_200_000, "a".repeat(64))
+        private val newest = Newest(10, "0.5.0", 5_200_000, "a".repeat(64))
         private val stages: Map<String, Pair<Stage, Inside>> = mapOf(
             "link" to (Stage.Linking(LinkStep.Ready()) to Inside()),
             "link-trouble" to (Stage.Linking(LinkStep.Ready(linkingEnded(Failure(Why.CODE_OVER)))) to Inside()),
@@ -95,7 +95,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         )
         private val places: Map<String, () -> Nav> = mapOf(
             "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "tasks-hold" to { Nav(Tab.TASKS) }, "bell-tasks" to { Nav(sheet = SheetKind.NEEDS) }, "me" to { Nav(Tab.YOU, page = Page(PageKind.THIS_PHONE)) },
-            "bell" to { Nav(sheet = SheetKind.NEEDS) }, "bell-mails" to { Nav(sheet = SheetKind.NEEDS) }, "bell-read" to { Nav(sheet = SheetKind.NEEDS) }, "bell-refuse" to { Nav(sheet = SheetKind.NEEDS) }, "bell-empty" to { Nav(sheet = SheetKind.NEEDS) },
+            "bell" to { Nav(sheet = SheetKind.NEEDS) }, "bell-mails" to { Nav(sheet = SheetKind.NEEDS) }, "bell-job" to { Nav(sheet = SheetKind.NEEDS) }, "bell-job-read" to { Nav(sheet = SheetKind.NEEDS) }, "bell-read" to { Nav(sheet = SheetKind.NEEDS) }, "bell-refuse" to { Nav(sheet = SheetKind.NEEDS) }, "bell-empty" to { Nav(sheet = SheetKind.NEEDS) },
             "home-tell" to { Nav() }, "tell" to { Nav(Tab.YOU, sheet = SheetKind.TELL) }, "tell-trouble" to { Nav(Tab.YOU, sheet = SheetKind.TELL) }, "room-outsider" to { Nav(Tab.CHATS, MadeUp.room) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
             "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) }, "link-again" to { Nav(sheet = SheetKind.AGAIN) },
             "room-others" to { Nav(Tab.CHATS, MadeUp.room) }, "room-long" to { Nav(Tab.CHATS, MadeUp.room) },
@@ -139,6 +139,8 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             // In the column that opens first, whatever they are.
             "tasks-hold" -> MadeUp.inside.copy(tasks = listOf(MadeUp.gaveOut, MadeUp.half).map { Task(it.id, it.key, it.title, "todo", it.agentId, it.chatId, it.note, it.changedAt, it.start, it.need, it.said, it.gaveOut) })
             "bell-mails" -> MadeUp.inside.copy(waiting = listOf(MadeUp.mails))
+            "bell-job" -> MadeUp.inside.copy(waiting = listOf(MadeUp.check, MadeUp.push))
+            "bell-job-read" -> MadeUp.inside.copy(waiting = listOf(MadeUp.check, MadeUp.push), reviews = listOf(MadeUp.check, MadeUp.push).associate { it.id to (0..Review.piecesOf(it)).fold(Review.of(it)) { all, piece -> all.saw(whole(all.keyOf(piece), piece)) } })
             "bell-read" -> MadeUp.inside.copy(waiting = listOf(MadeUp.push, short), reviews = listOf(MadeUp.push, short).associate { it.id to (0..<Review.piecesOf(it)).fold(Review.of(it)) { all, piece -> all.saw(whole(it, piece)) } })
             "bell-refuse" -> MadeUp.inside.copy(waiting = listOf(MadeUp.push.run { Approval(id, agentId, agentName, title, "git push\u202E origin", lines, chatId, null, at) }))
             "bell-empty" -> MadeUp.inside.copy(waiting = emptyList(), home = MadeUp.inside.home!!.run { Home(main, 0, working, results) })

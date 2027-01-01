@@ -220,7 +220,18 @@ A call that isn't ticked is left out for good. Without `ticked`, or with ticks o
 signature. A server's question that Score could keep an answer to, or that asks for more than a yes for this once, has `onlyInScore`: "Answer it in Score on the web." "Refuse" works there too.
 `listCard`, `listDigest`, `ticked` and `callsBytes` in `proofs.json` are an example.
 
-409 `changed`: the card is another one now; show it again and ask again. Never sign by yourself. A phone always approves **once**; "always" is only on the web.
+### For the rest of the job
+
+A card with `forJob` can also be allowed for the rest of the job (decision 281), as "Always for this job" does in Score. `forJob` is what that covers, in Score's words, at most 500 signs:
+show all of it above a button of its own. No `forJob`: Score doesn't offer it for this card, or can't show its words whole. A card with `list` never has it, nor one with `onlyInScore`. An older app ignores the field: it isn't part of `digest`.
+
+1. Let the person read `forJob` too, and compare the digest as above.
+2. Sign canonical(`score approve for job v1`, the phone's id, the approval's id, digest, `forJob`). The purpose is another, so this signature never counts as a yes for once, nor that one as this.
+3. `POST { "choice": "approve_job", "digest", "covers", "signature" }`, with the signed words as `covers`. When Score's words are others at that moment, or it no longer offers this, the answer is 409 `changed` and nothing is allowed.
+
+`covers` and `jobBytes` in `proofs.json` are an example, for `card`.
+
+409 `changed`: the card is another one now; show it again and ask again. Never sign by yourself. "Always" is only on the web.
 
 ## Starting work
 

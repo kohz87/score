@@ -5,25 +5,35 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.answer.Review
 import app.score.companion.core.answer.hasDisguise
+import app.score.companion.core.answer.jobWords
 import app.score.companion.core.answer.whyNotHere
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Calls
@@ -34,6 +44,7 @@ import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 /** The words of others as they are, for the finger says yes to all of them. With a disguise in them no yes is possible, and they are shown without it. */
 internal fun whole(text: String) = if (hasDisguise(text)) textOf(text, 20_000) else text
@@ -55,7 +66,7 @@ private fun timeOf(at: String?, now: LocalDateTime, today: String, otherDay: Str
 @Composable
 fun ApprovalCard(card: Approval, inside: Inside, presses: Presses, now: LocalDateTime, modifier: Modifier = Modifier) = Card(modifier.padding(bottom = 12.dp), waits = true) {
     // Another card under the same id is looked at anew, also where nothing of it moved.
-    key(card.digest) { Whole(card, inside, presses, now) }
+    key(card.digest, card.forJob) { Whole(card, inside, presses, now) }
 }
 
 @Composable
@@ -63,6 +74,7 @@ private fun ColumnScope.Whole(card: Approval, inside: Inside, presses: Presses, 
     // What is on its way from the model comes a moment later than the card.
     val review = inside.reviews[card.id]?.takeIf { it.digest == card.digest } ?: Review.of(card)
     val whyNot = remember(card) { whyNotHere(card) }
+    val forJob = remember(card) { jobWords(card) }
     val isSending = card.id in inside.answering
     val list = card.list
     Column(Modifier.seen(card, 0, review, inside, presses).semantics(mergeDescendants = true) { }) {
@@ -93,18 +105,45 @@ private fun ColumnScope.Whole(card: Approval, inside: Inside, presses: Presses, 
     val under = when {
         isSending -> "Sending your answer…"
         whyNot != null -> whyNot
-        !review.isRead -> "Read all of it first. Then you can say yes."
+        !review.isRead -> READ_FIRST
         list != null && review.ticked.isEmpty() -> "Tick what may be done, or refuse the whole list."
         else -> null
     }
-    if (under != null) Quiet(under, Modifier.padding(top = 12.dp))
-    Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
-        Button("Refuse", { presses.refuse(card.id) }, Modifier.weight(1f), isOn = !isSending)
-        if (whyNot == null) Button(
-            if (list == null) "Approve" else "Allow ${review.ticked.size}", { presses.approve(card.id) }, Modifier.weight(1f), ButtonLook.YOU, isOn = !isSending && review.yes(card) != null,
-        )
+    Under(under, whyNot == null && !review.isRead)
+    // Side by side; where large letters would cut a word, one under the other.
+    FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Button("Refuse", { presses.refuse(card.id) }, Modifier.weight(1f), isOn = !isSending, side = 8.dp)
+        val yes = if (list != null) "Allow ${review.ticked.size}" else if (forJob != null) "Approve once" else "Approve"
+        if (whyNot == null) Button(yes, { presses.approve(card.id) }, Modifier.weight(1f), ButtonLook.YOU, isOn = !isSending && review.yes(card) != null, side = 8.dp)
+    }
+    if (forJob != null) {
+        Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(colors.line))
+        Column(Modifier.seen(card, review.pieces, review, inside, presses).padding(top = 14.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(2.dp)) {
+            Text("For the rest of this job", style = Type.muted.copy(fontWeight = FontWeight.SemiBold))
+            Text(whole(forJob), color = colors.soft, style = Type.muted)
+        }
+        Button("Allow for this job", { presses.approve(card.id, forJob = true) }, Modifier.fillMaxWidth().padding(top = 12.dp), ButtonLook.YOU_LINE, isOn = !isSending && review.yesForJob(card) != null)
     }
 }
+
+private const val READ_FIRST = "Read all of it first. Then you can say yes."
+
+/**
+ * The line over the buttons. Where "Read all of it first" stood before the person's eyes it keeps its room, so that no button moves in the
+ * moment in which it can be pressed. A card that stood there whole from the start never shows it, and has no gap.
+ */
+@Composable
+private fun Under(words: String?, hasToRead: Boolean) {
+    var keepsRoom by remember { mutableStateOf(false) }
+    if (hasToRead) LaunchedEffect(Unit) { delay(SETTLED_MS); keepsRoom = true }
+    if (words != null || keepsRoom) Box(Modifier.padding(top = 12.dp)) {
+        if (keepsRoom && words != READ_FIRST) Quiet(READ_FIRST, Modifier.alpha(0f).clearAndSetSemantics { })
+        if (words != null) Quiet(words)
+    }
+}
+
+/** By then the sheet stands, and what is on the screen was counted. */
+private const val SETTLED_MS = 400L
 
 @Composable
 internal fun Raised(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(

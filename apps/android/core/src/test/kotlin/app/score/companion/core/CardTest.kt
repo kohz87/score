@@ -45,6 +45,7 @@ class CardTest {
         val phone = text("phoneId")
         assertEquals(text("digest"), digestOf(card("card")))
         assertEquals(text("approvalBytes"), Yes(card("card").id, text("digest"), null).bytes(phone).hex())
+        assertEquals(text("jobBytes"), Yes(card("card").id, text("digest"), null, text("covers")).bytes(phone).hex())
         assertEquals(text("listDigest"), digestOf(card("listCard")))
         val ticked = examples.getValue("ticked").jsonArray.map { it.jsonPrimitive.int }
         assertEquals(text("callsBytes"), Yes(card("listCard").id, text("listDigest"), ticked).bytes(phone).hex())

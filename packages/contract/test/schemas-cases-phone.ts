@@ -178,6 +178,7 @@ export const phoneCases = [
   ['AppReadRequestSchema', { messageId: 'm1' }, {}],
   ['AppAddRequestSchema', { agentId: 'builder' }, {}],
   ['AppCallsSchema', list, { ...list, calls: [] }],
+  ['AppJobWordsSchema', 'x'.repeat(500), 'x'.repeat(501)],
   ['AppApprovalSchema', { ...approval, list }, { ...approval, digest: 'short' }],
   ['AppQuestionSchema', question, { ...question, options: null }],
   ['AppOtherWaitingSchema', other, { ...other, text: null }],

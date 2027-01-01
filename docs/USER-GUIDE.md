@@ -623,7 +623,9 @@ The Score app talks to your computer directly. No other service is in between. Y
 Score can't see from inside whether the port is open outside. Try it with the phone on mobile data. An address your provider changes from time to time needs a name that
 follows it, which many routers offer. When you change the outside address, link your phones again: they keep the one they were given.
 
-The app reads and writes your chats, shows the task board, gives new tasks, answers questions and sends you notifications. It approves with your fingerprint, one time each.
+The app reads and writes your chats, shows the task board, gives new tasks, answers questions and sends you notifications. It approves with your fingerprint.
+Under some requests stands **For the rest of this job**, with what that covers, such as “Exactly this command, in this folder, until the job ends, 12 hours at most”. **Allow for this job** then lets the agent do that again without asking you; **Approve once** allows it this one time.
+It is the same as **Always for this job** at the computer, and is there only when the computer offers it too. An app before 0.4.0 doesn’t have it yet.
 It takes any command that it can show whole and exactly as it is. When the card says **Score can’t tell everything that this command starts**, read it as carefully as you would at the computer. Commands with `sudo` and the like, with a program whose name stands in a variable, with a hidden or misleading sign,
 over 4,000 signs long, or that Score never runs are answered at the computer. A yes to **May download packages** counts for the whole job, unless a check wanted you to see that very command; the card says which.
 What else it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and doesn't show the files of your code, but for those

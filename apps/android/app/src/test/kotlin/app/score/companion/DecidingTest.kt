@@ -27,7 +27,7 @@ import org.junit.Test
 class DecidingTest : MadeUpLive() {
     private fun json(card: Approval) = card.run {
         val calls = list?.run { ""","list":{"asks":"$asks","server":"$server","tool":"$tool","calls":[${calls.joinToString(",") { """{"n":${it.n},"open":${it.open},"shown":"${it.shown}"}""" }}]}""" }.orEmpty()
-        """{"kind":"approval","id":"$id","agentId":"$agentId","agentName":"$agentName","title":"$title","command":"$command","lines":["${lines.single()}"],"chatId":"c","at":"${this.at}","digest":"$digest"$calls}"""
+        """{"kind":"approval","id":"$id","agentId":"$agentId","agentName":"$agentName","title":"$title","command":"$command","lines":["${lines.single()}"],"chatId":"c","at":"${this.at}","digest":"$digest"$calls${forJob?.let { ""","forJob":"$it"""" }.orEmpty()}}"""
     }
     private fun card(id: String = "a", command: String = "git push", list: Calls? = null) =
         MadeUp.signed(Approval(id, "lead", "lead", "Push it?", command, listOf("One line"), "c", list, at))
@@ -60,6 +60,31 @@ class DecidingTest : MadeUpLive() {
         assertEquals(1, decided.size)
         assertEquals("Approved.", model.says)
         assertTrue(model.inside.value.waiting.isEmpty())
+    }
+
+    @Test
+    fun `for the rest of the job - the finger is asked with what it covers, and that is signed and sent`() = test {
+        val card = MadeUp.with(card(), "Exactly this command")
+        val model = with(card)
+        model.readAll(card)
+        model.deciding!!.approve("a", forJob = true)
+        runCurrent()
+        assertEquals("Read all of it first.", model.says)
+        model.deciding!!.saw("a", whole(model.inside.value.reviews.getValue("a").keyOf(1), 1))
+        // Score says other words by now: nothing is signed, and only they have to be read again.
+        waits = listOf(json(MadeUp.with(card(), "Every command")))
+        model.deciding!!.approve("a", forJob = true)
+        runCurrent()
+        assertEquals("This changed since you read it. Look at it again.", model.says)
+        assertEquals(0 to 0, phone.signed.size to decided.size)
+        val review = model.inside.value.reviews.getValue("a")
+        assertEquals(true to "Every command", review.isRead to review.forJob)
+        model.deciding!!.saw("a", whole(review.keyOf(1), 1))
+        model.deciding!!.approve("a", forJob = true)
+        runCurrent()
+        assertEquals("Allow for this job?" to "lead may do this without asking again:\nEvery command", phone.signed.single().first to phone.whys.single())
+        assertArrayEquals(Yes("a", card.digest, null, "Every command").bytes(id), phone.signed.single().second)
+        assertEquals("Allowed for this job." to 1, model.says to decided.size)
     }
 
     @Test

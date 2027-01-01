@@ -8,6 +8,7 @@ import { taskWorld } from '../score/tasks-at-work-helpers.ts'
 // A coding agent's question as a card of the phone app, for the tests of decision 274.
 
 const w = taskWorld()
+export const { sqlite } = w.db
 /** For `afterAll`. */
 export const leave = () => w.close()
 export const KEY = 'sk-made-up-0123456789abcdef9876'

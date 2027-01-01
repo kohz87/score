@@ -36,7 +36,7 @@ private class Last { var glimpse: Glimpse? = null }
 @Composable
 fun Modifier.seen(card: Approval, piece: Int, review: Review, inside: Inside, presses: Presses): Modifier {
     val isJumping = inside.cameFor?.let { came -> inside.waiting.any { noticeIdOf(it) == came.id } } == true
-    return seen(card.digest, piece, !isJumping) { now -> if (review.saw(now) != review) presses.saw(card.id, now) }
+    return seen(review.keyOf(piece), piece, !isJumping) { now -> if (review.saw(now) != review) presses.saw(card.id, now) }
 }
 
 /** A piece of the card of a Start. What lies under an open sheet or a banner can't be read. */

@@ -48,11 +48,16 @@ data class Review(
     val ticked: Set<Int> = emptySet(),
     /** It is another card than the one the person had begun to read. */
     val isChanged: Boolean = false,
+    /** What the yes for the rest of the job covers: a piece of its own, after all others. Only that yes waits for it. */
+    val forJob: String? = null,
 ) {
     val isRead: Boolean get() = read.isWhole(pieces)
 
+    /** What a glimpse of this piece has to name: the words for the job aren't in the digest. */
+    fun keyOf(piece: Int): String = if (piece == pieces) "$digest $forJob" else digest
+
     fun saw(now: Glimpse): Review {
-        if (now.digest != digest || now.piece !in 0..<pieces) return this
+        if (now.piece !in 0..(if (forJob == null) pieces - 1 else pieces) || now.digest != keyOf(now.piece)) return this
         val after = read.and(now)
         return if (after === read) this else copy(read = after)
     }
@@ -68,16 +73,23 @@ data class Review(
         return ticked.sorted().takeIf { it.isNotEmpty() }?.let { Yes(id, digest, it) }
     }
 
+    /** The same for the rest of the job: what that covers was read too. */
+    fun yesForJob(card: Approval): Yes? {
+        val covers = jobWords(card)?.takeIf { it == forJob && read[pieces]?.isWhole == true }
+        return if (covers == null || yes(card) == null) null else Yes(id, digest, null, covers)
+    }
+
     companion object {
         fun piecesOf(card: Approval): Int = 1 + (card.list?.let { it.calls.size + (if (it.yes == null) 0 else 1) } ?: 0)
 
-        /** The same reading goes on while the card is the same. */
+        /** The same reading goes on while the card is the same. Of other words for the job only those are read anew. */
         fun of(card: Approval, before: Review? = null): Review = when {
-            before != null && before.id == card.id && before.digest == card.digest -> before
+            before != null && before.id == card.id && before.digest == card.digest ->
+                if (before.forJob == card.forJob) before else before.copy(forJob = card.forJob, read = before.read - before.pieces)
             else -> Review(
                 card.id, card.digest, piecesOf(card),
                 ticked = card.list?.calls?.filter { it.open }?.mapTo(LinkedHashSet()) { it.n }.orEmpty(),
-                isChanged = before != null && before.id == card.id,
+                isChanged = before != null && before.id == card.id, forJob = card.forJob,
             )
         }
 

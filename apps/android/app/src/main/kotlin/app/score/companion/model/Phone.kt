@@ -46,8 +46,8 @@ interface Phone {
     /** New keys, in place of any there were. The second is null on a phone that can’t ask who holds it. */
     fun newKeys(): Pair<PhoneIdentity, ApprovalKey?>
 
-    /** Signs with the approval key, after the system has asked who holds the phone. `title`: what they say yes to. */
-    suspend fun approve(title: String, bytes: ByteArray): Signed
+    /** Signs with the approval key, after the system has asked who holds the phone. `title`: what they say yes to; `why`: how far it goes. */
+    suspend fun approve(title: String, bytes: ByteArray, why: String = "This says yes to it once."): Signed
 
     /** Tells the person while nobody looks at the app. */
     val telling: Telling get() = Silent

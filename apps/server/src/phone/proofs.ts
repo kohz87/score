@@ -71,7 +71,7 @@ const signed = (key: Uint8Array, bytes: Buffer, signature: string): boolean => {
 export const approvalKeyProved = (linking: Linking, signature: string) =>
   signed(linking.approval, canonical('score link approval key v1', said(linking)), signature)
 
-type Shown = Omit<AppApproval, 'digest' | 'onlyInScore' | 'kind'>
+type Shown = Omit<AppApproval, 'digest' | 'onlyInScore' | 'kind' | 'forJob'>
 /** What may be missing: "0", or "1" and then the words. */
 const maybe = (words: string | null) => (words === null ? '0' : `1${words}`)
 /** Each list with its length before it, so that nothing of one call can stand as part of the next. */
@@ -84,7 +84,7 @@ const listFields = ({ asks, server, tool, calls, yes }: AppCalls): string[] => [
   ]),
   ...(yes === null ? ['0'] : ['1', yes.question, yes.answer, yes.sends]),
 ]
-/** Everything the card shows, in the order in which it shows it. */
+/** Everything the card shows, in the order in which it shows it. `forJob` is signed by itself: an app from before doesn't know it. */
 export const cardDigest = (card: Shown): string => {
   const above = [
     ...[card.id, card.agentId, card.agentName, card.title, card.command],
@@ -102,17 +102,23 @@ export const cardDigest = (card: Shown): string => {
     )
     .digest('hex')
 }
-/** What the finger says yes to: this card, and of one with a list these calls (`ticked`, from the smallest up). */
+/**
+ * What the finger says yes to: this card, and of one with a list these calls (`ticked`, from the smallest up). With `covers` it is the
+ * wider yes, for the rest of the job, to exactly these words.
+ */
 export interface Approved {
   phoneId: string
   approvalId: string
   digest: string
   ticked?: readonly number[] | undefined
+  covers?: string | undefined
 }
-export const approvalBytes = ({ phoneId, approvalId, digest, ticked }: Approved) =>
-  ticked
-    ? canonical('score approve calls v1', [phoneId, approvalId, digest, ...ticked.map(String)])
-    : canonical('score approve v1', [phoneId, approvalId, digest])
+export function approvalBytes({ phoneId, approvalId, digest, ticked, covers }: Approved): Buffer {
+  const card = [phoneId, approvalId, digest]
+  if (covers !== undefined) return canonical('score approve for job v1', [...card, covers])
+  if (ticked) return canonical('score approve calls v1', [...card, ...ticked.map(String)])
+  return canonical('score approve v1', card)
+}
 export const approvalSigned = (key: Uint8Array, approved: Approved, signature: string) =>
   signed(key, approvalBytes(approved), signature)
 

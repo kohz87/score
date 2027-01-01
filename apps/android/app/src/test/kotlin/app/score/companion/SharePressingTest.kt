@@ -54,7 +54,7 @@ class SharePressingTest {
     private var inside by mutableStateOf(MadeUp.inside)
     private var stage by mutableStateOf<Stage>(Stage.Inside)
     private val thing = Share("k1", 1, "How to choose a hosting plan\n\nhttps://example.com/guide")
-    private val newest = Newest(9, "0.2.0", 5_000_000, "a".repeat(64))
+    private val newest = Newest(10, "0.5.0", 5_000_000, "a".repeat(64))
 
     private fun show(first: Inside, at: Stage = Stage.Inside) {
         inside = first
@@ -193,8 +193,8 @@ class SharePressingTest {
         compose.onNodeWithContentDescription("What needs you: 2 things").performClick()
         stands("A newer Score app is ready")
         back()
-        assertEquals(listOf("told of 9"), said)
-        compose.runOnIdle { inside = inside.copy(toldOfApp = 9) }
+        assertEquals(listOf("told of 10"), said)
+        compose.runOnIdle { inside = inside.copy(toldOfApp = 10) }
         compose.onNodeWithContentDescription("What needs you: 2 things").performClick()
         isnt("A newer Score app is ready")
         back()
@@ -207,13 +207,13 @@ class SharePressingTest {
         compose.runOnIdle { inside = inside.copy(getting = Getting.Ready(ByteArray(1))) }
         press("Save it on the phone")
         compose.runOnIdle { inside = inside.copy(getting = Getting.Saved) }
-        compose.onNode(hasText("“Score-0.2.0.apk”", substring = true)).assertExists()
-        assertEquals(listOf("get 9", "save app 9"), said.takeLast(2))
+        compose.onNode(hasText("“Score-0.5.0.apk”", substring = true)).assertExists()
+        assertEquals(listOf("get 10", "save app 10"), said.takeLast(2))
         press("Get it again")
         compose.runOnIdle { inside = inside.copy(getting = Getting.Not("No room.", ByteArray(1))) }
         stands("No room.")
         press("Save it on the phone")
-        assertEquals(listOf("get 9", "save app 9"), said.takeLast(2))
+        assertEquals(listOf("get 10", "save app 10"), said.takeLast(2))
     }
 
     @Test
@@ -222,7 +222,7 @@ class SharePressingTest {
         stands("This app is too old")
         press("Get it from Score")
         press("Try again")
-        assertEquals(listOf("get 9", "again"), said)
+        assertEquals(listOf("get 10", "again"), said)
     }
 
     @Test

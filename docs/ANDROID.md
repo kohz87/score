@@ -45,6 +45,8 @@ Else the card has only "Refuse" and the reason.
 
 Yes: read `/waiting` anew; if the card is gone or another one, say so and stop. Then Android asks who holds the phone, the key signs, and Score decides. Without a network nothing is signed or kept for later. If the answer gets lost, Score is asked once whether the card still waits. "Always" isn't offered.
 
+**For the rest of the job** (since 0.4.0, decision 281). When Score sends `forJob`, a line stands under the two buttons, then what it covers in Score's words, and "Allow for this job"; the yes above is called "Approve once". The words are a piece of their own (`Review.pieces`), known by the digest and the words together. Only `Review.yesForJob` waits for them: "Approve once" opens when all above it was read, for it signs nothing of what stands below. When only these words change, only they are read anew. Android's question is "Allow for this job?" and repeats them. Another purpose is signed (`Card.kt`). "Read all of it first" keeps its room once it was there, so that no button moves when it can be pressed. An older Score sends no `forJob`, and the card stays as it was.
+
 **The key takes the finger, the face or the PIN** (each use anew) on Android 11 and later. Android 10 can't do that for the PIN, so there it is the finger or face. Phones linked with an app before A3 have a key without the PIN; they keep it until they are linked again.
 
 ## Something new while the app is open (`model/Arriving.kt`, `ui/Banner.kt`)
@@ -274,6 +276,8 @@ Screens: "34 earlier" folds the steps above the last six, else the newest would 
 Knowledge: folders by their names, with Memory last. In the bar over the keyboard Photo stands behind Checkbox, not at the end: there it was out of sight. Both bars begin with Undo, and the space between the signs is such that the edge cuts one of them in half, so it is seen that the bar slides. Turned, with large letters, the bar under a note has its signs without words. A picture that was pressed has "Keep it" and "Remove". When somebody else wrote meanwhile the page says so without a name, for the API has none. "New note" in "Share to Score" when only words and pictures came. "Older versions" shows a version as it is written, marks and all.
 
 ## Tests, and what they can't show
+
+For the yes for the job: `ForJobTest` in `core` (any order of reading and changing), `ForJobPressingTest` (on the real sheet: what opens when, that nothing moves, the largest letters), `DecidingTest` and `AnswerTest` (the real door).
 
 For notes: `NoteTest`, `JoinTest`, `SavingTest` and `OddNotesTest` in `core` (random texts, writers and lost answers; the odd notes are those of the server's tests), `NoteWritingTest` (a made-up keyboard over the field's own connection), `NotesTest` (the model, with ends of the app) and `NotePressingTest`; `LaidTest` and `OpenNoteTest` for the place of the caret, `NoteCaretTest`, `NoteRepairsTest`, `NoteKeepingTest` and `NoteForgetTest` for what reviews found, `NotePressTest` for the keyboard staying where one pressed (any order of writing, pressing and leaving; `score.rounds` sets how many), `NoteBarsTest` for the bars at each width, `NoteLongTest` for long tables and code (it prints what a letter takes). How long one letter takes was measured on an emulator only; `Measure.kt` in the tests has the means for a phone.
 

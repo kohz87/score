@@ -90,8 +90,9 @@ abstract class MadeUpLive {
         override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = identity() to null
         /** What was signed, and what the person says to the question. */
         val signed = mutableListOf<Pair<String, ByteArray>>()
+        val whys = mutableListOf<String>()
         var asks: suspend () -> Signed? = { null }
-        override suspend fun approve(title: String, bytes: ByteArray): Signed = asks() ?: Signed.Good(byteArrayOf(1)).also { signed += title to bytes }
+        override suspend fun approve(title: String, bytes: ByteArray, why: String): Signed = asks() ?: Signed.Good(byteArrayOf(1)).also { signed += title to bytes; whys += why }
         override var isMetered = false
         override val telling = MadeUpTelling()
         var looks: (ByteArray, Int) -> Looked = { _, _ -> Looked.Strange }

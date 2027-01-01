@@ -4,6 +4,7 @@ import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.Review
 import app.score.companion.core.answer.Yes
 import app.score.companion.core.api.Approval
+import app.score.companion.core.api.lineOf
 import app.score.companion.core.link.Signed
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Told
@@ -37,18 +38,21 @@ class Deciding(
         }
     }
 
-    /** Only for the very card that was read to its end, as Score has it at this moment. */
-    fun approve(id: String) = once(id) {
+    /** Only for the very card that was read to its end, as Score has it at this moment. `forJob`: for the rest of the job, to what it says that covers. */
+    fun approve(id: String, forJob: Boolean = false) = once(id) {
         val card = state.value.approval(id) ?: return@once say(ANSWERED)
-        val yes = state.value.reviews[id]?.yes(card) ?: return@once say("Read all of it first.")
+        val yes = state.value.reviews[id]?.run { if (forJob) yesForJob(card) else yes(card) } ?: return@once say("Read all of it first.")
         val phoneId = state.value.device?.id ?: return@once say("Score wasn’t reached yet. Nothing was approved.")
         when (val now = reading.one(Part.WAITING)) {
             is Told.Good -> state.update(now.value)
             is Told.Trouble -> return@once say("${sentenceOf(now)} Nothing was approved.")
         }
         val fresh = state.value.approval(id) ?: return@once say(ANSWERED)
-        if (fresh.digest != yes.digest) return@once say("This changed since you read it. Look at it again.")
-        when (val signed = phone.approve(card.title, yes.bytes(phoneId))) {
+        if (fresh.digest != yes.digest || (yes.covers != null && fresh.forJob != yes.covers)) return@once say("This changed since you read it. Look at it again.")
+        val bytes = yes.bytes(phoneId)
+        val signed = if (yes.covers == null) phone.approve(card.title, bytes)
+            else phone.approve("Allow for this job?", bytes, "${lineOf(card.agentName, 60)} may do this without asking again:\n${yes.covers}")
+        when (signed) {
             is Signed.Not -> say(notSigned(signed.failure, "Nothing was approved."))
             is Signed.Good -> {
                 // The person has just shown who they are.
@@ -60,7 +64,7 @@ class Deciding(
 
     private suspend fun send(id: String, yes: Yes, signature: ByteArray) {
         when (val told = reading.api.approve(yes, signature)) {
-            is Told.Good -> gone(id, "Approved.")
+            is Told.Good -> gone(id, if (yes.covers == null) "Approved." else "Allowed for this job.")
             is Told.Refused -> say(told.message)
             else -> lost(id, told as Told.Trouble)
         }

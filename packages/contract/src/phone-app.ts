@@ -207,6 +207,9 @@ export const AppCallsSchema = z.object({
 })
 export type AppCalls = z.infer<typeof AppCallsSchema>
 
+/** What a yes for the rest of the job covers, word for word: no more than Android's own question can repeat. */
+export const AppJobWordsSchema = z.string().min(1).max(500)
+
 /** Everything that is signed when the person approves. The app shows all of it, and signs exactly what it showed. */
 export const AppApprovalSchema = z.object({
   kind: z.literal('approval'),
@@ -226,6 +229,8 @@ export const AppApprovalSchema = z.object({
   digest: PhoneDigestSchema,
   /** Why Approve isn't offered on the phone; null: it is. "Refuse" always is. */
   onlyInScore: z.string().nullable(),
+  /** Not there: only a yes for once is offered. Not in `digest`, which older apps make without it: that yes signs the words. */
+  forJob: AppJobWordsSchema.optional(),
 })
 export type AppApproval = z.infer<typeof AppApprovalSchema>
 export const AppQuestionSchema = z.object({
@@ -276,6 +281,8 @@ export const AppDecideRequestSchema = z.discriminatedUnion('choice', [
       signature: PhoneSignatureSchema,
     })
     .strict(),
+  /** For the rest of the job; `covers` is `forJob` as it stood on the phone. Signed otherwise, so neither yes counts as the other. */
+  z.strictObject({ choice: z.literal('approve_job'), digest: PhoneDigestSchema, covers: AppJobWordsSchema, signature: PhoneSignatureSchema }), // prettier-ignore
   z.object({ choice: z.literal('refuse') }).strict(),
 ])
 export type AppDecideRequest = z.infer<typeof AppDecideRequestSchema>

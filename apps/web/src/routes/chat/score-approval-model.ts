@@ -1,4 +1,4 @@
-import { canApprove, type Approval } from '@score/contract'
+import type { Approval } from '@score/contract'
 import { clock } from '../../live/resolved.ts'
 
 export {
@@ -8,6 +8,7 @@ export {
   boxWords,
   approvalReasons,
   canApprove,
+  jobGrant,
   NOT_ALL_SEEN,
   placeLine,
   programFacts,
@@ -18,12 +19,6 @@ export {
 
 export const isScoreApproval = (approval: Pick<Approval, 'origin'>) =>
   approval.origin === 'score-agent'
-
-/** What `session` covers, in the server's words; null: the button isn't drawn. */
-export const jobGrant = (approval: Approval) =>
-  approval.choices.includes('session') && canApprove(approval) && approval.grant?.trim()
-    ? approval.grant
-    : null
 
 /** Many lines, or few that wrap: about what twelve lines of the narrowest card hold. */
 const LINES = 12

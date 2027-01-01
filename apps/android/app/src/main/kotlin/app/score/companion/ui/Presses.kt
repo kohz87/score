@@ -48,7 +48,7 @@ interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses, AgentPre
     /** What the screen shows of a piece of an approval now. */
     fun saw(approvalId: String, now: Glimpse)
     fun tick(approvalId: String, n: Int, on: Boolean)
-    fun approve(approvalId: String)
+    fun approve(approvalId: String, forJob: Boolean = false)
     fun refuse(approvalId: String)
 
     /** What a notification was about stands there now, or it is over. */

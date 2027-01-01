@@ -70,7 +70,7 @@ class GivenTest {
         override fun keep(record: LinkRecord) = Unit
         override fun identity(): PhoneIdentity? = null
         override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = error("Not here")
-        override suspend fun approve(title: String, bytes: ByteArray): Signed = error("Not here")
+        override suspend fun approve(title: String, bytes: ByteArray, why: String): Signed = error("Not here")
         override fun forget() = Unit
         fun takes(intent: Intent) = runBlocking { app.given(intent)?.let { take(it) } }
         val files get() = File(folder, "files").list().orEmpty().toSet()

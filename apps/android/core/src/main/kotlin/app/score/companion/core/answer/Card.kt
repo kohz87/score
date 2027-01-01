@@ -36,11 +36,16 @@ private fun fieldsOf(list: Calls): List<String> = buildList {
     }
 }
 
-/** A yes to this card, on this phone, and of a list to these calls. */
-class Yes(val approvalId: String, val digest: String, val ticked: List<Int>?) {
-    fun bytes(phoneId: String): ByteArray =
-        if (ticked == null) canonicalOf("score approve v1", listOf(phoneId, approvalId, digest))
-        else canonicalOf("score approve calls v1", listOf(phoneId, approvalId, digest) + ticked.map(Int::toString))
+/** A yes to this card, on this phone, and of a list to these calls. `covers`: it is the wider one, for the rest of the job, to exactly these words. */
+class Yes(val approvalId: String, val digest: String, val ticked: List<Int>?, val covers: String? = null) {
+    fun bytes(phoneId: String): ByteArray {
+        val card = listOf(phoneId, approvalId, digest)
+        return when {
+            covers != null -> canonicalOf("score approve for job v1", card + covers)
+            ticked != null -> canonicalOf("score approve calls v1", card + ticked.map(Int::toString))
+            else -> canonicalOf("score approve v1", card)
+        }
+    }
 }
 
 /** Every text that the person has to see. */
@@ -68,6 +73,10 @@ private val DISGUISE = Regex(
 fun hasDisguise(text: String): Boolean = DISGUISE.containsMatchIn(text)
 
 private const val ELSEWHERE = "This phone can’t show all of it as it is. Answer it in Score on the web."
+
+/** What the yes for the rest of the job covers, where this phone may give it after it was read. Null: it isn't offered. */
+fun jobWords(card: Approval): String? =
+    card.forJob?.takeIf { card.list == null && it.isNotBlank() && !hasDisguise(it) && whyNotHere(card) == null }
 
 /** Why this phone may only refuse it, as a sentence for the person; null: it may say yes after it was read. */
 fun whyNotHere(card: Approval): String? = when {
