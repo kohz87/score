@@ -93,20 +93,37 @@ test('words of other languages stay, and the card names their letters', () => {
   expect(otherSigns('ls')).toBeNull()
 })
 
-test('signs to search for may stand between two choices; a path or an address with a false letter still may not', () => {
+test('signs to search for may stand between two choices, and the backslash there makes no path', () => {
   for (const command of [
     'npm test 2>&1 | grep -E "✓\\|×"',
     "grep '✓\\|×' out.log | tail -5",
-    "grep -E '(✓|×)+ done' out.log",
+    "grep '✓\\+' out.log",
+    "grep '\\(✓\\|×\\) done' out.log",
   ])
     expect(cardOf(command).onlyInScore, command).toBeNull()
+  // In a path or an address it hides nothing that stands behind it.
   for (const command of [
-    'cat "src/о\\|re.ts"',
-    'curl "https://ex\\(аmple.org"',
-    'rm "a\\|ео.ts"',
+    'cat "src/a\\+×"',
+    'rm "src/\\+о жук"',
+    'curl "https://good.org\\?é"',
+    `node -e 'rm("src/a\\+×")'`,
+    'echo a > "src/a\\+é"',
     'cat "C:\\✓\\x"',
   ])
     expect(may(command), command).toBe(false)
+})
+
+test('whatever is refused stays refused with a backslash before such a sign', () => {
+  const piece = fc.constantFrom('a', 'src/', '.ts', 'https://', '×', 'é', 'о', ' жук', '✓', ' ')
+  const sign = fc.constantFrom('|', '(', ')', '{', '}', '+', '?')
+  fc.assert(
+    fc.property(fc.array(fc.tuple(piece, fc.option(sign)), { maxLength: 8 }), (parts) => {
+      const withEach = (before: string) =>
+        parts.map(([words, after]) => words + (after === null ? '' : before + after)).join('')
+      if (isAlike(withEach(''))) expect(isAlike(withEach('\\')), withEach('\\')).toBe(true)
+    }),
+    { numRuns: 2000 },
+  )
 })
 
 /** English letters and signs, and what is drawn like them. */
