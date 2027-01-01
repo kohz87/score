@@ -40,8 +40,8 @@ const CHUNKS =
   /[\s"'`()[\]{}<>;,|&\u{2014}\u{2018}\u{2019}\u{201C}-\u{201E}\u{00AB}\u{00BB}\u{2026}\u{2190}-\u{21FF}\u{3000}-\u{3002}\u{3008}-\u{3011}\u{FF01}\u{FF08}\u{FF09}\u{FF0C}\u{FF1A}\u{FF1B}\u{FF1F}]+/u
 /** An address, a path, a name with an ending. A full stop or colon at the end of a sentence is none. */
 const PLACE = /[/\\@]|[^.:][.:]+[^.:]/
-/** In what is searched for this stands between two choices or round some (`✓\|×`), and in no path. */
-const BETWEEN = /\\[|(){}+?]/g
+/** In what is searched for (`✓\|×`) the backslash belongs to the sign behind it and makes no path. The sign stays and parts, or doesn't. */
+const ESCAPED = /\\([|(){}+?])/g
 
 function isSureWord(word: string): boolean {
   const others = [...word].filter((sign) => !isAscii(sign) && !LATIN.test(sign))
@@ -78,7 +78,7 @@ export function isAlike(text: string, opensNothing = false): boolean {
   if (
     !opensNothing &&
     text
-      .replace(BETWEEN, ' ')
+      .replace(ESCAPED, '$1')
       .split(CHUNKS)
       .some((chunk) => !isAscii(chunk) && PLACE.test(chunk))
   )
