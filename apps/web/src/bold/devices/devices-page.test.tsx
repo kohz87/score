@@ -64,7 +64,7 @@ const text = () => document.body.textContent
 
 test('at the address of the network door it says where phones are linked', async () => {
   const message =
-    'Phones are linked and removed on the computer that Score runs on, not at this address.'
+    'Phones are linked and removed on the computer that Score runs on, or at its home address, not at this one.'
   serve({
     'GET settings/devices': () =>
       Response.json({ error: { code: 'forbidden', message } }, { status: 403 }),

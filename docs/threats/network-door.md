@@ -13,7 +13,8 @@ Who is paired acts as the owner: that is the decision, and no flaw.
 |---|---|---|
 | Reading or changing anything without a pairing | Every route asks for it, by the rules of remote mode. Open are the app's page and files, `GET /api/health`, whether this browser is paired, and the ways to sign in | routes "a stranger gets the same answer" |
 | Passing for this computer: `Host: localhost`, `X-Forwarded-For: 127.0.0.1`, a connection from a local program | The listener marks each request with its door before Score's code sees it. No address and no header is asked | routes "no route at all answers to another host", "a stranger gets the same answer" (with forged headers) |
-| The ways in of other programs: Hermes's plugin, trigger calls, the terminal, phones | Not there, for paired browsers too, however the path is spelled; a plugin key opens nothing | routes "hooks, the terminal and phones", bridge, door "a plugin’s key" |
+| The ways in of other programs: Hermes's plugin, trigger calls, the terminal | Not there, for paired browsers too, however the path is spelled; a plugin key opens nothing | routes "hooks and the terminal", bridge, door "a plugin’s key" |
+| Letting a phone in, which keeps a key that lasts and can come from the internet (decision 283) | Settings › Devices opens at home addresses for paired browsers, and never at a ts.net name, which may be shared with others. Opening the door for phones, its address and each new phone take the security password | routes "phones are looked after at a home address" |
 | Another page in a paired browser acts for it | `Origin` must be this very address and may not be missing; the cookie is `SameSite=Strict` | routes "a foreign or missing origin", "a paired browser changes nothing" |
 | A name that is pointed at this address (DNS rebinding) | Only the exact host and port are answered | routes "no route at all answers to another host" |
 | Guessing a pairing link | 256 bits, one use, 15 minutes, for one address. Wrong tries are limited as in remote mode; the right link works however many there were, so nobody can keep others from pairing by guessing | door "a link is for one address", "guesses at the door are counted"; `remote-sessions.test.ts` "the right link always works" |
@@ -38,7 +39,7 @@ Who is paired acts as the owner: that is the decision, and no flaw.
 
 ## What is left
 
-- **A paired person is the owner.** They can read every chat, give agents work and change settings. The security password guards pairing and the removal of browsers.
+- **A paired person is the owner.** They can read every chat, give agents work and change settings. The security password guards pairing, the removal of browsers and, at a home address, the linking of phones; a phone is removed without it.
 - **Passkeys outlast a removed browser.** Whoever added one at a ts.net name signs in again with it until it is removed under Passkeys. That list doesn't say which browser added which.
 - **The router.** With the port forwarded, strangers reach the sign-in page, and a flaw in Node or OpenSSL would be theirs to use. Score can't see that it was done.
 - **The certificate authority.** A computer that installed `ca.crt` believes what `ca.key` signs for private and Tailscale addresses, `localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, and the names and

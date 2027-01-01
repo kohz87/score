@@ -5,7 +5,16 @@ import { startServer } from '../src/start-server.ts'
 import { addressOf, routesOf as table } from './helpers/registered-routes.ts'
 import type { Route } from './helpers/route-tree.ts'
 import { HOOK_PATH } from '../src/auth/remote.ts'
-import { ask, cleanup, HOME, pairAt, raw, scoreWithDoor, web } from './network-door-helpers.ts'
+import {
+  ask,
+  cleanup,
+  HOME,
+  NAMED,
+  pairAt,
+  raw,
+  scoreWithDoor,
+  web,
+} from './network-door-helpers.ts'
 import { directory, origin, tlsEnv } from './remote-helpers.ts'
 
 vi.mock('fastify', async (original) =>
@@ -168,7 +177,7 @@ test('a paired browser changes nothing from a foreign or missing origin, at any 
   expect(wrong).toEqual([])
 }, 60_000)
 
-test('hooks, the terminal and phones aren’t there for a paired browser either, however they are spelled', async () => {
+test('hooks and the terminal aren’t there for a paired browser either, however they are spelled', async () => {
   const cookie = await pairAt(door.app, HOME, door.port)
   const headers = { ...web(HOME, door.port), cookie }
   const missing = routes.filter(({ path }) => /^\/(hooks|api\/terminal)(\/|$)/.test(path))
@@ -179,12 +188,31 @@ test('hooks, the terminal and phones aren’t there for a paired browser either,
       addressOf({ method: 'GET', path }).replace('h', '%68').replace('/te', '/%74e'),
     ])
       expect((await ask(HOME, door.port, url, { method, headers })).status, url).toBe(404)
-  const phones = table(door.app).filter(({ path }) => path.startsWith('/api/settings/devices'))
+}, 60_000)
+
+test('phones are looked after at a home address, never at the ts.net name, however it is spelled', async () => {
+  const both = await scoreWithDoor([HOME, NAMED])
+  const at = async (host: string) => ({
+    ...web(host, both.port),
+    cookie: await pairAt(both.app, host, both.port),
+  })
+  const phones = table(both.app).filter(({ path }) => path.startsWith('/api/settings/devices'))
   expect(phones.length).toBeGreaterThan(1)
+  const named = await at(NAMED)
   for (const { method, path } of phones)
     for (const url of [
       addressOf({ method: 'GET', path }),
       addressOf({ method: 'GET', path }).replace('devices', '%64evices'),
     ])
-      expect((await ask(HOME, door.port, url, { method, headers })).status, url).toBe(403)
+      expect((await ask(NAMED, both.port, url, { method, headers: named })).status, url).toBe(403)
+
+  const headers = await at(HOME)
+  const url = '/api/settings/devices'
+  expect((await ask(HOME, both.port, url, { headers })).status).toBe(200)
+  expect((await ask(HOME, both.port, url, { headers: web(HOME, both.port) })).status).toBe(401)
+  // Whoever lets a phone in there still needs the security password.
+  const link = { method: 'POST', headers, body: { password: 'made-up' } }
+  const answer = await ask(HOME, both.port, `${url}/link`, link)
+  expect(answer.status).toBeGreaterThanOrEqual(400)
+  expect(answer.body).not.toContain('secret')
 }, 60_000)

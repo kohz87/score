@@ -487,7 +487,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
   Which rules count belongs to the request: what comes through the door is held to those of remote mode below (public list, exact `Host` and `Origin`, `no-store`, session
   lifetimes, limits), and one local request beside it to those of local mode. Differences from remote mode:
   - The cookie is `__Host-score_session` and counts only at the address that set it. A pairing token counts only at the address it was made for.
-  - `/hooks/*` and `/s/*` aren't public: `401 not_paired`. For a paired browser `/bridge/*`, `/hooks/*` and `/api/terminal/*` are `404 not_found`, and `/api/settings/devices*` is `403 forbidden`.
+  - `/hooks/*` and `/s/*` aren't public: `401 not_paired`. For a paired browser `/bridge/*`, `/hooks/*` and `/api/terminal/*` are `404 not_found`, and `/api/settings/devices*` is `403 forbidden` at a ts.net name (at a home address it answers as on Score's own port, decision 283).
   - `GET /api/session/security` through the door: `origins` has only its own address and `terminal` is false. On Score's own port `origins` lists the local address first, then the
     open addresses of the door, and `POST /api/session/pairing-links` takes any of them as `origin`.
   - `PairedBrowser.address` of its browsers is `<ip> via <host>:<port>`. They are listed, renewed and revoked from every address.

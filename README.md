@@ -173,7 +173,8 @@ under **DNS**.
 #### Closing it again
 
 `scripts/score door off 192.168.1.20` closes one address, `scripts/score door off` all of them. To remove one browser, use
-**Settings › Remote access and security**. The web terminal and linking phones work only on Score's own computer.
+**Settings › Remote access and security**. The web terminal works only on Score's own computer.
+Phones are linked there or at a home address, not at the `.ts.net` one.
 
 If Score has a data folder of its own, put the same `SCORE_HOME=…` before each command. All the details: [docs/SETUP.md](docs/SETUP.md) §6a.
 What it guards against: [docs/threats/network-door.md](docs/threats/network-door.md).

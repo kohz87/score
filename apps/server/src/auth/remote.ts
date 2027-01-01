@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Config } from '../config.ts'
 import { HttpError } from '../errors.ts'
+import { hostKind } from '../network-door/settings.ts'
 import { doorCookie, readCookie, SESSION_COOKIE, sessionCookie } from './cookies.ts'
 import { hostOf, passageOf } from './door-passage.ts'
 import { requirePaired } from './human.ts'
@@ -27,7 +28,7 @@ export const HOOK_WORK_PATH = /^\/hooks\/trg_[a-f0-9]{24}\/work\/[A-Za-z0-9_-]{1
 
 /** What no browser finds through the network door, whoever it is: doors of other programs, and a shell. */
 const NOT_THERE = ['/bridge', '/hooks', '/api/terminal']
-/** Phones get a key that lasts, and a port to the internet. That is decided on Score's own computer. */
+/** Phones get a key that lasts, and a port to the internet. That is decided at home, and not where the computer was shared through Tailscale. */
 const PHONES = '/api/settings/devices'
 
 const under = (path: string, root: string): boolean => path === root || path.startsWith(`${root}/`)
@@ -74,7 +75,7 @@ export function registerRemoteGuard(
         'not_paired',
         'Pair this browser to use Score. Open the pairing link shown in the server terminal.',
       )
-    if (door) refuseAtDoor(route ?? path)
+    if (door) refuseAtDoor(route ?? path, door.origin)
     if (path !== '/api/stream') app.pairing.touch(request.headers.cookie, request.ip, door?.origin)
     // Session routes set their own cookie (sign out clears it); everything else keeps the cookie as long as the session.
     // The stream hijacks its response and never sends this header, so it must not consume the refresh.
@@ -107,16 +108,20 @@ function isOpenToOthers(method: string, path: string): boolean {
 }
 
 /** `route` is the one that would answer, so an address spelled in another way is the same here. */
-function refuseAtDoor(route: string): void {
+function refuseAtDoor(route: string, origin: string): void {
   if (NOT_THERE.some((root) => under(route, root)))
     throw new HttpError(404, 'not_found', 'This isn’t available at this address.')
-  if (under(route, PHONES))
+  if (under(route, PHONES) && !isHome(origin))
     throw new HttpError(
       403,
       'forbidden',
-      'Phones are linked and removed on the computer that Score runs on, not at this address.',
+      'Phones are linked and removed on the computer that Score runs on, or at its home address, not at this one.',
     )
 }
+
+/** The brackets of an IPv6 address belong to the address line, not to the address. */
+const isHome = (origin: string): boolean =>
+  hostKind(new URL(origin).hostname.replace(/^\[|\]$/g, '')) === 'home'
 
 const loopbackOn = (host: string, port: number): boolean =>
   ['127.0.0.1', 'localhost', '[::1]'].some((name) => host === `${name}:${port}`)

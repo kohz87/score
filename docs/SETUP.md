@@ -196,8 +196,8 @@ scripts/score door port 8799            # another port; browsers there have to b
 uses ("192.168.1.31 via 192.168.1.20:8798"); remove one there. Links it made and
 nobody used end with it; a passkey that was added there stays until you remove it under **Passkeys**. Closing an address doesn't unpair them: they work again when it opens.
 
-What doesn't work through this door, whoever is paired: the web terminal, linking phones, the trigger addresses for outside apps (`/hooks`), and the
-plugin door of Hermes. Shared pages (`/s/…`) need a paired browser. Passkeys work at the ts.net name, each for that address, and not at a number. A connector's
+What doesn't work through this door, whoever is paired: the web terminal, the trigger addresses for outside apps (`/hooks`), and the
+plugin door of Hermes. Settings › Devices, where phones are linked, opens at a home address and not at the ts.net name. Shared pages (`/s/…`) need a paired browser. Passkeys work at the ts.net name, each for that address, and not at a number. A connector's
 sign-in with Google can't come back to a number: do that on Score's own computer. What stands against whom: [threats/network-door.md](threats/network-door.md).
 
 The settings are in `$SCORE_HOME/network-door.json`; remote mode (§6b) ignores them, for it listens on the network itself. `scripts/score tls --new-ca` makes a new authority and signs the
