@@ -480,6 +480,8 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
   Absent: Hermes is here or was once, and a version Score hasn't checked is said.
 - `POST /api/session/pair` `{ token: string }` → `204` + `Set-Cookie: score_session=…` (one-time token printed by
   the server on its terminal). `GET /api/session` → `{ paired: boolean }`. `DELETE /api/session` → `204`.
+- **The request line.** On every listener a target that isn't a path (`GET http://host/…`, `OPTIONS *`) is `400 bad_request`.
+- **Too many wrong sign-ins** (`429 pairing_limited`): only failures count, and a right link or passkey works in spite of them.
 - **The network door** (decision 280; local mode only, off by default). Score in local mode also answers at named addresses `https://<home address or ts.net name>:8798`.
   Which rules count belongs to the request: what comes through the door is held to those of remote mode below (public list, exact `Host` and `Origin`, `no-store`, session
   lifetimes, limits), and one local request beside it to those of local mode. Differences from remote mode:
@@ -527,12 +529,12 @@ expiresAt: iso; current: boolean }[] }` (`PairedBrowsersSchema`). `id` is a mana
     password clears the count).
     - `GET /api/session/security` → `{ passwordSet: boolean; origins: string[] }` (`origins` = `SCORE_PUBLIC_ORIGINS`, the
       choices for a pairing link; the first is the default) · `PUT /api/session/security/password`
-      `{ password; current? }` → `204` (first time without `current`; afterwards `current` is required; a forgotten
+      `{ password; current? }` → `204` (first time without `current`, and never through the network door: `403 host_only`; afterwards `current` is required; a forgotten
       password is reset on the host with `scripts/score password`). Stored as a salted scrypt hash, 0600.
     - `POST /api/session/security/check` `{ password }` → `204` when it is the security password (5.23: lets the owner
       confirm it before using it); same errors and the same attempt limits as every password-guarded action.
     - `POST /api/session/pairing-links` `{ password; origin? }` → `{ url; expiresAt }`: the same one-time, 15-minute token the
-      console prints (minting replaces any unused one). `origin` (5.29) must be one of `origins` from the security status
+      console prints (minting replaces any unused one; it ends when the browser that asked for it is removed or signs out). `origin` (5.29) must be one of `origins` from the security status
       (`400 bad_request` otherwise); the link uses it instead of the default, e.g. for the Tailscale address. The web page
       draws the link as a QR code (inline SVG) while it is unexpired and unused.
     - `POST /api/session/browsers/:id/renew` `{ password }` → the browser with a fresh 30-day limit and 7-day idle

@@ -614,8 +614,8 @@ The Score app talks to your computer directly. No other service is in between. Y
    `:41000` behind it when your router uses another port outside.
 2. Switch on **Linked phones can connect** and type your security password.
 3. For use away from home, forward **one** port in your router to this computer: TCP 8797, or the one you chose. The computer needs a fixed address for
-   that, which most routers can give it (“DHCP reservation”). Never forward 8750, 8795 or the port you
-   open Score with in the browser.
+   that, which most routers can give it (“DHCP reservation”). Never forward 8750, 8795, 8798 (the
+   [network door](SETUP.md#6a-from-other-computers-the-network-door-optional-decision-280)) or the port you open Score with in the browser.
 4. With the phone in your home network, press **Link a phone**, type your password and scan the code with the app. It is good for five minutes and one phone,
    while the page is open.
 5. Compare the number on both screens. If it is the same, press **Yes, that is my phone**.

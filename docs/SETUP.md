@@ -126,9 +126,10 @@ Score goes on working at `http://127.0.0.1:…` on its own computer exactly as b
 HTTPS, on port 8798. It is off until you name one. Nothing has to be restarted to open or close it.
 
 **Who you let in acts as you.** Score has no accounts: a paired browser reads every chat and can do nearly everything you can. Pair only people you would let sit at
-your own computer. Set the security password **before** the first link (`scripts/score password`), or the first person who opens Settings there can choose it.
+your own computer. Set the security password first (`scripts/score password`): before that `scripts/score pair <address>` gives no link, and nobody can set the first one from another computer.
 
-**Never forward this port on your router.** It is made for your home network and for Tailscale, not for the internet.
+**Never forward this port on your router.** It is made for your home network and for Tailscale, not for the internet. The port that you forward for the phone app is another one, and Score
+refuses to use the same for both.
 
 ### In your home network
 On the computer Score runs on:
@@ -146,13 +147,16 @@ another address the door is shut, `scripts/score status` says so, and you run `s
 **Once on each other computer: the certificate.** Open `http://192.168.1.20:8798` there (with `http`). The page has a download, `score-ca.crt`, and these steps:
 - **Windows:** open the file, **Install Certificate**, **Current User**, **Place all certificates in the following store**, **Trusted Root Certification
   Authorities**. Windows shows a thumbprint (SHA-1) and asks. Restart the browser.
-- **macOS:** open the file; Keychain Access adds it. Open the entry "Score local CA", **Trust**, **Always Trust**.
+- **macOS:** open the file; Keychain Access adds it to the **login** keychain. Open the entry "Score local CA", **Trust**, **Always Trust**.
 - **Linux:** Chrome: **Settings**, **Privacy and security**, **Security**, **Manage certificates**, **Authorities**, **Import**, and trust it for websites. Firefox, on every
   system: **Settings**, **Certificates**, **View Certificates**, **Authorities**, **Import**.
 
 Before you trust it, compare the fingerprint that computer shows with the one `scripts/score door` shows on Score's computer: the file came by plain HTTP, and somebody in the same network could have
-changed it. Or carry `~/.score/tls/ca.crt` over on a USB stick. It is a public file. Its private key, `ca.key`, never leaves Score's computer: whoever has it could pretend
-to be any website to the computers that trust it. Then open the pairing link there.
+changed it. Or carry `~/.score/tls/ca.crt` over on a USB stick. It is a public file. Its private key, `ca.key`, never leaves Score's computer: whoever has it could pretend to be a computer
+in a home network to those that trust it. It can't sign for websites. An authority that an older Score made has no such limit, so the door to your home network stays shut with it: run
+`scripts/score tls --new-ca`, install the new `ca.crt` on each computer and remove the old one there. Then open the pairing link.
+
+**If the browser warns where it didn't before,** stop. In another network, at a friend's for example, the same number can be another computer. Never click that warning away.
 
 **Who is in the same network,** guests on your Wi-Fi too, can reach the page that asks for a pairing link and the download, and no more. Most routers
 have a guest network that keeps guests away from your computers; use it.
@@ -189,7 +193,8 @@ scripts/score door off 192.168.1.20     # one address; without an address, all
 scripts/score door port 8799            # another port; browsers there have to be paired again
 ```
 `scripts/score status` and `scripts/score pair` show the addresses too. Paired browsers stand in Settings › Remote access and security, each with the address it
-uses ("192.168.1.31 via 192.168.1.20:8798"); remove one there. Closing an address doesn't unpair them: they work again when it opens.
+uses ("192.168.1.31 via 192.168.1.20:8798"); remove one there. Links it made and
+nobody used end with it; a passkey that was added there stays until you remove it under **Passkeys**. Closing an address doesn't unpair them: they work again when it opens.
 
 What doesn't work through this door, whoever is paired: the web terminal, linking phones, the trigger addresses for outside apps (`/hooks`), and the
 plugin door of Hermes. Shared pages (`/s/…`) need a paired browser. Passkeys work at the ts.net name, each for that address, and not at a number. A connector's
@@ -214,11 +219,14 @@ Option A (recommended): Score's own certificate authority. Needs `openssl` on th
 SCORE_HOST=192.168.1.20 SCORE_PUBLIC_ORIGINS=https://192.168.1.20:8741 scripts/score tls
 SCORE_REMOTE=1 SCORE_HOST=192.168.1.20 scripts/score start     # uses $SCORE_HOME/tls/server.{crt,key} automatically
 ```
+The CA may sign only for private and Tailscale addresses, `localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, and the hosts that
+these variables name when it is made. For another public name or address later, run it with `--new-ca`. One from an older Score has no such limits: it goes on
+working, and the command says to replace it.
 `scripts/score tls` writes a local CA (`ca.crt`, `ca.key`; 10 years) and a server certificate (825 days, valid for
 `SCORE_HOST`, the hosts in `SCORE_PUBLIC_ORIGINS`, `localhost` and `127.0.0.1`) into `$SCORE_HOME/tls/` (0700, keys 0600).
 Running it again keeps the CA and only re-issues the server certificate, so devices stay trusted; `--new-ca` replaces both.
 Then install **`ca.crt`** (public; download it from `https://<host>:8741/setup/https/score-ca.crt` or copy the file) on every
-device: Windows (Install Certificate, Trusted Root Certification Authorities), macOS (Keychain, System, Always Trust), iOS
+device: Windows (Install Certificate, Current User, Trusted Root Certification Authorities), macOS (login keychain, Always Trust), iOS
 (install the profile, then Settings, General, About, Certificate Trust Settings), Android (Settings, Security, Install a
 certificate, CA certificate), Linux/Chrome (Settings, Manage certificates, Authorities, Import). The setup guide page in
 Score lists the same steps. When `SCORE_PUBLIC_ORIGINS` is unset, `scripts/score start` derives
