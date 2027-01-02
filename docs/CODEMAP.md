@@ -1315,6 +1315,7 @@ likely to be the entry point for a change.
 - `apps/web/src/themes/guard-watch.ts` — watchers for protected-surface damage and click/submit refusal while a theme is worn.
 - `apps/web/src/themes/sanitise.score-approval.test.ts` — R3-16b: no look names or reaches a part of the card.
 - `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker, the chat's amber cards, the questions of Code, and the ground of the bars' own buttons.
+- `apps/web/src/styles/no-wide-has.test.ts` — no style rule asks with `:has()` for children of any kind: that made typing slow in long chats.
 - `apps/web/src/styles/select.test.ts` — a pill select's arrow against its pill, in both looks.
 - `apps/web/src/styles/protected-asks.test.ts` — the questions of Code are on the protected list, out of a theme's reach and in Score's own colours.
 - `apps/web/src/styles/protected-home-ask.test.ts` — the same for work on Home that waits for the person’s Start.

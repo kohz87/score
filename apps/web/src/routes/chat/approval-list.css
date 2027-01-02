@@ -19,8 +19,8 @@
   overflow-wrap: anywhere;
 }
 
-/* What belongs to a line stands under its words, not under its tick. */
-.score-approval-list > li:has(> .score-list-tick) > :not(.score-list-tick) {
+/* What belongs to a line stands under its words, not under its tick, which is always first (no-wide-has.test.ts). */
+.score-approval-list > li > .score-list-tick ~ :not(.score-list-tick) {
   margin-left: calc(18px + var(--s3, 12px));
 }
 
