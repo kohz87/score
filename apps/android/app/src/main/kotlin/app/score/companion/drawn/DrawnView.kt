@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
 import android.view.ActionMode
+import android.view.ContextThemeWrapper
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -22,6 +23,7 @@ import android.webkit.WebViewClient
 import android.webkit.WebViewRenderProcess
 import android.webkit.WebViewRenderProcessClient
 import android.widget.FrameLayout
+import app.score.companion.R
 import app.score.companion.core.drawn.Served
 import app.score.companion.model.Canvas
 import app.score.companion.model.Drawings
@@ -57,7 +59,9 @@ class DrawnView(context: Context, private val id: Any, private val face: Face.Dr
         // A phone whose WebView is missing, or is being replaced at this moment, throws something else in each version of Android.
         @Suppress("TooGenericExceptionCaught")
         try {
-            val made = Walled(context, face, isOpen, Hears())
+            // Android opens windows of its own for a page, such as one to choose a day, and it opens them on a screen. This view knows none. By Score's
+            // theme the page still learns whether it is dark.
+            val made = Walled(ContextThemeWrapper(context.applicationContext, R.style.Theme_Score), face, isOpen, Hears())
             web = made
             // The walls of Android stand between two processes. An old phone may draw in the app's own, and there nothing of an agent is drawn.
             checkNotNull(made.webViewRenderProcess) { "no process of its own" }

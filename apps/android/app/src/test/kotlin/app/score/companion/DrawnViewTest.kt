@@ -1,8 +1,11 @@
 package app.score.companion
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -33,6 +36,7 @@ import org.junit.runner.RunWith
 import org.chromium.support_lib_glue.SupportLibReflectionUtil
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -88,6 +92,30 @@ class DrawnViewTest {
         assertEquals(listOf(true, false, true), listOf(page, svg, maker).map { it.settings.javaScriptEnabled })
         drawings.leave("diagram")
         assertTrue(view("open", DrawnKind.PAGE, "<html>", isOpen = true)!!.settings.run { supportZoom() && builtInZoomControls && !displayZoomControls })
+    }
+
+    /** A button that its own press turns into a field for a day, a list of words, a colour: Android opens a window for each, and can't without a screen. */
+    @Test
+    fun `the view of a page knows no screen on which a window could open`() {
+        for ((kind, text) in listOf(DrawnKind.PAGE to "<html>", DrawnKind.DRAWING to "<svg/>", DrawnKind.DIAGRAM to "pie")) {
+            val web = view("${kind}", kind, text)!!
+            val all = generateSequence(web.context) { (it as? ContextWrapper)?.baseContext }.toList()
+            assertTrue(activity.applicationContext in all && all.none { it is Activity })
+            if (kind != DrawnKind.DIAGRAM) drawn("${kind}")
+        }
+    }
+
+    /** A page asks for it with `prefers-color-scheme`, and Android's part answers by the theme. Its size of letters comes the same way. */
+    @Test
+    fun `a page learns whether the phone is dark, and how large its letters are`() {
+        fun isLight(web: WebView) = TypedValue().also { web.context.theme.resolveAttribute(android.R.attr.isLightTheme, it, true) }.data != 0
+        RuntimeEnvironment.setQualifiers("+night")
+        assertFalse(isLight(view("night", DrawnKind.PAGE, "<html>")!!.also { drawn("night") }))
+        RuntimeEnvironment.setQualifiers("+notnight")
+        RuntimeEnvironment.setFontScale(1.5f)
+        val day = view("day", DrawnKind.PAGE, "<html>")!!
+        assertTrue(isLight(day))
+        assertEquals(1.5f, day.context.resources.configuration.fontScale)
     }
 
     /** NEW P-1: a page with two fields made the WebView itself ask content-autofill.googleapis.com, past every wall around the page. */
