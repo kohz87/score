@@ -2,8 +2,11 @@ import { readTag } from './markup.ts'
 
 /** What a browser takes as words until this tag ends, whatever stands in it. */
 const WORDS = /^(?:script|style|textarea|title|xmp|noframes)$/
-/** No `\s*` stands beside another: a long run of spaces would take its square in time. */
-const IMPORTS = /\bfrom\s*["'](?!data:)|\bimport\s*(?:\(\s*)?["'](?!data:)/i
+/**
+ * No `\s*` stands beside another: a long run of spaces would take its square in time. A file's name begins with a letter, a dot, a slash
+ * or one of these: `from "2024"` is only words.
+ */
+const IMPORTS = /\bfrom\s*["'](?!data:)[a-z./@#_~$]|\bimport\s*(?:\(\s*)?["'](?!data:)[a-z./@#_~$]/i
 
 /**
  * Whether a page has scripts in other files, its own or from the internet: they don't come here, and it would be an empty box (decision

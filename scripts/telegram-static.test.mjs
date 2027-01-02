@@ -40,6 +40,8 @@ test('nothing but the card’s routes and the app that joins them reaches the bo
     `${ROOT}/app-options.ts`,
     // The rule of the phone app for commands (decision 274): it asks the strict rule, and nothing that speaks to the bot.
     `${ROOT}/app-phone-commands.ts`,
+    // What the phone app may be sent (decision 284): it asks whether a file holds a key, and nothing that speaks to the bot.
+    `${ROOT}/app-phone-files.ts`,
     `${ROOT}/app-telegram.ts`,
     `${ROOT}/http/telegram.ts`,
   ])
@@ -47,6 +49,8 @@ test('nothing but the card’s routes and the app that joins them reaches the bo
   expect(rule.filter((one) => !outside(one))).toEqual(
     ['approval-text', 'plain-command'].map((one) => `${ROOT}/telegram/${one}.ts`),
   )
+  const sent = read.get(`${ROOT}/app-phone-files.ts`).imports
+  expect(sent.filter((one) => !outside(one))).toEqual([`${ROOT}/telegram/files.ts`])
   const joined = naming(({ imports }) =>
     imports.some((one) => [`${ROOT}/app-telegram.ts`, `${ROOT}/http/telegram.ts`].includes(one)),
   )

@@ -153,6 +153,12 @@
       "code": "  \n",
       "kind": null,
       "title": null
+    },
+    {
+      "language": "html",
+      "code": "<!doctype html><html><title>Years</title><script type=\"module\">document.title = `from \"2024\" to \"2026\"`</script></html>",
+      "kind": "page",
+      "title": "Years"
     }
   ],
   "texts": [
