@@ -10,6 +10,7 @@ import app.score.companion.core.words.blocksOf
 import app.score.companion.core.words.drawnKindOf
 import app.score.companion.core.words.drawnOf
 import app.score.companion.core.words.isDrawn
+import app.score.companion.core.words.isTooMuch
 import app.score.companion.core.words.needsFiles
 import app.score.companion.core.words.rowsOf
 import app.score.companion.core.words.shownCode
@@ -30,7 +31,7 @@ import org.junit.Test
 
 /** Which blocks are drawn, and where they stand among the words. The rule is the web's (`drawnBlock`). */
 class DrawnTest {
-    private fun kind(language: String, code: String) = drawnOf(language, code)?.kind
+    private fun kind(language: String, code: String) = drawnOf(language, code)?.takeUnless(::isTooMuch)?.kind
     private fun title(language: String, code: String) = drawnOf(language, code)?.title
     private fun show(block: Block): String = when (block) {
         is Block.Drawing -> "${block.drawn.kind}${if (block.isReady) "" else " later"}: ${block.drawn.title}"
@@ -71,6 +72,8 @@ class DrawnTest {
         // Thirty short lines that ask for a thousand million shapes.
         val bomb = (1..10).joinToString("") { n -> "<g id='g$n'>" + "<use href='#g${n - 1}'/>".repeat(10) + "</g>" }
         assertNull(kind("svg", "<svg><g id='g0'><path/></g>$bomb</svg>"))
+        // To count them takes time: until then it has the place of a drawing.
+        assertEquals(DrawnKind.DRAWING, drawnOf("svg", "<svg><g id='g0'><path/></g>$bomb</svg>")?.kind)
         assertNull(kind("svg", "<!DOCTYPE svg [<!ENTITY a 'b'>]><svg>&a;</svg>"))
         assertNull(kind("svg", "<svg>" + "<g>".repeat(600) + "</g>".repeat(600) + "</svg>"))
         assertNull(kind("svg", "<svg><style>*{fill:url(#p)}</style><pattern id='p'>" + "<path/>".repeat(500) + "</pattern>" + "<path/>".repeat(500) + "</svg>"))
@@ -152,7 +155,7 @@ class DrawnTest {
         val all = Json.parseToJsonElement(file!!.readText()).jsonObject
         fun JsonObject.say(name: String) = getValue(name).jsonPrimitive.contentOrNull
         for (one in all.getValue("blocks").jsonArray.map { it.jsonObject }) {
-            val drawn = drawnOf(one.say("language").orEmpty(), one.say("code")!!)
+            val drawn = drawnOf(one.say("language").orEmpty(), one.say("code")!!)?.takeUnless(::isTooMuch)
             assertEquals(one.say("code"), one.say("kind") to one.say("title"), drawn?.kind?.name?.lowercase() to drawn?.title)
             assertEquals(one.say("code"), one["needsFiles"]?.jsonPrimitive?.contentOrNull == "true", drawn?.kind == DrawnKind.PAGE && needsFiles(drawn.text))
         }

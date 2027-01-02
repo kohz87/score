@@ -83,7 +83,8 @@ private class Tiler(private val note: String, private val pictures: List<Int>, p
         if (first == next || first - at > 3) return null
         return when (note[first]) {
             '`', '~' -> fenceEnd(words(first, next), next)?.let { Kind.CODE to it }
-            '<' -> if (HTML.matchAt(note, first) != null) Kind.HTML to rows(next) { from, to -> !isBlank(from, to) } else null
+            // In the line alone: on Android a `Regex` copies the whole text that it is asked about.
+            '<' -> if (HTML.matchesAt(note.substring(first, next), 0)) Kind.HTML to rows(next) { from, to -> !isBlank(from, to) } else null
             else -> if (next < note.length && hasPipe(at, next) && isRule(at, next)) Kind.TABLE to rows(lineEnd(next), ::hasPipe) else null
         }
     }
@@ -91,8 +92,14 @@ private class Tiler(private val note: String, private val pictures: List<Int>, p
     /** Below the head stands the line of dashes, with as many cells. */
     private fun isRule(at: Int, next: Int): Boolean {
         val rule = words(next, lineEnd(next))
-        return RULE.matches(rule) && cellsOf(rule).size == cellsOf(words(at, next)).size
+        return isRule(rule) && cellsOf(rule).size == cellsOf(words(at, next)).size
     }
+
+    /** `| :-- | --: |`, also without the lines at its ends. */
+    private fun isRule(line: String): Boolean = line.trimBlanks().removePrefix("|").removeSuffix("|").split('|')
+        .all { it.trimBlanks().removePrefix(":").removeSuffix(":").run { isNotEmpty() && all { sign -> sign == '-' } } }
+
+    private fun String.trimBlanks() = trim(' ', '\t')
 
     private fun rows(from: Int, belongs: (Int, Int) -> Boolean): Int {
         var at = from
@@ -120,7 +127,6 @@ private class Tiler(private val note: String, private val pictures: List<Int>, p
 
     private companion object {
         val HTML = Regex("<(?:!--|/?[A-Za-z][A-Za-z0-9-]*(?=[\\s/>]))")
-        val RULE = Regex("[ \\t]*\\|?[ \\t]*:?-+:?[ \\t]*(?:\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*")
     }
 }
 

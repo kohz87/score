@@ -119,6 +119,15 @@ class PromisesTest {
         assertEquals("false", told["android.webkit.WebView.EnableSafeBrowsing"])
     }
 
+    /** On Android each match but the first of a `Regex` copies the whole text, and the JVM of these tests doesn't: 80 kB of an agent held the app up for minutes. */
+    @Test
+    fun `nothing goes through a text match by match`() {
+        val again = Regex("""\.findAll\(|\.find\([^(){},]+,|\bmatch(?:es)?At\((?!.*, 0\))|\.replace\([^,\n]*\)\s*\{|\.next\(\)""")
+        for (one in listOf("URL.findAll(css).count()", "URL.find(css, at)", "SPACE.matchAt(code, at)", "HTML.matchesAt(note, first)", "text.replace(ENTITY) { it.value }", "found = found.next()")) assertTrue(one, again.containsMatchIn(one))
+        val found = sources().flatMap { (name, text) -> text.lines().filter(again::containsMatchIn).map { "$name: ${it.trim()}" } }
+        assertEquals("Read it by hand (Heavy.kt), or ask about one line alone", emptyList<String>(), found)
+    }
+
     /** Mermaid reads what agents write. It is the file that its makers published, and the one that the web has. */
     @Test
     fun `Mermaid is the known file, and the web's version`() {

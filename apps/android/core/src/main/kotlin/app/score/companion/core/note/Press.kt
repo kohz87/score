@@ -136,7 +136,7 @@ fun afterEnter(before: String, after: String, caret: Int): Edited? {
     val mark = after.substring(line.from, line.words)
     val next = when (line.kind) {
         LineKind.BOX -> mark.trimEnd().dropLast(3) + "[ ] "
-        LineKind.NUMBER -> Regex("\\d+").replace(mark) { (it.value.toLong() + 1).toString() }
+        LineKind.NUMBER -> mark.trim().dropLast(1).let { mark.replace(it, (it.toLong() + 1).toString()) }
         else -> mark
     }
     return Edited(after.substring(0, caret) + next + after.substring(caret), caret + next.length)

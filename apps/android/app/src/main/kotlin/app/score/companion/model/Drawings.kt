@@ -10,6 +10,7 @@ import app.score.companion.core.drawn.Walls
 import app.score.companion.core.drawn.isDrawable
 import app.score.companion.core.words.Drawn
 import app.score.companion.core.words.DrawnKind
+import app.score.companion.core.words.isTooMuch
 import app.score.companion.core.words.needsFiles
 import java.security.MessageDigest
 import kotlin.coroutines.resume
@@ -51,6 +52,8 @@ interface Canvas {
 class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispatcher, private val mermaid: () -> String) {
     private class Plan(val what: String, val page: Served, val hasScripts: Boolean, val isMaker: Boolean, val ground: String)
     private class Place(val drawn: Drawn, val inks: Inks) {
+        /** The number of its words. To make it is to read all of them: first asked for in `io`. */
+        val sum by lazy { MessageDigest.getInstance("SHA-256").digest(drawn.text.toByteArray()).joinToString("") { "%02x".format(it) } }
         var plan: Plan? = null
         var trouble: String? = null
         /** It would most likely be an empty box, and is drawn when the person says so. */
@@ -64,9 +67,11 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
 
     private val turns = Turns()
     private val places = LinkedHashMap<Any, Place>()
-    /** What Mermaid made, and what it couldn't make. */
+    /** What Mermaid made. */
     private val made = LinkedHashMap<String, String>()
+    /** What can't be drawn, and why; and the drawings that were counted and aren't too much. So nothing is counted again when it comes back to the screen. */
     private val wrong = HashMap<String, String>()
+    private val light = HashSet<String>()
     private val wanted = HashSet<String>()
     private var count = 0
     private var moment by mutableIntStateOf(0)
@@ -113,7 +118,11 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
         val one = places[id] ?: return
         one.work = scope.launch {
             val drawn = one.drawn
+            withContext(io) { one.sum }
             val maker = whatOf(one, true)
+            if (drawn.kind == DrawnKind.DRAWING && maker !in light && maker !in wrong) {
+                if (withContext(io) { isTooMuch(drawn) }) wrong[maker] = "This drawing is too large to draw, so here is its code." else light += maker
+            }
             val svg = made[maker]
             val mayDraw = drawn.kind != DrawnKind.PAGE || whatOf(one, false) in wanted
             one.isHeld = !mayDraw && withContext(io) { needsFiles(drawn.text) }
@@ -138,10 +147,8 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
     private fun nameOf(drawn: Drawn) = drawn.kind.title.lowercase()
 
     /** The same words are the same thing wherever they stand. A diagram is another one with other colours. */
-    private fun whatOf(one: Place, isMaker: Boolean): String = one.drawn.run {
-        val sum = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
-        "$kind ${kind == DrawnKind.DIAGRAM && one.inks.isDark} ${isMaker && kind == DrawnKind.DIAGRAM} $sum"
-    }
+    private fun whatOf(one: Place, isMaker: Boolean): String =
+        one.drawn.kind.let { "$it ${it == DrawnKind.DIAGRAM && one.inks.isDark} ${isMaker && it == DrawnKind.DIAGRAM} ${one.sum}" }
 
     private fun end(one: Place) {
         one.watch?.cancel()
@@ -251,6 +258,7 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
         places.clear()
         made.clear()
         wrong.clear()
+        light.clear()
         wanted.clear()
         turns.forget()
         moment++

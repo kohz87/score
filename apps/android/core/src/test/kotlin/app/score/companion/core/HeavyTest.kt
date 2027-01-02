@@ -2,6 +2,7 @@ package app.score.companion.core
 
 import app.score.companion.core.words.DrawnKind
 import app.score.companion.core.words.drawnOf
+import app.score.companion.core.words.isTooMuch
 import kotlin.system.measureTimeMillis
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
@@ -15,7 +16,7 @@ import org.junit.Test
 /** Which SVGs are more than a page can hold. The rule is the web's too (`heavySvg`), and the examples are one file for both, among the server's fixtures. */
 class HeavyTest {
     private val own = checkNotNull(javaClass.getResource("/heavy-svg.json")).readText()
-    private fun isHeavy(svg: String) = drawnOf("svg", svg) == null
+    private fun isHeavy(svg: String) = drawnOf("svg", svg)?.let(::isTooMuch) ?: true
     private fun svg(inside: String) = "<svg>$inside</svg>"
 
     @Test
@@ -60,7 +61,7 @@ class HeavyTest {
         fun full(part: String, before: String = "", after: String = "") = svg(before + part.repeat((1_000_000 - before.length - after.length) / part.length) + after)
         val all = mapOf(
             "addresses without an end" to full("url(", "<style>", "</style>"), "one address in many words" to full("url(a", "<path style='", ")'/>"), "escapes" to full("\\75", "<path style='(", "'/>"),
-            "references" to full("&#1", "<path style='(", "'/>"), "brackets" to full("( ", "<style>", "</style>"), "gaps" to full(" ", "<path style='\"", "'/>"), "quotes" to full("<a b='"), "tags" to full("<"),
+            "references" to full("&#1", "<path style='(", "'/>"), "brackets" to full("( ", "<style>", "</style>"), "gaps" to full(" ", "<path style='\"", "'/>"), "gaps behind an import" to full(" ", "<style>@import", "</style>"), "quotes" to full("<a b='"), "tags" to full("<"),
             "comments" to full("<!--"), "data" to full("<![CDATA["), "attributes" to full(" a=''", "<path", "/>"), "names" to full("<a id='", "", ""), "styles" to full("<style>"), "ends" to full("</a>"),
             "corners" to full("1.1", "<marker id='m'/><path marker-mid='url(#m)' d='", "'/>"), "one mark for many" to full("<path/>", "<marker id='m'/><style>a{marker:url(#m)}</style>"),
             "many names in a style" to svg((1..9_000).joinToString("") { "<g id='a$it'/>" } + "<style>" + (1..9_000).joinToString("") { "a{fill:url(#a$it)}" } + "</style>" + "<path/>".repeat(50_000)),

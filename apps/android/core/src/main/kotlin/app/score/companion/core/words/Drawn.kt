@@ -17,50 +17,59 @@ private val DIAGRAMS = setOf("mermaid", "mmd")
 /** White space as a browser means it. Android and the JVM each mean something else by `\s`. */
 internal const val GAPS = "\\t\\n\\x0b\\f\\r \\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}"
 private const val GAP = "[$GAPS]"
+internal fun isWhite(sign: Char): Boolean = when (sign.code) {
+    in 9..13, 32, 0xa0, 0x1680, in 0x2000..0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff -> true
+    else -> false
+}
 private fun rule(pattern: String, vararg more: RegexOption) = Regex(pattern, setOf(RegexOption.IGNORE_CASE, *more))
 
-private val LANGUAGE = Regex("^[A-Za-z0-9_+#.-]+")
-private val SPACE = Regex("$GAP*")
-private val PAGE = rule("(?:<!doctype html|<html)(?=[$GAPS>])")
-private val DRAWING = rule("<svg(?=[$GAPS>])")
-private val DRAWING_TYPE = rule("<!doctype svg[^<>\\[\\]]*>")
 private val DRAWING_END = rule("</svg$GAP*>$GAP*\\z")
+
+/** Whether this tag begins here: its name ends with white space or one of `ends`. */
+private fun isTag(code: String, at: Int, tag: String, ends: String = ">"): Boolean =
+    code.startsWith(tag, at, ignoreCase = true) && code.getOrNull(at + tag.length)?.let { it in ends || isWhite(it) } == true
 
 /** What a block is by its language and its beginning, also while the rest of it is still to come. Null: code, and it stays code. */
 fun drawnKindOf(language: String, code: String): DrawnKind? {
-    val word = LANGUAGE.find(language.trim())?.value.orEmpty().lowercase()
+    val word = language.trim().takeWhile { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "_+#.-" }.lowercase()
     if (word in DIAGRAMS) return DrawnKind.DIAGRAM
     if (word !in MARKED_UP) return null
     val start = beginOf(code, 0)
-    if (PAGE.matchesAt(code, start)) return DrawnKind.PAGE
-    val behindType = DRAWING_TYPE.matchAt(code, start)?.let { beginOf(code, it.range.last + 1) } ?: start
-    return DrawnKind.DRAWING.takeIf { DRAWING.matchesAt(code, behindType) }
+    if (isTag(code, start, "<!doctype html") || isTag(code, start, "<html")) return DrawnKind.PAGE
+    val typeEnd = if (code.startsWith("<!doctype svg", start, ignoreCase = true)) code.indexOfAny(charArrayOf('<', '>', '[', ']'), start + 1) else -1
+    val behindType = if (typeEnd > 0 && code[typeEnd] == '>') beginOf(code, typeEnd + 1) else start
+    return DrawnKind.DRAWING.takeIf { isTag(code, behindType, "<svg") }
 }
 
 /** Behind what may stand before the first tag: a mark of the encoding, white space, comments, `<?xml … ?>`. */
 private fun beginOf(code: String, from: Int): Int {
     var at = from
     while (true) {
-        at = SPACE.matchAt(code, at)?.let { it.range.last + 1 } ?: at
+        while (at < code.length && isWhite(code[at])) at++
         val end = if (code.startsWith("<!--", at)) "-->" else if (code.startsWith("<?xml", at)) "?>" else return at
         at = code.indexOf(end, at).also { if (it < 0) return code.length } + end.length
     }
 }
 
-/** The finished block, by the rule that the web has too (`drawnBlock` of the contract; `DrawnTest` has its examples). Null: it stays code. */
+/**
+ * The finished block, by the rule that the web has too (`drawnBlock` of the contract; `DrawnTest` has its examples). Null: it stays code.
+ * Only `isTooMuch` isn't asked here: it takes its time, and this runs while the screen waits.
+ */
 fun drawnOf(language: String, code: String): Drawn? {
     val kind = drawnKindOf(language, code) ?: return null
     val isRight = when (kind) {
         DrawnKind.DIAGRAM -> code.isNotBlank() && code.length <= LONGEST_DIAGRAM
         DrawnKind.PAGE -> !isTooLarge(code)
-        DrawnKind.DRAWING -> !isTooLarge(code) && DRAWING_END.containsMatchIn(code.takeLast(100 + code.length - code.trimEnd().length)) && !isHeavySvg(code)
+        DrawnKind.DRAWING -> !isTooLarge(code) && DRAWING_END.containsMatchIn(code.takeLast(100 + code.length - code.trimEnd().length))
     }
     return if (isRight) Drawn(kind, titleOf(kind, code), code) else null
 }
 
+/** More than a page can hold: its code is shown instead. Not for the main thread. */
+fun isTooMuch(drawn: Drawn): Boolean = drawn.kind == DrawnKind.DRAWING && isHeavySvg(drawn.text)
+
 private fun isTooLarge(code: String) = code.length > LONGEST_BYTES || (code.length * 3L > LONGEST_BYTES && code.toByteArray().size > LONGEST_BYTES)
 
-private val SCRIPT = rule("<!--|<script(?=[$GAPS/>])")
 private val SOURCE = rule("[$GAPS/\"']src$GAP*=$GAP*(?:[\"']$GAP*)?(?!data:)[^$GAPS\"'>]")
 private val IMPORTS = rule("\\b(?:from|import)$GAP*(?:\\($GAP*)?[\"'](?!data:)")
 
@@ -71,15 +80,18 @@ private val IMPORTS = rule("\\b(?:from|import)$GAP*(?:\\($GAP*)?[\"'](?!data:)")
 fun needsFiles(page: String): Boolean {
     var at = 0
     while (true) {
-        val found = SCRIPT.find(page, at) ?: return false
-        val from = found.range.last + 1
-        if (found.value == "<!--") {
-            at = page.indexOf("-->", from).let { if (it < 0) return false else it }
+        at = page.indexOf('<', at).let { if (it < 0) return false else it }
+        if (page.startsWith("<!--", at)) {
+            at = page.indexOf("-->", at + 4).let { if (it < 0) return false else it }
             continue
         }
-        val open = page.indexOf('>', from).let { if (it < 0) return false else it }
-        val tag = page.substring(from, open + 1)
-        if (SOURCE.containsMatchIn(tag)) return true
+        if (!isTag(page, at, "<script", "/>")) {
+            at++
+            continue
+        }
+        val open = page.indexOf('>', at).let { if (it < 0) return false else it }
+        val tag = page.substring(at + "<script".length, open + 1)
+        if (tag.contains("src", ignoreCase = true) && SOURCE.containsMatchIn(tag)) return true
         at = page.indexOf("</script", open, ignoreCase = true).let { if (it < 0) page.length else it }
         if (tag.contains("module", ignoreCase = true) && IMPORTS.containsMatchIn(page.substring(open, at))) return true
     }
@@ -99,26 +111,34 @@ fun titleOf(kind: DrawnKind, code: String): String {
 }
 
 private val TAG = Regex("<[^<>]*>")
-private val ENTITY = Regex("&(amp|lt|gt|quot|#39);")
-private val ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "#39" to "'")
+/** `&` stands last: what comes of it is no entity again. */
+private val ENTITIES = listOf("&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&#39;" to "'", "&amp;" to "&")
 private val UNSEEN = Regex("[\\p{C}\\p{Z}$GAPS]+")
 
 /** One line without tags, or "". */
 private fun plainLine(html: String): String {
-    val line = html.replace(TAG, " ").replace(ENTITY) { ENTITIES.getValue(it.groupValues[1]) }.replace(UNSEEN, " ").trim()
+    val words = ENTITIES.fold(html.replace(TAG, " ")) { all, (entity, sign) -> all.replace(entity, sign) }
+    val line = words.replace(UNSEEN, " ").trim()
     return (if (line.codePointCount(0, line.length) <= LONGEST_TITLE) line else line.substring(0, line.offsetByCodePoints(0, LONGEST_TITLE))).trim()
 }
 
-private val HEADING = rule("<h([1-6])(?:$GAP[^<>]*)?>")
+/** A page whose first headings are all empty has none. */
+private const val MOST_HEADINGS = 50
 
 private fun firstHeading(page: String): String {
     var shown = page
     for ((begin, end) in listOf("<!--" to "-->", "<script" to "</script", "<style" to "</style")) shown = without(shown, begin, end)
-    for (found in HEADING.findAll(shown)) {
-        val from = found.range.last + 1
-        val to = shown.indexOf("</h${found.groupValues[1]}", from, ignoreCase = true)
-        if (to < 0) return ""
+    var at = 0
+    var looked = 0
+    while (looked < MOST_HEADINGS) {
+        at = shown.indexOf("<h", at, ignoreCase = true).let { if (it < 0) return "" else it + 2 }
+        val level = shown.getOrNull(at)
+        if (level !in '1'..'6' || !isTag(shown, at - 2, "<h$level")) continue
+        val from = shown.indexOfAny(charArrayOf('<', '>'), at) + 1
+        if (from == 0 || shown[from - 1] == '<') continue
+        val to = shown.indexOf("</h$level", from, ignoreCase = true).let { if (it < 0) return "" else it }
         plainLine(shown.substring(from, minOf(to, from + 2_000))).let { if (it.isNotEmpty()) return it }
+        looked++
     }
     return ""
 }

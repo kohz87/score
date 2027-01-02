@@ -7,8 +7,11 @@ import app.score.companion.core.words.DrawnKind
 import app.score.companion.model.Canvas
 import app.score.companion.model.Drawings
 import app.score.companion.model.Face
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -149,6 +152,32 @@ class DrawingsTest {
         drawings.enter(3, page, dark)
         wait()
         assertTrue(fails(3) != null)
+    }
+
+    /** The count takes its time, and the chat doesn't wait for it: the place is there at once, and the answer is kept for as long as the phone is linked. */
+    @Test
+    fun `a drawing is counted beside the chat and only once, and one that is too much stands as code`() = runTest(StandardTestDispatcher()) {
+        val later = ArrayDeque<Runnable>()
+        val beside = object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) { later += block } }
+        drawings = Drawings(backgroundScope, beside) { "" }
+        val bomb = svg("<g id='a'>${"<path/>".repeat(1_000)}</g>${"<use href='#a'/>".repeat(300)}")
+        drawings.enter(1, bomb, dark)
+        drawings.enter(2, svg("<path/>"), dark)
+        wait(60_000)
+        // Nothing of it ran on the main thread.
+        assertEquals(listOf(Face.Waits, Face.Waits), listOf(drawings.face(1), drawings.face(2)))
+        fun bothGoOn(steps: Int) = repeat(steps) { List(later.size) { later.removeFirst() }.forEach(Runnable::run); runCurrent() }
+        bothGoOn(1)
+        assertEquals(listOf(Face.Waits, Face.Waits), listOf(drawings.face(1), drawings.face(2)))
+        bothGoOn(5)
+        assertEquals("This drawing is too large to draw, so here is its code.", fails(1))
+        assertTrue((drawings.face(1) as Face.Fails).isForGood)
+        assertTrue(begins(2))
+        // Back on the screen: its words' number is enough.
+        drawings.enter(3, bomb.copy(text = String(bomb.text.toCharArray())), dark)
+        runCurrent()
+        bothGoOn(1)
+        assertEquals("This drawing is too large to draw, so here is its code.", fails(3))
     }
 
     /** The phone's memory: each live page costs some. */

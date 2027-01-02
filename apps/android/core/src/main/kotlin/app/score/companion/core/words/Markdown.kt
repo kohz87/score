@@ -1,5 +1,7 @@
 package app.score.companion.core.words
 
+import app.score.companion.core.api.withoutUnseen
+
 /** What stands in a message, one under the other. `depth`: how far it is moved in, inside a list. */
 sealed interface Block {
     val depth: Int
@@ -70,9 +72,6 @@ private const val DEEPEST_LIST = 6
 private const val DEEPEST_QUOTE = 3
 private const val MOST_COLUMNS = 30
 
-/** Everything but the line's end that nobody sees, or that turns the direction of the text around. Persian words need U+200C, some signs U+200D. */
-private val HIDDEN = Regex("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}&&[^\\n\\u200c\\u200d]]")
-
 /**
  * The Markdown that agents write, read by hand: no HTML, nothing loaded, nothing run. What it doesn't know stands there as it was written, and
  * one run over the text is enough, whatever the text holds. `draws`: a whole page, an SVG or a diagram in it is no code but something to draw.
@@ -82,7 +81,7 @@ fun blocksOf(text: String, budget: Budget = Budget(), draws: Draws = Draws.NOTHI
     return Blocks(seen(budget.text(taken.lines.joinToString("\n"))).split('\n'), 0, budget, taken).read()
 }
 
-private fun seen(text: String) = text.replace("\r\n", "\n").replace("\t", "    ").replace(HIDDEN, "")
+private fun seen(text: String) = withoutUnseen(text.replace("\r\n", "\n").replace("\t", "    "), isNew = false)
 
 /** The code of a drawing, as much of it as a message may have. `isCut`: it goes on. */
 class ShownCode(val text: String, val isCut: Boolean)

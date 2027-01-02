@@ -11,6 +11,7 @@ import app.score.companion.core.net.Told
 import app.score.companion.core.words.Drawn
 import app.score.companion.core.words.DrawnKind
 import app.score.companion.core.words.drawnOf
+import app.score.companion.core.words.isTooMuch
 import app.score.companion.files.shownPicture
 import java.io.IOException
 import java.io.OutputStream
@@ -108,7 +109,7 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
         val text = file.bytes.decodeToString()
         return when (file.kind) {
             "page" -> Drawn(DrawnKind.PAGE, file.title.ifEmpty { DrawnKind.PAGE.title }, text)
-            "drawing" -> drawnOf("svg", text)?.takeIf { it.kind == DrawnKind.DRAWING }?.let { Drawn(it.kind, file.title.ifEmpty { it.title }, text) }
+            "drawing" -> drawnOf("svg", text)?.takeIf { it.kind == DrawnKind.DRAWING && !isTooMuch(it) }?.let { Drawn(it.kind, file.title.ifEmpty { it.title }, text) }
             else -> null
         }?.let(Shot::Page)
     }

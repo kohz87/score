@@ -78,8 +78,9 @@ private fun lineOf(text: CharSequence, from: Int, to: Int): Line {
     var first = from
     while (first < to && (text[first] == ' ' || text[first] == '\t')) first++
     if (first == to || (text[first] !in "-*+#>" && text[first] !in '0'..'9')) return Line(from, to, from, LineKind.PLAIN)
-    val found = LINE.matchAt(text, from)?.takeIf { it.range.last < to } ?: return Line(from, to, from, LineKind.PLAIN)
-    val words = found.range.last + 1
+    // In the line alone: on Android a `Regex` copies the whole text that it is asked about, and a note has thousands of lines.
+    val found = LINE.matchAt(text.substring(from, to), 0) ?: return Line(from, to, from, LineKind.PLAIN)
+    val words = from + found.range.last + 1
     val blanks = found.groupValues[1]
     val deep = minOf(6, (blanks.length + blanks.count { it == '\t' }) / 2)
     fun has(n: Int) = found.groups[n] != null

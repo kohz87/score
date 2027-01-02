@@ -14,9 +14,7 @@ private const val MUCH = 1_000_000_000L
 
 /** Words that stand for others, attributes that stand nowhere, and styles from elsewhere. */
 private val FROM_ELSEWHERE = Regex("<!(?:ENTITY|ATTLIST)|<\\?xml-stylesheet", RegexOption.IGNORE_CASE)
-private val URL = Regex("url\\(", RegexOption.IGNORE_CASE)
-private val REFERENCE = Regex("&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));", RegexOption.IGNORE_CASE)
-private val ESCAPE = Regex("\\\\(?:([0-9a-f]{1,6})[ \\t\\r\\n\\f]?|([^\\r\\n\\f]))", RegexOption.IGNORE_CASE)
+private const val URL = "url("
 /** What an address may hold that can't be a drawing itself: dots, or a font. */
 private const val HARMLESS = "(?:image/(?:png|jpe?g|gif|webp|avif)(?![a-z0-9_.+-])|font/|application/(?:x-)?font-|application/vnd\\.ms-fontobject)"
 private val ORDINARY = Regex("[$GAPS]*data:[$GAPS]*$HARMLESS", RegexOption.IGNORE_CASE)
@@ -24,8 +22,7 @@ private val ORDINARY = Regex("[$GAPS]*data:[$GAPS]*$HARMLESS", RegexOption.IGNOR
 private val DOCUMENT = Regex("(?:^|[$GAPS,;\"'(])data:[$GAPS]*(?!$HARMLESS)[a-z0-9_.+-]+/[a-z0-9_.+-]", RegexOption.IGNORE_CASE)
 /** It is asked for by nobody here (a picture loads nothing), and names no piece. */
 private val WEB = Regex("[$GAPS]*https?://", RegexOption.IGNORE_CASE)
-private val IMPORT = Regex("@import(?![$GAPS]*(?:url\\([$GAPS]*)?[\"']?[$GAPS]*https?://)", RegexOption.IGNORE_CASE)
-private val CORNER = Regex("[a-df-z]|[-+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:e[-+]?[0-9]+)?", RegexOption.IGNORE_CASE)
+private val IMPORT = Regex("@import(?![$GAPS]*+(?:url\\([$GAPS]*+)?[\"']?[$GAPS]*+https?://)", RegexOption.IGNORE_CASE)
 private val UNPAINTED = setOf("linearGradient", "radialGradient", "stop")
 
 /** A name that can't be told from another one, or an address that may hold a drawing. */
@@ -35,19 +32,90 @@ private fun isGap(sign: Char) = sign == ' ' || sign == '\t' || sign == '\n' || s
 private fun isOdd(sign: Char) = sign == '&' || sign == '%' || sign == '\\'
 private fun mustBePlain(text: String) { if (text.any(::isOdd)) throw Unclear() }
 
-private fun signOf(number: Int?) = if (number == null || number == 0 || number > Char.MAX_VALUE.code) "?" else number.toChar().toString()
+// What may stand in a text a hundred thousand times is read by hand: on Android each further match of a `Regex` copies the whole text again.
 
-/** As the browser reads it. Named references can't write a letter. */
-private fun undone(text: String): String {
-    val first = if ("&#" in text) text.replace(REFERENCE) { signOf(it.groups[1]?.value?.toInt(16) ?: it.groupValues[2].toInt()) } else text
-    return if ('\\' in first) first.replace(ESCAPE) { found -> found.groups[1]?.let { signOf(it.value.toInt(16)) } ?: found.groupValues[2] } else first
+/** Behind the digits that begin at `from`, at most so many of them. */
+private fun endOfNumber(text: String, from: Int, most: Int = Int.MAX_VALUE, isHex: Boolean = false): Int {
+    var at = from
+    while (at < text.length && at - from < most && (text[at] in '0'..'9' || isHex && (text[at] in 'a'..'f' || text[at] in 'A'..'F'))) at++
+    return at
+}
+
+private fun signOf(number: Int) = if (number == 0 || number > Char.MAX_VALUE.code) '?' else number.toChar()
+
+/** As the browser reads it: what XML writes as a number, then what CSS does. Named references can't write a letter. */
+internal fun undone(text: String): String = withoutEscapes(withoutReferences(text))
+
+/** `&#65;` and `&#x41;`. */
+private fun withoutReferences(text: String): String {
+    if ("&#" !in text) return text
+    val all = StringBuilder(text.length)
+    var at = 0
+    while (true) {
+        val begin = text.indexOf("&#", at)
+        if (begin < 0) return all.append(text, at, text.length).toString()
+        all.append(text, at, begin)
+        val isHex = text.startsWith("x", begin + 2, ignoreCase = true)
+        val from = begin + if (isHex) 3 else 2
+        val end = endOfNumber(text, from, if (isHex) 6 else 7, isHex)
+        val isNumber = end > from && text.getOrNull(end) == ';'
+        if (isNumber) all.append(signOf(text.substring(from, end).toInt(if (isHex) 16 else 10))) else all.append(text, begin, from)
+        at = if (isNumber) end + 1 else from
+    }
+}
+
+/** `\41 `, and `\(` for the sign itself. */
+private fun withoutEscapes(text: String): String {
+    if ('\\' !in text) return text
+    val all = StringBuilder(text.length)
+    var at = 0
+    while (true) {
+        val begin = text.indexOf('\\', at)
+        if (begin < 0) return all.append(text, at, text.length).toString()
+        all.append(text, at, begin)
+        val end = endOfNumber(text, begin + 1, 6, isHex = true)
+        val next = text.getOrNull(end)
+        val isEnd = next == '\r' || next == '\n' || next == PAGE_END
+        if (end > begin + 1) all.append(signOf(text.substring(begin + 1, end).toInt(16)))
+        else all.append(if (next == null || isEnd) '\\' else next)
+        at = if (end > begin + 1) (if (isEnd || next == ' ' || next == '\t') end + 1 else end) else if (next == null || isEnd) end else end + 1
+    }
+}
+private val PAGE_END = 12.toChar()
+
+private fun urlsIn(css: String): Int {
+    var count = 0
+    var at = css.indexOf(URL, ignoreCase = true)
+    while (at >= 0) at = css.indexOf(URL, at + URL.length, ignoreCase = true).also { count++ }
+    return count
+}
+
+/** Letters and numbers of a path or of points; the `e` of 1e5 is none. */
+internal fun cornersIn(path: String): Int {
+    var count = 0
+    var at = 0
+    while (at < path.length) {
+        var end = endOfNumber(path, at)
+        if (path.getOrNull(end) == '.') endOfNumber(path, end + 1).let { if (end > at || it > end + 1) end = it }
+        if (end > at) {
+            count++
+            if (path.startsWith("e", end, ignoreCase = true)) {
+                val from = if (path.getOrNull(end + 1).let { it == '-' || it == '+' }) end + 2 else end + 1
+                endOfNumber(path, from).let { if (it > from) end = it }
+            }
+            at = end
+        } else if (path[at++].let { (it in 'a'..'z' || it in 'A'..'Z') && it != 'e' && it != 'E' }) count++
+    }
+    return count
 }
 
 /** The name in one address, or null. */
 private fun nameIn(address: String): String? {
-    if (ORDINARY.matchesAt(address, 0) || WEB.matchesAt(address, 0)) return null
+    // Most name a piece of their own drawing and nothing else.
+    val isElsewhere = ':' in address
+    if (isElsewhere && (ORDINARY.matchesAt(address, 0) || WEB.matchesAt(address, 0))) return null
     mustBePlain(address)
-    if (DOCUMENT.containsMatchIn(address)) throw Unclear()
+    if (isElsewhere && DOCUMENT.containsMatchIn(address)) throw Unclear()
     return if ('#' in address) address.substringAfter('#').trim(::isGap) else null
 }
 
@@ -56,12 +124,13 @@ private fun namesIn(css: String): List<String> {
     if (css.none { it == '(' || it == '&' || it == '\\' } && !css.contains("data:", ignoreCase = true)) return emptyList()
     val read = undone(css)
     // A browser takes the ends of lines out of an address.
-    if (DOCUMENT.containsMatchIn(read.filterNot { it == '\t' || it == '\r' || it == '\n' })) throw Unclear()
-    if (read !== css && URL.findAll(read).count() > URL.findAll(css).count()) throw Unclear()
+    val flat = read.filterNot { it == '\t' || it == '\r' || it == '\n' }
+    if (flat.contains("data:", ignoreCase = true) && DOCUMENT.containsMatchIn(flat)) throw Unclear()
+    if (read !== css && urlsIn(read) > urlsIn(css)) throw Unclear()
     val names = ArrayList<String>()
     var at = 0
     while (true) {
-        at = (URL.find(css, at) ?: return names).range.last + 1
+        at = css.indexOf(URL, at, ignoreCase = true).let { if (it < 0) return names else it + URL.length }
         while (at < css.length && isGap(css[at])) at++
         val quote = css.getOrNull(at)?.takeIf { it == '"' || it == '\'' }
         if (quote != null) at++
@@ -197,7 +266,7 @@ private class Reader(private val text: String) {
 
     private fun attribute(shape: Shape, name: String, from: Int, to: Int) {
         if (name == "d" || name == "points") {
-            if (hasMarks) shape.corners += CORNER.findAll(text.substring(from, to)).count()
+            if (hasMarks) shape.corners += cornersIn(text.substring(from, to))
             return
         }
         val value = text.substring(from, to)

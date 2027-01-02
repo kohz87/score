@@ -1,6 +1,6 @@
 package app.score.companion.core.drawn
 
-import app.score.companion.core.words.GAPS
+import app.score.companion.core.words.isWhite
 import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -32,7 +32,7 @@ object Walls {
     private fun read(name: String) = checkNotNull(Walls::class.java.getResourceAsStream("/$name")) { name }.use { it.readBytes().decodeToString() }
 
     /** A page with its scripts, which reach nothing. A shadow root that the text itself opens would have none of the phone's rules (`phone.js`). */
-    fun page(text: String): Served = all.page.hold("<script>$phone</script>" + quiet(text).replace(SHADOW, "data-shadow"))
+    fun page(text: String): Served = all.page.hold("<script>$phone</script>" + quiet(text).replace("shadowrootmode", "data-shadow", ignoreCase = true))
 
     /** An SVG as a picture: no script runs in this page at all, and none in a picture anywhere. */
     fun drawing(svg: String, title: String, ground: String = "#fff"): Served = all.still.hold(
@@ -53,12 +53,29 @@ object Walls {
 
     internal fun attribute(text: String) = text.replace("&", "&amp;").replace("\"", "&quot;")
 
-    // As `quiet` in page-guard.ts has it; the vectors of the server show that both make the same.
-    private fun tag(names: String) = Regex("<(/?(?:[^$GAPS<>/:]*:)?)(?:$names)(?=[$GAPS/>])", RegexOption.IGNORE_CASE)
-    private val LINK = tag("link")
-    private val FRAME = tag("iframe|frame|fencedframe|portal")
-    private val SHADOW = Regex("shadowrootmode", RegexOption.IGNORE_CASE)
-    private val ENTITY = Regex("<!ENTITY", RegexOption.IGNORE_CASE)
-
-    internal fun quiet(page: String) = page.replace(LINK, "<$1meta").replace(FRAME, "<$1object").replace(ENTITY, "<!entity-")
+    // As `quiet` in page-guard.ts has it; the vectors of the server show that both make the same. By hand: a page may have a hundred thousand tags, and
+    // an older Android copies the whole page for each that a `Regex` finds.
+    internal fun quiet(page: String): String {
+        val all = StringBuilder(page.length)
+        var at = 0
+        while (true) {
+            val from = page.indexOf('<', at) + 1
+            if (from == 0) return all.append(page, at, page.length).toString().replace("<!ENTITY", "<!entity-", ignoreCase = true)
+            all.append(page, at, from)
+            at = from
+            val word = if (page.startsWith("/", from)) from + 1 else from
+            var end = word
+            while (end < page.length && page[end] !in "<>/" && !isWhite(page[end])) end++
+            if (end == page.length || page[end] == '<') continue
+            // `<svg:link>` is one too.
+            val name = page.substring(word, end).substringAfter(':')
+            val other = when (name.lowercase()) {
+                "link" -> "meta"
+                "iframe", "frame", "fencedframe", "portal" -> "object"
+                else -> continue
+            }
+            all.append(page, from, end - name.length).append(other)
+            at = end
+        }
+    }
 }
