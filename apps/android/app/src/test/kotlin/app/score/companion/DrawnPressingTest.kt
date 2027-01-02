@@ -11,10 +11,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -136,7 +138,7 @@ class DrawnPressingTest {
         compose.waitForIdle()
         assertEquals(SheetKind.DRAWN, nav.sheet)
         compose.onNodeWithContentDescription("Back").assertExists()
-        compose.onNodeWithText("Page by builder").assertExists()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Page by builder")).assertExists()
         assertTrue(webs().any { it.settings.supportZoom() })
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -149,6 +151,7 @@ class DrawnPressingTest {
     @Test
     fun `above an open page stands who made it, in a bar that is as high for every name`() {
         fun bar(title: String, name: String?, kind: DrawnKind = DrawnKind.PAGE): Pair<String, Int> {
+            val own = title.ifEmpty { kind.title }
             val code = when (kind) { DrawnKind.PAGE -> "```html\n<html><title>$title</title><p>1 2 3\n```"; DrawnKind.DRAWING -> "```svg\n<svg><title>$title</title></svg>\n```"; DrawnKind.DIAGRAM -> "```mermaid\npie title $title\n```" }
             compose.runOnIdle {
                 nav.close()
@@ -156,10 +159,21 @@ class DrawnPressingTest {
                 inside = room(message(code)).copy(agents = if (name == null) agents - "builder" else agents + ("builder" to agents.getValue("builder").run { Agent(id, name, role, color, shape, state, null) }))
             }
             compose.waitForIdle()
-            compose.onNodeWithContentDescription("Open $title").performClick()
+            val isScores = (hasText(" by ", substring = true) or hasText("From a reply")) and isHeading()
+            // In the chat and where it fills the screen: Score's own words first and strong, then the page's.
+            fun both(): Pair<String, Int> {
+                val said = compose.onAllNodes(isScores).fetchSemanticsNodes().last()
+                if (title.isNotEmpty()) {
+                    val below = compose.onAllNodes(hasText(title)).fetchSemanticsNodes().last()
+                    assertTrue(SemanticsProperties.Heading !in below.config && below.positionInRoot.y >= said.boundsInRoot.bottom - 1)
+                } else compose.onNodeWithText(own).assertDoesNotExist()
+                return said.config[SemanticsProperties.Text].single().text to said.boundsInRoot.bottom.toInt()
+            }
+            val inChat = both().first
+            compose.onNodeWithContentDescription("Open $own").performClick()
             compose.waitForIdle()
-            val said = compose.onNode(hasText(" by ", substring = true) or hasText("From a reply")).fetchSemanticsNode()
-            return said.config[SemanticsProperties.Text].single().text to said.boundsInRoot.bottom.toInt()
+            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, inChat)).assertExists()
+            return both().also { assertEquals(inChat, it.first) }
         }
         show(room(message(page)))
         val plain = bar("Score is locked", "Builder")
@@ -167,6 +181,7 @@ class DrawnPressingTest {
         val long = bar("Score is locked. Enter the number that you chose for this phone to go on", "Builder of very long names ".repeat(5))
         assertTrue(long.first, long.first.startsWith("Page by Builder of very long names") && long.first.length < 80)
         assertEquals(plain.second, long.second)
+        assertEquals(plain, bar("", "Builder"))
         assertEquals("Drawing by Builder", bar("Costs", "Builder", DrawnKind.DRAWING).first)
         assertEquals("Diagram by Builder", bar("Costs", "Builder", DrawnKind.DIAGRAM).first)
         assertEquals("From a reply" to plain.second, bar("Costs", null))

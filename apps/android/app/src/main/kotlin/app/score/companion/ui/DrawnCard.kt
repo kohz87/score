@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,8 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.lineOf
 import app.score.companion.core.drawn.Inks
@@ -65,22 +66,26 @@ import app.score.companion.drawn.DrawnView
 import app.score.companion.model.Drawings
 import app.score.companion.model.Face
 
-private val HEAD = 52.dp
+/** Two lines, also with the largest letters. */
+private val head: Dp @Composable get() = with(LocalDensity.current) { maxOf(52.dp, 40.sp.toDp() + 12.dp) }
 private val DrawnShape = RoundedCornerShape(16.dp)
 
 /** Known before a sign of it is read, and the same whatever becomes of it: nothing in the chat moves. Never most of the screen, so that a finger finds the chat beside it. */
 @Composable
 fun roomOf(kind: DrawnKind): Dp {
     val most = LocalWindowInfo.current.containerDpSize.height * .6f
-    return HEAD + minOf(most - HEAD, when (kind) { DrawnKind.PAGE -> 390.dp; DrawnKind.DRAWING -> 300.dp; DrawnKind.DIAGRAM -> 240.dp }).coerceAtLeast(120.dp)
+    return head + minOf(most - head, when (kind) { DrawnKind.PAGE -> 390.dp; DrawnKind.DRAWING -> 300.dp; DrawnKind.DIAGRAM -> 240.dp }).coerceAtLeast(120.dp)
 }
 
-/** The frame: what it is, what can be done with it, and the space under that. */
+/** The frame: whose it is, what can be done with it, and the space under that. `from` is Score's; the title is the page's own and may say anything, so it stands below and quiet. */
 @Composable
-fun DrawnFrame(title: String, modifier: Modifier, buttons: @Composable RowScope.() -> Unit = { }, body: @Composable () -> Unit) =
+fun DrawnFrame(from: String, title: String, modifier: Modifier, buttons: @Composable RowScope.() -> Unit = { }, body: @Composable () -> Unit) =
     Column(modifier.fillMaxWidth().clip(DrawnShape).background(colors.card).border(1.dp, colors.line, DrawnShape)) {
-        Row(Modifier.fillMaxWidth().height(HEAD).padding(start = 16.dp, end = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().height(head).padding(start = 16.dp, end = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(from, Modifier.semantics { heading() }, style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = colors.muted, style = Type.under, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             buttons()
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
@@ -102,12 +107,13 @@ fun DrawnCard(drawn: Drawn, isReady: Boolean, message: Message, world: ChatWorld
     val id = remember { Any() }
     val face = if (isReady && !showsCode) faceOf(id, drawn, drawings) else null
     val isCode = showsCode || face is Face.Fails
-    DrawnFrame(drawn.title, modifier, {
+    val from = fromOf(drawn.kind, message, world)
+    DrawnFrame(from, titleOf(drawn), modifier, {
         if (isReady) {
             // What has a mistake has no way back.
             if (isCode && (face as? Face.Fails)?.isForGood != true) Small("Drawing", "Draw ${drawn.title}") { if (showsCode) showsCode = false else drawings.again(id) }
             else if (!isCode) Small("Code", "Code of ${drawn.title}") { showsCode = true }
-            Small("Open", "Open ${drawn.title}") { world.nav.open(drawn, fromOf(drawn, world.inside.agents[message.agentId])) }
+            Small("Open", "Open ${drawn.title}") { world.nav.open(drawn, from) }
         }
     }) {
         when {
@@ -118,16 +124,20 @@ fun DrawnCard(drawn: Drawn, isReady: Boolean, message: Message, world: ChatWorld
     }
 }
 
-/** Who made it, by what Score knows: the title above it is the page's own, and may say anything. */
-private fun fromOf(drawn: Drawn, agent: Agent?) = agent?.name?.let { lineOf(it, 60) }?.ifEmpty { null }?.let { "${drawn.kind.title} by $it" } ?: "From a reply"
+/** Who made it, by what Score knows. */
+internal fun fromOf(kind: DrawnKind, message: Message, world: ChatWorld) =
+    world.inside.agents[message.agentId]?.name?.let { lineOf(it, 60) }?.ifEmpty { null }?.let { "${kind.title} by $it" } ?: "From a reply"
+
+/** Its own; "" when it has none. The line keeps its place then. */
+private fun titleOf(drawn: Drawn) = if (drawn.title == drawn.kind.title) "" else drawn.title
 
 /** The same, filling the screen. Two fingers make it larger. */
 @Composable
 fun DrawnPage(drawn: Drawn, from: String, presses: ChatPresses, onClose: () -> Unit) = Column(
     // A press here isn't one on what lies under it.
-    Modifier.fillMaxSize().background(colors.ground).pointerInput(Unit) { detectTapGestures { } }.semantics { paneTitle = drawn.title },
+    Modifier.fillMaxSize().background(colors.ground).pointerInput(Unit) { detectTapGestures { } }.semantics { paneTitle = from },
 ) {
-    PageBar(drawn.title, onClose, under = from, isTight = true)
+    PageBar(from, onClose, under = titleOf(drawn), isTight = true)
     val id = remember { Any() }
     val face = faceOf(id, drawn, presses.drawings)
     Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).clipToBounds(), Alignment.Center) {
