@@ -340,8 +340,8 @@ export const ownPlaces: Place[] = [
     name: 'panel-page',
     open: async (page) => {
       await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
-      const larger = streamOf(page).getByRole('link', { name: 'Open larger', exact: true })
-      await larger.click()
+      await tab(page, 'Results')
+      await panel(page).locator('[data-files-row^="typed:"]').first().click()
       await expect(panel(page).locator('iframe')).toBeVisible()
     },
   },

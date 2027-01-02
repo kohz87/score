@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { composerOf, makeDirectChat, messageWith, streamOf } from './bold-chat-helpers.ts'
 import { close, outside, settle } from './page-reach-helpers.ts'
 import { makeWorker, send } from './score-worker.ts'
-import { panel } from './v2-panel-helpers.ts'
+import { openTypedPage, panel } from './v2-panel-helpers.ts'
 
 // RT.U1-21: a page that an agent typed into the chat is looked at there, saved, and found in Results; and an agent without a
 // folder gets one in one press. On the server of Score's own agents: `[fake:page]` answers with a page.
@@ -43,7 +43,13 @@ test('a page in the chat is shown in its place and larger, and the chat doesn’
   await settle(page)
   expect((await block(page).boundingBox())!.height).toBe(height)
 
-  await head.getByRole('link', name('Open larger')).click()
+  // Large over the page, and as a file of the chat in the panel.
+  await head.getByRole('button', name('Open larger')).click()
+  const large = page.getByRole('dialog', name('Harbour walk'))
+  const there = large.locator('iframe').contentFrame().locator('iframe').contentFrame()
+  await expect(there.getByText('4 stops, 75 minutes')).toBeVisible({ timeout: 15_000 })
+  await large.getByRole('button', name('Close')).click()
+  await openTypedPage(page)
   await expect(panel(page).getByText('Sandboxed · no network')).toBeVisible()
   const larger = panel(page).locator('iframe.bold-file-page')
   await expect(larger).toHaveAttribute('sandbox', 'allow-scripts')

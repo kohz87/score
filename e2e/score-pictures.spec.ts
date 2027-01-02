@@ -88,13 +88,14 @@ for (const colorScheme of ['dark', 'light'] as const)
         letGo()
         for (const frame of frames) {
           await frame.scrollIntoViewIfNeeded()
-          const drawn = () => frame.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth) // prettier-ignore
+          // An SVG is painted in a closed frame (decision 284).
+          const drawn = () => frame.evaluate((one: HTMLElement) => one.querySelector('img')?.naturalWidth ?? Number('drawn' in one.dataset)) // prettier-ignore
           await expect.poll(drawn).toBeGreaterThan(0)
         }
         expect(await places()).toEqual(before)
         const sizes = await Promise.all(
           frames.map(async (frame) => {
-            const [place, picture] = [await frame.boundingBox(), await frame.locator('img').boundingBox()] // prettier-ignore
+            const [place, picture] = [await frame.boundingBox(), await frame.locator('img, .chat-md-drawing').boundingBox()] // prettier-ignore
             return { height: place!.height, left: picture!.x - place!.x, shown: picture!.height, wide: picture!.width } // prettier-ignore
           }),
         )

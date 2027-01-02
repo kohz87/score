@@ -1,49 +1,15 @@
 import { join } from 'node:path'
-import { chromium, expect, test, type Locator, type Page } from '@playwright/test'
-import { composerOf, makeDirectChat, postToChat, streamOf } from './bold-chat-helpers.ts'
+import { chromium, expect, test, type Locator } from '@playwright/test'
+import { composerOf } from './bold-chat-helpers.ts'
+import { drawn, inside, name, openChat, painted, places, reply } from './drawn-helpers.ts'
 import { fence, SAVED_CHART, SAVED_PAGE, WHOLE_REPLY } from './drawn-samples.ts'
 import { noSideScroll } from './goal-helpers.ts'
-import { close, outside, settle } from './page-reach-helpers.ts'
-import { makeWorker } from './score-worker.ts'
-import { panel } from './v2-panel-helpers.ts'
+import { close, outside } from './page-reach-helpers.ts'
 
 // Decision 284: what a reply holds as a whole page, drawing or diagram is drawn at once, in a space that never changes.
 
-const name = (text: string) => ({ name: text, exact: true })
 const WIDTHS = (process.env['SCORE_DRAWN_WIDTHS'] ?? '1440,1920,390').split(',').map(Number)
 const HEIGHT: Record<number, number> = { 1920: 1080, 1440: 900, 390: 844 }
-
-/** Opens a chat and answers what makes its agent say a text. */
-async function openChat(page: Page, files: Record<string, string> = {}) {
-  const id = await makeWorker(page)
-  const headers = { 'x-score-client': 'web' }
-  for (const [path, content] of Object.entries(files)) {
-    const made = await page.request.put(`/api/agents/${id}/workspace/file?path=${path}`, { headers, data: { content, etag: null } }) // prettier-ignore
-    expect(made.ok(), await made.text()).toBe(true)
-  }
-  const chat = await makeDirectChat(page, id, 'Drawings')
-  await page.goto(`/b?with=${id}&chat=${chat.id}`)
-  await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
-  return (text: string) =>
-    postToChat(page, chat.roomId, chat.id, `Please draw [fake:echo]\n${text}`)
-}
-/** The agent's message, not the one that asks with the same words. */
-const reply = (page: Page) => streamOf(page).locator('.bold-message', { has: page.locator('.chat-drawn') }).last() // prettier-ignore
-const drawn = (page: Page, n: number) => reply(page).locator('.chat-drawn').nth(n)
-const inside = (one: Locator) =>
-  one.locator('iframe').contentFrame().locator('iframe').contentFrame()
-/** Where everything of the reply stands in it, and how high it is. */
-const places = (page: Page) =>
-  reply(page)
-    .locator('.chat-md')
-    .last()
-    .evaluate((all) => {
-      const from = all.getBoundingClientRect().y
-      return [...all.children].map((one) => {
-        const { y, height } = one.getBoundingClientRect()
-        return [one.tagName, Math.round(y - from), Math.round(height)]
-      })
-    })
 
 for (const colorScheme of ['dark', 'light'] as const)
   for (const width of WIDTHS)
@@ -73,7 +39,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       await costs.evaluate((one) => one.scrollIntoView({ block: 'center' }))
       await expect(inside(costs).getByText('Transport')).toBeVisible({ timeout: 15_000 })
       expect((await costs.boundingBox())!.height).toBe(space)
-      await expect(costs.locator('.chat-code-label')).toHaveText('Monthly costs')
+      await expect(costs.locator('.chat-code-label')).toHaveText(/^Page by .+ · Monthly costs$/)
       const ground = inside(costs).locator('body').evaluate((body) => getComputedStyle(body).backgroundColor) // prettier-ignore
       expect(await ground).toBe(colorScheme === 'dark' ? 'rgb(28, 33, 39)' : 'rgb(255, 255, 255)')
       await shot('page')
@@ -96,7 +62,13 @@ for (const colorScheme of ['dark', 'light'] as const)
       await order.evaluate((one) => one.scrollIntoView({ block: 'center' }))
       const picture = order.getByRole('img', name('How an order goes'))
       await expect(picture).toBeVisible({ timeout: 20_000 })
-      expect(await picture.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(100) // prettier-ignore
+      const size = () => painted(order).evaluate((img) => (img as HTMLImageElement).naturalWidth)
+      await expect.poll(size).toBeGreaterThan(100)
+      // Whole in its width, however narrow that is.
+      const view = (await order.locator('.chat-drawn-view').boundingBox())!
+      const box = (await picture.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(view.x)
+      expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width)
       await expect(wrong.getByText('This diagram has a mistake, so here is its code.')).toBeVisible({ timeout: 20_000 }) // prettier-ignore
       await expect(wrong.locator('pre')).toContainText('A --> ((')
       await shot('diagram')
@@ -104,7 +76,10 @@ for (const colorScheme of ['dark', 'light'] as const)
       await expect(inside(saved).getByText('Transport')).toBeVisible({ timeout: 15_000 })
       const chart = reply(page).getByRole('img', name('Saved costs'))
       await chart.scrollIntoViewIfNeeded()
-      await expect.poll(() => chart.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(260) // prettier-ignore
+      await expect
+        .poll(async () => Math.round((await chart.boundingBox())!.width))
+        .toBeGreaterThan(200)
+      await expect.poll(() => painted(chart).evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(260) // prettier-ignore
       await shot('saved')
       // A few lines stay as they were.
       await expect(reply(page).getByRole('button', name('Preview'))).toHaveCount(1)
@@ -112,9 +87,33 @@ for (const colorScheme of ['dark', 'light'] as const)
       await noSideScroll(page)
 
       await order.scrollIntoViewIfNeeded()
-      await order.getByRole('link', name('Open larger')).click()
-      await expect(panel(page).getByRole('img', { name: /how-an-order-goes/ })).toBeVisible({ timeout: 20_000 }) // prettier-ignore
+      const still = (await order.boundingBox())!
+      const open = order.getByRole('button', name('Open larger'))
+      await open.click()
+      const large = page.getByRole('dialog', name('How an order goes'))
+      const whole = large.getByRole('img', name('How an order goes'))
+      await expect(painted(whole)).toBeVisible({ timeout: 20_000 })
+      const window = (await large.boundingBox())!
+      expect(window.width).toBeCloseTo(Math.min(1000, width * 0.94), 0)
+      // Nothing behind it moves, and the keyboard stays in it.
+      expect(await order.boundingBox()).toEqual(still)
+      for (let n = 0; n < 6; n++) {
+        await page.keyboard.press('Tab')
+        expect(await large.evaluate((one) => one.contains(document.activeElement) || document.activeElement === document.body)).toBe(true) // prettier-ignore
+      }
       await shot('larger')
+      const before2 = (await whole.boundingBox())!.width
+      await large.getByRole('button', name('Enlarge')).click()
+      await expect.poll(async () => (await whole.boundingBox())!.width).toBeGreaterThan(before2 * 1.5) // prettier-ignore
+      await shot('enlarged')
+      await large.getByRole('button', name('Save to Files')).click()
+      await expect(large.getByTestId('save-file')).toBeVisible()
+      for (const over of [large.getByTestId('save-file'), large]) {
+        await page.keyboard.press('Escape')
+        await expect(over).toHaveCount(0)
+      }
+      await expect(open).toBeFocused()
+      expect(await order.boundingBox()).toEqual(still)
       await page.close()
     })
 
@@ -180,25 +179,6 @@ test('a page that loops, takes the keyboard, scrolls or calls out does the chat 
   expect(there.connections()).toBe(0)
   close(there)
   await browser.close()
-})
-
-test('a page that scrolls by its address is put back each time, and stopped in the end', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const answer = await openChat(page)
-  const climbs = words('Climbs').html(
-    "let n=0;setInterval(()=>{location.hash=n++%2?'end':'t'},400)",
-  )
-  await answer([climbs, 'word\n\n'.repeat(60), 'That was all.'].join('\n\n'))
-  await expect(reply(page).getByText('That was all.')).toBeVisible({ timeout: 20_000 })
-  await drawn(page, 0).evaluate((one) => one.scrollIntoView({ block: 'end' }))
-  const at = (await drawn(page, 0).boundingBox())!.y
-  await composerOf(page).focus()
-  await expect(drawn(page, 0).getByText(STOPPED)).toBeVisible({ timeout: 20_000 })
-  await settle(page)
-  expect(Math.abs((await drawn(page, 0).boundingBox())!.y - at)).toBeLessThanOrEqual(1)
-  await expect(composerOf(page)).toBeFocused()
 })
 
 test('where a page can hang the whole tab, it doesn’t start by itself when Score is opened again', async ({
