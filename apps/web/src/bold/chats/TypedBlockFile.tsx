@@ -1,6 +1,7 @@
-import type { AgentSummary } from '@score/contract'
+import { drawnTitle, type AgentSummary } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
+import { DiagramError, diagramQuery } from '../../routes/chat/diagrams.ts'
 import { fileNameFor, typedBlockQuery } from '../../routes/chat/typed-code.ts'
 import { DraftFile } from '../BoldWorkbenchFile.tsx'
 import { typedTarget } from './files-model.ts'
@@ -28,11 +29,18 @@ function Found({
   block: number
   agents: AgentSummary[]
 }) {
-  const { data, error } = useQuery(typedBlockQuery(messageId, block))
-  if (!data)
+  const { data, error: failure } = useQuery(typedBlockQuery(messageId, block))
+  const isDiagram = data?.kind === 'diagram'
+  const diagram = useQuery({ ...diagramQuery(data?.code ?? '', false), enabled: isDiagram })
+  const error = failure ?? diagram.error
+  if (!data || (isDiagram && !diagram.data))
     return (
       <div className="bold-file-scroll">
-        {error ? (
+        {error instanceof DiagramError ? (
+          <p className="bold-file-note" role="status">
+            This diagram can’t be drawn. Its code is in the chat.
+          </p>
+        ) : error ? (
           <LoadProblem className="bold-file-note" error={error} what="this page" />
         ) : (
           <p className="bold-file-note" role="status">
@@ -41,13 +49,15 @@ function Found({
         )}
       </div>
     )
-  const { agentId, kind, code } = data
+  const { agentId, kind } = data
+  const code = diagram.data?.svg ?? data.code
+  const title = isDiagram ? drawnTitle('diagram', data.code) : undefined
   return (
     <DraftFile
       draft={{
         ...{ id: `typed:${messageId}/${block}`, agentId, at: '' },
-        title: fileNameFor(kind === 'page' ? 'html' : 'svg', code),
-        target: { kind: 'typed', messageId, block, code },
+        title: fileNameFor(kind === 'page' ? 'html' : 'svg', code, title),
+        target: { kind: 'typed', messageId, block, code, isDiagram },
       }}
       agent={agents.find((agent) => agent.id === agentId)}
     />

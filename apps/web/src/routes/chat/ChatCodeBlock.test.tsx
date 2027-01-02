@@ -87,8 +87,8 @@ test('while the reply is written the buttons wait', () => {
   expect(container.querySelector('.chat-typed-view')).toBeNull()
 })
 
-test('an SVG is a picture that asks nobody; other code has no Preview', () => {
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>'
+test('a part of a drawing is a picture when asked; other code has no Preview', () => {
+  const svg = '<!-- a part --><g><script>x</script></g>'
   const { sent } = serve({})
   const { container } = renderInRoom(
     item(reply(`${fence('svg', svg)}\n\n${fence('css', 'a{}')}\n\n${fence('bash', 'ls')}`)),

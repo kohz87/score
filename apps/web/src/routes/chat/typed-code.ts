@@ -19,6 +19,8 @@ export type TypedPlace = {
   /** The agent that wrote it, in whose folder a block is saved; null for the person's own message. */
   agentId: string | null
   agentName: string
+  /** An agent wrote it itself: what is whole is drawn at once (decision 284). Other people's words wait for a press. */
+  isReply: boolean
   /** Null while the reply is still being written: the server has another text then. */
   blocks: readonly TypedBlock[] | null
 }
@@ -34,15 +36,16 @@ export function useTypedPlace(
 ): TypedPlace | null {
   const agentId = author.kind === 'agent' ? author.agentId : null
   const asked = hasFence(part)
+  const isReply = agentId !== null && part.kind === 'text' && !part.strangers
   return useMemo(
     () =>
       asked
         ? {
-            ...{ messageId: id, jobId, agentId, agentName },
+            ...{ messageId: id, jobId, agentId, agentName, isReply },
             blocks: streaming ? null : typedBlocks(parts),
           }
         : null,
-    [agentId, agentName, asked, id, jobId, parts, streaming],
+    [agentId, agentName, asked, id, isReply, jobId, parts, streaming],
   )
 }
 
@@ -78,10 +81,9 @@ const NAMES: Record<string, string> = {
   ...{ json: 'data', csv: 'table', md: 'notes' },
 }
 /** A name to begin with: the title of a page or a drawing in plain letters, else what kind of file it is. */
-export function fileNameFor(ending: string, code: string): string {
+export function fileNameFor(ending: string, code: string, title?: string): string {
   const kind = ending === 'html' ? 'page' : ending === 'svg' ? 'drawing' : null
-  const title = kind ? typedBlockTitle(kind, code) : ''
-  const plain = title
+  const plain = (title ?? (kind ? typedBlockTitle(kind, code) : ''))
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()

@@ -4,6 +4,7 @@ import type { WorkspaceLinkContext } from './Markdown.tsx'
 import { pictureAt, type PicturePlace } from './markdown-pictures.ts'
 import { LargePicture } from './LargePicture.tsx'
 import { InLinkContext } from './message-files.ts'
+import { NamedPage } from './NamedPage.tsx'
 
 /** What the pictures of one text need to know of it. By context, so that no new piece of a reply draws them anew. */
 export const PictureContext = createContext<{
@@ -41,13 +42,14 @@ export function ChatPicture({
   /** Words follow it on its line (`remarkInlinePictures`). */
   isInline?: boolean
 }) {
-  const { workspace, place } = useContext(PictureContext)
+  const { workspace, place, streaming } = useContext(PictureContext)
   const words = alt || 'image'
   const at = pictureAt(typeof src === 'string' ? src : undefined, workspace, place)
-  return 'src' in at ? (
-    <Picture key={at.src} src={at.src} {...{ words, isInline }} />
+  if ('why' in at) return <NotShown words={words} why={at.why} />
+  return at.page ? (
+    <NamedPage key={at.src} {...{ at, words, streaming }} />
   ) : (
-    <NotShown words={words} why={at.why} />
+    <Picture key={at.src} src={at.src} {...{ words, isInline }} />
   )
 }
 
@@ -58,7 +60,11 @@ function Picture({ src, words, isInline }: { src: string; words: string; isInlin
   const [failed, setFailed] = useState<{ why: string | null; streaming: boolean } | null>(null)
   // One that wasn't there yet while the reply was written is asked for once more at its end.
   const isGone = failed?.streaming === streaming
-  if (isGone && failed.why !== null) return <NotShown words={words} why={failed.why} />
+  if (isGone && failed.why !== null) {
+    const said = <NotShown words={words} why={failed.why} />
+    // Its place stays as high as it was, so that nothing under it moves (decision 284).
+    return isInline ? said : <span className="chat-md-frame">{said}</span>
+  }
   const picture = !isGone && (
     <img
       className="chat-md-picture"

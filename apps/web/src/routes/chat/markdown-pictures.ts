@@ -1,4 +1,4 @@
-import { fenceReader } from '@score/contract'
+import { fenceReader, namedKind, pictureName, SHOWN_ENDINGS } from '@score/contract'
 import { pictureUrl } from '../team/workspace-queries.ts'
 import type { WorkspaceLinkContext } from './Markdown.tsx'
 import { isWorkspaceHref, parseWorkspaceLink } from './workspace-link.ts'
@@ -10,14 +10,10 @@ export type PicturePlace = { agentId: string; folder?: string | undefined }
 
 const ELSEWHERE = 'Score shows only pictures from the agent’s folder, nothing from other addresses.'
 
-function decoded(written: string): string {
-  // `shot#1.png` is a name; what stands behind a whole name isn't.
-  const name = /^(.+\.(?:png|jpe?g|gif|webp))[?#]/i.exec(written)?.[1] ?? written
-  try {
-    return decodeURIComponent(name)
-  } catch {
-    return name
-  }
+/** A file that Score is asked for; `page`: it is one, which stands in a frame and not as a picture (decision 284). */
+export type PictureAt = { src: string; agentId: string; path: string; page: boolean }
+function at(agentId: string, path: string, folder: string | undefined): PictureAt {
+  return { src: pictureUrl(agentId, path, folder), agentId, path, page: namedKind(path) === 'page' }
 }
 
 /**
@@ -28,17 +24,17 @@ export function pictureAt(
   written: string | undefined,
   workspace: Pick<WorkspaceLinkContext, 'agentId' | 'agentIds' | 'folder'> | undefined,
   place: PicturePlace | undefined,
-): { src: string } | { why: string | null } {
+): PictureAt | { why: string | null } {
   if (!written) return { why: null }
   if (isWorkspaceHref(written)) {
     const own = workspace?.agentId ?? place?.agentId ?? null
     const target = parseWorkspaceLink(written, own, workspace?.agentIds ?? [])
     if (!target) return { why: null }
     const folder = target.agentId === own ? (workspace ?? place)?.folder : undefined
-    return { src: pictureUrl(target.agentId, target.path, folder) }
+    return at(target.agentId, target.path, folder)
   }
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(written)) return { why: ELSEWHERE }
-  return place ? { src: pictureUrl(place.agentId, decoded(written), place.folder) } : { why: null }
+  return place ? at(place.agentId, pictureName(written), place.folder) : { why: null }
 }
 
 type Node = {
@@ -51,8 +47,10 @@ type Node = {
   position?: { start: { offset?: number }; end: { offset?: number } }
 }
 
-const SPACED =
-  /!\[([^\]\n]{0,300})\]\([ \t]*([^\n<>]{1,300}?\.(?:png|jpe?g|gif|webp))(?:[ \t]+"[^"\n]{0,300}")?[ \t]*\)/gi
+const SPACED = new RegExp(
+  String.raw`!\[([^\]\n]{0,300})\]\([ \t]*([^\n<>]{1,300}?\.(?:${SHOWN_ENDINGS}))(?:[ \t]+"[^"\n]{0,300}")?[ \t]*\)`,
+  'gi',
+)
 
 /** `![words](my shot.png)`: Markdown wants the name in <…>, and models don't write it so. Never in code, which has no text nodes. */
 export function remarkSpacedPictures() {

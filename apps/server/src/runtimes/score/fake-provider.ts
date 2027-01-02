@@ -204,7 +204,7 @@ export function callTools(request: ModelRequest, wanted: readonly Omit<ToolCall,
  */
 export function scriptFor(input: string, n = 1): FakeStep[] {
   const word = [
-    ...input.matchAll(/\[fake:(slow|slow-cut|cut|rate-limit|busy|no-usage|page|code)\]/g),
+    ...input.matchAll(/\[fake:(slow|slow-cut|cut|rate-limit|busy|no-usage|page|code|echo)\]/g),
   ].at(-1)?.[1]
   if (word === 'slow-cut')
     return [
@@ -225,6 +225,12 @@ export function scriptFor(input: string, n = 1): FakeStep[] {
       say(FAKE_PAGE.slice(half)),
       finish(USAGE),
     ]
+  }
+  // What follows the word, in two parts as well: for a test that wants a reply of its own.
+  if (word === 'echo') {
+    const text = input.slice(input.lastIndexOf('[fake:echo]') + '[fake:echo]'.length).trim()
+    const half = Math.ceil(text.length / 2)
+    return [say(text.slice(0, half)), { wait: 1500 }, say(text.slice(half)), finish(USAGE)]
   }
   // Six lines at a time, so that long code is seen while it grows.
   if (word === 'code')

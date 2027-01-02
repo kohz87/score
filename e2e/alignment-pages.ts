@@ -281,9 +281,9 @@ const madeUpProgram = (state: 'fetch' | 'approve' | 'ready') => ({
   },
 })
 
-/** The chat has loaded, on a busy machine too: its page can be opened. */
-const previewShown = (page: Page) =>
-  expect(streamOf(page).getByRole('button', { name: 'Preview', exact: true })).toBeEnabled({
+/** The chat has loaded, on a busy machine too: its page is drawn. */
+const pageDrawn = (page: Page) =>
+  expect(streamOf(page).getByRole('button', { name: 'Code', exact: true })).toBeEnabled({
     timeout: 20_000,
   })
 let made_: { agent: string; chat: string; coder: string } | null = null
@@ -295,7 +295,7 @@ async function team(page: Page) {
   await page.goto(`/b?with=${agent}&chat=${chat.id}`)
   await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
   await send(page, 'Make a page [fake:page]')
-  await previewShown(page)
+  await pageDrawn(page)
   const coder = `coder-${Date.now().toString(36)}`
   const make = async (path: string, data: object) =>
     expect([200, 201, 409]).toContain(
@@ -318,7 +318,7 @@ export const ownPlaces: Place[] = [
     name: 'chat-direct',
     open: async (page) => {
       await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
-      await previewShown(page)
+      await pageDrawn(page)
     },
   },
   {
@@ -332,7 +332,7 @@ export const ownPlaces: Place[] = [
     name: `direct-${name.toLowerCase()}`,
     open: async (page) => {
       await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
-      await previewShown(page)
+      await pageDrawn(page)
       await tab(page, name)
     },
   })),
@@ -340,11 +340,6 @@ export const ownPlaces: Place[] = [
     name: 'panel-page',
     open: async (page) => {
       await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
-      await streamOf(page)
-        .getByRole('link', { name: 'Open larger', exact: true })
-        .or(streamOf(page).getByRole('button', { name: 'Preview', exact: true }))
-        .first()
-        .click()
       const larger = streamOf(page).getByRole('link', { name: 'Open larger', exact: true })
       await larger.click()
       await expect(panel(page).locator('iframe')).toBeVisible()

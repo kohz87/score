@@ -69,7 +69,8 @@ test('one that can’t be shown: its words and the server’s sentence, asked ag
   expect(container.querySelector('img')).toBeNull()
   expect(container.querySelector('.chat-md-frame')).not.toBeNull()
   await waitFor(() => expect(container.textContent).toBe('the page (This picture isn’t there)'))
-  expect(container.querySelector('.chat-md-frame')).toBeNull()
+  // Its place stays, so that nothing under it moves (decision 284).
+  expect(container.querySelector('.chat-md-frame')!.textContent).toBe(container.textContent)
   rerender(<Markdown text={text} workspace={workspace} pictures={place} />)
   expect(asked(container)).toEqual([at('out/a.png')])
   expect(fetched).toHaveBeenCalledOnce()

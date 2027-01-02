@@ -200,14 +200,12 @@
   font-size: var(--text-quiet);
 }
 
-/* A page is written for a white ground of its own, whatever the theme. */
+/* A page that says nothing of dark is white, whatever the look; one that does is told which it is (page-view.ts). */
 [data-ui='bold'] .bold-file-page {
   width: 100%;
   flex: 1 0 320px;
   border: 1px solid var(--line);
   border-radius: calc(10px * var(--bold-r, 1));
-  background: #fff;
-  color-scheme: light;
 }
 
 /* A drawing or picture may be dark ink on nothing: it always lies on white. */

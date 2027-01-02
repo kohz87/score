@@ -75,15 +75,16 @@ test('while it is written a block shows its last lines, and the first ones once 
 })
 
 test('a preview takes the place of the code, which is found as it was left', () => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg">\n${code(20, '<g/>')}\n</svg>`
-  const view = renderInRoom(item(newId(), `\`\`\`svg\n${svg}\n\`\`\``))
+  // A few lines are no whole page, so nothing is drawn at once (decision 284).
+  const html = `<ul>\n${code(20, '<li/>')}\n</ul>`
+  const view = renderInRoom(item(newId(), `\`\`\`html\n${html}\n\`\`\``))
   fireEvent.click(button('Show all 22 lines'))
   fireEvent.click(button('Preview'))
   expect(blocks(view)).toHaveLength(0)
   expect(screen.queryByRole('button', { name: /^Show / })).toBeNull()
   fireEvent.click(button('Code'))
   expect(folds(view)).toEqual([null])
-  expect(blocks(view)[0]!.textContent).toBe(svg)
+  expect(blocks(view)[0]!.textContent).toBe(html)
 })
 
 test('code outside of a chat stays as it is', () => {
