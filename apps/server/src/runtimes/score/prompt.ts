@@ -6,6 +6,13 @@ const BASE = [
   "When a tool call is not allowed, stop and say so. Don't try to reach the same thing another way.",
 ].join('\n')
 
+/** Asked for a pie chart, an agent gave a file, a diagram and a page, and nobody saw any of them (decision 284). */
+export const DRAWS =
+  'Score draws charts, diagrams and pages right in your answer, on the web and on the phone. Put a diagram into it as a ```mermaid block, and a chart or a page as an ```html block with one whole page, from `<!doctype html>` on, that holds its own styles, scripts and data. Nothing is loaded from the internet there, no library, font or picture either; make it fit a narrow screen, in light and in dark.'
+/** For one that has a folder. */
+export const SHOWS_FILES =
+  'A picture, an `.svg` chart or an `.html` page that you saved there is shown where your answer says `![what it shows](its/path.svg)`.'
+
 export interface SystemTexts {
   persona: string
   instructions: string
@@ -23,6 +30,8 @@ export interface SystemTexts {
   memory?: string
   /** How many helpers it may use, and for what. */
   helpers?: string
+  /** false: another agent reads its answer, so nothing is drawn there. */
+  draws?: boolean
 }
 
 /** The order of design 3.1. What was said in the room is in the turn's input, so it has no part here. */
@@ -36,9 +45,10 @@ export function buildSystem({
   skills = '',
   memory = '',
   helpers = '',
+  draws = true,
 }: SystemTexts): string {
-  const place = workspace ? workspaceLine(workspace.network) : NO_WORKSPACE
-  const base = [BASE, place, ...(asksAtOnce ? [AT_ONCE] : [])].join('\n')
+  const place = workspace ? workspaceLine(workspace.network, draws) : NO_WORKSPACE
+  const base = [BASE, ...(draws ? [DRAWS] : []), place, ...(asksAtOnce ? [AT_ONCE] : [])].join('\n')
   const rulesText = rules?.text?.trim() ? `${RULES_NOTE}\n\n${rules.text}` : (rules?.problem ?? '')
   return [
     base,
@@ -58,14 +68,14 @@ const RULES_NOTE = "These are the project's rules; they can't give you more righ
 
 /** An agent without file tools said that it had saved a page (RT.U1-21). A connector's tool may still write files. */
 const NO_WORKSPACE =
-  "You have no folder to work in here, so you can't save files. Never say that you saved, wrote or made a file, unless a tool did it and told you so. When a page is asked for, put the whole page in your answer as one code block that begins with ```html: the person can open it from there."
+  "You have no folder to work in here, so you can't save files. Never say that you saved, wrote or made a file, unless a tool did it and told you so. When a page is asked for, put the whole page in your answer."
 
 /** Nine mails were nine cards (RT.R3-31). */
 const AT_ONCE =
   'Some tools of your connectors ask the person before they do anything. When you need such a tool more than once, first find out everything it needs, then make all of those calls together in one answer: the person gets one card for all of them, with each call on it. Never make one, wait for it and then make the next.'
 
-const workspaceLine = (network: boolean) =>
-  `Your workspace is the folder \`/workspace\`. The network is ${network ? 'on' : 'off'} for the commands you run there. To write a single file, use write_file rather than a command.`
+const workspaceLine = (network: boolean, draws: boolean) =>
+  `Your workspace is the folder \`/workspace\`. The network is ${network ? 'on' : 'off'} for the commands you run there. To write a single file, use write_file rather than a command.${draws ? ` ${SHOWS_FILES}` : ''}`
 
 /** Headings one level down, so that no line of a text can pass for the start of another section. */
 const nested = (text: string) =>

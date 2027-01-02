@@ -79,8 +79,16 @@ export const OWN_NOTES = `What should last beyond this chat goes into your notes
 a memory folder or file of your own program, which Score doesn't let you write. The person sees these notes, and you get them in later chats; never
 put a key or a password there.`
 
-/** Said together with `OWN_STEPS`: the reply shows only a picture that lies in the folder of the turn (decision 273). */
-export const SHOW_PICTURES = `To show the person a picture in your reply, write it on a line of its own as ![what it shows](folder/picture.png), with its path in
+/**
+ * Said together with `OWN_STEPS`: what Score draws in a reply (decision 284). A file is shown only from the folder of the turn (273).
+ */
+export const SHOW_PICTURES = `Score draws charts, diagrams and pages right in your reply, on the web and on the phone. Put a diagram into it as a \`\`\`mermaid block,
+and a chart or a page as an \`\`\`html block with one whole page, from <!doctype html> on, that holds its own styles, scripts and data. Nothing is
+loaded from the internet there, no library, font or picture either; make it fit a narrow screen, in light and in dark. To show a file, write it on a
+line of its own as ![what it shows](folder/picture.png), with its path in the project folder you work in. It has to be a PNG, JPEG, WebP, GIF, SVG
+or HTML file in that folder and not in a hidden one: a picture in /tmp isn't seen.`
+/** What a session was told before that; it hears the new words once, and nothing else again. */
+export const SHOW_PICTURES_BEFORE = `To show the person a picture in your reply, write it on a line of its own as ![what it shows](folder/picture.png), with its path in
 the project folder you work in. It has to be a PNG, JPEG, WebP or GIF file in that folder and not in a hidden one: a picture in /tmp isn't seen.`
 
 /** What Score adds to the role and instructions of a turn; '' where it says nothing. */
@@ -100,7 +108,7 @@ function hasWords(hash: string, now: string): OwnWords {
   for (const steps of [now, ...Object.values(OWN_STEPS), ''])
     for (const screen of ['', ...Object.values(NO_SCREEN_HERE)])
       for (const notes of [OWN_NOTES, ''])
-        for (const pictures of [SHOW_PICTURES, '']) {
+        for (const pictures of [SHOW_PICTURES, SHOW_PICTURES_BEFORE, '']) {
           const words = { steps, screen, notes, pictures }
           if (blockHash(ownWords(words)) === hash) return words
         }

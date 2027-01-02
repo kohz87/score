@@ -1,7 +1,12 @@
 import fc from 'fast-check'
 import { createHash } from 'node:crypto'
 import { expect, test } from 'vitest'
-import { buildSystem, type SystemTexts } from '../../src/runtimes/score/prompt.ts'
+import {
+  buildSystem,
+  DRAWS,
+  SHOWS_FILES,
+  type SystemTexts,
+} from '../../src/runtimes/score/prompt.ts'
 
 // RT.R4-1 part D: the sections for skills, memory and helpers, and that nothing else of the text moved.
 
@@ -42,6 +47,9 @@ test('without the new parts the system text is, byte for byte, the one before th
   }
   // As written again: the headings inside these three texts go one level down since R4-1d was closed.
   const asWritten = buildSystem(texts)
+    // What Score draws is said since decision 284.
+    .replace(`${DRAWS}\n`, '')
+    .replace(` ${SHOWS_FILES}`, '')
     .replace('## Kind\n\\===', '# Kind\n===')
     .replace('### I\n\n## Skills', '## I\n\n# Skills')
     .replace('## Rules\nUse', '# Rules\nUse')
@@ -89,4 +97,20 @@ test('an agent without a folder is told so, and that a page goes into the chat (
   }
   const placed = buildSystem({ ...texts, workspace: { network: false } })
   expect(placed).not.toContain('no folder')
+})
+
+test('each agent that a person reads is told what Score draws, and of files only with a folder; a helper isn’t (decision 284)', () => {
+  const texts = { persona: '', instructions: '' }
+  const folder = { network: false }
+  for (const workspace of [null, folder]) {
+    const system = buildSystem({ ...texts, workspace })
+    expect(system.split(DRAWS)).toHaveLength(2)
+    expect(system.includes(SHOWS_FILES)).toBe(workspace !== null)
+    const helper = buildSystem({ ...texts, workspace, draws: false })
+    for (const words of [DRAWS, SHOWS_FILES, 'mermaid']) expect(helper).not.toContain(words)
+  }
+  for (const word of ['```mermaid', '```html', 'the phone', 'Nothing is loaded from the internet'])
+    expect(DRAWS).toContain(word)
+  // It goes with every turn of every chat.
+  expect(DRAWS.length + SHOWS_FILES.length).toBeLessThan(700)
 })

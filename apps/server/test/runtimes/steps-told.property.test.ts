@@ -12,6 +12,7 @@ import {
   OWN_STEPS,
   SCREEN_SWITCHED_OFF,
   SHOW_PICTURES,
+  SHOW_PICTURES_BEFORE,
 } from '../../src/runtimes/coding/instructions.ts'
 import { cliSessionFor, cliSessionTold, NOTHING_TOLD, rememberCliInstructions, rememberCliSession } from '../../src/runtimes/coding/store.ts' // prettier-ignore
 
@@ -123,24 +124,26 @@ test.each([true, false])('by a file for each launch: %s', (byFile) => {
   )
 })
 
-// Decision 273: a session from before this was said has the words on its steps already.
-test.each([OWN_STEPS.items, `${OWN_STEPS.items}\n\n${NO_SCREEN_HERE.desktop}`])(
-  'a session that runs already hears of pictures once, and nothing else again',
-  (before) => {
-    const screen = before === OWN_STEPS.items ? '' : NO_SCREEN_HERE.desktop
-    const turn = (byFile: boolean, stepsSent: string) =>
-      deliver({
-        ...{ home, agentId: 'b', launch: 'x', byFile, frame: '', memory: '', sent: '' },
-        ...{ steps: OWN_STEPS.items, screen, stepsSent, resumed: true, message: 'go' },
-        temporary: [],
-      })
-    const first = turn(false, blockHash(before))
-    expect(first.prompt).toContain(SHOW_PICTURES)
-    for (const known of [OWN_STEPS.items, NO_SCREEN_HERE.desktop]) expect(first.prompt).not.toContain(known) // prettier-ignore
-    expect(turn(false, first.told.steps!).prompt).toBe('go')
-    // Claude Code reads its file in each turn, the very same text: what is cached of it stays good.
-    const texts = [1, 2].map(() => readFileSync(turn(true, blockHash(before)).file!, 'utf8'))
-    expect(texts[0]).toContain(SHOW_PICTURES)
-    expect(texts[1]).toBe(texts[0])
-  },
-)
+// Decisions 273 and 284: a session from before this was said has the words on its steps already, and perhaps the older ones on pictures.
+test.each([
+  OWN_STEPS.items,
+  `${OWN_STEPS.items}\n\n${NO_SCREEN_HERE.desktop}`,
+  `${OWN_STEPS.items}\n\n${SHOW_PICTURES_BEFORE}`,
+  `${OWN_STEPS.items}\n\n${NO_SCREEN_HERE.desktop}\n\n${SHOW_PICTURES_BEFORE}`,
+])('a session that runs already hears what Score draws once, and nothing else again', (before) => {
+  const screen = before.includes(NO_SCREEN_HERE.desktop) ? NO_SCREEN_HERE.desktop : ''
+  const turn = (byFile: boolean, stepsSent: string) =>
+    deliver({
+      ...{ home, agentId: 'b', launch: 'x', byFile, frame: '', memory: '', sent: '' },
+      ...{ steps: OWN_STEPS.items, screen, stepsSent, resumed: true, message: 'go' },
+      temporary: [],
+    })
+  const first = turn(false, blockHash(before))
+  expect(first.prompt).toContain(SHOW_PICTURES)
+  for (const known of [OWN_STEPS.items, NO_SCREEN_HERE.desktop]) expect(first.prompt).not.toContain(known) // prettier-ignore
+  expect(turn(false, first.told.steps!).prompt).toBe('go')
+  // Claude Code reads its file in each turn, the very same text: what is cached of it stays good.
+  const texts = [1, 2].map(() => readFileSync(turn(true, blockHash(before)).file!, 'utf8'))
+  expect(texts[0]).toContain(SHOW_PICTURES)
+  expect(texts[1]).toBe(texts[0])
+})
