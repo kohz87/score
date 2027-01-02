@@ -65,9 +65,11 @@ export const frameAround = (
   attributes: string,
   policies: readonly string[],
   note = '',
+  ground = '#fff',
 ): string =>
   `<!doctype html><html><head><meta charset="utf-8">${repeated(policies)}<title>${title}</title><style>` +
-  'html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}' +
+  `html,body{height:100%;margin:0;background:${ground}}` +
+  'body{display:flex;flex-direction:column}' +
   'iframe{display:block;flex:1;min-height:0;width:100%;border:0}' +
   'p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}' +
   `</style></head><body>${note && `<p role="status">${note}</p>`}` +
@@ -79,6 +81,9 @@ export const pageAround = (page: string, scripts = false): string =>
     'Preview',
     scripts ? 'sandbox="allow-scripts"' : 'sandbox',
     [policy(scripts)],
+    '',
+    // The look of the frame around it reaches the page's own words for dark; one that has none stays white.
+    'Canvas;color-scheme:light dark',
   )
 
 /**

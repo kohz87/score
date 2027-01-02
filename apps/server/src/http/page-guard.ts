@@ -32,6 +32,17 @@ export const PAGE_GUARD = `(() => {
   'use strict'
   const { apply } = Reflect
   const doc = document
+  // Whether the page still runs is asked through a channel from Score's own window (page-pulse.ts); the page hears nothing of it.
+  addEventListener('message', (event) => {
+    if (event.source !== top || event.ports.length !== 1) return
+    event.stopImmediatePropagation()
+    const [port] = event.ports
+    port.onmessage = () => port.postMessage(null)
+    tells = port
+    if (moved) port.postMessage('moved')
+  }, true)
+  let tells = null
+  let moved = false
   const lock = () => {
     const meta = doc.createElement('meta')
     meta.httpEquiv = 'Content-Security-Policy'
@@ -106,6 +117,46 @@ export const PAGE_GUARD = `(() => {
             return apply(old, this, [quiet(\`\${text}\`), ...rest])
           })
       }
+
+    // A page that nobody pressed may not take the keyboard, and never moves what is around it (decision 284): the browser lets a
+    // closed frame do both.
+    const touch = navigator.userActivation
+    const touched = Object.getOwnPropertyDescriptor(UserActivation.prototype, 'hasBeenActive').get
+    const calm = (old) => function (...rest) {
+      if (apply(touched, touch, [])) return apply(old, this, rest)
+    }
+    for (const holder of [HTMLElement.prototype, SVGElement.prototype, MathMLElement.prototype, window])
+      change(holder, 'focus', calm)
+    change(window, 'find', () => () => false)
+    change(Document.prototype, 'execCommand', calm)
+    for (const [holder, ...keys] of [
+      [HTMLInputElement.prototype, 'select'], [HTMLTextAreaElement.prototype, 'select'],
+      [HTMLDialogElement.prototype, 'show', 'showModal'],
+      [HTMLElement.prototype, 'showPopover', 'togglePopover'],
+    ])
+      for (const key of keys) change(holder, key, calm)
+    // Scrolls the page itself and nothing around it.
+    const { scrollIntoView } = Element.prototype
+    const into = (how) => {
+      const given = how !== null && typeof how === 'object' ? how : { block: how === false ? 'end' : 'start' }
+      return { block: given.block, inline: given.inline, behavior: given.behavior, container: 'nearest' }
+    }
+    for (const key of ['scrollIntoView', 'scrollIntoViewIfNeeded'])
+      change(Element.prototype, key, () => function (how) {
+        return apply(scrollIntoView, this, [into(how)])
+      })
+    // To a place in itself by its address (#there) the browser scrolls everything around the page too, and nothing here can stop it:
+    // Score is told, and puts the chat back.
+    const { querySelector } = Document.prototype
+    addEventListener('hashchange', () => {
+      if (apply(touched, touch, []) || !apply(querySelector, doc, [':target'])) return
+      moved = true
+      if (tells) tells.postMessage('moved')
+    }, true)
+    // What a script clicks is told to the page's own handlers and does nothing else: a label would take the keyboard too.
+    addEventListener('click', (event) => {
+      if (!event.isTrusted && !apply(touched, touch, [])) event.preventDefault()
+    }, true)
 
     for (const key of Object.getOwnPropertyNames(window))
       if (/^(?:webkit|moz)?RTC|^XSLTProcessor$/.test(key) && !delete window[key]) throw new Error(key)

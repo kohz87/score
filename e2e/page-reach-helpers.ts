@@ -51,20 +51,22 @@ export async function upload(page: Page, html: string): Promise<string> {
 }
 /** The same page with its scripts, as the panel asks for it. */
 export const withScripts = (address: string) => `${address}&scripts=1`
-/** As the panel frames a page (`BoldWorkbenchFile.tsx`), on Score's own page. */
-export const frameIt = (page: Page, src: string) =>
+/** As the panel frames a page (`BoldWorkbenchFile.tsx`), on Score's own page; `into`: in this element, as a chat does. */
+export const frameIt = (page: Page, src: string, into?: string) =>
   page.evaluate(
-    (address) =>
+    ([address, hold]) =>
       new Promise<void>((resolve) => {
         const frame = document.createElement('iframe')
         frame.setAttribute('sandbox', 'allow-scripts')
         frame.referrerPolicy = 'no-referrer'
         frame.src = address
-        frame.style.cssText = 'position:fixed;inset:0;width:600px;height:400px;z-index:99999'
+        frame.style.cssText = hold
+          ? 'width:600px;height:400px'
+          : 'position:fixed;inset:0;width:600px;height:400px;z-index:99999'
         frame.onload = () => resolve()
-        document.body.append(frame)
+        ;(hold ? document.querySelector(hold)! : document.body).append(frame)
       }),
-    src,
+    [src, into ?? ''] as const,
   )
 /** The frame that holds the file itself. */
 export const inner = (page: Page): Frame => page.frames().at(-1)!
