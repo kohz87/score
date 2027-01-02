@@ -10,6 +10,7 @@ import { SaveToFiles } from '../../bold/files/SaveToFiles.tsx'
 import { CodeBlock } from './CodeBlock.tsx'
 import { DrawingFrame } from './DrawingFrame.tsx'
 import { DrawnBlock, TypedPage } from './DrawnBlock.tsx'
+import { drawnName } from './DrawnLabel.tsx'
 import { FileLink } from './FileLink.tsx'
 import { useRoomFiles } from './message-files.ts'
 import { endingOf, TypedPlaceContext, type TypedPlace } from './typed-code.ts'
@@ -65,9 +66,13 @@ function TypedCode({ code, language, place, message }: Code & { message: TypedPl
     view = (
       <div className="chat-typed-view" data-kind={kind}>
         {kind === 'drawing' ? (
-          <DrawingFrame run={`preview:${messageId}/${block.n}`} svg={code} title="Drawing" />
+          <DrawingFrame
+            run={`preview:${messageId}/${block.n}`}
+            svg={code}
+            title={drawnName('drawing', message.agentName, 'Drawing')}
+          />
         ) : (
-          <TypedPage messageId={messageId} block={block} />
+          <TypedPage message={message} block={block} />
         )}
       </div>
     )

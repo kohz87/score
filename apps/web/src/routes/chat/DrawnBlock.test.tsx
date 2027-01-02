@@ -69,7 +69,7 @@ test('a whole page runs without a press, in closed walls; Code and Drawing chang
   page()
   renderInRoom(reply(fence('html', PAGE)))
   const inside = await frame()
-  expect(inside.title).toBe('Costs')
+  expect(inside.title).toBe('Page by builder · Costs')
   expect(inside.getAttribute('src')).toBe(
     `/api/messages/drawn-${last}/blocks/1?view=page&scripts=1`,
   )
@@ -100,7 +100,7 @@ async function drawn(name: string) {
 test('a whole SVG is painted in a closed frame of its own, and asks nobody', async () => {
   const { sent } = serve({})
   renderInRoom(reply(fence('svg', SVG)))
-  const { hello, says } = await drawn('Shares')
+  const { hello, says } = await drawn('Drawing by builder · Shares')
   // Never in Score's own page, where a heavy one would stop all of Score.
   expect([hello, document.querySelector('img')]).toEqual([SVG, null])
   expect([head(), asked(sent)]).toEqual(['Drawing by builder · Shares', []])
@@ -114,12 +114,16 @@ test('a diagram is made by Mermaid and painted in a closed frame, whole in its w
   serve({})
   ask.mockResolvedValue(DRAWN)
   renderInRoom(reply(fence('mermaid', ORDER)))
-  expect((await drawn('How an order goes')).hello).toBe(DRAWN.svg)
-  expect(screen.getByRole('img', { name: 'How an order goes' }).getAttribute('style')).toBe(
-    'width: min(100%, 400px); aspect-ratio: 400 / 90;',
-  )
+  expect((await drawn('Diagram by builder · How an order goes')).hello).toBe(DRAWN.svg)
+  expect(
+    screen
+      .getByRole('img', { name: 'Diagram by builder · How an order goes' })
+      .getAttribute('style'),
+  ).toBe('width: min(100%, 400px); aspect-ratio: 400 / 90;')
   expect(ask.mock.calls).toEqual([[ORDER, false]])
-  expect(screen.getByRole('group', { name: 'How an order goes' }).tabIndex).toBe(0)
+  expect(
+    screen.getByRole('group', { name: 'Diagram by builder · How an order goes' }).tabIndex,
+  ).toBe(0)
 })
 
 test.each([
@@ -148,7 +152,7 @@ test.each([
   await screen.findByText(sentence)
   expect(button('Drawing').dataset.gone).toBeUndefined()
   fireEvent.click(button('Drawing'))
-  expect(await screen.findByRole('img', { name: 'Diagram' })).toBeTruthy()
+  expect(await screen.findByRole('img', { name: 'Diagram by builder' })).toBeTruthy()
   expect(ask).toHaveBeenCalledTimes(2)
 })
 

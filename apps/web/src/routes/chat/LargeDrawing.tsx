@@ -40,6 +40,7 @@ export function LargeDrawing({
   /** How wide it is enlarged, in pixels; null: whole. */
   const [wide, setWide] = useState<number | null>(null)
   useModal(dialog)
+  const named = drawnName(kind, agent, title)
   const size = drawing?.size ?? found ?? USUAL
   /** Pressed in a page, the dialog hears nothing of it. */
   const escape = useCallback(
@@ -57,7 +58,7 @@ export function LargeDrawing({
       role="dialog"
       open={isPlainDialog()}
       className="drawn-large"
-      aria-label={drawnName(kind, agent, title)}
+      aria-label={named}
       onClick={(event) => {
         // It is drawn in the page's body, but React would tell the message too.
         event.stopPropagation()
@@ -97,11 +98,11 @@ export function LargeDrawing({
         className="drawn-large-area"
         data-kind={kind}
         // For the arrow keys.
-        {...(wide === null ? {} : { tabIndex: 0, role: 'group', 'aria-label': title })}
+        {...(wide === null ? {} : { tabIndex: 0, role: 'group', 'aria-label': named })}
       >
         {drawing ? (
           <DrawingFrame
-            {...{ run: drawing.run, svg: drawing.svg, title, onSize: setFound }}
+            {...{ run: drawing.run, svg: drawing.svg, title: named, onSize: setFound }}
             style={
               wide === null
                 ? undefined

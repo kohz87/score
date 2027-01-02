@@ -15,7 +15,7 @@ import { codeFolds, lineOfHit, linesOf } from './code-fold.ts'
 import { CodeBlock } from './CodeBlock.tsx'
 import { DiagramError, diagramQuery } from './diagrams.ts'
 import { DrawingFrame } from './DrawingFrame.tsx'
-import { DrawnLabel } from './DrawnLabel.tsx'
+import { DrawnLabel, drawnName } from './DrawnLabel.tsx'
 import { LargeDrawing } from './LargeDrawing.tsx'
 import { PageFrame } from './PageFrame.tsx'
 import { pages } from './page-runs.ts'
@@ -36,14 +36,17 @@ const WHY = {
 }
 
 /** The page in its walls. The server's text is compared first: it must be the code shown here. */
-export function TypedPage({ messageId, block }: { messageId: string; block: TypedBlock }) {
+export function TypedPage({ message, block }: { message: TypedPlace; block: TypedBlock }) {
+  const { messageId, agentName } = message
   const { n, language } = block
   const { data, error } = useQuery(typedBlockQuery(messageId, n))
   if (error) return <LoadProblem error={error} what="this page" />
   if (!data) return <p>Opening the page…</p>
   if (!typedBlockLike([block], { language, code: data.code }))
     return <p role="alert">This message has changed since it was shown. Reload Score to see it.</p>
-  return <PageFrame src={typedPageUrl(messageId, n)} title={data.title} />
+  return (
+    <PageFrame src={typedPageUrl(messageId, n)} title={drawnName('page', agentName, data.title)} />
+  )
 }
 
 /** The line of a search result in this code, which then is shown in the place of the drawing. */
@@ -93,6 +96,7 @@ export function DrawnBlock({
   const { messageId, agentId, agentName, blocks } = message
   const writing = blocks === null
   const title = writing ? WORDS[kind] : drawnTitle(kind, code)
+  const named = drawnName(kind, agentName, title)
   const address = block ? typedPageUrl(messageId, block.n) : ''
   const mayRun = useMayRun(address)
   const needsFiles = useMemo(
@@ -150,16 +154,21 @@ export function DrawnBlock({
     )
   // It is in the large view now.
   else if (large) view = null
-  else if (kind === 'page') view = <TypedPage messageId={messageId} block={block!} />
+  else if (kind === 'page') view = <TypedPage message={message} block={block!} />
   else if (kind === 'drawing')
-    view = <DrawingFrame {...{ run: address, svg: code, title }} onBroken={() => setBroken(true)} />
+    view = (
+      <DrawingFrame
+        {...{ run: address, svg: code, title: named }}
+        onBroken={() => setBroken(true)}
+      />
+    )
   else if (diagram.data && near) {
     const { svg, width, height } = diagram.data
     view = (
       <DrawingFrame
         // One in other colours is another one.
         key={String(dark)}
-        {...{ run: address, svg, title }}
+        {...{ run: address, svg, title: named }}
         // Whole in the width there is; a high one is moved in its space.
         style={{ width: `min(100%, ${width}px)`, aspectRatio: `${width} / ${height}` }}
       />
@@ -231,7 +240,7 @@ export function DrawnBlock({
           data-shows={showsCode ? 'code' : writing ? 'nothing' : kind}
           // What is larger than its space is reached by the arrow keys too.
           {...(kind === 'diagram' && !showsCode && !writing
-            ? { tabIndex: 0, role: 'group', 'aria-label': title }
+            ? { tabIndex: 0, role: 'group', 'aria-label': named }
             : {})}
         >
           {view}
@@ -243,7 +252,7 @@ export function DrawnBlock({
           drawing={kind === 'page' ? undefined : drawing}
           onClose={() => setLarge(false)}
         >
-          {kind === 'page' && <TypedPage messageId={messageId} block={block} />}
+          {kind === 'page' && <TypedPage message={message} block={block} />}
         </LargeDrawing>
       )}
     </figure>

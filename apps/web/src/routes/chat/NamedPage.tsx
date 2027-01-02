@@ -2,7 +2,7 @@ import { ReplyPageSchema } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
-import { DrawnLabel } from './DrawnLabel.tsx'
+import { DrawnLabel, drawnName } from './DrawnLabel.tsx'
 import { LargeDrawing } from './LargeDrawing.tsx'
 import type { PictureAt } from './markdown-pictures.ts'
 import { PageFrame } from './PageFrame.tsx'
@@ -39,6 +39,7 @@ export function NamedPage({
     ...{ staleTime: 0, retry: false, refetchOnWindowFocus: false },
   })
   const title = data?.title ?? words
+  const named = drawnName('page', agent, title)
   const [anyway, setAnyway] = useState(false)
   const [large, setLarge] = useState(false)
   let view
@@ -67,9 +68,9 @@ export function NamedPage({
         </button>
       </span>
     )
-  else if (data) view = <PageFrame src={address} title={title} />
+  else if (data) view = <PageFrame src={address} title={named} />
   return (
-    <span className="chat-code chat-drawn chat-drawn-page" role="group" aria-label={title}>
+    <span className="chat-code chat-drawn chat-drawn-page" role="group" aria-label={named}>
       <span className="chat-code-head">
         <DrawnLabel kind="page" {...{ agent, title }} />
         <button
@@ -88,7 +89,7 @@ export function NamedPage({
       </span>
       {large && (
         <LargeDrawing kind="page" {...{ agent, title }} onClose={() => setLarge(false)}>
-          <PageFrame src={address} title={title} />
+          <PageFrame src={address} title={named} />
         </LargeDrawing>
       )}
     </span>

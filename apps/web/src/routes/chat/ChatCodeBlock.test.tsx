@@ -51,7 +51,7 @@ test('nothing runs before Preview is pressed; then the page is the server’s, i
   expect(container.querySelector('iframe')).toBeNull()
   expect(sent).toEqual([])
   fireEvent.click(button('Preview'))
-  const frame = await screen.findByTitle('Pricing')
+  const frame = await screen.findByTitle('Page by builder · Pricing')
   expect(frame.getAttribute('src')).toBe('/api/messages/m1/blocks/1?view=page&scripts=1')
   // Never with an origin of Score's, and never a page made here.
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
@@ -95,7 +95,7 @@ test('a part of a drawing is a picture when asked; other code has no Preview', a
     item(reply(`${fence('svg', svg)}\n\n${fence('css', 'a{}')}\n\n${fence('bash', 'ls')}`)),
   )
   fireEvent.click(button('Preview'))
-  const inside = screen.getByRole('img', { name: 'Drawing' }).querySelector('iframe')!
+  const inside = screen.getByRole('img', { name: 'Drawing by builder' }).querySelector('iframe')!
   expect((await playFrame(inside, { now: true })).hello).toBe(svg)
   expect(container.querySelectorAll('iframe')).toHaveLength(1)
   expect(sent).toEqual([])

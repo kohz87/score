@@ -28,7 +28,9 @@ test('a saved page that a reply names is shown in closed walls, under its own ti
   expect(screen.getByText('Drawing when the reply is done')).toBeTruthy()
   expect(sent.filter(({ path }) => path.includes('picture'))).toEqual([])
   act(() => end())
-  await waitFor(() => expect(document.querySelector('iframe')?.title).toBe('Monthly costs'))
+  await waitFor(() =>
+    expect(document.querySelector('iframe')?.title).toBe('Page by builder · Monthly costs'),
+  )
   const frame = document.querySelector('iframe')!
   expect(frame.getAttribute('src')).toBe('/api/agents/builder/workspace/picture?path=out%2Fcosts.html&view=page&scripts=1') // prettier-ignore
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
@@ -57,9 +59,10 @@ test('one that needs other files says so, and is shown when asked; Open larger s
   expect(document.querySelector('iframe')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Show it without them' }))
   const small = document.querySelector('.chat-drawn-space')!
-  expect(small.querySelector('iframe')!.title).toBe('App')
+  expect(small.querySelector('iframe')!.title).toBe('Page by builder · App')
+  expect(screen.getByRole('group', { name: 'Page by builder · App' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Open larger' }))
-  expect([small.querySelector('iframe'), screen.getByRole('dialog').querySelector('iframe')!.title]).toEqual([null, 'App']) // prettier-ignore
+  expect([small.querySelector('iframe'), screen.getByRole('dialog').querySelector('iframe')!.title]).toEqual([null, 'Page by builder · App']) // prettier-ignore
 })
 
 test('a saved drawing that a reply names is painted in a closed frame, as wide as it is, and opens large', async () => {
