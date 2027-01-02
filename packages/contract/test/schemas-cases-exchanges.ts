@@ -222,7 +222,11 @@ export const exchangeCases = [
     },
     { messageId: 'm1', block: 1, agentId: null, kind: 'script', title: 'x', code: 'x' },
   ],
-  ['ReplyPageSchema', { kind: 'page', title: 'Pricing' }, { kind: 'page', title: '' }],
+  [
+    'ReplyPageSchema',
+    { kind: 'page', title: 'Pricing', needsFiles: false },
+    { kind: 'page', title: 'Pricing' },
+  ],
   ['ChatResultsSchema', { asOfSeq: 1, jobs: [], nextCursor: null }, { asOfSeq: 1, jobs: [{}] }],
   ['ExchangeOptionSchema', 'answer_to_lead', 'shrug'],
   [

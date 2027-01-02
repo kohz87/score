@@ -83,4 +83,9 @@ export const drawnTitle = (kind: DrawnKind, code: string): string =>
   kind === 'diagram' ? diagramTitle(code) || 'Diagram' : typedBlockTitle(kind, code)
 
 /** `GET /api/agents/:id/workspace/picture` for the name of a page, without `view=page`: what it is called. */
-export const ReplyPageSchema = z.object({ kind: z.literal('page'), title: z.string().min(1) })
+export const ReplyPageSchema = z.object({
+  kind: z.literal('page'),
+  title: z.string().min(1),
+  /** It has scripts in other files, which don't come (`pageNeedsFiles`). */
+  needsFiles: z.boolean(),
+})

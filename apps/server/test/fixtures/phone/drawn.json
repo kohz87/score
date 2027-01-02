@@ -20,6 +20,39 @@
       "title": "Page"
     },
     {
+      "language": "html",
+      "code": "<!doctype html><title>App</title><link rel=\"stylesheet\" href=\"style.css\"><div id=\"root\"></div><script type=\"module\" src=\"/src/main.js\"></script>",
+      "kind": "page",
+      "title": "App",
+      "needsFiles": true
+    },
+    {
+      "language": "html",
+      "code": "<!doctype html><title>Chart</title><canvas id=\"c\"></canvas><script src=\"https://cdn.example.com/chart.js\"></script>",
+      "kind": "page",
+      "title": "Chart",
+      "needsFiles": true
+    },
+    {
+      "language": "html",
+      "code": "<!doctype html><title>Room</title><script type=\"module\">import * as T from \"https://cdn.example.com/three.js\"</script>",
+      "kind": "page",
+      "title": "Room",
+      "needsFiles": true
+    },
+    {
+      "language": "html",
+      "code": "<!doctype html><title>Font</title><link rel=\"stylesheet\" href=\"https://fonts.example.com/css?family=Inter\"><h1>Hi</h1>",
+      "kind": "page",
+      "title": "Font"
+    },
+    {
+      "language": "html",
+      "code": "<!doctype html><title>Words</title><!-- <script src=\"a.js\"></script> --><script>const text = \"<script src=a.js>\"</script><p>Hi</p>",
+      "kind": "page",
+      "title": "Words"
+    },
+    {
       "language": "xml",
       "code": "<?xml version=\"1.0\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n<svg xmlns=\"http://www.w3.org/2000/svg\"><title>Shares</title><rect width=\"4\" height=\"4\"/></svg>",
       "kind": "drawing",

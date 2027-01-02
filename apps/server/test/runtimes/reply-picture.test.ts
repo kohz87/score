@@ -7,6 +7,7 @@ import {
   rmSync,
   symlinkSync,
   writeFileSync,
+  readFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -239,7 +240,11 @@ test('decision 284: a saved drawing comes as a dead picture, and a page only in 
   // Opened by itself it runs nothing either.
   expect(drawing.headers['content-security-policy']).toBe("default-src 'none'; sandbox")
   // Without the walls only what it is called.
-  expect((await ask('page.html', of)).json()).toEqual({ kind: 'page', title: 'Plan' })
+  expect((await ask('page.html', of)).json()).toEqual({
+    kind: 'page',
+    title: 'Plan',
+    needsFiles: false,
+  })
   const at = `/api/agents/coder/workspace/picture?${new URLSearchParams({ path: 'page.html', folder: of, view: 'page', scripts: '1' }).toString()}` // prettier-ignore
   const file = `/api/agents/coder/workspace/file?${new URLSearchParams({ path: 'page.html', folder: of, view: 'page', scripts: '1' }).toString()}` // prettier-ignore
   const [page, same] = [await request('GET', at), await request('GET', file)]
@@ -260,4 +265,13 @@ test('DR-b: a saved drawing that names itself over and over isn’t shown', asyn
     `<svg xmlns="http://www.w3.org/2000/svg"><g id="a0"><path/></g>${levels}</svg>`,
   )
   expect(await said('bomb.svg', of)).toBe('This picture is too large to show here.')
+  // The same rule as in the chat and on the phone, with the same examples.
+  for (const [n, { svg, heavy }] of (
+    JSON.parse(
+      readFileSync(new URL('../fixtures/phone/heavy-svg.json', import.meta.url), 'utf8'),
+    ) as { svg: string; heavy: boolean }[]
+  ).entries()) {
+    put(project, `shared-${n}.svg`, svg)
+    expect((await ask(`shared-${n}.svg`, of)).statusCode, svg.slice(0, 200)).toBe(heavy ? 413 : 200)
+  }
 })

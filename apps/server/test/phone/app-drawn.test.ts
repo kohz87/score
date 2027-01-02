@@ -200,3 +200,23 @@ test('four are read at a time, and the next may come when one of them is sent', 
   expect(await next.busy).toBe(false)
   for (const { raw } of [...four.slice(1), next]) raw.emit('close')
 })
+
+test('a phone that is gone before it is answered takes no place', async () => {
+  const message = {
+    ...{ id: 'm', streaming: false, author: { kind: 'agent', agentId: 'a', name: 'a' } },
+    parts: [text('![x](a.png)')],
+  } as never
+  let read = 0
+  const readNamed = () => {
+    read++
+    return Promise.reject(new Error('read'))
+  }
+  // It never says that it closed: it did before.
+  const raw = Object.assign(new EventEmitter(), { destroyed: true })
+  const gone = { raw, hijack: () => gone }
+  for (let n = 0; n < 10; n++) await sendDrawn({ readNamed }, message, 0, gone as never)
+  expect(read).toBe(0)
+  const here = { raw: new EventEmitter() }
+  await expect(sendDrawn({ readNamed }, message, 0, here as never)).rejects.toThrow('read')
+  here.raw.emit('close')
+})

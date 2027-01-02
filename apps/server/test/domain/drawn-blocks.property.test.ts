@@ -5,6 +5,8 @@ import {
   drawnBlock,
   drawnTitle,
   heavySvg,
+  namesOutside,
+  pageNeedsFiles,
   SVG_MOST,
 } from '@score/contract'
 import fc from 'fast-check'
@@ -13,15 +15,25 @@ import { expect, test } from 'vitest'
 
 // DR-a, DR-b: which blocks of a reply are drawn without a press. The phone's app is tested with the same examples.
 
-const { blocks } = JSON.parse(
-  readFileSync(new URL('../fixtures/phone/drawn.json', import.meta.url), 'utf8'),
-) as { blocks: { language: string | null; code: string; kind: string | null; title: string }[] }
+const read = (name: string): unknown =>
+  JSON.parse(readFileSync(new URL(`../fixtures/phone/${name}.json`, import.meta.url), 'utf8'))
+const { blocks } = read('drawn') as {
+  blocks: {
+    language: string | null
+    code: string
+    kind: string | null
+    title: string
+    needsFiles?: true
+  }[]
+}
+const heavy = read('heavy-svg') as { name: string; svg: string; heavy: boolean }[]
 
 test('a whole page, a whole SVG and a diagram are drawn, each with its title; a few lines stay code', () => {
-  for (const { kind, title, ...block } of blocks) {
+  for (const { kind, title, needsFiles, ...block } of blocks) {
     const drawn = drawnBlock(block)
     expect(drawn, block.code).toBe(kind)
     if (drawn) expect(drawnTitle(drawn, block.code)).toBe(title)
+    if (drawn === 'page') expect(pageNeedsFiles(block.code), block.code).toBe(needsFiles === true)
   }
   expect(blocks.filter(({ kind }) => kind === null).length).toBeGreaterThan(5)
 })
@@ -64,6 +76,57 @@ test('a title is one line of at most 80 signs, whatever the diagram says', () =>
 })
 
 const svg = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg">${inside}</svg>`
+
+test.each(heavy)('DR-b: $name: too heavy is $heavy', ({ svg: code, heavy: isHeavy }) => {
+  expect(heavySvg(code)).toBe(isHeavy)
+  expect(drawnBlock({ language: 'svg', code })).toBe(isHeavy ? null : 'drawing')
+})
+
+test('DR-b: however a name is written, what it names is counted or the drawing is code', () => {
+  /** One sign in every way a browser reads. */
+  const written = (sign: string, way: number, isCss: boolean) => {
+    const code = sign.codePointAt(0)!
+    const hex = code.toString(16)
+    const ways = [sign, `&#${code};`, `&#x${hex};`]
+    if (isCss) ways.push(`\\${hex} `, `\\${hex.padStart(6, '0')}`)
+    else ways.push(`%${hex.padStart(2, '0')}`)
+    return ways[way % ways.length]!
+  }
+  const style = fc.record({
+    ways: fc.array(fc.nat(59), { minLength: 6, maxLength: 6 }),
+    by: fc.constantFrom('use', 'xlink', 'marker', 'sheet', 'set'),
+    quote: fc.constantFrom('"', "'"),
+  })
+  const levels = [0, 1, 2, 3, 4, 5]
+  fc.assert(
+    fc.property(style, ({ ways, by, quote }) => {
+      const all = (text: string, from: number, isCss: boolean) =>
+        [...text].map((sign, at) => written(sign, ways[from + at]!, isCss)).join('')
+      // The sign # itself is plain in an animation, as its rule goes.
+      const name = (n: number, isCss: boolean) => `${all('#a', 0, isCss)}${n}`
+      const url = (n: number) => `${all('url', 2, true)}(${name(n, true)})`
+      const names = (n: number) =>
+        ({
+          use: `<use href=${quote}${name(n, false)}${quote}/>`,
+          xlink: `<use q:href=${quote}${name(n, false)}${quote}/>`,
+          marker: `<path d="M0 0 1 1 2 2" marker-mid=${quote}${url(n)}${quote}/>`,
+          sheet: `<path class="c${n}" d="M0 0 1 1 2 2"/>`,
+          set: `<use><set attributeName="href" to=${quote}#a${n}${quote}/></use>`,
+        })[by]
+      const sheet = levels.map((n) => `.c${n}{marker-mid:${url(n)}}`).join('')
+      const tag = by === 'marker' || by === 'sheet' ? 'marker' : 'g'
+      const pieces = levels.map(
+        (n) => `<${tag} id="a${n}">${n === 0 ? '<path/>' : names(n - 1).repeat(12)}</${tag}>`,
+      )
+      const code = svg(
+        `${by === 'sheet' ? `<style>${sheet}</style>` : ''}${pieces.join('')}${names(5)}`,
+      )
+      expect(code.length).toBeLessThan(12_000)
+      expect(heavySvg(code), code.slice(0, 600)).toBe(true)
+    }),
+    { numRuns: 400 },
+  )
+})
 
 test('DR-b: a drawing that names itself over and over is too heavy, however few lines it has', () => {
   const levels = (each: (n: number) => string, count = 30) =>
@@ -140,12 +203,42 @@ test('looking at a text takes time by its length, whatever is in it', () => {
     '<![CDATA[',
     'href="#a"',
     '<?xml',
+    '<a b="url(',
+    'url(url(',
+    '<!"',
+    '<set values="#a;#b"/>',
+    '&#',
+    '\\7',
+    '<a d="0 0 0 0"/>',
+    '<a fill="url(#a)">',
+    '<script type=module>from ',
   ]
   for (const piece of pieces) {
     const code = `<svg>${piece.repeat(1_000_000 / piece.length)}</svg>`
     const from = performance.now()
     drawnBlock({ language: 'svg', code })
     drawnBlock({ language: null, code: piece.repeat(1_000_000 / piece.length) })
+    pageNeedsFiles(code)
+    namesOutside(code)
     expect(performance.now() - from, piece).toBeLessThan(3000)
   }
+})
+
+test.each([
+  ['<image href="http://192.0.2.1/a.png"/>', true],
+  ['<image xlink:href=" //192.0.2.1/a.png"/>', true],
+  ['<a href="https://example.com/"><path/></a>', true],
+  ['<rect fill="url(https://example.com/a.svg#b)"/>', true],
+  ['<rect fill="u&#114;l(&quot;//example.com&quot;)"/>', true],
+  ['<style>a{fill:u\\72l(//example.com)}</style>', true],
+  ['<style>a{fill:u<!-- -->rl(//example.com)}</style>', true],
+  ['<style>@import "a.css";</style>', true],
+  ['<style>a{background:image-set("a.png" 1x)}</style>', true],
+  ['<foreignObject><img src="a.png"/></foreignObject>', true],
+  ['<image href="data:image/svg+xml,x"/>', true],
+  ['<rect fill="url(#a)"/><use href="#b"/><style>a{fill:url("#c")}</style>', false],
+  ['<image href="data:image/png;base64,AA=="/>', false],
+  ['<text>See https://example.com and url(//example.com)</text>', false],
+])('%s names an address outside: %s', (inside, isOutside) => {
+  expect(namesOutside(svg(inside))).toBe(isOutside)
 })

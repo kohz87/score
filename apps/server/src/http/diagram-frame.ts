@@ -26,8 +26,10 @@ export const DIAGRAM_WORKER = `;onmessage = async ({ data: { n, text, dark } }) 
   }
 }`
 const SCRIPT = `'use strict'
-addEventListener('message', ({ source, data, ports: [port] }) => {
+addEventListener('message', function taken({ source, data, ports: [port] }) {
+  // Any other page of the chat can send words here too, and is heard by nobody.
   if (source !== parent || !port) return
+  removeEventListener('message', taken)
   const address = URL.createObjectURL(new Blob([data, ${JSON.stringify(DIAGRAM_WORKER)}], { type: 'text/javascript' }))
   let worker = null
   port.onmessage = ({ data: asked }) => {
@@ -46,7 +48,7 @@ addEventListener('message', ({ source, data, ports: [port] }) => {
     worker.onerror = () => over('broken')
     worker.postMessage(asked)
   }
-}, { once: true })`
+})`
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Diagrams</title><script>${SCRIPT}</script>`
 const POLICY = [

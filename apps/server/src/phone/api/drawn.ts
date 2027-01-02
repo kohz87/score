@@ -27,6 +27,8 @@ export async function sendDrawn(
   if (one.name === null) throw new HttpError(409, 'only_in_score', ELSEWHERE)
   if (under >= AT_ONCE)
     throw new HttpError(429, 'busy', 'Too many pictures at once. Try again in a moment.')
+  // A phone that is gone already never closes again.
+  if (reply.raw.destroyed) return reply.hijack()
   under += 1
   reply.raw.once('close', () => (under -= 1))
   const agentId = message.author.kind === 'agent' ? message.author.agentId : ''

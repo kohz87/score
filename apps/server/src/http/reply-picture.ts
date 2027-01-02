@@ -2,6 +2,7 @@ import {
   drawnBlock,
   drawnTitle,
   namedKind,
+  pageNeedsFiles,
   ReplyPageSchema,
   WorkFolderSchema,
   type NamedKind,
@@ -129,7 +130,12 @@ export function registerReplyPicture(
       return sendPage(reply, bytes, runsScripts(request, scripts))
     void reply.header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'no-store')
     // Never as it is: only in the walls above.
-    if (kind === 'page') return ReplyPageSchema.parse({ kind, title })
+    if (kind === 'page')
+      return ReplyPageSchema.parse({
+        kind,
+        title,
+        needsFiles: pageNeedsFiles(bytes.toString('utf8')),
+      })
     return reply
       .header('Content-Security-Policy', "default-src 'none'; sandbox")
       .header('Content-Type', type)

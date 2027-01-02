@@ -32,17 +32,36 @@ export const PAGE_GUARD = `(() => {
   'use strict'
   const { apply } = Reflect
   const doc = document
-  // Whether the page still runs is asked through a channel from Score's own window (page-pulse.ts); the page hears nothing of it.
-  addEventListener('message', (event) => {
-    if (event.source !== top || event.ports.length !== 1) return
-    event.stopImmediatePropagation()
-    const [port] = event.ports
-    port.onmessage = () => port.postMessage(null)
-    tells = port
-    if (moved) port.postMessage('moved')
-  }, true)
-  let tells = null
-  let moved = false
+  const { addEventListener } = EventTarget.prototype
+  const { stopImmediatePropagation, preventDefault } = Event.prototype
+  const { postMessage, start } = MessagePort.prototype
+  const getter = (holder, key) => {
+    const { get } = Object.getOwnPropertyDescriptor(holder.prototype, key)
+    return (one) => apply(get, one, [])
+  }
+  const portsOf = getter(MessageEvent, 'ports')
+  const sourceOf = getter(MessageEvent, 'source')
+  // Whether the page still runs is asked through a channel from Score's own window (page-pulse.ts); the page hears nothing of it,
+  // also when it has replaced what browsers have for that. What it did is told there, each thing once in a while.
+  let port = null
+  let untold = []
+  const tell = (word) => {
+    if (port) apply(postMessage, port, [word])
+    else untold[untold.length] = word
+  }
+  const hears = (event) => {
+    if (sourceOf(event) !== top) return
+    const [one, more] = portsOf(event)
+    if (!one || more) return
+    apply(stopImmediatePropagation, event, [])
+    if (port) return
+    port = one
+    apply(addEventListener, port, ['message', () => tell(null)])
+    apply(start, port, [])
+    for (let n = 0; n < untold.length; n++) tell(untold[n])
+    untold = []
+  }
+  apply(addEventListener, window, ['message', hears, true])
   const lock = () => {
     const meta = doc.createElement('meta')
     meta.httpEquiv = 'Content-Security-Policy'
@@ -119,22 +138,28 @@ export const PAGE_GUARD = `(() => {
       }
 
     // A page that nobody pressed may not take the keyboard, and never moves what is around it (decision 284): the browser lets a
-    // closed frame do both.
-    const touch = navigator.userActivation
-    const touched = Object.getOwnPropertyDescriptor(UserActivation.prototype, 'hasBeenActive').get
+    // closed frame do both. Only a real press in the page counts, never a key: one may have come here by what the page did.
+    let pressed = false
     const calm = (old) => function (...rest) {
-      if (apply(touched, touch, [])) return apply(old, this, rest)
+      if (pressed) return apply(old, this, rest)
     }
     for (const holder of [HTMLElement.prototype, SVGElement.prototype, MathMLElement.prototype, window])
       change(holder, 'focus', calm)
     change(window, 'find', () => () => false)
     change(Document.prototype, 'execCommand', calm)
     for (const [holder, ...keys] of [
-      [HTMLInputElement.prototype, 'select'], [HTMLTextAreaElement.prototype, 'select'],
+      [HTMLTextAreaElement.prototype, 'select'], [HTMLInputElement.prototype, 'select', 'showPicker'],
       [HTMLDialogElement.prototype, 'show', 'showModal'],
       [HTMLElement.prototype, 'showPopover', 'togglePopover'],
+      [HTMLFormElement.prototype, 'requestSubmit'],
     ])
       for (const key of keys) change(holder, key, calm)
+    // It goes to the first field that is wrong.
+    for (const key of Object.getOwnPropertyNames(window))
+      if (/^(?:HTML.*Element|ElementInternals)$/.test(key) && window[key].prototype.reportValidity)
+        change(window[key].prototype, 'reportValidity', (old) => function () {
+          return apply(pressed ? old : this.checkValidity, this, [])
+        })
     // Scrolls the page itself and nothing around it.
     const { scrollIntoView } = Element.prototype
     const into = (how) => {
@@ -145,18 +170,49 @@ export const PAGE_GUARD = `(() => {
       change(Element.prototype, key, () => function (how) {
         return apply(scrollIntoView, this, [into(how)])
       })
-    // To a place in itself by its address (#there) the browser scrolls everything around the page too, and nothing here can stop it:
-    // Score is told, and puts the chat back.
+    // A label that a script clicks takes the keyboard too. Such a click is told to the page's own handlers and does nothing else; one
+    // that nothing can stop, or that stays inside a shadow, isn't told at all.
+    const typeOf = getter(Event, 'type')
+    const isOpen = ['cancelable', 'composed'].map((key) => getter(Event, key))
+    change(EventTarget.prototype, 'dispatchEvent', (old) => function dispatchEvent(event) {
+      if (!pressed && typeOf(event) === 'click' && !(isOpen[0](event) && isOpen[1](event))) return true
+      return apply(old, this, [event])
+    })
+    const clicked = (event) => {
+      if (!event.isTrusted && !pressed) apply(preventDefault, event, [])
+    }
+    const pressing = (event) => {
+      if (!event.isTrusted) return
+      pressed = true
+      tell('pressed')
+    }
+    // To a place in itself by its address (#there) the browser takes the keyboard there and scrolls everything around the page too, and
+    // nothing here can stop it: Score is told, puts both back and stops the page.
     const { querySelector } = Document.prototype
-    addEventListener('hashchange', () => {
-      if (apply(touched, touch, []) || !apply(querySelector, doc, [':target'])) return
-      moved = true
-      if (tells) tells.postMessage('moved')
-    }, true)
-    // What a script clicks is told to the page's own handlers and does nothing else: a label would take the keyboard too.
-    addEventListener('click', (event) => {
-      if (!event.isTrusted && !apply(touched, touch, [])) event.preventDefault()
-    }, true)
+    const went = () => {
+      if (!pressed && apply(querySelector, doc, [':target'])) tell('moved')
+    }
+    const came = (event) => {
+      if (event.isTrusted && !pressed) tell('taken')
+    }
+    const listen = () => {
+      for (const [kind, hear] of [
+        ['message', hears], ['click', clicked], ['pointerdown', pressing], ['hashchange', went], ['focus', came],
+      ])
+        apply(addEventListener, window, [kind, hear, true])
+    }
+    listen()
+    // A page that is opened anew forgets what listens in it: that is left out, and so is what would do it too.
+    change(Document.prototype, 'open', () => function open() {
+      return this
+    })
+    const isLoading = getter(Document, 'readyState')
+    for (const key of ['write', 'writeln'])
+      change(Document.prototype, key, (old) => function (...text) {
+        if (isLoading(this) !== 'loading') return
+        apply(old, this, text)
+        listen()
+      })
 
     for (const key of Object.getOwnPropertyNames(window))
       if (/^(?:webkit|moz)?RTC|^XSLTProcessor$/.test(key) && !delete window[key]) throw new Error(key)
