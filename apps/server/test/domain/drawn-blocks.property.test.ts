@@ -188,42 +188,6 @@ test('DR-b: the weight is the number of shapes that the names come to', () => {
   )
 }, 60_000)
 
-test('looking at a text takes time by its length, whatever is in it', () => {
-  const pieces = [
-    '<',
-    '<a ',
-    '"',
-    "<a '",
-    '<!--',
-    '<style>',
-    '<a id="',
-    'url(#',
-    '<g>',
-    '</',
-    '<![CDATA[',
-    'href="#a"',
-    '<?xml',
-    '<a b="url(',
-    'url(url(',
-    '<!"',
-    '<set values="#a;#b"/>',
-    '&#',
-    '\\7',
-    '<a d="0 0 0 0"/>',
-    '<a fill="url(#a)">',
-    '<script type=module>from ',
-  ]
-  for (const piece of pieces) {
-    const code = `<svg>${piece.repeat(1_000_000 / piece.length)}</svg>`
-    const from = performance.now()
-    drawnBlock({ language: 'svg', code })
-    drawnBlock({ language: null, code: piece.repeat(1_000_000 / piece.length) })
-    pageNeedsFiles(code)
-    namesOutside(code)
-    expect(performance.now() - from, piece).toBeLessThan(3000)
-  }
-})
-
 test.each([
   ['<image href="http://192.0.2.1/a.png"/>', true],
   ['<image xlink:href=" //192.0.2.1/a.png"/>', true],

@@ -38,8 +38,8 @@ export function staysInside(text: string, isSheet = false): boolean {
 }
 /** From the internet: it names nothing of the drawing, and nothing of it is loaded where a drawing is shown. */
 const WEB = /^\s*https?:\/\//i
-/** An `@import` that isn't plainly from there. */
-const IMPORTS = /@import(?!\s*(?:url\(\s*)?["']?\s*https?:\/\/)/i
+/** An `@import` that isn't plainly from there. No `\s*` stands beside another: a long run of spaces would take its square in time. */
+const IMPORTS = /@import(?!\s*(?:url\(\s*)?(?:["']\s*)?https?:\/\/)/i
 /** An address of a place in the drawing, or with the whole picture in it. */
 export const isInside = (address: string): boolean =>
   /^\s*(?:#|$|['")])/.test(address) || ORDINARY.test(address)
