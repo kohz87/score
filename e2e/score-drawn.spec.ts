@@ -170,6 +170,10 @@ test('a page that loops, takes the keyboard, scrolls or calls out does the chat 
   await expect(drawn(page, 1).getByRole('button', name('Drawing'))).toBeVisible()
   // The first one runs near the screen, and the keyboard stays in Score.
   await drawn(page, 0).evaluate((one) => one.scrollIntoView())
+  // This scrolled Score's outer frame too, which puts itself back with the next picture.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))),
+  )
   await box.evaluate((one) => (one as HTMLElement).focus())
   const at = await scroller()
   await page.waitForTimeout(2000)

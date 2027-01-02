@@ -38,7 +38,8 @@ happens in it moves the chat.
 - **A page can keep one processor busy** and still answer the ping. It ends when it is scrolled away or "Code" is pressed.
 - **In a browser without a process of its own a page that hangs takes the tab once.** In Chrome and Edge on a computer with little memory this may happen too.
 - **For one picture of the screen the chat can be seen to jump** when a page scrolls by its own address, once: it is stopped then.
-- **A key that is typed in the few milliseconds** between the taking of the keyboard and its return can go into the page. In the tests, which type a letter every 45 ms, none did.
+- **A key that is typed in the moment** between the taking of the keyboard and its return can go into the page. Only Chromium lets a page do this, by its own address, and once: then the page is stopped. In the
+  tests, which type a letter every 45 ms, nothing is lost on a quiet computer; with four browsers at work one run in twelve lost a letter or two, and with many more up to five. What is typed there goes nowhere, as a page can send nothing.
 - After a press in a page it may focus and scroll in the usual ways: it is the person's then. What scrolls the chat is no longer undone.
 - A page can add steps to the browser's Back button by changing its own address. Back then seems to do nothing.
 - **Chrome itself may ask Google's autofill service about the text fields of a page**, as on every website: its version and short hashes of the names of the fields go there, no typed words and
