@@ -189,18 +189,28 @@ test('Open larger shows it over the page, once at a time; the keyboard comes bac
   const open = button('Open larger')
   open.focus()
   fireEvent.click(open)
-  const large = screen.getByRole('dialog', { name: 'Costs' })
+  const large = screen.getByRole('dialog', { name: 'Page by builder · Costs' })
   expect(large.textContent).toContain('Page by builder · Costs')
   await waitFor(() => expect(large.querySelector('iframe')).not.toBeNull())
   expect(large.querySelector('iframe')!.getAttribute('sandbox')).toBe('allow-scripts')
   // Its place in the chat stays, and is empty meanwhile.
   expect([block().querySelector('iframe'), shows()]).toEqual([null, 'page'])
-  fireEvent.click(within(large).getByRole('button', { name: 'Save to Files' }))
-  expect(within(large).getByTestId('save-file')).toBeTruthy()
-  // Escape closes what is open in it first.
-  fireEvent(large, new Event('cancel', { cancelable: true }))
-  expect(within(large).queryByTestId('save-file')).toBeNull()
-  const close = within(large).getByRole('button', { name: 'Close' })
+  // Escape closes what is open in it first, also when it was pressed in the page; then the view.
+  const { says } = await playFrame(large.querySelector('iframe')!, { now: true })
+  for (const escape of [
+    () => fireEvent(large, new Event('cancel', { cancelable: true })),
+    () => says('escape'),
+  ]) {
+    fireEvent.click(within(large).getByRole('button', { name: 'Save to Files' }))
+    expect(within(large).getByTestId('save-file')).toBeTruthy()
+    escape()
+    expect(within(large).queryByTestId('save-file')).toBeNull()
+  }
+  says('escape')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(open)
+  const again = screen.getByRole('dialog')
+  const close = within(again).getByRole('button', { name: 'Close' })
   close.focus()
   fireEvent.click(close)
   expect([screen.queryByRole('dialog'), document.activeElement === open]).toEqual([null, true])

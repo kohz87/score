@@ -145,6 +145,48 @@ test('a page that scrolls the chat is undone, and stopped the first time', async
   expect([container.scrollTop, stopped()]).toEqual([0, 1])
 })
 
+test('a page is asked once it has loaded, and heard from the first moment; the port may come after that', async () => {
+  show('a')
+  const { says } = await playFrame(frame('a'), { now: true }, ['port'])
+  // It may hang still: its turn isn't over.
+  expect(localStorage.getItem('score.page-starting')).toBe('/a')
+  says('moved')
+  expect(stopped()).toBe(1)
+  cleanup()
+  show('b')
+  await playFrame(frame('b'), { now: true }, ['load', 'port'])
+  expect(localStorage.getItem('score.page-starting')).toBeNull()
+  await later(20_000)
+  expect(there()).toEqual(['b'])
+})
+
+test('a page that plays the guard, or begins anew, is stopped', async () => {
+  show('a')
+  await load('a', { now: true })
+  // From elsewhere it says nothing.
+  act(() => void window.dispatchEvent(Object.assign(new Event('message'), { source: window, ports: [{}] }))) // prettier-ignore
+  expect(stopped()).toBe(0)
+  await playFrame(frame('a'), { now: true }, ['port'])
+  expect([there(), stopped()]).toEqual([[], 1])
+})
+
+test('Escape in a page is for the large view only', async () => {
+  const escaped = vi.fn()
+  const { EscapeContext } = await import('./PageFrame.tsx')
+  render(
+    <EscapeContext value={escaped}>
+      <PageFrame src="/a" title="a" />
+    </EscapeContext>,
+  )
+  const { says } = await load('a', { now: true })
+  says('escape')
+  expect([escaped.mock.calls.length, there()]).toEqual([1, ['a']])
+  cleanup()
+  show('b')
+  ;(await load('b', { now: true })).says('escape')
+  expect([escaped.mock.calls.length, there()]).toEqual([1, ['b']])
+})
+
 test('a drawing starts in the same row as the pages, is given its SVG, and is a picture that nobody can go into', async () => {
   const sizes: unknown[] = []
   let broken = 0

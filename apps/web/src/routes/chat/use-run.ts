@@ -49,20 +49,18 @@ export function useRun(key: string, box: RefObject<Element | null>) {
     }, PATIENCE_MS)
     return () => clearTimeout(timer)
   }, [loads, round])
-  /** The frame has loaded: `inside` is the window that is asked from now on, and `hello` its first word. */
-  function watch(
-    inside: Window | null | undefined,
-    hello: string | null,
-    says: (what: unknown) => void,
-  ) {
+  /** What is in the frame has loaded and is asked by this port from now on. Null: the server's words in place of a page. */
+  function watch(port: MessagePort | null, says: (what: unknown) => void) {
     unwatch.current?.()
-    unwatch.current = watchPage(inside, hello, {
-      answers: () => giveBack.current(),
-      silent: () => pages.hangs(round),
-      says,
-    })
-    // The server's words in place of a page: nothing to wait for.
-    if (!unwatch.current) giveBack.current()
+    unwatch.current =
+      port &&
+      watchPage(port, {
+        answers: () => giveBack.current(),
+        silent: () => pages.hangs(round),
+        says,
+      })
+    // Nothing to wait for.
+    if (!port) giveBack.current()
   }
   return { loads, isStill: still.has(key), watch }
 }

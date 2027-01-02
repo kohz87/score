@@ -5,7 +5,8 @@
  * - Text that becomes elements goes through the page's one Trusted Types policy, which the browser enforces and only Score
  *   can make (`trusted-types default`, page-view.ts). Without Trusted Types nothing would: the page's scripts stay off.
  * - What makes elements without text is replaced.
- * - Everything is taken before the page can change it: the page may replace `String.prototype.replace` and the like.
+ * - Everything is taken before the page can change it: the page may replace `String.prototype.replace` and the like. So what runs
+ *   later uses nothing that a page can reach, also unseen: no `for … of`, no spread, no `const [a] = …` (`e2e/v2-page-calm.spec.ts`).
  */
 
 /** Tags that become one that does nothing, with or without a prefix. A `<link>` opens connections ahead of time. */
@@ -33,35 +34,20 @@ export const PAGE_GUARD = `(() => {
   const { apply } = Reflect
   const doc = document
   const { addEventListener } = EventTarget.prototype
-  const { stopImmediatePropagation, preventDefault } = Event.prototype
+  const { dispatchEvent } = EventTarget.prototype
+  const { preventDefault } = Event.prototype
   const { postMessage, start } = MessagePort.prototype
   const getter = (holder, key) => {
     const { get } = Object.getOwnPropertyDescriptor(holder.prototype, key)
     return (one) => apply(get, one, [])
   }
-  const portsOf = getter(MessageEvent, 'ports')
-  const sourceOf = getter(MessageEvent, 'source')
-  // Whether the page still runs is asked through a channel from Score's own window (page-pulse.ts); the page hears nothing of it,
-  // also when it has replaced what browsers have for that. What it did is told there, each thing once in a while.
-  let port = null
-  let untold = []
-  const tell = (word) => {
-    if (port) apply(postMessage, port, [word])
-    else untold[untold.length] = word
-  }
-  const hears = (event) => {
-    if (sourceOf(event) !== top) return
-    const [one, more] = portsOf(event)
-    if (!one || more) return
-    apply(stopImmediatePropagation, event, [])
-    if (port) return
-    port = one
-    apply(addEventListener, port, ['message', () => tell(null)])
-    apply(start, port, [])
-    for (let n = 0; n < untold.length; n++) tell(untold[n])
-    untold = []
-  }
-  apply(addEventListener, window, ['message', hears, true])
+  // Score's page hears through a channel whether the page still runs (page-pulse.ts) and what it did. It is made here, before any script
+  // of the page: a page that could hear of it would answer in the guard's place.
+  const { port1: port, port2: theirs } = new MessageChannel()
+  const tell = (word) => apply(postMessage, port, [word])
+  apply(addEventListener, port, ['message', () => tell(null)])
+  apply(start, port, [])
+  top.postMessage(null, '*', [theirs])
   const lock = () => {
     const meta = doc.createElement('meta')
     meta.httpEquiv = 'Content-Security-Policy'
@@ -132,8 +118,9 @@ export const PAGE_GUARD = `(() => {
       for (const key of Object.getOwnPropertyNames(holder)) {
         if (/^stream.*HTML/.test(key)) delete holder[key]
         else if (/^(?!get|insertAdjacent).*HTML$/.test(key) && !/^(?:inner|outer)HTML$/.test(key))
-          change(holder, key, (old) => function (text, ...rest) {
-            return apply(old, this, [quiet(\`\${text}\`), ...rest])
+          change(holder, key, (old) => function (text, how) {
+            const words = quiet(\`\${text}\`)
+            return apply(old, this, how === undefined ? [words] : [words, how])
           })
       }
 
@@ -156,10 +143,12 @@ export const PAGE_GUARD = `(() => {
       for (const key of keys) change(holder, key, calm)
     // It goes to the first field that is wrong.
     for (const key of Object.getOwnPropertyNames(window))
-      if (/^(?:HTML.*Element|ElementInternals)$/.test(key) && window[key].prototype.reportValidity)
+      if (/^(?:HTML.*Element|ElementInternals)$/.test(key) && window[key].prototype.reportValidity) {
+        const { checkValidity } = window[key].prototype
         change(window[key].prototype, 'reportValidity', (old) => function () {
-          return apply(pressed ? old : this.checkValidity, this, [])
+          return apply(pressed ? old : checkValidity, this, [])
         })
+      }
     // Scrolls the page itself and nothing around it.
     const { scrollIntoView } = Element.prototype
     const into = (how) => {
@@ -195,23 +184,36 @@ export const PAGE_GUARD = `(() => {
     const came = (event) => {
       if (event.isTrusted && !pressed) tell('taken')
     }
+    // The large view closes with it, wherever the keyboard is.
+    const keyOf = getter(KeyboardEvent, 'key')
+    const typed = (event) => {
+      if (event.isTrusted && keyOf(event) === 'Escape') tell('escape')
+    }
+    const probe = new Event('score')
+    let isHeard = false
+    const HEARS = [
+      ['click', clicked, true], ['pointerdown', pressing, true], ['hashchange', went, true], ['focus', came, true],
+      ['keydown', typed, true], ['score', () => (isHeard = true), true],
+    ]
     const listen = () => {
-      for (const [kind, hear] of [
-        ['message', hears], ['click', clicked], ['pointerdown', pressing], ['hashchange', went], ['focus', came],
-      ])
-        apply(addEventListener, window, [kind, hear, true])
+      for (let n = 0; n < HEARS.length; n++) apply(addEventListener, window, HEARS[n])
     }
     listen()
-    // A page that is opened anew forgets what listens in it: that is left out, and so is what would do it too.
+    // A page that is opened anew forgets what listens in it: that is left out.
     change(Document.prototype, 'open', () => function open() {
       return this
     })
+    // So does one that is written to by a timer or the like while it still loads. Nobody needs that: Score ends such a page.
     const isLoading = getter(Document, 'readyState')
     for (const key of ['write', 'writeln'])
       change(Document.prototype, key, (old) => function (...text) {
         if (isLoading(this) !== 'loading') return
         apply(old, this, text)
+        isHeard = false
+        apply(dispatchEvent, window, [probe])
+        if (isHeard) return
         listen()
+        tell('moved')
       })
 
     for (const key of Object.getOwnPropertyNames(window))

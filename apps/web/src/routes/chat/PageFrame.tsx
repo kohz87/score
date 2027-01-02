@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { createContext, useContext, useEffect, useEffectEvent, useRef } from 'react'
 import { useTakenFocus } from '../../bold/apps/use-taken-focus.ts'
 import { keepPlace } from './kept-place.ts'
 import { pages } from './page-runs.ts'
 import { useRun } from './use-run.ts'
+
+/** What is told when somebody presses Escape while the keyboard is in a page: only the large view wants to know. */
+export const EscapeContext = createContext<(() => void) | null>(null)
 
 /** After a Tab, or a press in the page, the keyboard may go into it. */
 const ENTERS_MS = 300
@@ -22,6 +25,7 @@ if (typeof window !== 'undefined')
  * takes the keyboard or moves the chat by itself it is stopped.
  */
 export function PageFrame({ src, title }: { src: string; title: string }) {
+  const onEscape = useContext(EscapeContext)
   const box = useRef<HTMLSpanElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const place = useRef<ReturnType<typeof keepPlace> | null>(null)
@@ -45,6 +49,26 @@ export function PageFrame({ src, title }: { src: string; title: string }) {
     giveBack()
     pages.stop(src)
   }
+  /** The guard in the page sends its port before the page's own scripts run. */
+  const port = useRef<MessagePort | null>(null)
+  const isLoaded = useRef(false)
+  const arrives = useEffectEvent(({ source, ports }: MessageEvent) => {
+    const [theirs] = ports
+    if (!theirs || !source || source !== frame.current?.contentWindow?.[0]) return
+    // A page that began anew, or plays the guard.
+    if (port.current) return meddles()
+    port.current = theirs
+    // Whether it runs is asked once it has loaded; what it does counts from the first moment.
+    if (isLoaded.current) watch(theirs, says)
+    else theirs.onmessage = ({ data }) => says(data)
+  })
+  useEffect(() => {
+    if (!loads) return
+    port.current = null
+    isLoaded.current = false
+    window.addEventListener('message', arrives)
+    return () => window.removeEventListener('message', arrives)
+  }, [loads])
   useEffect(() => {
     if (!loads) return
     const around = keepPlace(frame.current!)
@@ -54,6 +78,7 @@ export function PageFrame({ src, title }: { src: string; title: string }) {
   function says(what: unknown) {
     if (what === 'pressed') pressed.current = performance.now()
     if (what === 'taken' && !mayEnter()) meddles()
+    if (what === 'escape') onEscape?.()
     if (what === 'moved') {
       place.current?.putBack()
       meddles()
@@ -71,7 +96,10 @@ export function PageFrame({ src, title }: { src: string; title: string }) {
           sandbox="allow-scripts"
           allow="autoplay 'none'; focus-without-user-activation 'none'"
           referrerPolicy="no-referrer"
-          onLoad={() => watch(frame.current!.contentWindow?.[0], null, says)}
+          onLoad={() => {
+            isLoaded.current = true
+            if (port.current || !frame.current!.contentWindow?.[0]) watch(port.current, says)
+          }}
         />
       )}
     </span>

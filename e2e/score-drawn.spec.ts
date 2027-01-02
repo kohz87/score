@@ -74,7 +74,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       await shot('diagram')
       await saved.evaluate((one) => one.scrollIntoView({ block: 'center' }))
       await expect(inside(saved).getByText('Transport')).toBeVisible({ timeout: 15_000 })
-      const chart = reply(page).getByRole('img', name('Saved costs'))
+      const chart = reply(page).getByRole('img', { name: /^Drawing by .+ · Saved costs$/ })
       await chart.scrollIntoViewIfNeeded()
       await expect
         .poll(async () => Math.round((await chart.boundingBox())!.width))
@@ -90,7 +90,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       const still = (await order.boundingBox())!
       const open = order.getByRole('button', name('Open larger'))
       await open.click()
-      const large = page.getByRole('dialog', name('How an order goes'))
+      const large = page.getByRole('dialog', { name: /^Diagram by .+ · How an order goes$/ })
       const whole = large.getByRole('img', name('How an order goes'))
       await expect(painted(whole)).toBeVisible({ timeout: 20_000 })
       const window = (await large.boundingBox())!

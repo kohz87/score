@@ -45,7 +45,7 @@ test('a page in the chat is shown in its place and larger, and the chat doesn’
 
   // Large over the page, and as a file of the chat in the panel.
   await head.getByRole('button', name('Open larger')).click()
-  const large = page.getByRole('dialog', name('Harbour walk'))
+  const large = page.getByRole('dialog', { name: /^Page by .+ · Harbour walk$/ })
   const there = large.locator('iframe').contentFrame().locator('iframe').contentFrame()
   await expect(there.getByText('4 stops, 75 minutes')).toBeVisible({ timeout: 15_000 })
   await large.getByRole('button', name('Close')).click()

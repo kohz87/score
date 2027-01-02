@@ -238,5 +238,80 @@
     "name": "a gradient from a style on many shapes",
     "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style>.a{fill:url(#g)}</style><linearGradient id=\"g\" x1=\"0\" x2=\"0\" y1=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#6a5cff\"/><stop offset=\"100%\" stop-color=\"#6a5cff\" stop-opacity=\"0\"/></linearGradient><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/><path class=\"a\" d=\"M0 0h1\"/></svg>",
     "heavy": false
+  },
+  {
+    "name": "the same id twice, and nothing names it",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g id=\"axis\"><path d=\"M0 0h9\"/></g><g id=\"axis\"><path d=\"M0 9h9\"/></g><linearGradient id=\"g\"><stop/></linearGradient><path fill=\"url(#g)\" d=\"M0 0h1\"/></svg>",
+    "heavy": false
+  },
+  {
+    "name": "the same id twice, and a style names it",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style>.a{fill:url(#g)}</style><linearGradient id=\"g\"><stop/></linearGradient><linearGradient id=\"g\"><stop/></linearGradient><path class=\"a\" d=\"M0 0h1\"/></svg>",
+    "heavy": true
+  },
+  {
+    "name": "the same id twice, and an animation names it",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g id=\"g\"/><g id=\"g\"/><use><set attributeName=\"href\" to=\"#g\"/></use></svg>",
+    "heavy": true
+  },
+  {
+    "name": "a percentage in an id, and no names",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g id=\"Rent 58%\"><path d=\"M0 0h1\"/></g><g id=\"Food &amp; drink\"><path d=\"M0 0h1\"/></g></svg>",
+    "heavy": false
+  },
+  {
+    "name": "a percentage in an id beside a gradient that is named",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><linearGradient id=\"g\"><stop/></linearGradient><g id=\"Rent 58%\"><path fill=\"url(#g)\" d=\"M0 0h1\"/></g></svg>",
+    "heavy": true
+  },
+  {
+    "name": "a percentage in an id beside an animation",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g id=\"Rent 58%\"><path d=\"M0 0h1\"><animate attributeName=\"opacity\" values=\"0;1\" dur=\"1s\"/></path></g></svg>",
+    "heavy": true
+  },
+  {
+    "name": "a font by @import, with a character reference",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style>@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;display=swap');text{font-family:Inter}</style><text>Rent</text></svg>",
+    "heavy": false
+  },
+  {
+    "name": "a font by @import, in CDATA",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style><![CDATA[@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');text{font-family:Inter}]]></style><text>Rent</text></svg>",
+    "heavy": false
+  },
+  {
+    "name": "a font by @import without url",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style>@import \"https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;display=swap\";text{font-family:Inter}</style><text>Rent</text></svg>",
+    "heavy": false
+  },
+  {
+    "name": "a data: address by @import",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style>@import url('data:text/css,a{}');</style><text>Rent</text></svg>",
+    "heavy": true
+  },
+  {
+    "name": "a file by @import",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style>@import 'a.css';</style><text>Rent</text></svg>",
+    "heavy": true
+  },
+  {
+    "name": "a comment between @import and its address",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><style>@import /**/ 'https://example.com/a.css';</style><text>Rent</text></svg>",
+    "heavy": true
+  },
+  {
+    "name": "a picture from the internet, with & and % in its address",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><image href=\"https://example.com/a%20b.png?x=1&amp;y=2\" width=\"9\" height=\"9\"/><rect fill=\"url(https://example.com/a.svg?x=1&amp;y=%23b)\"/></svg>",
+    "heavy": false
+  },
+  {
+    "name": "a name behind an unfinished address from the internet",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"url(https://example.com/&#41; url(#a)\" d=\"M0 0h1\"/></svg>",
+    "heavy": true
+  },
+  {
+    "name": "an SVG in a picture of a page",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><foreignObject width=\"9\" height=\"9\"><img xmlns=\"http://www.w3.org/1999/xhtml\" src=\"data:image/svg+xml,%3Csvg/%3E\"/></foreignObject></svg>",
+    "heavy": true
   }
 ]

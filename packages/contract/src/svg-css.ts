@@ -36,13 +36,17 @@ export function staysInside(text: string, isSheet = false): boolean {
     isInside(plain.slice(index + all.length, index + all.length + 100)),
   )
 }
+/** From the internet: it names nothing of the drawing, and nothing of it is loaded where a drawing is shown. */
+const WEB = /^\s*https?:\/\//i
+/** An `@import` that isn't plainly from there. */
+const IMPORTS = /@import(?!\s*(?:url\(\s*)?["']?\s*https?:\/\/)/i
 /** An address of a place in the drawing, or with the whole picture in it. */
 export const isInside = (address: string): boolean =>
   /^\s*(?:#|$|['")])/.test(address) || ORDINARY.test(address)
 
 /** The name in one address. */
 export function svgNamed(address: string): SvgCss {
-  if (ORDINARY.test(address)) return []
+  if (ORDINARY.test(address) || WEB.test(address)) return []
   if (SIGNS.test(address) || DOCUMENT.test(address)) return null
   const at = address.indexOf('#')
   return at < 0 ? [] : [address.slice(at + 1).trim()]
@@ -52,7 +56,7 @@ export function svgCss(text: string, isSheet = false): SvgCss {
   if (!/[(&\\@]|data:/i.test(text)) return []
   const plain = SIGNS.test(text) ? undone(text) : text
   if (plain !== text && urlsIn(plain) > urlsIn(text)) return null
-  if (DOCUMENT.test(unbroken(plain)) || (isSheet && /@import/i.test(plain))) return null
+  if (DOCUMENT.test(unbroken(plain)) || (isSheet && IMPORTS.test(plain))) return null
   const names: string[] = []
   const urls = new RegExp(URL_BEGINS)
   for (let found = urls.exec(text); found; found = urls.exec(text)) {

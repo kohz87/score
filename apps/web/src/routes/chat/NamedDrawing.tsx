@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useContext, useRef, useState, type CSSProperties } from 'react'
 import { DrawingFrame, type Size } from './DrawingFrame.tsx'
+import { drawnName } from './DrawnLabel.tsx'
 import { LargeDrawing } from './LargeDrawing.tsx'
 import { InLinkContext } from './message-files.ts'
 import { NotShown, whyNot } from './not-shown.tsx'
@@ -50,9 +51,10 @@ export function NamedDrawing({
     const said = <NotShown words={words} why={why} />
     return isInline ? said : <span className="chat-md-frame">{said}</span>
   }
+  const named = drawnName('drawing', agent, words)
   const drawing = svg !== undefined && (
     <DrawingFrame
-      {...{ run: src, svg, title: words, onSize: setSize }}
+      {...{ run: src, svg, title: named, onSize: setSize }}
       onBroken={() => setBroken(true)}
     />
   )
@@ -71,7 +73,7 @@ export function NamedDrawing({
           <button
             type="button"
             {...look}
-            aria-label={`Open the picture: ${words}`}
+            aria-label={`Open the picture: ${named}`}
             onClick={() => setLarge(true)}
           >
             {!large && drawing}

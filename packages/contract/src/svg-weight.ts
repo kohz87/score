@@ -47,7 +47,6 @@ function namesOf(name: string, attributes: Attributes) {
     return names !== null
   }
   for (const [key, value] of attributes) {
-    if (key === 'id' && /[&%\\]/.test(value)) return null
     const isAddress = unprefixed(key) === 'href'
     if (isAddress) {
       if (name !== 'a' && !add(svgNamed(value), uses)) return null
@@ -70,6 +69,12 @@ function read(text: string) {
   })
   const root = piece('')
   const ids = new Map<string, Piece>()
+  /** Written more than once: browsers don't agree which of them a name means. */
+  const twice = new Set<string>()
+  const named = new Set<string>()
+  /** An id is written in a way that a name could mean it unseen. */
+  let isVeiled = false
+  let isMoving = false
   const laid = new Set<string>()
   const styles: Piece[] = []
   const open = [root]
@@ -91,11 +96,13 @@ function read(text: string) {
       one.paints = names.paints
       one.corners = cornersOf(attributes)
       names.laid.forEach((name) => laid.add(name))
+      for (const list of [names.uses, names.paints]) list.forEach((name) => named.add(name))
+      isMoving ||= isMoved(one.name)
       const id = attributes.get('id')
       if (id !== undefined) {
-        // Browsers don't agree which of the two it is.
-        if (ids.has(id)) return false
-        ids.set(id, one)
+        if (ids.has(id)) twice.add(id)
+        else ids.set(id, one)
+        isVeiled ||= /[&%\\]/.test(id)
       }
       open.at(-1)!.inside.push(one)
       if (one.name === 'style') styles.push(one)
@@ -109,6 +116,9 @@ function read(text: string) {
     if (!names) return null
     names.forEach((name) => laid.add(name))
   }
+  laid.forEach((name) => named.add(name))
+  if (isVeiled && (isMoving || named.size > 0)) return null
+  if ([...twice].some((id) => named.has(id))) return null
   return { root, ids, laid: [...laid].filter((name) => ids.has(name)), count }
 }
 

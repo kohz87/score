@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties } from 'react'
+import { callFrame } from './page-pulse.ts'
 import { useRun } from './use-run.ts'
 
 export type Size = { width: number; height: number }
@@ -46,7 +47,7 @@ export function DrawingFrame({
           tabIndex={-1}
           aria-hidden
           onLoad={() =>
-            watch(frame.current!.contentWindow, svg.toWellFormed(), (what) => {
+            watch(callFrame(frame.current!.contentWindow, svg.toWellFormed()), (what) => {
               if (what === 'broken') onBroken?.()
               else if (isSize(what)) onSize?.(what)
             })

@@ -92,6 +92,122 @@ inBrowsers(
   },
 )
 
+/**
+ * Everything of the browser that a page can replace says so when somebody uses it. The page itself goes by what it kept before, so
+ * whoever is caught here is the guard: it would be at the page's mercy.
+ */
+const TRAPS = `
+  const { apply, ownKeys, getOwnPropertyDescriptor: about, defineProperty: put, getPrototypeOf: above } = Reflect
+  const [later, push, text, NewEvent, NewSet, has, add] = [setTimeout, Array.prototype.push, String, MouseEvent, Set, Set.prototype.has, Set.prototype.add]
+  const kept = [], texts = { used: '', count: 0 }
+  const call = (holder, key, ...given) => { const old = holder[key]; return (one) => { try { return apply(old, one, given) } catch {} } }
+  const setter = (holder, key) => about(holder, key).set
+  const form = document.body.appendChild(document.createElement('form'))
+  form.append(Object.assign(document.createElement('input'), { required: true }))
+  const own = document.body.appendChild(document.createElement('p')), D = Document.prototype, E = Element.prototype, H = HTMLElement.prototype
+  const inner = setter(E, 'innerHTML'), hash = setter(location, 'hash'), code = setter(HTMLScriptElement.prototype, 'text')
+  const parse = Document.parseHTMLUnsafe, script = document.createElement('script')
+  const click = (how) => new NewEvent('click', how)
+  const events = [click({ bubbles: true, cancelable: true, composed: true }), click({ bubbles: true })]
+  // All that the guard stands behind, each on its own element.
+  const DOES = [
+    [document, call(D, 'createElement', 'link')], [document, call(D, 'createElementNS', 'http://www.w3.org/1999/xhtml', 'iframe')],
+    [document.implementation, call(DOMImplementation.prototype, 'createDocument', null, 'a')],
+    [own, call(E, 'setHTMLUnsafe', '<link>')], [own, call(E, 'setHTMLUnsafe', '<b>x</b>', {})], [document, () => parse('<link>')],
+    [own, (one) => apply(inner, one, ['<link><iframe></iframe>'])], [script, (one) => apply(code, one, ['1'])],
+    [i, call(H, 'focus')], [v, call(SVGElement.prototype, 'focus')], [window, call(window, 'focus')], [window, call(window, 'find', 'end')],
+    [document, call(D, 'execCommand', 'selectAll')], [i, call(HTMLInputElement.prototype, 'select')], [i, call(HTMLInputElement.prototype, 'showPicker')],
+    [pop, call(H, 'showPopover')], [d, call(HTMLDialogElement.prototype, 'show')],
+    [form, call(HTMLFormElement.prototype, 'requestSubmit')], [form, call(HTMLFormElement.prototype, 'reportValidity')], [form[0], call(HTMLInputElement.prototype, 'reportValidity')],
+    [end, call(E, 'scrollIntoView')], [end, call(E, 'scrollIntoView', false)], [end, call(E, 'scrollIntoView', { block: 'end' })], [end, call(E, 'scrollIntoViewIfNeeded')],
+    [l, call(H, 'click')], [l, call(EventTarget.prototype, 'dispatchEvent', events[0])], [l, call(EventTarget.prototype, 'dispatchEvent', events[1])],
+    [document, call(D, 'open')], [document, call(D, 'write', 'x')], [document, call(D, 'writeln', 'x')],
+    [location, (one) => apply(hash, one, ['nowhere' + texts.count])],
+  ]
+  const used = (name) => { texts.used += name + ' ' }
+  const seen = new NewSet()
+  const trap = (holder, called) => {
+    if (holder === null || (typeof holder !== 'object' && typeof holder !== 'function') || apply(has, seen, [holder])) return
+    apply(add, seen, [holder])
+    const keys = ownKeys(holder)
+    for (let n = 0; n < keys.length; n++) {
+      const key = keys[n], name = called + '.' + text(key), old = about(holder, key)
+      // The test's own names, and what JavaScript itself makes of a class.
+      if (!old || !old.configurable || key === 'constructor' || key === 'prototype' || (holder === window && !(typeof old.value === 'function'))) continue
+      if (typeof old.value === 'function') {
+        const inside = old.value
+        if (holder === window || inside.prototype) { trap(inside.prototype, text(key)); trap(inside, text(key)) }
+        if (!put(holder, key, { configurable: true, writable: true, value: function () { used(name) } })) continue
+      } else if (old.get || old.set) {
+        if (!put(holder, key, { configurable: true, get() { used(name) }, set() { used(name + '=') } })) continue
+      } else continue
+      apply(push, kept, [[holder, key, old]])
+    }
+    trap(above(holder), called + '^')
+  }
+  const MISSING = ['0', '1', '2', 'block', 'inline', 'behavior', 'container', 'capture', 'once', 'passive', 'signal', 'transfer', 'then', 'groups', 'index', 'input']
+  const set = () => {
+    const iterators = [[][Symbol.iterator](), ''[Symbol.iterator](), 'a'.matchAll(/a/g), new Map().entries(), new Set().values(), (function* () {})()]
+    const plain = [Math, JSON, Reflect, Intl, Object.prototype, Function.prototype, Array.prototype]
+    for (let n = 0; n < iterators.length; n++) trap(above(iterators[n]), 'iterator' + n)
+    for (let n = 0; n < plain.length; n++) trap(plain[n], 'plain' + n)
+    trap(window, 'window')
+    for (let n = 0; n < MISSING.length; n++) {
+      const key = MISSING[n]
+      put(Object.prototype, key, { __proto__: null, configurable: true, get() { used('Object.prototype.' + key) }, set() { used('Object.prototype.' + key + '=') } })
+    }
+  }
+  const unset = () => {
+    for (let n = 0; n < MISSING.length; n++) delete Object.prototype[MISSING[n]]
+    for (let n = kept.length - 1; n >= 0; n--) put(kept[n][0], kept[n][1], kept[n][2])
+  }
+  const work = () => {
+    for (let n = 0; n < DOES.length; n++) DOES[n][1](DOES[n][0])
+    texts.count++
+    if (texts.count < ROUNDS) later(work, 50)
+    else { unset(); window.caught = [...new Set(texts.used.split(' '))].filter(Boolean); window.traps = kept.length; window.rounds = texts.count }
+  }
+  set()
+  work()
+`
+
+inBrowsers(
+  'the guard of a page uses nothing that the page can replace, before a press and after it',
+  async (page) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      const heard: unknown[] = []
+      Object.assign(window, { heard })
+      document.body.innerHTML = '<input id="own"><div id="hold"></div>'
+      window.addEventListener('message', ({ ports: [port] }) => {
+        port!.onmessage = ({ data }) => heard.push(data)
+        setInterval(() => port!.postMessage(null), 100)
+      })
+    })
+    const html = `${PAGE}<script>const ROUNDS = 60; {${TRAPS}}</script>`
+    const src = withScripts(await upload(page, html))
+    await page.locator('#own').click()
+    await frameIt(page, src, '#hold')
+    await page.keyboard.type(WORDS, { delay: 30 })
+    await expect(page.locator('#own')).toHaveValue(WORDS)
+    const heard = () => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard)
+    // It is asked and answers all the while, and a press counts, also with everything replaced.
+    expect(new Set(await heard())).toEqual(new Set([null]))
+    const at = (await page.locator('#hold iframe').boundingBox())!
+    await page.mouse.click(at.x + 300, at.y + 200)
+    await expect.poll(async () => (await heard()).includes('pressed')).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await heard()).includes('escape')).toBe(true)
+    await page.waitForTimeout(2500)
+    const found = await inner(page).evaluate(() => {
+      const { caught, traps, rounds } = window as unknown as Record<string, unknown>
+      return { caught, traps, rounds }
+    })
+    expect(found).toEqual({ caught: [], traps: expect.any(Number), rounds: 60 })
+    expect(found.traps).toBeGreaterThan(3000)
+  },
+)
+
 test('after a press in it the page works as any other', async ({ page }) => {
   await page.goto('/')
   await frameIt(page, withScripts(await upload(page, `${PAGE}<button id="b" onclick="i.focus()">Write</button><script>document.body.prepend(b)</script>`))) // prettier-ignore

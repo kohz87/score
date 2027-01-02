@@ -68,17 +68,17 @@ test('a saved drawing that a reply names is painted in a closed frame, as wide a
     'fetch',
     vi.fn(() => Promise.resolve(new Response(svg))),
   )
-  renderInRoom(<Markdown text="![Shares](out/shares.svg)" pictures={{ agentId: 'builder' }} />)
-  const picture = await screen.findByRole('img', { name: 'Shares' })
+  renderInRoom(<Markdown text="![Shares](out/shares.svg)" pictures={{ agentId: 'builder', agentName: 'Ada' }} />)
+  const picture = await screen.findByRole('img', { name: 'Drawing by Ada · Shares' })
   const { hello, says } = await playFrame(picture.querySelector('iframe')!, { now: true })
   expect(hello).toBe(svg)
   says({ width: 200, height: 50 })
-  const press = screen.getByRole('button', { name: 'Open the picture: Shares' })
+  const press = screen.getByRole('button', { name: 'Open the picture: Drawing by Ada · Shares' })
   expect(press.style.width).toBe('min(100%, 200px, calc(var(--picture-height) * 4))')
   expect(document.querySelector('p')!.querySelector('div, figure')).toBeNull()
   fireEvent.click(press)
-  const large = screen.getByRole('dialog', { name: 'Shares' })
-  expect(large.textContent).toContain('From a reply · Shares')
+  const large = screen.getByRole('dialog', { name: 'Drawing by Ada · Shares' })
+  expect(large.textContent).toContain('Drawing by Ada · Shares')
   expect([press.querySelector('iframe'), large.querySelector('iframe') !== null]).toEqual([null, true]) // prettier-ignore
 })
 

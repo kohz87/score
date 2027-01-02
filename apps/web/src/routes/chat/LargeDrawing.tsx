@@ -1,8 +1,9 @@
 import type { DrawnKind } from '@score/contract'
-import { useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { DrawingFrame, type Size } from './DrawingFrame.tsx'
-import { DrawnLabel } from './DrawnLabel.tsx'
+import { DrawnLabel, drawnName } from './DrawnLabel.tsx'
+import { EscapeContext } from './PageFrame.tsx'
 import { isPlainDialog, useModal } from './use-modal.ts'
 import './large-drawing.css'
 
@@ -40,6 +41,11 @@ export function LargeDrawing({
   const [wide, setWide] = useState<number | null>(null)
   useModal(dialog)
   const size = drawing?.size ?? found ?? USUAL
+  /** Pressed in a page, the dialog hears nothing of it. */
+  const escape = useCallback(
+    () => void dialog.current?.dispatchEvent(new Event('cancel', { cancelable: true })),
+    [],
+  )
   function enlarge() {
     const { clientWidth, clientHeight } = area.current!
     const whole = Math.min(clientWidth, (clientHeight * size.width) / size.height)
@@ -51,7 +57,7 @@ export function LargeDrawing({
       role="dialog"
       open={isPlainDialog()}
       className="drawn-large"
-      aria-label={title}
+      aria-label={drawnName(kind, agent, title)}
       onClick={(event) => {
         // It is drawn in the page's body, but React would tell the message too.
         event.stopPropagation()
@@ -103,7 +109,7 @@ export function LargeDrawing({
             }
           />
         ) : (
-          children
+          <EscapeContext value={escape}>{children}</EscapeContext>
         )}
       </div>
     </dialog>,
