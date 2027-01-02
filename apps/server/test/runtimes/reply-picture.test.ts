@@ -35,7 +35,10 @@ const JPEG = jpegOf(1280, 800)
 const NOT_THERE = 'This picture isn’t there.'
 const OUTSIDE = 'This picture isn’t in the folder that the agent worked in.'
 const PROTECTED = 'This picture is in a hidden or protected place.'
-const NO_PICTURE = 'Score shows only PNG, JPEG, WebP and GIF pictures here.'
+const NO_PICTURE = 'Score shows only PNG, JPEG, WebP, GIF and SVG pictures and HTML pages here.'
+
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><title>Costs</title><script>x()</script></svg>'
+const PAGE = '<!doctype html><title>Plan</title><script>document.title = "ran"</script>'
 
 const put = (folder: string, name: string, bytes: Buffer | string = PNG) => {
   mkdirSync(join(folder, name, '..'), { recursive: true })
@@ -91,7 +94,13 @@ test('nothing outside, hidden, protected or that is no picture', async () => {
   put(project, 'out/a.png')
   for (const name of ['.shots/a.png', '.hidden.png', '.git/a.png', '.env.png', 'id_rsa.png'])
     put(project, name)
-  put(project, 'a.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  put(project, 'half.svg', '<svg xmlns="http://www.w3.org/2000/svg">')
+  put(project, 'words.html', Buffer.from([0x3c, 0, 0xff]))
+  for (const name of ['.shots/a.svg', '.git/a.html', '.env.svg', 'id_rsa.html'])
+    put(project, name, SVG)
+  put(outside, 'x.svg', SVG)
+  symlinkSync(join(outside, 'x.svg'), join(project, 'away.svg'))
+  symlinkSync(join(project, '.shots/a.svg'), join(project, 'inner.svg'))
   put(project, 'notes.txt', 'words')
   put(project, 'words.png', 'words')
   put(project, 'page.png', '<html></html>')
@@ -117,7 +126,16 @@ test('nothing outside, hidden, protected or that is no picture', async () => {
     '.env.png': PROTECTED,
     'id_rsa.png': PROTECTED,
     'inner.png': PROTECTED,
-    'a.svg': NO_PICTURE,
+    'half.svg': 'The file of this picture is broken.',
+    'words.html': NO_PICTURE,
+    '../elsewhere/x.svg': OUTSIDE,
+    'away.svg': OUTSIDE,
+    '.shots/a.svg': PROTECTED,
+    '.git/a.html': PROTECTED,
+    '.env.svg': PROTECTED,
+    'id_rsa.html': PROTECTED,
+    'inner.svg': PROTECTED,
+    'gone.html': NOT_THERE,
     'notes.txt': NO_PICTURE,
     'words.png': NO_PICTURE,
     'page.png': NO_PICTURE,
@@ -209,4 +227,37 @@ test('the message of another agent opens nothing', async () => {
     const answer = await ask(name, of, 'other')
     expect([answer.statusCode, answer.json().error.code]).toEqual([409, 'workspace_unavailable'])
   }
+})
+
+test('decision 284: a saved drawing comes as a dead picture, and a page only in the walls of every page', async () => {
+  const { project, of } = await replyIn()
+  put(project, 'chart.svg', SVG)
+  put(project, 'page.html', PAGE)
+  const drawing = await ask('chart.svg', of)
+  expect(drawing.payload).toBe(SVG)
+  expect(drawing.headers['content-type']).toBe('image/svg+xml; charset=utf-8')
+  // Opened by itself it runs nothing either.
+  expect(drawing.headers['content-security-policy']).toBe("default-src 'none'; sandbox")
+  // Without the walls only what it is called.
+  expect((await ask('page.html', of)).json()).toEqual({ kind: 'page', title: 'Plan' })
+  const at = `/api/agents/coder/workspace/picture?${new URLSearchParams({ path: 'page.html', folder: of, view: 'page', scripts: '1' }).toString()}` // prettier-ignore
+  const file = `/api/agents/coder/workspace/file?${new URLSearchParams({ path: 'page.html', folder: of, view: 'page', scripts: '1' }).toString()}` // prettier-ignore
+  const [page, same] = [await request('GET', at), await request('GET', file)]
+  expect(page.payload).toBe(same.payload)
+  expect(page.headers['content-security-policy']).toBe(same.headers['content-security-policy'])
+  expect(page.headers['content-security-policy']).toContain('sandbox allow-scripts')
+  // `view=page` makes no page of a drawing.
+  expect((await request('GET', at.replace('page.html', 'chart.svg'))).headers['content-type']).toContain('image/svg') // prettier-ignore
+})
+
+test('DR-b: a saved drawing that names itself over and over isn’t shown', async () => {
+  const { project, of } = await replyIn()
+  const level = (n: number) => `<g id="a${n}">${`<use href="#a${n - 1}"/>`.repeat(10)}</g>`
+  const levels = Array.from({ length: 30 }, (_, n) => level(n + 1)).join('')
+  put(
+    project,
+    'bomb.svg',
+    `<svg xmlns="http://www.w3.org/2000/svg"><g id="a0"><path/></g>${levels}</svg>`,
+  )
+  expect(await said('bomb.svg', of)).toBe('This picture is too large to show here.')
 })

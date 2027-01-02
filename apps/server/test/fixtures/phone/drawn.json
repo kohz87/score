@@ -1,0 +1,253 @@
+{
+  "about": "Which code blocks of a reply are drawn, and where the pictures that it names stand (decision 284). Places are UTF-16 units. `name` never goes to a phone.",
+  "blocks": [
+    {
+      "language": "html",
+      "code": "<!doctype html>\n<html lang=\"en\"><head><title>Monthly costs</title></head><body>Rent</body></html>",
+      "kind": "page",
+      "title": "Monthly costs"
+    },
+    {
+      "language": "HTML",
+      "code": "\n  <!-- made for you -->\n<HTML><body><h1>Coffee &amp; cake</h1></body></HTML>",
+      "kind": "page",
+      "title": "Coffee & cake"
+    },
+    {
+      "language": null,
+      "code": "<!DOCTYPE HTML><p>x",
+      "kind": "page",
+      "title": "Page"
+    },
+    {
+      "language": "xml",
+      "code": "<?xml version=\"1.0\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n<svg xmlns=\"http://www.w3.org/2000/svg\"><title>Shares</title><rect width=\"4\" height=\"4\"/></svg>",
+      "kind": "drawing",
+      "title": "Shares"
+    },
+    {
+      "language": "svg",
+      "code": "<svg viewBox=\"0 0 9 9\"><path d=\"M0 0h9\"><title>Rent, 58%</title></path></svg>\n",
+      "kind": "drawing",
+      "title": "Drawing"
+    },
+    {
+      "language": "html",
+      "code": "<svg viewBox=\"0 0 9 9\"><circle r=\"4\"/></svg>",
+      "kind": "drawing",
+      "title": "Drawing"
+    },
+    {
+      "language": "mermaid",
+      "code": "flowchart LR\n  A[Order arrives] --> B([In stock?])",
+      "kind": "diagram",
+      "title": "Diagram"
+    },
+    {
+      "language": "Mermaid",
+      "code": "---\ntitle: \"How an order goes\"\nconfig:\n  theme: dark\n---\nflowchart LR\n  A --> B",
+      "kind": "diagram",
+      "title": "How an order goes"
+    },
+    {
+      "language": "mermaid",
+      "code": "pie showData title Monthly costs\n  \"Rent\" : 1800\n  \"Food\" : 600",
+      "kind": "diagram",
+      "title": "Monthly costs"
+    },
+    {
+      "language": "mmd",
+      "code": "gantt\n  title The plan\n  section A\n  One : a, 2027-01-01, 3d",
+      "kind": "diagram",
+      "title": "The plan"
+    },
+    {
+      "language": "mermaid",
+      "code": "flowchart TD\n  accTitle: Way of an order\n  A --> B",
+      "kind": "diagram",
+      "title": "Way of an order"
+    },
+    {
+      "language": "html",
+      "code": "<button class=\"x\">Press</button>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "html",
+      "code": "<div><html></div>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "html",
+      "code": "<htmlish>no</htmlish>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "svg",
+      "code": "<svg viewBox=\"0 0 9 9\"><circle r=\"4\"/>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "svg",
+      "code": "<path d=\"M0 0h9\"/>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "svg",
+      "code": "<!DOCTYPE svg [<!ENTITY a \"b\">]><svg>&a;</svg>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "jsx",
+      "code": "<html><body/></html>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "js",
+      "code": "<!doctype html><html></html>",
+      "kind": null,
+      "title": null
+    },
+    {
+      "language": "mermaid",
+      "code": "  \n",
+      "kind": null,
+      "title": null
+    }
+  ],
+  "texts": [
+    {
+      "text": "Here it is:\n\n![Monthly costs](chart.svg)\n\nRent is the largest part.",
+      "drawn": [
+        {
+          "from": 13,
+          "to": 40,
+          "words": "Monthly costs",
+          "kind": "drawing",
+          "name": "chart.svg"
+        }
+      ]
+    },
+    {
+      "text": "😀 Two: ![a](out/a.png) and ![b](<my page.html> \"The page\").",
+      "drawn": [
+        {
+          "from": 8,
+          "to": 23,
+          "words": "a",
+          "kind": "picture",
+          "name": "out/a.png"
+        },
+        {
+          "from": 28,
+          "to": 59,
+          "words": "b",
+          "kind": "page",
+          "name": "my page.html"
+        }
+      ]
+    },
+    {
+      "text": "![](my shot (1).png)",
+      "drawn": [
+        {
+          "from": 0,
+          "to": 20,
+          "words": "",
+          "kind": "picture",
+          "name": "my shot (1).png"
+        }
+      ]
+    },
+    {
+      "text": "![x](a%20b.svg?v=2)",
+      "drawn": [
+        {
+          "from": 0,
+          "to": 19,
+          "words": "x",
+          "kind": "drawing",
+          "name": "a b.svg"
+        }
+      ]
+    },
+    {
+      "text": "![x](workspace://out/a.png) ![y](https://example.com/b.png)",
+      "drawn": [
+        {
+          "from": 0,
+          "to": 27,
+          "words": "x",
+          "kind": "picture",
+          "name": "out/a.png"
+        },
+        {
+          "from": 28,
+          "to": 59,
+          "words": "y",
+          "kind": "picture",
+          "name": null,
+          "why": "Score shows only pictures from the agent’s folder, nothing from other addresses."
+        }
+      ]
+    },
+    {
+      "text": "- one\n  ![in a list](a.png)\n\n> ![in a quote](b.png)",
+      "drawn": [
+        {
+          "from": 8,
+          "to": 27,
+          "words": "in a list",
+          "kind": "picture",
+          "name": "a.png"
+        },
+        {
+          "from": 31,
+          "to": 51,
+          "words": "in a quote",
+          "kind": "picture",
+          "name": "b.png"
+        }
+      ]
+    },
+    {
+      "text": "Write `![x](a.png)`, or:\n\n```md\n![x](b.png)\n```\n\n    ![x](c.png)\n\n![real](d.png)",
+      "drawn": [
+        {
+          "from": 66,
+          "to": 80,
+          "words": "real",
+          "kind": "picture",
+          "name": "d.png"
+        }
+      ]
+    },
+    {
+      "text": "\\![x](a.png) and [![badge](b.png)](https://example.com)",
+      "drawn": [
+        {
+          "from": 18,
+          "to": 33,
+          "words": "badge",
+          "kind": "picture",
+          "name": "b.png"
+        }
+      ]
+    },
+    {
+      "text": "![not](closed.png and [a link](b.png)",
+      "drawn": []
+    },
+    {
+      "text": "No picture! [here](a.png)",
+      "drawn": []
+    }
+  ]
+}

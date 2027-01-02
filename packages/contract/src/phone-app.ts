@@ -3,6 +3,7 @@ import { AgentStyleSchema, AgentIdSchema } from './types.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { AgentQuestionAnswerSchema } from './questions.ts'
 import { PhoneSettingsSchema } from './devices.ts'
+import { APP_DRAWN_FIELD } from './phone-drawn.ts'
 import { AppNewestSchema, AppSharedSchema, AppSharedWordsSchema } from './phone-shared.ts'
 import { APP_TASK_FACTS, AppStartCardSchema, AppTaskNeedSchema, AppWaitingTaskSchema, PhoneDigestSchema, PhoneSignatureSchema } from './phone-tasks.ts' // prettier-ignore
 import { TaskGaveOutSchema } from './task-needs.ts'
@@ -99,7 +100,7 @@ export const AppChatsSchema = z.object({
 })
 
 export const AppPartSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text'), text: z.string(), fromOthers: z.boolean() }),
+  z.object({ kind: z.literal('text'), text: z.string(), fromOthers: z.boolean(), ...APP_DRAWN_FIELD }), // prettier-ignore
   /** All tool calls and thoughts of the reply in one line. */
   z.object({ kind: z.literal('steps'), count: z.int().positive(), names: z.array(z.string()) }),
   /** `n`: its place, for `GET …/files/:n`. */

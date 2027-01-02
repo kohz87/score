@@ -9,6 +9,7 @@ import {
   etagOf,
   isBlockedEntry,
   isPictureName,
+  isShownName,
   RAW_TYPES,
 } from './workspace-content.ts'
 import { mapFsError, readBytes } from './workspace-fs.ts'
@@ -84,18 +85,22 @@ export class WorkspaceReader {
     return false
   }
 
-  /** `picture`: for a chat, which draws it by itself. Then nothing hidden is read, asked for or behind a link, and no other file. */
+  /**
+   * `picture`: for a chat, which draws it by itself. Then nothing hidden is read, asked for or behind a link, and no other file.
+   * `shown`: the same, and a drawing or a page may be read too.
+   */
   async read(
     input: string,
-    options: { download?: boolean; picture?: boolean } = {},
+    options: { download?: boolean; picture?: boolean; shown?: boolean } = {},
   ): Promise<ReadResult> {
     const segments = parseRelativePath(input)
     if (segments.length === 0) throw new WorkspaceError(400, 'bad_path', 'That path is a folder.')
-    if (options.picture) assertNotHidden(segments)
+    const isDrawn = options.picture === true || options.shown === true
+    if (isDrawn) assertNotHidden(segments)
     const real = await this.access.resolveForRead(segments, 'read')
-    if (options.picture) {
+    if (isDrawn) {
       assertNotHidden(path.relative(this.access.root, real).split(path.sep))
-      if (!isPictureName(real))
+      if (!(options.shown ? isShownName(real) : isPictureName(real)))
         throw new WorkspaceError(415, 'not_a_picture', 'That file isn’t a picture.')
     }
     const name = path.basename(real)

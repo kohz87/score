@@ -17,7 +17,7 @@ const TYPES: Record<string, string> = {
   ...{ 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' },
 }
 /** In any file one of the keys Score knows; in a text also what the redactor takes for one, as everywhere in Score. */
-function holdsKey(bytes: Buffer): boolean {
+export function holdsKey(bytes: Buffer): boolean {
   const raw = bytes.toString('latin1')
   if (withoutKnownSecrets(raw) !== raw) return true
   if (raw.includes('\0')) return false

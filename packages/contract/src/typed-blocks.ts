@@ -181,7 +181,9 @@ export function fenceReader() {
     else open = widthOf(rest) < 4 ? 'words' : 'indented'
     return false
   }
-  return { inside, read, found: found as readonly Fence[] }
+  /** Whether the line read last is code by its indent. */
+  const indented = () => open === 'indented'
+  return { inside, read, indented, found: found as readonly Fence[] }
 }
 
 /** The fenced code blocks of a Markdown text, in lists and quotes too. */
@@ -197,7 +199,7 @@ const TITLE_MAX = 80
 const HEADING_WORDS = /<h([1-6])(?:\s[^<>]*)?>/gi
 
 /** One line without tags, or ''. */
-function plainLine(html: string): string {
+export function plainLine(html: string): string {
   const line = html
     .replace(/<[^<>]*>/g, ' ')
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name]!)
@@ -251,11 +253,16 @@ function firstHeading(page: string): string {
 export function typedBlockTitle(kind: TypedBlockKind, code: string): string {
   // Both stand near the beginning of a page.
   const start = code.slice(0, 20_000)
-  const [, words = ''] = /<title(?:\s[^<>]*)?>([^<]{1,400})/i.exec(start) ?? []
+  // A drawing's shapes may have titles too, which aren't its own.
+  const own = kind === 'drawing' ? start.replace(SHAPES, '') : start
+  const [, words = ''] = /<title(?:\s[^<>]*)?>([^<]{1,400})/i.exec(own) ?? []
   const title = plainLine(words)
   if (title !== '' || kind === 'drawing') return title || 'Drawing'
   return firstHeading(start) || 'Page'
 }
+/** From the first shape on. */
+const SHAPES =
+  /<(?:g|a|path|rect|circle|ellipse|line|polyline|polygon|text|image|use|symbol|defs)[\s/>][\s\S]*$/i
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
 
 /** `GET /api/messages/:messageId/blocks/:block`: a page or a drawing that stands in a message. */
@@ -264,7 +271,7 @@ export const TypedBlockAnswerSchema = z.object({
   block: z.int().positive(),
   /** Null: the person's own message. */
   agentId: AgentIdSchema.nullable(),
-  kind: z.enum(['page', 'drawing']),
+  kind: z.enum(['page', 'drawing', 'diagram']),
   title: z.string().min(1),
   code: z.string(),
 })

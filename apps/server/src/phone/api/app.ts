@@ -10,6 +10,7 @@ import { chatRoutes } from './chats.ts'
 import { stillAllowed, type AppApiDeps, type Part } from './context.ts'
 import { agentRoutes } from './agents.ts'
 import { deviceRoutes } from './device.ts'
+import { drawnRoute } from './drawn.ts'
 import { fileRoutes } from './files.ts'
 import { memoryRoutes } from './memory.ts'
 import { noteWriteRoutes } from './notes-write.ts'
@@ -53,6 +54,7 @@ const PARTS: readonly Part[] = [
     noteWriteRoutes,
     memoryRoutes,
     fileRoutes,
+    drawnRoute,
     streamRoute,
   ],
 ]

@@ -1,9 +1,13 @@
+import { folderOfMessage } from '@score/contract'
 import type { ScoreDb } from './db/index.ts'
 import { filesOf, madePath } from './domain/exchanges/chat-files.ts'
 import { madeIn } from './domain/exchanges/chat-results.ts'
 import { messagePlace } from './domain/run-place.ts'
 import { readTaskRow } from './domain/score-tasks/rows.ts'
-import type { AppApiDeps } from './phone/api/context.ts'
+import { HttpError } from './errors.ts'
+import { readNamed } from './http/reply-picture.ts'
+import type { AppApiDeps, ReadNamedForPhones } from './phone/api/context.ts'
+import { holdsKey } from './telegram/files.ts'
 import { foldersOf, type AgentWorkspaces } from './workspace/agent-workspace.ts'
 
 const nameOf = (
@@ -51,4 +55,14 @@ export const filesBeside =
         !removed &&
         !here.has(target.kind === 'document' ? target.mediaId : nameOf(agentId, target)),
     ).length
+  }
+
+/** What a reply names, in the folder where its turn worked. As with every file for a phone, one that has a key in it stays in Score. */
+export const namedForPhones =
+  (workspaces: AgentWorkspaces): ReadNamedForPhones =>
+  async ({ agentId, messageId, name }) => {
+    const found = await readNamed(workspaces, { agentId, name, folder: folderOfMessage(messageId) })
+    if (holdsKey(found.bytes))
+      throw new HttpError(409, 'only_in_score', 'This holds something that looks like a key, so it stays in Score.') // prettier-ignore
+    return found
   }
