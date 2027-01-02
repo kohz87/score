@@ -1,4 +1,4 @@
-import { heavySvg } from '@score/contract'
+import { heavySvg, namesOutside } from '@score/contract'
 import { queryOptions } from '@tanstack/react-query'
 import libraryUrl from 'mermaid/dist/mermaid.min.js?url'
 
@@ -7,8 +7,8 @@ import libraryUrl from 'mermaid/dist/mermaid.min.js?url'
 // a place where words of an agent were read: it is only ever shown as a picture.
 
 export type Diagram = { svg: string; width: number; height: number }
-/** `broken`: Mermaid itself couldn't be had or ended. */
-export type DiagramFailure = 'mistake' | 'large' | 'slow' | 'broken'
+/** `outside`: its picture would ask for another address once it is a file. `broken`: Mermaid itself couldn't be had or ended. */
+export type DiagramFailure = 'mistake' | 'large' | 'slow' | 'outside' | 'broken'
 export class DiagramError extends Error {
   readonly why: DiagramFailure
   constructor(why: DiagramFailure) {
@@ -72,7 +72,6 @@ const isDiagram = (answer: object): answer is Diagram =>
   typeof answer.svg === 'string' &&
   answer.svg.startsWith('<svg') &&
   answer.svg.length <= SVG_LONGEST &&
-  !heavySvg(answer.svg) &&
   ['width', 'height'].every((side) => {
     const size = (answer as Record<string, unknown>)[side]
     return typeof size === 'number' && size > 0 && size < 1e6
@@ -89,7 +88,12 @@ async function make(text: string, dark: boolean): Promise<Diagram> {
   clearTimeout(idle)
   try {
     const answer = await (await (maker ??= newMaker())).ask(text, dark)
-    if (isDiagram(answer)) return { svg: answer.svg, width: answer.width, height: answer.height }
+    if (isDiagram(answer)) {
+      const { svg, width, height } = answer
+      if (heavySvg(svg)) throw new DiagramError('large')
+      if (namesOutside(svg)) throw new DiagramError('outside')
+      return { svg, width, height }
+    }
     throw new DiagramError('why' in answer ? answer.why : 'broken')
   } catch (error) {
     const known = error instanceof DiagramError ? error : new DiagramError('broken')

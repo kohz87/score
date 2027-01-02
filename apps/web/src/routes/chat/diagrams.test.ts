@@ -74,6 +74,18 @@ test.each<[string, object]>([
   expect(frames).toBe(2)
 })
 
+test.each([
+  ['outside', '<svg xmlns="http://www.w3.org/2000/svg"><image href="http://192.0.2.1/a.png"/></svg>'],
+  ['outside', '<svg xmlns="http://www.w3.org/2000/svg"><a href="https://example.com/"><path d="M0 0"/></a></svg>'],
+  ['large', `<svg xmlns="http://www.w3.org/2000/svg">${'<g/>'.repeat(200_001)}</svg>`],
+])('a picture that would be %s is refused, and the frame goes on', async (why, svg) => {
+  answer = ({ n }) => ({ n, svg, width: 1, height: 1 })
+  expect(await draw('a')).toBe(why)
+  answer = ({ n }) => ({ n, svg: SVG, width: 1, height: 1 })
+  expect(await draw('b')).toMatchObject({ svg: SVG })
+  expect(frames).toBe(1)
+}) // prettier-ignore
+
 test('a mistake keeps the frame; no answer ends it', async () => {
   answer = ({ n }) => ({ n, why: 'mistake' })
   expect(await draw('a')).toBe('mistake')

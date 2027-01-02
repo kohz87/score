@@ -1,4 +1,4 @@
-import { fenceReader, namedKind, pictureName, SHOWN_ENDINGS } from '@score/contract'
+import { fenceReader, namedKind, pictureName, SHOWN_ENDINGS, type NamedKind } from '@score/contract'
 import { pictureUrl } from '../team/workspace-queries.ts'
 import type { WorkspaceLinkContext } from './Markdown.tsx'
 import { isWorkspaceHref, parseWorkspaceLink } from './workspace-link.ts'
@@ -6,15 +6,19 @@ import { isWorkspaceHref, parseWorkspaceLink } from './workspace-link.ts'
 // The pictures that a reply names (decision 273): which address Score is asked for, and the ways of writing one that Markdown doesn't know.
 
 /** Whose reply it is, and where that agent worked when it wrote it (`WorkFolderSchema`). */
-export type PicturePlace = { agentId: string; folder?: string | undefined }
+export type PicturePlace = {
+  agentId: string
+  agentName?: string | undefined
+  folder?: string | undefined
+}
 
 const ELSEWHERE = 'Score shows only pictures from the agent’s folder, nothing from other addresses.'
 
-/** A file that Score is asked for; `page`: it is one, which stands in a frame and not as a picture (decision 284). */
-export type PictureAt = { src: string; agentId: string; path: string; page: boolean }
-function at(agentId: string, path: string, folder: string | undefined): PictureAt {
-  return { src: pictureUrl(agentId, path, folder), agentId, path, page: namedKind(path) === 'page' }
-}
+/** A file that Score is asked for. A page and a drawing stand in a closed frame, and only dots as a picture (decision 284). */
+export type PictureAt = { src: string; agentId: string; path: string; kind: NamedKind }
+const at = (agentId: string, path: string, folder: string | undefined): PictureAt => ({
+  ...{ src: pictureUrl(agentId, path, folder), agentId, path, kind: namedKind(path) },
+})
 
 /**
  * Score's own address of a picture as it was written, or why there is none (null: nobody knows whose it is). Never another host, and

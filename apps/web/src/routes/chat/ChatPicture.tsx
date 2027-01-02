@@ -1,10 +1,11 @@
 import { createContext, useContext, useState } from 'react'
-import { ApiError, apiFetch } from '../../data/api.ts'
 import type { WorkspaceLinkContext } from './Markdown.tsx'
 import { pictureAt, type PicturePlace } from './markdown-pictures.ts'
 import { LargePicture } from './LargePicture.tsx'
 import { InLinkContext } from './message-files.ts'
+import { NamedDrawing } from './NamedDrawing.tsx'
 import { NamedPage } from './NamedPage.tsx'
+import { NotShown, whyNot } from './not-shown.tsx'
 
 /** What the pictures of one text need to know of it. By context, so that no new piece of a reply draws them anew. */
 export const PictureContext = createContext<{
@@ -12,24 +13,6 @@ export const PictureContext = createContext<{
   place?: PicturePlace | undefined
   streaming: boolean
 }>({ streaming: false })
-
-/** Its words and, where Score knows it, why it isn't there. */
-function NotShown({ words, why }: { words: string; why: string | null }) {
-  return (
-    <>
-      <span className="chat-md-image">{words}</span>
-      {why && <span className="chat-md-image-why"> ({why.replace(/\.$/, '')})</span>}
-    </>
-  )
-}
-
-/** The same address says in words what an `<img>` can't. */
-const whyNot = (src: string): Promise<string> =>
-  apiFetch(src.replace(/^\/api\//, '')).then(
-    () => 'This picture can’t be shown.',
-    (error: unknown) =>
-      error instanceof ApiError ? error.message : 'This picture can’t be shown.',
-  )
 
 /** A picture in a text. Nothing is fetched but from Score, which looks only in the folder of the agent that wrote it. */
 export function ChatPicture({
@@ -46,8 +29,11 @@ export function ChatPicture({
   const words = alt || 'image'
   const at = pictureAt(typeof src === 'string' ? src : undefined, workspace, place)
   if ('why' in at) return <NotShown words={words} why={at.why} />
-  return at.page ? (
-    <NamedPage key={at.src} {...{ at, words, streaming }} />
+  const agent = at.agentId === place?.agentId ? place.agentName : null
+  if (at.kind === 'drawing')
+    return <NamedDrawing key={at.src} src={at.src} {...{ words, agent, isInline, streaming }} />
+  return at.kind === 'page' ? (
+    <NamedPage key={at.src} {...{ at, words, agent, streaming }} />
   ) : (
     <Picture key={at.src} src={at.src} {...{ words, isInline }} />
   )

@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { playFrame } from './played-frame.ts'
 
 // What a page in a reply may do, and what ends it (decision 284). What a real browser does is in e2e/score-drawn.spec.ts.
 
 let PageFrame: typeof import('./PageFrame.tsx').PageFrame
+let DrawingFrame: typeof import('./DrawingFrame.tsx').DrawingFrame
 const isActive = vi.fn(() => true)
 beforeEach(async () => {
   // Who was stopped stays so until Score is loaded again.
@@ -14,6 +16,7 @@ beforeEach(async () => {
   vi.stubGlobal('focus', () => {})
   Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { get isActive() { return isActive() } } }) // prettier-ignore
   ;({ PageFrame } = await import('./PageFrame.tsx'))
+  ;({ DrawingFrame } = await import('./DrawingFrame.tsx'))
 })
 afterEach(() => {
   cleanup()
@@ -35,20 +38,7 @@ const there = () => [...document.querySelectorAll('iframe')].map((one) => one.ti
 const stopped = () => screen.queryAllByText('This page was stopped.').length
 const frame = (title: string) => screen.getByTitle<HTMLIFrameElement>(title)
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-/** Plays the guard in the page: it gets its end of the channel. Messages of a channel come on real time, so this one is its own. */
-async function load(title: string, answers: { now: boolean }) {
-  const channel = { mine: null as unknown as { onmessage: (event: { data: unknown }) => void } }
-  const inside = { postMessage: () => {} }
-  vi.stubGlobal('MessageChannel', function () {
-    const port1 = { onmessage: null as never, close: () => {}, postMessage: () => void (answers.now && setTimeout(() => port1.onmessage?.({ data: null } as never))) } as never as typeof channel.mine // prettier-ignore
-    channel.mine = port1
-    return { port1, port2: {} }
-  })
-  Object.defineProperty(frame(title), 'contentWindow', { configurable: true, value: { 0: inside } })
-  fireEvent.load(frame(title))
-  await later(1)
-  return { moved: () => act(() => channel.mine.onmessage({ data: 'moved' })) }
-}
+const load = (title: string, answers: { now: boolean }) => playFrame(frame(title), answers)
 /** What a browser does when a page takes the keyboard. */
 const takeFocus = (title: string) => {
   act(() => frame(title).focus())
@@ -85,50 +75,106 @@ test('one that never loads, or stops answering, is gone; the others come back', 
   expect([there(), stopped()]).toEqual([[], 3])
 })
 
-test('a page that takes the keyboard gives it back each time, and is stopped when it goes on', async () => {
+test('a page that takes the keyboard gives it back, and is stopped the first time', async () => {
   show('a')
   const box = screen.getByLabelText('message')
   act(() => box.focus())
   await load('a', { now: true })
-  for (let time = 1; time <= 3; time++) {
-    takeFocus('a')
-    expect(document.activeElement).toBe(box)
-  }
-  expect(stopped()).toBe(0)
   takeFocus('a')
   expect([there(), stopped(), document.activeElement === box]).toEqual([[], 1, true])
 })
 
-test('the keyboard goes into a page with Tab or by a press in it, and not because the mouse rests there', async () => {
+test.each(['taken', 'moved'])(
+  'a page that says it has %s the keyboard gives it back, also when Score’s own field seems to have it',
+  async (word) => {
+    show('a')
+    const box = screen.getByLabelText('message')
+    act(() => box.focus())
+    const { says } = await load('a', { now: true })
+    const heard: string[] = []
+    for (const kind of ['blur', 'focus']) box.addEventListener(kind, () => heard.push(kind))
+    says(word)
+    // Only a new start takes it out of the page then.
+    expect(heard).toEqual(['blur', 'focus'])
+    expect([there(), stopped(), document.activeElement === box]).toEqual([[], 1, true])
+  },
+)
+
+test('the keyboard goes into a page with Tab, or by a press that the page itself was told of', async () => {
   show('a')
   const box = screen.getByLabelText('message')
-  await load('a', { now: true })
-  await later(2000)
-  const enters = (by: 'tab' | 'press' | 'typing' | 'rest') => {
+  const { says } = await load('a', { now: true })
+  Object.assign(frame('a'), { matches: (words: string) => words === ':hover' })
+  const stays = async () => {
+    await later(1000)
+    const isThere = there().length === 1 && document.activeElement === frame('a')
     act(() => box.focus())
-    if (by === 'tab') fireEvent.keyDown(box, { key: 'Tab' })
-    if (by === 'typing') fireEvent.keyDown(box, { key: 'x' })
-    isActive.mockReturnValue(by !== 'rest')
-    Object.assign(frame('a'), { matches: (words: string) => words === ':hover' && by !== 'tab' })
-    takeFocus('a')
-    return document.activeElement === frame('a')
+    return isThere
   }
-  expect(enters('press')).toBe(true)
-  expect(enters('rest')).toBe(false)
-  expect(enters('typing')).toBe(false)
-  await later(2000)
-  expect(enters('tab')).toBe(true)
+  fireEvent.keyDown(box, { key: 'Tab' })
+  takeFocus('a')
+  says('taken')
+  expect(await stays()).toBe(true)
+  // The browser may tell of it first.
+  takeFocus('a')
+  says('pressed')
+  expect(await stays()).toBe(true)
+  // A key that came into the page looks like a press to the browser, with the mouse at rest there.
+  takeFocus('a')
+  await later(200)
+  expect([there(), stopped(), document.activeElement === box]).toEqual([[], 1, true])
 })
 
-test('a page that scrolls the chat is undone, and stopped when it goes on', async () => {
+test('the mouse that rests on a page is no press, and a Tab among other keys no way in', async () => {
+  show('a')
+  const box = screen.getByLabelText('message')
+  act(() => box.focus())
+  await load('a', { now: true })
+  Object.assign(frame('a'), { matches: () => true })
+  isActive.mockReturnValue(false)
+  for (const key of ['Tab', 'x']) fireEvent.keyDown(box, { key })
+  takeFocus('a')
+  expect([there(), stopped(), document.activeElement === box]).toEqual([[], 1, true])
+})
+
+test('a page that scrolls the chat is undone, and stopped the first time', async () => {
   const { container } = show('a')
-  const { moved } = await load('a', { now: true })
-  for (let time = 1; time <= 3; time++) {
-    container.scrollTop = 300
-    moved()
-    expect(container.scrollTop).toBe(0)
-  }
-  expect(stopped()).toBe(0)
-  moved()
-  expect(stopped()).toBe(1)
+  const { says } = await load('a', { now: true })
+  container.scrollTop = 300
+  says('moved')
+  expect([container.scrollTop, stopped()]).toEqual([0, 1])
+})
+
+test('a drawing starts in the same row as the pages, is given its SVG, and is a picture that nobody can go into', async () => {
+  const sizes: unknown[] = []
+  let broken = 0
+  render(
+    <>
+      <PageFrame src="/a" title="a" />
+      <DrawingFrame run="/b" svg="<svg/>" title="b" onSize={(size) => sizes.push(size)} onBroken={() => broken++} />
+    </>,
+  ) // prettier-ignore
+  expect(there()).toEqual(['a'])
+  await load('a', { now: true })
+  expect(screen.getByRole('img', { name: 'b' }).contains(frame('b'))).toBe(true)
+  expect(['src', 'sandbox', 'tabindex', 'aria-hidden'].map((one) => frame('b').getAttribute(one))).toEqual(['/api/drawing-frame', 'allow-scripts', '-1', 'true']) // prettier-ignore
+  expect(localStorage.getItem('score.page-starting')).toBe('/b')
+  const answers = { now: false }
+  const { hello, says } = await load('b', answers)
+  expect(hello).toBe('<svg/>')
+  says({ width: 0, height: 5 })
+  says({ width: 30, height: 15 })
+  says('broken')
+  expect([sizes, broken]).toEqual([[{ width: 30, height: 15 }], 1])
+  // It paints and paints: gone, and the page is there again.
+  await later(6000)
+  expect([there(), screen.getByText('This drawing was stopped.').textContent !== '']).toEqual([['a'], true]) // prettier-ignore
+})
+
+test('a drawing that stopped all of Score is a stopped one when Score is loaded again', async () => {
+  localStorage.setItem('score.page-starting', '/b')
+  vi.resetModules()
+  ;({ DrawingFrame } = await import('./DrawingFrame.tsx'))
+  render(<DrawingFrame run="/b" svg="<svg/>" title="b" />)
+  expect([there(), screen.getByText('This drawing was stopped.').textContent !== '']).toEqual([[], true]) // prettier-ignore
 })

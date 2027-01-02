@@ -22,10 +22,40 @@
   visibility: hidden;
 }
 
-.chat-drawn .chat-code-label {
+/* Whose it is, in Score's own words, is always there; the agent's own words get what is left. */
+.chat-drawn-label {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   font-size: 14px;
-  font-weight: 650;
   color: var(--ink, inherit);
+}
+
+.chat-drawn-label > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+/* The title gives way first, and all of it before the name does. */
+.chat-drawn-by {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 650;
+}
+
+.chat-drawn-title {
+  flex: 0 100000 auto;
+  min-width: 0;
+  font-weight: 500;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+/* On the light card of Results. */
+.bold-files-name.chat-drawn-label {
+  font-size: inherit;
+  color: inherit;
 }
 
 /* The colours of code are made for its own ground. */
@@ -91,11 +121,20 @@
 }
 
 .chat-page-box,
-.chat-page-box > iframe {
+.chat-page-box > iframe,
+.chat-drawing-box,
+.chat-drawing-box > iframe {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   border: 0;
+}
+
+/* A picture: the wheel, the finger and a press go to what is around it. */
+.chat-drawing-box > iframe {
+  pointer-events: none;
+  background: none;
 }
 
 /* A page that says nothing of dark is white, whatever the look; one that does is told which it is. */
@@ -108,23 +147,43 @@
   background: #fff;
 }
 
-.chat-drawn-view[data-shows='drawing'] > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
 .chat-drawn-view[data-shows='diagram'] {
   display: flex;
   padding: 16px;
 }
 
-.chat-drawn-view[data-shows='diagram'] > img {
+.chat-drawn-view[data-shows='diagram'] > .chat-drawing-box {
   flex: none;
   margin: auto;
-  max-width: 100%;
   height: auto;
+}
+
+/* A saved drawing that a reply names looks like any picture there. */
+.chat-md-drawing {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--picture-height);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.chat-md-drawing {
+  cursor: zoom-in;
+}
+
+.chat-md-frame[data-drawn] > .chat-md-drawing {
+  height: auto;
+  border: 1px solid var(--line, var(--hairline));
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.chat-md-frame--inline[data-drawn] > .chat-md-drawing {
+  border: 0;
+  border-radius: 2px;
 }
 
 .chat-drawn-view:focus-visible {

@@ -209,6 +209,12 @@
 }
 
 /* A drawing or picture may be dark ink on nothing: it always lies on white. */
+[data-ui='bold'] div.bold-file-picture {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 24px;
+}
+
 [data-ui='bold'] .bold-file-picture {
   align-self: flex-start;
   max-width: 100%;

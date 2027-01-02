@@ -8,7 +8,7 @@ import {
 import { useContext, useMemo, useState } from 'react'
 import { SaveToFiles } from '../../bold/files/SaveToFiles.tsx'
 import { CodeBlock } from './CodeBlock.tsx'
-import { svgPicture } from './diagrams.ts'
+import { DrawingFrame } from './DrawingFrame.tsx'
 import { DrawnBlock, TypedPage } from './DrawnBlock.tsx'
 import { FileLink } from './FileLink.tsx'
 import { useRoomFiles } from './message-files.ts'
@@ -65,8 +65,7 @@ function TypedCode({ code, language, place, message }: Code & { message: TypedPl
     view = (
       <div className="chat-typed-view" data-kind={kind}>
         {kind === 'drawing' ? (
-          // As a picture an SVG runs no script and fetches nothing.
-          <img src={svgPicture(code)} alt="Drawing" />
+          <DrawingFrame run={`preview:${messageId}/${block.n}`} svg={code} title="Drawing" />
         ) : (
           <TypedPage messageId={messageId} block={block} />
         )}

@@ -8,6 +8,7 @@ import { CodeBlock } from '../routes/chat/CodeBlock.tsx'
 import { Markdown } from '../routes/chat/Markdown.tsx'
 import { CsvTable, mediaUrl } from '../routes/chat/DocumentPreview.tsx'
 import { svgPicture } from '../routes/chat/diagrams.ts'
+import { DrawingFrame, type Size } from '../routes/chat/DrawingFrame.tsx'
 import { typedDownloadUrl, typedPageUrl } from '../routes/chat/typed-code.ts'
 import { useIsOwnFile } from './chats/named-files.ts'
 import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
@@ -79,6 +80,24 @@ async function loadText(draft: Draft, signal: AbortSignal): Promise<Loaded> {
   return { text: isText ? await response.text() : null, etag: null }
 }
 
+/** As large as it is, once it is there. */
+function DrawingFile({ run, svg, title }: { run: string; svg: string; title: string }) {
+  const [size, setSize] = useState<Size | null>(null)
+  return (
+    <div
+      className="bold-file-picture"
+      data-drawing
+      style={
+        size
+          ? { width: `min(100%, ${size.width}px)`, aspectRatio: `${size.width} / ${size.height}` }
+          : undefined
+      }
+    >
+      <DrawingFrame {...{ run, svg, title, onSize: setSize }} />
+    </div>
+  )
+}
+
 function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: string }) {
   if (kind === 'page')
     return (
@@ -92,8 +111,7 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
       />
     )
   if (kind === 'drawing')
-    // As a picture an SVG runs no script and fetches nothing.
-    return <img className="bold-file-picture" src={svgPicture(text)} alt={draft.title} />
+    return <DrawingFile key={text} run={`file:${draft.id}`} svg={text} title={draft.title} />
   if (kind === 'table') return <CsvTable text={text} />
   return (
     <Markdown

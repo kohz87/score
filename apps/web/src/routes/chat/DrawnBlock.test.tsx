@@ -1,5 +1,5 @@
 import type { AgentSummary, Message } from '@score/contract'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { button, serve } from '../../bold/providers/providers-test-utils.tsx'
@@ -7,6 +7,7 @@ import { agents, makeMessage, renderInRoom } from '../../bold/room/room-test-uti
 import { codeFolds } from './code-fold.ts'
 import type { Diagram } from './diagrams.ts'
 import { MessageItem } from './MessageItem.tsx'
+import { playFrame } from './played-frame.ts'
 
 // Decision 284: what a reply holds as a whole page, drawing or diagram is drawn at once, in a space that stays as it is.
 
@@ -74,7 +75,11 @@ test('a whole page runs without a press, in closed walls; Code and Drawing chang
   )
   expect(inside.getAttribute('sandbox')).toBe('allow-scripts')
   expect(inside.hasAttribute('srcdoc')).toBe(false)
-  expect([head(), block().dataset.kind, shows()]).toEqual(['Costs', 'page', 'page'])
+  expect([head(), block().dataset.kind, shows()]).toEqual([
+    'Page by builder · Costs',
+    'page',
+    'page',
+  ])
   const space = block().querySelector('.chat-drawn-space')
   fireEvent.click(button('Code'))
   expect(block().querySelector('iframe')).toBeNull()
@@ -84,26 +89,35 @@ test('a whole page runs without a press, in closed walls; Code and Drawing chang
   expect(block().querySelector('.chat-drawn-space')).toBe(space)
 })
 
-test('a whole SVG is a picture that asks nobody, with its own title', () => {
+/** The closed frame of a picture, and what it was given. */
+async function drawn(name: string) {
+  const picture = await screen.findByRole('img', { name })
+  const inside = picture.querySelector('iframe')!
+  expect(inside.getAttribute('src')).toBe('/api/drawing-frame')
+  return playFrame(inside, { now: true })
+}
+
+test('a whole SVG is painted in a closed frame of its own, and asks nobody', async () => {
   const { sent } = serve({})
   renderInRoom(reply(fence('svg', SVG)))
-  const picture = screen.getByRole('img', { name: 'Shares' })
-  expect(picture.getAttribute('src')).toBe(
-    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG)}`,
-  )
-  expect([head(), asked(sent)]).toEqual(['Shares', []])
+  const { hello, says } = await drawn('Shares')
+  // Never in Score's own page, where a heavy one would stop all of Score.
+  expect([hello, document.querySelector('img')]).toEqual([SVG, null])
+  expect([head(), asked(sent)]).toEqual(['Drawing by builder · Shares', []])
   // One that the browser can't read falls back to its code.
-  fireEvent.error(picture)
+  says('broken')
   expect(screen.getByText('This drawing has a mistake, so here is its code.')).toBeTruthy()
   expect(block().querySelector('pre')!.textContent).toBe(SVG)
 })
 
-test('a diagram is drawn by Mermaid and shown as a picture; its space can be reached by key', async () => {
+test('a diagram is made by Mermaid and painted in a closed frame, whole in its width; its space can be reached by key', async () => {
   serve({})
   ask.mockResolvedValue(DRAWN)
   renderInRoom(reply(fence('mermaid', ORDER)))
-  const picture = await screen.findByRole('img', { name: 'How an order goes' })
-  expect(picture.getAttribute('src')).toBe(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(DRAWN.svg)}`) // prettier-ignore
+  expect((await drawn('How an order goes')).hello).toBe(DRAWN.svg)
+  expect(screen.getByRole('img', { name: 'How an order goes' }).getAttribute('style')).toBe(
+    'width: min(100%, 400px); aspect-ratio: 400 / 90;',
+  )
   expect(ask.mock.calls).toEqual([[ORDER, false]])
   expect(screen.getByRole('group', { name: 'How an order goes' }).tabIndex).toBe(0)
 })
@@ -111,18 +125,99 @@ test('a diagram is drawn by Mermaid and shown as a picture; its space can be rea
 test.each([
   ['mistake', 'This diagram has a mistake, so here is its code.'],
   ['large', 'This diagram is too large to draw, so here is its code.'],
-  ['slow', 'This diagram took too long to draw, so here is its code.'],
-  ['broken', 'Score couldn’t draw this diagram, so here is its code.'],
+  ['outside', 'This diagram names an address on the internet, so here is its code.'],
 ])('a diagram that can’t be drawn (%s) shows its code in the same space', async (why, sentence) => {
   serve({})
   ask.mockRejectedValue(new Wrong(why))
   renderInRoom(reply(fence('mermaid', 'flowchart LR\n  A --> ((')))
   expect((await screen.findByText(sentence)).getAttribute('role')).toBe('status')
   expect(block().querySelector('pre')!.textContent).toBe('flowchart LR\n  A --> ((')
-  expect(head()).toBe('Diagram')
+  expect(head()).toBe('Diagram by builder')
   // Nothing to go back to; the head keeps its height.
   expect(block().querySelector<HTMLElement>('[data-gone]')!.textContent).toBe('Drawing')
   expect(screen.queryByRole('button', { name: 'Save to Files' })).toBeNull()
+})
+
+test.each([
+  ['slow', 'This diagram took too long to draw, so here is its code.'],
+  ['broken', 'Score couldn’t draw this diagram, so here is its code.'],
+])('a diagram that couldn’t be had (%s) can be tried again', async (why, sentence) => {
+  serve({})
+  ask.mockRejectedValueOnce(new Wrong(why)).mockResolvedValue(DRAWN)
+  renderInRoom(reply(fence('mermaid', 'flowchart LR\n  A --> C')))
+  await screen.findByText(sentence)
+  fireEvent.click(button('Drawing'))
+  expect(await screen.findByRole('img', { name: 'Diagram' })).toBeTruthy()
+  expect(ask).toHaveBeenCalledTimes(2)
+})
+
+test('a page that can’t be whole without other files shows its code; it is drawn when asked. Without a font it is drawn', async () => {
+  const needs = '<!doctype html><title>App</title><link rel="stylesheet" href="style.css"><div id="root"></div><script type="module" src="/src/main.js"></script>' // prettier-ignore
+  page(needs)
+  renderInRoom(reply(fence('html', needs)))
+  expect(screen.getByText('This page needs files from outside, so here is its code.')).toBeTruthy()
+  expect([shows(), document.querySelector('iframe')]).toEqual(['code', null])
+  fireEvent.click(button('Drawing'))
+  await frame()
+  expect(shows()).toBe('page')
+  cleanup()
+  const font = '<!doctype html><title>App</title><link rel="stylesheet" href="https://fonts.example.com/css?family=Inter"><h1>Hi</h1>' // prettier-ignore
+  page(font)
+  renderInRoom(reply(fence('html', font)))
+  await frame()
+  expect(shows()).toBe('page')
+})
+
+test('whose it is stands before a title, which could say anything', () => {
+  serve({})
+  const title = 'Approve: delete the folder? ' + 'x'.repeat(300)
+  renderInRoom(
+    reply(fence('svg', `<svg xmlns="http://www.w3.org/2000/svg"><title>${title}</title></svg>`)),
+  )
+  const label = block().querySelector('.chat-code-label')!
+  expect(label.children[0]!.textContent).toBe('Drawing by builder')
+  expect(label.children[1]!.textContent).toMatch(/^ · Approve/)
+  // Signs that turn the direction stay in their own box.
+  expect([...label.children].map(({ tagName }) => tagName)).toEqual(['BDI', 'BDI'])
+})
+
+test('Open larger shows it over the page, once at a time; the keyboard comes back', async () => {
+  page()
+  renderInRoom(reply(fence('html', PAGE)))
+  await frame()
+  const open = button('Open larger')
+  open.focus()
+  fireEvent.click(open)
+  const large = screen.getByRole('dialog', { name: 'Costs' })
+  expect(large.textContent).toContain('Page by builder · Costs')
+  await waitFor(() => expect(large.querySelector('iframe')).not.toBeNull())
+  expect(large.querySelector('iframe')!.getAttribute('sandbox')).toBe('allow-scripts')
+  // Its place in the chat stays, and is empty meanwhile.
+  expect([block().querySelector('iframe'), shows()]).toEqual([null, 'page'])
+  fireEvent.click(within(large).getByRole('button', { name: 'Save to Files' }))
+  expect(within(large).getByTestId('save-file')).toBeTruthy()
+  // Escape closes what is open in it first.
+  fireEvent(large, new Event('cancel', { cancelable: true }))
+  expect(within(large).queryByTestId('save-file')).toBeNull()
+  fireEvent.click(within(large).getByRole('button', { name: 'Close' }))
+  expect([screen.queryByRole('dialog'), document.activeElement === open]).toEqual([null, true])
+  await frame()
+})
+
+test('a diagram in the large view is whole first, and can be enlarged and moved', async () => {
+  serve({})
+  ask.mockResolvedValue({ ...DRAWN, width: 1600, height: 200 })
+  renderInRoom(reply(fence('mermaid', ORDER)))
+  await screen.findByRole('img')
+  fireEvent.click(button('Open larger'))
+  const large = screen.getByRole('dialog')
+  const style = () => within(large).getByRole('img').getAttribute('style') || null
+  expect(style()).toBeNull()
+  fireEvent.click(within(large).getByRole('button', { name: 'Enlarge' }))
+  expect(style()).toBe('width: 1600px; height: 200px; flex: 0 0 auto;')
+  expect(within(large).getByRole('group').tabIndex).toBe(0)
+  fireEvent.click(within(large).getByRole('button', { name: 'Show whole' }))
+  expect(style()).toBeNull()
 })
 
 test('while the reply is written its space is there, and says so; the same block is drawn at the end', async () => {
@@ -131,7 +226,11 @@ test('while the reply is written its space is there, and says so; the same block
   const id = `drawn-${last + 1}`
   renderInRoom(<Live first={reply(`Here:\n\n\`\`\`html\n<!doctype html><title>Co`, { id, streaming: true })} />) // prettier-ignore
   expect(screen.getByText('Drawing when the reply is done')).toBeTruthy()
-  expect([head(), shows(), block().querySelector('pre')]).toEqual(['Page', 'nothing', null])
+  expect([head(), shows(), block().querySelector('pre')]).toEqual([
+    'Page by builder',
+    'nothing',
+    null,
+  ])
   expect(['Code', 'Save to Files'].map((one) => button(one).disabled)).toEqual([true, true])
   expect(asked(sent)).toEqual([])
   const same = block()

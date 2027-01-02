@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { FileIcon } from '../../components/file-tree/FileIcon.tsx'
+import { DrawnLabel } from '../../routes/chat/DrawnLabel.tsx'
 import { activityLabel } from './chat-model.ts'
 import type { FileRow } from './files-model.ts'
 import { rememberOpenedRow } from './opened-row.ts'
@@ -21,7 +22,7 @@ export function ResultRow({
   gone = false,
 }: {
   row: Pick<FileRow, 'key' | 'kind' | 'name' | 'title' | 'by' | 'at'> & {
-    /** Where it is, when that isn't a folder. */
+    /** Where a page is that stands in no folder: an agent typed it, and its name could say anything. */
     where?: string
   }
   to: string
@@ -46,12 +47,16 @@ export function ResultRow({
           name={row.kind === 'screen' || row.kind === 'link' || row.where ? '.html' : row.name}
           kind="file"
         />
-        <span className="bold-files-name">{row.name}</span>
+        {row.where ? (
+          <DrawnLabel kind="page" agent={who} title={row.name} className="bold-files-name" />
+        ) : (
+          <span className="bold-files-name">{row.name}</span>
+        )}
         <span className="bold-files-meta">
           {[
             row.kind,
             row.where,
-            who && `by ${who}`,
+            who && !row.where && `by ${who}`,
             gone ? 'no longer there' : activityLabel(row.at),
           ]
             .filter(Boolean)
