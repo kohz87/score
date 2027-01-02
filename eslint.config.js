@@ -37,6 +37,8 @@ export default tseslint.config(
       // What Gradle writes; the Android app has a build of its own.
       'apps/android/**/build/**',
       'apps/android/**/.gradle/**',
+      // Mermaid as its makers publish it; a test compares its bytes.
+      'apps/android/app/src/main/assets/mermaid-*.min.js',
     ],
   },
   js.configs.recommended,

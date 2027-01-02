@@ -126,6 +126,11 @@
   line-height: 1.55;
 }
 
+/* The button stands beside the words, not beside the room that is kept under them. */
+[data-ui='bold'] .bold-devices-app > :last-child {
+  align-items: flex-start;
+}
+
 [data-ui='bold'] .bold-devices-app .btn {
   min-width: 112px;
 }
