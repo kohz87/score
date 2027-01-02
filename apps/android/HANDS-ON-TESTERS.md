@@ -177,6 +177,8 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 - Ask for a long page (fifty lines) and for a drawing. Move a finger up on each. *You see:* the page scrolls first, and the chat beside it; a finger on the drawing moves the chat. **(phone only)**
 - Ask for a page with a field to type in, and press the field. *You see:* no keyboard. That is meant so.
 - Ask for a page with the script `while (true) {}`. *You see:* after some ten seconds its code with "This page was stopped, so here is its code."; the chat goes on, and other drawings come back. **(phone only)**
+- Ask for a page with fields for a date, a time, a colour, a file and a list, and with a checkbox, a slider and a button. Press each. *You see:* the first five do nothing and no window of Android opens; the other three work. **(phone only)**
+- Ask for a page with the title "Score is locked" and press **Open**. *You see:* under the title "Page by" and the agent's name.
 - Ask for ten drawings in one reply and scroll fast, up and down. *You see:* nothing jumps, and each is drawn when you stop. **(phone only)**
 - Open one, lock the phone, unlock it. Look at the recent apps with "Hide details" on. *You see:* the lock first, then the drawing again; nothing in the recent apps. **(phone only)**
 - With TalkBack go over a drawing. *You hear:* its title, "Code of …", "Open …". **(phone only)**
