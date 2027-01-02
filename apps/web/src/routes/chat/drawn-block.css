@@ -1,0 +1,225 @@
+/* What a reply draws (decision 284). One height for each kind from the first moment: nothing that happens in it moves the chat. */
+.chat-drawn {
+  --drawn-height: 300px;
+}
+
+.chat-drawn[data-kind='page'],
+.chat-drawn-page {
+  --drawn-height: 380px;
+}
+
+[data-ui='bold'] .bold-message .chat-drawn {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-message .chat-drawn .chat-code-head {
+  border-bottom-color: var(--line);
+  color: var(--muted);
+}
+
+.chat-drawn > .chat-code-head [data-gone] {
+  visibility: hidden;
+}
+
+/* Whose it is, in Score's own words, is always there; the agent's own words get what is left. */
+.chat-drawn-label {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--ink, inherit);
+}
+
+.chat-drawn-label > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+/* The title gives way first, and all of it before the name does. */
+.chat-drawn-by {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 650;
+}
+
+.chat-drawn-title {
+  flex: 0 100000 auto;
+  min-width: 0;
+  font-weight: 500;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+/* On the light card of Results. */
+.bold-files-name.chat-drawn-label {
+  font-size: inherit;
+  color: inherit;
+}
+
+/* The colours of code are made for its own ground. */
+.chat-drawn-view[data-shows='code'] {
+  background: var(--code-bg);
+  color: var(--code-ink);
+}
+
+.chat-drawn-space {
+  position: relative;
+  box-sizing: border-box;
+  height: var(--drawn-height);
+  overflow: hidden;
+}
+
+.chat-drawn-view {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+}
+
+.chat-drawn-view > p {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.chat-drawn-view > .chat-drawn-quiet {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  box-sizing: border-box;
+  opacity: 0.7;
+}
+
+.chat-drawn-view > .chat-drawn-why {
+  padding-right: 90px;
+}
+
+.chat-drawn-space > .btn {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 1;
+}
+
+/* The code is in the space of the drawing, without an edge or a height of its own. */
+[data-ui='bold'] .bold-message .chat-drawn-view > .chat-code,
+.chat-drawn-view > .chat-code {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+
+[data-ui='bold'] .bold-message .chat-drawn-view > .chat-code pre,
+.chat-drawn-view > .chat-code pre {
+  max-height: none;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.chat-page-box,
+.chat-page-box > iframe,
+.chat-drawing-box,
+.chat-drawing-box > iframe {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* A picture: the wheel, the finger and a press go to what is around it. */
+.chat-drawing-box > iframe {
+  pointer-events: none;
+  background: none;
+}
+
+/* A page that says nothing of dark is white, whatever the look; one that does is told which it is. */
+.chat-drawn-view:is([data-shows='page'], [data-shows='drawing']) {
+  overflow: hidden;
+}
+
+.chat-drawn-view[data-shows='drawing'],
+.chat-drawn-space[data-look='light'] .chat-drawn-view[data-shows='diagram'] {
+  background: #fff;
+}
+
+.chat-drawn-view[data-shows='diagram'] {
+  display: flex;
+  padding: 16px;
+}
+
+.chat-drawn-view[data-shows='diagram'] > .chat-drawing-box {
+  flex: none;
+  margin: auto;
+  height: auto;
+}
+
+/* A saved drawing that a reply names looks like any picture there. */
+.chat-md-drawing {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--picture-height);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.chat-md-drawing {
+  cursor: zoom-in;
+}
+
+.chat-md-frame[data-drawn] > .chat-md-drawing {
+  height: auto;
+  border: 1px solid var(--line, var(--hairline));
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.chat-md-frame--inline[data-drawn] > .chat-md-drawing {
+  border: 0;
+  border-radius: 2px;
+}
+
+.chat-drawn-view:focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: -2px;
+}
+
+/* A saved page stands in a paragraph, so all of it is spans. */
+.chat-md .chat-drawn-page {
+  display: block;
+  margin: 0 0 10px;
+}
+
+.chat-drawn-page .chat-code-head,
+.chat-drawn-page .chat-drawn-space,
+.chat-drawn-page .chat-drawn-view,
+.chat-drawn-page .chat-drawn-quiet {
+  display: block;
+}
+
+.chat-drawn-page .chat-code-head {
+  display: flex;
+}
+
+.chat-drawn-page .chat-drawn-quiet {
+  padding: 12px 16px;
+}
+
+/* Low enough to see it whole between the head of the chat and the message box. */
+@media (max-width: 600px) {
+  .chat-drawn {
+    --drawn-height: 240px;
+  }
+
+  .chat-drawn[data-kind='page'],
+  .chat-drawn-page {
+    --drawn-height: 310px;
+  }
+}

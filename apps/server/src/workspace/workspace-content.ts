@@ -22,6 +22,10 @@ export const RAW_TYPES: Record<string, { type: string; magic: (head: Buffer) => 
 export const isPictureName = (name: string): boolean =>
   RAW_TYPES[path.extname(name).toLowerCase()]?.type.startsWith('image/') === true
 
+/** What a reply shows by its name (decision 284): also a drawing and a page, which come as text. */
+export const isShownName = (name: string): boolean =>
+  isPictureName(name) || /\.(?:svg|html?)$/i.test(name)
+
 /** A name with a dot in front is hidden, a folder's too. */
 export function assertNotHidden(segments: readonly string[]): void {
   if (segments.some((segment) => segment.startsWith('.')))

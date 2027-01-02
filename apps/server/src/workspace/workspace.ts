@@ -79,7 +79,7 @@ export class Workspace {
 
   async read(
     input: string,
-    options: { download?: boolean; picture?: boolean } = {},
+    options: { download?: boolean; picture?: boolean; shown?: boolean } = {},
   ): Promise<ReadResult> {
     return this.reads.read(input, options)
   }

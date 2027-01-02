@@ -14,6 +14,7 @@ import { messageFromRow } from '../../domain/rooms.ts'
 import { withoutSteps } from '../../domain/work-status/answer-text.ts'
 import { hasFailure } from '../../domain/work-status/failures.ts'
 import type { ShownElsewhere } from './context.ts'
+import { drawnField, namedIn } from './drawn-named.ts'
 
 // What Score knows, as the app shows it (decision 232): shapes of their own, so that a change of Score's pages breaks no phone. Pure.
 
@@ -60,9 +61,13 @@ export function messageView(
   const names = steps.flatMap((step) => (step.kind === 'tool' ? [step.tool] : []))
   const plain = (text: string) =>
     message.author.kind === 'agent' ? plainReply(text, message.streaming) : text
+  const named = namedIn(message)
   for (const part of message.parts) {
     if (part.kind === 'text')
-      parts.push({ kind: 'text', text: plain(part.text), fromOthers: part.strangers === true })
+      parts.push({
+        ...{ kind: 'text', text: plain(part.text), fromOthers: part.strangers === true },
+        ...drawnField(named.get(part)),
+      })
     else if (part.kind === 'shared') parts.push({ kind: 'text', text: part.text, fromOthers: true })
     else if (part.kind === 'summary')
       parts.push({ kind: 'text', text: part.text, fromOthers: false }) // prettier-ignore

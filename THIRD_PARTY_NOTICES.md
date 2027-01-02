@@ -44,6 +44,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Mermaid
+
+The web has `mermaid` 13.0.0 (MIT, Copyright (c) 2014 - 2026 Knut Sveidqvist) as one file, `mermaid.min.js`, whole and unmodified; it is fetched when a chat shows a diagram.
+The file holds work of others and carries their notices in itself: d3-sankey, d3-array and d3-shape (BSD 3-Clause, Copyright 2010-2020 Mike Bostock),
+fmin (BSD 3-Clause, Copyright 2016 Ben Frederickson) and d3-hierarchy (ISC, Copyright 2010-2021 Mike Bostock).
+
 ## Fonts (SIL Open Font License 1.1, bundled via @fontsource)
 - Bricolage Grotesque: Copyright 2022 The Bricolage Grotesque Project Authors
 - Hanken Grotesk: Copyright 2021 The Hanken Grotesk Project Authors

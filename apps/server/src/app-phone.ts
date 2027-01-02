@@ -10,7 +10,7 @@ import { legacyJournalScope } from './installation-identity.ts'
 import { realHome } from './start-server-state.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { AppUpdates } from './domain/app-updates/app-updates.ts'
-import { filesBeside } from './app-phone-files.ts'
+import { filesBeside, namedForPhones } from './app-phone-files.ts'
 import { modelsForPhones } from './app-phone-models.ts'
 import { newestApp } from './app-phone-update.ts'
 import { SHARED_DESK } from './desks/types.ts'
@@ -109,6 +109,7 @@ export function registerPhones(
     whyNoTasks,
     openingFor,
     filesBeside: filesBeside(deps),
+    readNamed: namedForPhones(deps.workspaces),
     newestApp: newestApp(config.home, deps.appUpdates.forPhones),
     notes: deps.knowledge,
     outsideMemory: (id) =>

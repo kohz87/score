@@ -12,6 +12,7 @@ import {
   type TaskDetail,
   type TaskNeedKind,
 } from '@score/contract'
+import type { FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isScoreTask } from '../../domain/ownership.ts'
@@ -28,6 +29,7 @@ import { Sends } from './sends.ts'
 import { startCard } from './start-card.ts'
 import { costOf, possible } from './task-moves.ts'
 import { taskView } from './task-view.ts'
+import { sendDrawn } from './drawn.ts'
 import { FileNumberSchema, sendFile } from './files.ts'
 import { filesOf, messageView } from './views.ts'
 
@@ -137,13 +139,21 @@ export const taskRoutes: Part = (app, deps) => {
     })
   })
   // By the task, and not by a chat: it may have been done in one that the phone doesn't see.
-  app.get('/tasks/:taskId/files/:n', async (request, reply) => {
+  const resultOf = (request: FastifyRequest) => {
     const { taskId, n } = asked(FileParams, request.params)
     const { message } = asked(FileQuery, request.query)
     const result = db.read((sqlite) => replyOf(sqlite, readTask(sqlite, taskId, clock())))
     // After another try the same number is another file.
     if (message !== undefined && result?.id !== message)
       throw new HttpError(409, 'changed', 'This task has another result by now. Look at it again.')
+    return { result: result ?? undefined, n }
+  }
+  app.get('/tasks/:taskId/drawn/:n', async (request, reply) => {
+    const { result, n } = resultOf(request)
+    return sendDrawn(deps, result, n, reply)
+  })
+  app.get('/tasks/:taskId/files/:n', async (request, reply) => {
+    const { result, n } = resultOf(request)
     return sendFile(deps, result ? filesOf(result, deps).files[n] : undefined, reply)
   })
   app.post('/tasks', async (request) => {

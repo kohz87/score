@@ -16,7 +16,14 @@ const files = {
 function draw(text: string) {
   const parts: Message['parts'] = [{ kind: 'text', text }]
   const blocks = typedBlocks(parts)
-  const place = { messageId: 'm', jobId: 'j', agentId: null, agentName: 'builder', blocks }
+  const place = {
+    messageId: 'm',
+    jobId: 'j',
+    agentId: null,
+    agentName: 'builder',
+    isReply: false,
+    blocks,
+  }
   const view = renderInRoom(
     <RoomFilesContext value={files}>
       <TypedPlaceContext value={place}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { isPlainDialog, useModal } from './use-modal.ts'
 
 /** A picture whole over the page, outside the text it stands in. A press on it shows it in its real size, and the next one whole again. */
 export function LargePicture({
@@ -17,19 +18,7 @@ export function LargePicture({
   const [full, setFull] = useState(false)
   /** Whether the window shows it smaller than it is. */
   const [isSmaller, setSmaller] = useState(false)
-  useEffect(() => {
-    const element = dialog.current
-    const from = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    if (typeof element?.showModal === 'function' && !element.open) element.showModal()
-    // The page beneath has keys of its own: Escape closes only this.
-    const own = (event: Event) => event.stopPropagation()
-    element?.addEventListener('keydown', own)
-    return () => {
-      element?.removeEventListener('keydown', own)
-      if (typeof element?.close === 'function' && element.open) element.close()
-      if (from?.isConnected) from.focus()
-    }
-  }, [])
+  useModal(dialog)
   const measure = () => {
     const img = picture.current
     if (img) setSmaller(img.naturalWidth > img.clientWidth || img.naturalHeight > img.clientHeight)
@@ -58,7 +47,7 @@ export function LargePicture({
     <dialog
       ref={dialog}
       role="dialog"
-      open={typeof HTMLDialogElement.prototype.showModal !== 'function'}
+      open={isPlainDialog()}
       className="chat-large"
       aria-label={alt}
       onClick={(event) => {

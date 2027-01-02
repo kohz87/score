@@ -89,6 +89,8 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `POST /chats/:chatId/messages/:messageId/add` | `AppAddRequestSchema` `{ agentId }`: the one in `add` of a line under this message | 204, also when it was added before. It joins the room and gets the message |
 | `POST /chats/:chatId/read` | `{ messageId }`: the newest one on the screen | 204 |
 | `GET /chats/:chatId/messages/:messageId/files/:n` | | the bytes of the file part with this `n` |
+| `GET /chats/:chatId/messages/:messageId/drawn/:n` | | the bytes of the picture, drawing or page that the text names with this `n` (see "What a reply draws") |
+| `GET /tasks/:taskId/drawn/:n` | `message`: the id of the result that was read | the same, for `result` of a task; 409 `changed` when it has another by now |
 | `GET /waiting` | | `AppWaitingSchema`: approvals, questions, and lines for what only Score can answer |
 | `POST /waiting/approvals/:approvalId` | `AppDecideRequestSchema` | 202 `{ state }` |
 | `POST /waiting/questions/:questionId` | `{ answer }`: a text, or a list of options when `many` | 202 `{ state }` |
@@ -318,6 +320,46 @@ unless Score deleted it and knows that agents could read it. Without `from` such
 words out of the note, its older versions and the search, for good; `git` says whether the history of the folder may still have them: say so before the person answers. 204 only when they are really gone, else 409 `not_forgotten`. Summaries of chats are only read here (409 `read_only`).
 
 Each change stands in Settings › Devices with the note's path, saves of one note within ten minutes as one line; of a memory only whose it was. When Knowledge is off every route is 503 `knowledge_off`. A Score from before this answers 404 `not_found`.
+
+## What a reply draws
+
+Decision 284. Shapes: `packages/contract/src/phone-drawn.ts`; worked examples of every rule: `apps/server/test/fixtures/phone/drawn.json`.
+
+**What it names**, as `![words](chart.svg)`: a part `text` has `drawn?: [{ n, from, to, words, kind, why? }]`. `n` counts from 0 over all parts. `from` and `to` are its
+place in this very text, in UTF-16 units; take these signs out and put the picture there. `kind` is `picture`, `drawing` (SVG) or `page` (HTML), by the name alone, so that
+the right space can be kept. `why`: Score won't show this one; don't ask, show the words and the sentence. At most 50 in a message. The field is missing while the reply is written, in the person's own
+messages, where `fromOthers` is true, and from an older Score.
+
+The route answers with the bytes. `x-score-kind` says what they are by their content; `x-score-title` is the title, percent-encoded. A picture has up to 10 MB and 40
+million dots, a drawing and a page up to 1 MB of clean UTF-8. **Both are given as they were written: treat them as hostile.** Refusals: `404 not_found`, `409 conflict` (being
+written), `409 changed` (tasks), `409 only_in_score`, `413 payload_too_large`, `415 unsupported`, and `429 busy` when four are on their way. `message` can be shown as it is.
+
+**What it holds in a fenced block** the app draws from the text it has, when the reply is done and only in an agent's own words. Leave out a byte order mark, white space,
+comments and `<?xml … ?>` at the beginning. The language is the first word behind the fence.
+
+| Language | And it | Kind |
+|---|---|---|
+| `html`, `htm`, `xml`, `svg` or none | begins with `<!doctype html` or `<html` | `page` |
+| the same | begins with `<svg`, perhaps behind a `<!doctype svg …>`, and ends with `</svg>` | `drawing` |
+| `mermaid`, `mmd` | isn't empty | `diagram` |
+
+Over 1 MB (20,000 signs for a diagram) it stays code, and so does a heavy drawing (below). A page whose scripts are in other files shows its code first, with one line why; a missing
+font, style or picture doesn't count (`packages/contract/src/page-files.ts`, and `needsFiles` in `drawn.json`). Its title is that of the page, else its first heading; the `<title>` of a drawing before its first shape; `title:`, `accTitle:` or a line `title …` of a diagram.
+Else "Page", "Drawing", "Diagram". Before it stands whose it is: "Page by <agent>", "Drawing by …", "Diagram by …", or "From a reply".
+
+**A heavy drawing** (`packages/contract/src/svg-weight.ts`; examples for both sides: `apps/server/test/fixtures/phone/heavy-svg.json`). The text is read tag by tag as a browser
+reads XML: quotes respected, the first attribute of a name counts, prefixes are dropped. It is heavy when one of these is true:
+
+- It has `<!ENTITY`, `<!ATTLIST`, `<?xml-stylesheet`, or an `@import` in a style of anything but an `http://` or `https://` address.
+- Something names an `id` that stands there twice. Twice and never named is nothing.
+- An `id` holds `&`, `%` or a backslash **and** the drawing names anything at all (an `href`, `url(#…)`, in a style too) or has a `<set>` or `<animate…>`.
+- An `href` on anything but `<a>`, or what stands in `url(…)`, holds `&`, `%` or a backslash; or the word `url` is only found once character references and CSS escapes are undone.
+  In a style, comments and CDATA marks are taken out first. An address that begins with `http://` or `https://` names nothing and is never heavy, whatever it holds: **so it must load nothing where the drawing is shown.**
+- It has a `data:` address of any type but png, jpeg, gif, webp, avif or a font.
+- It comes to more than 200,000 elements. A `<use>` counts what it names; `url(#x)` on an element counts `x` once for each element in it, and a `<marker>` also for each letter and number of
+  `d` and `points` in it. Names from a style sheet, a custom property or `<set>`/`<animate>` count at every element but gradients. Elements are inside or named by each other at most 500 deep.
+
+What gets past this must be caught where it is drawn.
 
 ## The stream
 

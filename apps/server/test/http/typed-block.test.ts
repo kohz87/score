@@ -88,6 +88,21 @@ test('a block is found by its number over all texts of the message', async () =>
   expect((await block('m', 3)).json()).toMatchObject({ kind: 'drawing', code: SVG })
 })
 
+test('decision 284: a diagram is given as text only, and a whole drawing is one in any markup', async () => {
+  say(
+    'm',
+    [fence('mermaid', 'pie title Costs\n "a" : 1'), fence('xml', SVG), fence('html', SVG)].join(
+      '\n\n',
+    ),
+  )
+  expect((await block('m', 1)).json()).toMatchObject({ kind: 'diagram', title: 'Costs' })
+  expect((await block('m', 1, '?view=page')).statusCode).toBe(415)
+  for (const n of [2, 3]) {
+    expect((await block('m', n)).json()).toMatchObject({ kind: 'drawing' })
+    expect((await block('m', n, '?view=page')).statusCode).toBe(415)
+  }
+})
+
 test('a page goes out with exactly the walls of a file’s page', async () => {
   say('m', fence('html', PAGE))
   for (const scripts of ['', '&scripts=1']) {

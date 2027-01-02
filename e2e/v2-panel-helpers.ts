@@ -70,3 +70,9 @@ export async function card(page: Page) {
     buttons: await article.getByRole('button').allInnerTexts(),
   }
 }
+
+/** Opens the newest page that an agent typed into the chat, from Results. */
+export async function openTypedPage(page: Page) {
+  await panel(page).getByRole('tab', { name: 'Results' }).click()
+  await panel(page).locator('[data-files-row^="typed:"]').first().click()
+}

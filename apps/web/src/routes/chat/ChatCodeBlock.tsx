@@ -1,26 +1,44 @@
-import { typedBlockKind, typedBlockLike, type TypedBlock } from '@score/contract'
-import { useQuery } from '@tanstack/react-query'
-import { useContext, useState } from 'react'
+import {
+  drawnBeginning,
+  drawnBlock,
+  typedBlockKind,
+  typedBlockLike,
+  type DrawnKind,
+} from '@score/contract'
+import { useContext, useMemo, useState } from 'react'
 import { SaveToFiles } from '../../bold/files/SaveToFiles.tsx'
-import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { CodeBlock } from './CodeBlock.tsx'
+import { DrawingFrame } from './DrawingFrame.tsx'
+import { DrawnBlock, TypedPage } from './DrawnBlock.tsx'
+import { drawnName } from './DrawnLabel.tsx'
 import { FileLink } from './FileLink.tsx'
 import { useRoomFiles } from './message-files.ts'
-import {
-  endingOf,
-  typedBlockQuery,
-  typedPageUrl,
-  TypedPlaceContext,
-  type TypedPlace,
-} from './typed-code.ts'
+import { endingOf, TypedPlaceContext, type TypedPlace } from './typed-code.ts'
 import type { BlockPlace } from './use-code-fold.ts'
 import './typed-code.css'
 
 type Code = { code: string; language: string | null; place: BlockPlace }
 
-/** A code block of a message: a page or a drawing can be looked at in its place, and kinds of files can be saved. */
+/**
+ * A code block of a message. What is a whole page, drawing or diagram of a reply is drawn at once; a few lines of one can be looked at
+ * in their place, and kinds of files can be saved.
+ */
 export function ChatCodeBlock(block: Code) {
   const message = useContext(TypedPlaceContext)
+  const { code, language } = block
+  const { isReply = false, blocks = null } = message ?? {}
+  const found = useMemo(() => {
+    const own = blocks && isReply ? typedBlockLike(blocks, { code, language }) : null
+    const kind = own && drawnBlock(own)
+    return own && kind ? { own, kind } : null
+  }, [blocks, code, isReply, language])
+  const now = found?.kind ?? (isReply && !blocks ? drawnBeginning(block) : null)
+  // What began as a drawing keeps its space when nothing can be drawn in the end.
+  const [begun, setBegun] = useState<DrawnKind | null>(null)
+  if (now !== null && now !== begun) setBegun(now)
+  const kind = now ?? begun
+  if (message && kind)
+    return <DrawnBlock {...{ ...block, message, kind, block: found?.own ?? null }} />
   const offers = typedBlockKind(block.language) !== null || endingOf(block.language) !== null
   return message && offers ? <TypedCode {...block} message={message} /> : <CodeBlock {...block} />
 }
@@ -48,13 +66,13 @@ function TypedCode({ code, language, place, message }: Code & { message: TypedPl
     view = (
       <div className="chat-typed-view" data-kind={kind}>
         {kind === 'drawing' ? (
-          // As a picture an SVG runs no script and fetches nothing.
-          <img
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(code.toWellFormed())}`}
-            alt="Drawing"
+          <DrawingFrame
+            run={`preview:${messageId}/${block.n}`}
+            svg={code}
+            title={drawnName('drawing', message.agentName, 'Drawing')}
           />
         ) : (
-          <TypedPage messageId={messageId} block={block} />
+          <TypedPage message={message} block={block} />
         )}
       </div>
     )
@@ -105,25 +123,6 @@ function TypedCode({ code, language, place, message }: Code & { message: TypedPl
           )}
         </>
       }
-    />
-  )
-}
-
-/** The page in a frame that reaches nothing. The server's text is compared first: it must be the code shown here. */
-function TypedPage({ messageId, block }: { messageId: string; block: TypedBlock }) {
-  const { n, language } = block
-  const { data, error } = useQuery(typedBlockQuery(messageId, n))
-  if (error) return <LoadProblem error={error} what="this page" />
-  if (!data) return <p role="status">Opening the page…</p>
-  if (!typedBlockLike([block], { language, code: data.code }))
-    return <p role="alert">This message has changed since it was shown. Reload Score to see it.</p>
-  return (
-    // An origin of its own: its scripts run, and reach neither Score nor the network (http/page-view.ts).
-    <iframe
-      title={data.title}
-      src={typedPageUrl(messageId, n)}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
     />
   )
 }

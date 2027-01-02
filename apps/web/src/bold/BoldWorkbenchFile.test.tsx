@@ -5,6 +5,7 @@ import fc from 'fast-check'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { DraftFile } from './BoldWorkbenchFile.tsx'
+import { playFrame } from '../routes/chat/played-frame.ts'
 import { readableText } from './file-kind.ts'
 
 type Draft = Workbench['drafts'][number]
@@ -83,10 +84,8 @@ test('a page with a script can be stopped and started again; one without has not
 test('a drawing is a picture, so its script never runs', async () => {
   const svg = '<svg><script>window.ran = 1</script></svg>'
   const container = show(draft('team.svg', true), svg)
-  const picture = await screen.findByAltText('team.svg')
-  expect(picture.getAttribute('src')).toBe(
-    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-  )
+  const picture = await screen.findByRole('img', { name: 'team.svg' })
+  expect((await playFrame(picture.querySelector('iframe')!, { now: true })).hello).toBe(svg)
   expect(container.querySelector('.bold-file :is(svg, script)')).toBeNull()
 })
 

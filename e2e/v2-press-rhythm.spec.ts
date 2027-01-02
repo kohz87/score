@@ -117,6 +117,10 @@ test('answered in another window, the next one that comes under the pointer wait
   await allow(other).click()
   await expect.poll(() => there.sent).toEqual(['tests'])
   await here.tell('approval.updated', all[0]!, 1001)
+  // As soon as the next one is drawn: a press before that answers the one that still stands there.
+  await page.waitForFunction(() =>
+    document.querySelector('.bold-needs-panel [data-pin-key]')?.textContent?.includes('notes'),
+  )
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(cards(page)).toHaveCount(1)
   expect(here.sent).toEqual([])

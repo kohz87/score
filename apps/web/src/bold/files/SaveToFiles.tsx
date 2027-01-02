@@ -13,6 +13,7 @@ import { saveNew } from './save-new.ts'
 export function SaveToFiles({
   code,
   ending,
+  title,
   agentId,
   agentName,
   jobId,
@@ -20,6 +21,8 @@ export function SaveToFiles({
 }: {
   code: string
   ending: string
+  /** Where the code doesn't say it itself. */
+  title?: string
   agentId: string
   agentName: string
   jobId: string | null
@@ -28,7 +31,7 @@ export function SaveToFiles({
   const client = useQueryClient()
   const files = useRoomFiles()
   const folder = useWorkspace(agentId)
-  const [name, setName] = useState(() => fileNameFor(ending, code))
+  const [name, setName] = useState(() => fileNameFor(ending, code, title))
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)

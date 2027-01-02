@@ -6,7 +6,7 @@ import { COSTS_QUESTION } from '../apps/server/src/runtimes/score/fake-app-pages
 import { AppDetailSchema, AppListSchema } from '../packages/contract/src/index.ts'
 import { composerOf, makeDirectChat, postToChat, streamOf } from './bold-chat-helpers.ts'
 import { makeWorker, send } from './score-worker.ts'
-import { panel } from './v2-panel-helpers.ts'
+import { openTypedPage, panel } from './v2-panel-helpers.ts'
 
 // RT.U3-8: apps as a person uses them, on the real server of fake mode: nothing between the page and the server is replaced.
 // `[fake:timer]` and `[fake:dashboard]` have the made-up model type a page; it renews data and makes versions with the real
@@ -39,10 +39,9 @@ async function saveFromChat(page: Page, agent: string, word: string, name: strin
   await page.goto(`/b?with=${agent}&chat=${chat.id}`)
   await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
   await send(page, `Make us a page [fake:${word}]`)
-  const block = streamOf(page).locator('.chat-code', { hasText: 'Copy' }).last()
-  await expect(block.getByRole('button', { name: 'Preview' })).toBeEnabled({ timeout: 20_000 })
-  await block.getByRole('button', { name: 'Preview' }).click()
-  await block.getByRole('link', { name: 'Open larger' }).click()
+  const block = streamOf(page).locator('.chat-drawn').last()
+  await expect(block.getByRole('button', { name: 'Code' })).toBeEnabled({ timeout: 20_000 })
+  await openTypedPage(page)
   await panel(page).getByRole('button', { name: 'Save as app' }).click()
   const dialog = page.getByRole('dialog', { name: 'Save as app' })
   await dialog.getByLabel('Name').fill(name)

@@ -170,6 +170,11 @@ export const phoneCases = [
   ['AppPartSchema', message.parts[0], { kind: 'tool', args: {} }],
   ['AppMessageSchema', message, { ...message, writing: undefined }],
   ['AppMessagesSchema', { asOfSeq: 1, items: [message], before: null }, { items: [message] }],
+  [
+    'AppDrawnSchema',
+    { n: 0, from: 5, to: 24, words: 'Costs', kind: 'drawing' },
+    { n: 0, from: 5, to: 24, words: 'Costs', kind: 'film' },
+  ],
   ['AppMessagesQuerySchema', { limit: '20' }, { limit: '51' }],
   [
     'AppSendRequestSchema',

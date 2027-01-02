@@ -7,6 +7,8 @@ import { refusedAnswer } from '../data/load-failure.ts'
 import { CodeBlock } from '../routes/chat/CodeBlock.tsx'
 import { Markdown } from '../routes/chat/Markdown.tsx'
 import { CsvTable, mediaUrl } from '../routes/chat/DocumentPreview.tsx'
+import { svgPicture } from '../routes/chat/diagrams.ts'
+import { DrawingFrame, type Size } from '../routes/chat/DrawingFrame.tsx'
 import { typedDownloadUrl, typedPageUrl } from '../routes/chat/typed-code.ts'
 import { useIsOwnFile } from './chats/named-files.ts'
 import { fetchFile, fileUrl } from '../routes/team/workspace-queries.ts'
@@ -33,14 +35,22 @@ type Draft = Pick<Handed, 'id' | 'title' | 'at'> & {
   target:
     | Handed['target']
     /** A code block of a message (RT.U1-21). */
-    | { kind: 'typed'; messageId: string; block: number; code: string }
+    | {
+        kind: 'typed'
+        messageId: string
+        block: number
+        code: string
+        /** The server has only its text: the picture was made here (decision 284). */
+        isDiagram?: boolean
+      }
 }
 const MAX_SHOWN = 512 * 1024
 
 /** The file's address; `extra` is `download` (saved, not shown) or `page` (HTML in its sandbox, with its scripts). */
 function address(draft: Draft, extra?: 'download' | 'page'): string {
   if (draft.target.kind === 'typed') {
-    const { messageId, block } = draft.target
+    const { messageId, block, code, isDiagram } = draft.target
+    if (isDiagram) return svgPicture(code)
     return extra === 'page' ? typedPageUrl(messageId, block) : typedDownloadUrl(messageId, block)
   }
   if (draft.target.kind === 'workspace') {
@@ -70,6 +80,24 @@ async function loadText(draft: Draft, signal: AbortSignal): Promise<Loaded> {
   return { text: isText ? await response.text() : null, etag: null }
 }
 
+/** As large as it is, once it is there. */
+function DrawingFile({ run, svg, title }: { run: string; svg: string; title: string }) {
+  const [size, setSize] = useState<Size | null>(null)
+  return (
+    <div
+      className="bold-file-picture"
+      data-drawing
+      style={
+        size
+          ? { width: `min(100%, ${size.width}px)`, aspectRatio: `${size.width} / ${size.height}` }
+          : undefined
+      }
+    >
+      <DrawingFrame {...{ run, svg, title, onSize: setSize }} />
+    </div>
+  )
+}
+
 function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: string }) {
   if (kind === 'page')
     return (
@@ -83,14 +111,7 @@ function Preview({ draft, kind, text }: { draft: Draft; kind: FileKind; text: st
       />
     )
   if (kind === 'drawing')
-    // As a picture an SVG runs no script and fetches nothing.
-    return (
-      <img
-        className="bold-file-picture"
-        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text.toWellFormed())}`}
-        alt={draft.title}
-      />
-    )
+    return <DrawingFile key={text} run={`file:${draft.id}`} svg={text} title={draft.title} />
   if (kind === 'table') return <CsvTable text={text} />
   return (
     <Markdown

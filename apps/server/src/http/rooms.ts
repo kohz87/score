@@ -30,6 +30,8 @@ import { registerRewindRoutes } from './rooms/rewind-routes.ts'
 import { assertNotRewinding } from './rooms/rewind-guard.ts'
 import { registerRoomResultsRoute } from './rooms/results-route.ts'
 import { registerTypedBlockRoute } from './rooms/typed-block-route.ts'
+import { registerDiagramFrame } from './diagram-frame.ts'
+import { registerDrawingFrame } from './drawing-frame.ts'
 import { registerRoomCatalogueRoutes } from './rooms/room-routes.ts'
 import { registerSummaryRoutes } from './rooms/summary-routes.ts'
 import { registerVersionRoutes } from './rooms/version-routes.ts'
@@ -144,6 +146,8 @@ export function registerRoomRoutes(
   registerMessageReadRoutes(app, deps)
   registerRoomResultsRoute(app, deps)
   registerTypedBlockRoute(app, deps)
+  registerDiagramFrame(app)
+  registerDrawingFrame(app)
   registerRewindRoutes(app, deps)
   registerSummaryRoutes(app, deps)
   registerVersionRoutes(app, deps)

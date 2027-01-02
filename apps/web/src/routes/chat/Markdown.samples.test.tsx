@@ -10,7 +10,7 @@ test('a picture of the agent’s own folder is drawn by Score; any other address
   const { container } = render(
     <Markdown
       text={
-        '![chart](workspace://out/a%20b.png)\n\n![logo](https://example.com/x.png)\n\n![page](workspace://x.html)\n\n![inline](data:image/png;base64,AA)'
+        '![chart](workspace://out/a%20b.png)\n\n![logo](https://example.com/x.png)\n\n![inline](data:image/png;base64,AA)'
       }
       workspace={builder}
     />,
@@ -18,8 +18,6 @@ test('a picture of the agent’s own folder is drawn by Score; any other address
   const pictures = [...container.querySelectorAll('img')]
   expect(pictures.map((picture) => picture.getAttribute('src'))).toEqual([
     '/api/agents/builder/workspace/picture?path=out%2Fa%20b.png',
-    // No picture; the server says so.
-    '/api/agents/builder/workspace/picture?path=x.html',
   ])
   for (const words of ['logo', 'inline']) expect(screen.getByText(words)).toBeTruthy()
 })

@@ -1,0 +1,91 @@
+/* A page, a drawing or a diagram large over the page (decision 284). */
+.drawn-large {
+  box-sizing: border-box;
+  width: min(1000px, 94vw);
+  height: min(760px, 90dvh);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--line, var(--hairline));
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--panel, var(--canvas));
+  color: var(--ink);
+}
+
+.drawn-large[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawn-large::backdrop {
+  background: rgb(5 6 9 / 65%);
+}
+
+.drawn-large-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 54px;
+  box-sizing: border-box;
+  padding: 5px 10px 5px 20px;
+  border-bottom: 1px solid var(--line, var(--hairline));
+}
+
+.drawn-large-head .chat-drawn-label {
+  flex: 1 1 auto;
+}
+
+.drawn-large-head > button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.drawn-large-head > button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.drawn-large :is(button, .drawn-large-area):focus-visible {
+  outline: 2px solid #7c6cf2;
+  outline-offset: -2px;
+}
+
+.drawn-large-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.drawn-large-area[data-kind='drawing'] {
+  background: #fff;
+}
+
+.drawn-large-area:is([data-kind='drawing'], [data-kind='diagram']) {
+  padding: 16px;
+}
+
+.drawn-large-area > .chat-drawing-box {
+  margin: auto;
+}
+
+@media (max-width: 600px) {
+  .drawn-large-head {
+    padding-left: 14px;
+  }
+
+  .drawn-large-head > button {
+    padding: 0 8px;
+  }
+}

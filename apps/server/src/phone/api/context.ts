@@ -7,6 +7,7 @@ import type {
   ListAnswer,
   MemoryItem,
   MessagePart,
+  NamedKind,
   TaskColumn,
   TaskCreateRequestSchema,
   TaskPatchRequest,
@@ -41,6 +42,12 @@ export interface FileShown {
   name: string
   from: { mediaId: string } | { agentId: string; path: string; folder?: string | undefined }
 }
+/** What a reply names as a picture, by the rules of the web (decision 284). It throws an `HttpError` with the sentence that says why not. */
+export type ReadNamedForPhones = (at: {
+  agentId: string
+  messageId: string
+  name: string
+}) => Promise<{ kind: NamedKind; title: string; type: string; bytes: Buffer }>
 /** How a message and a question look outside Score's pages: one set of rules for Telegram and for the app. */
 export interface ShownElsewhere {
   /** What stands under the command. Null: it is answered in Score. The app's own rule, `app-phone-commands.ts`. */
@@ -151,6 +158,7 @@ export interface AppApiDeps extends ShownElsewhere {
   ): Promise<unknown>
   /** Its bytes, or one line that says why it stays in Score. */
   readFile(this: void, file: FileShown): Promise<{ name: string; bytes: Buffer } | string>
+  readNamed: ReadNamedForPhones
   /** To look at only, and asked without a viewer: nobody who has control is ever looked at. */
   screens: {
     /** It has one, and it is switched on. */

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { composerOf, makeDirectChat, messageWith, streamOf } from './bold-chat-helpers.ts'
 import { close, outside, settle } from './page-reach-helpers.ts'
 import { makeWorker, send } from './score-worker.ts'
-import { panel } from './v2-panel-helpers.ts'
+import { openTypedPage, panel } from './v2-panel-helpers.ts'
 
 // RT.U1-21: a page that an agent typed into the chat is looked at there, saved, and found in Results; and an agent without a
 // folder gets one in one press. On the server of Score's own agents: `[fake:page]` answers with a page.
@@ -14,12 +14,12 @@ async function openChat(page: Page, folder = true): Promise<string> {
   await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
   return id
 }
-const block = (page: Page) => streamOf(page).locator('.chat-code', { hasText: 'Copy' }).last()
+const block = (page: Page) => streamOf(page).locator('.chat-drawn').last()
 const name = (text: string) => ({ name: text, exact: true })
 /** Asks for the page and waits until it is whole. */
 async function askForPage(page: Page) {
   await send(page, 'Make a page [fake:page]')
-  await expect(block(page).getByRole('button', name('Preview'))).toBeEnabled({ timeout: 20_000 })
+  await expect(block(page).getByRole('button', name('Code'))).toBeEnabled({ timeout: 20_000 })
 }
 
 test('a page in the chat is shown in its place and larger, and the chat doesn’t jump (RT.U1-21c)', async ({
@@ -28,23 +28,28 @@ test('a page in the chat is shown in its place and larger, and the chat doesn’
   await page.setViewportSize({ width: 1440, height: 900 })
   await openChat(page)
   await send(page, 'Make a page [fake:page]')
-  // Half written, it can't be looked at.
-  await expect(block(page).getByRole('button', name('Preview'))).toBeDisabled({ timeout: 20_000 })
-  await expect(block(page).getByRole('button', name('Preview'))).toBeEnabled({ timeout: 20_000 })
+  // Half written it isn't drawn, and has its space already.
+  await expect(block(page).getByRole('button', name('Code'))).toBeDisabled({ timeout: 20_000 })
   await expect(streamOf(page).locator('iframe')).toHaveCount(0)
+  const { height } = (await block(page).boundingBox())!
+  await expect(block(page).getByRole('button', name('Code'))).toBeEnabled({ timeout: 20_000 })
 
   const head = block(page).locator('.chat-code-head')
   await head.scrollIntoViewIfNeeded()
-  const before = (await head.boundingBox())!.y
-  await head.getByRole('button', name('Preview')).click()
   const frame = block(page).locator('iframe')
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
   const inside = frame.contentFrame().locator('iframe').contentFrame()
   await expect(inside.getByText('4 stops, 75 minutes')).toBeVisible({ timeout: 15_000 })
   await settle(page)
-  expect(Math.abs((await head.boundingBox())!.y - before)).toBeLessThanOrEqual(1)
+  expect((await block(page).boundingBox())!.height).toBe(height)
 
-  await head.getByRole('link', name('Open larger')).click()
+  // Large over the page, and as a file of the chat in the panel.
+  await head.getByRole('button', name('Open larger')).click()
+  const large = page.getByRole('dialog', { name: /^Page by .+ · Harbour walk$/ })
+  const there = large.locator('iframe').contentFrame().locator('iframe').contentFrame()
+  await expect(there.getByText('4 stops, 75 minutes')).toBeVisible({ timeout: 15_000 })
+  await large.getByRole('button', name('Close')).click()
+  await openTypedPage(page)
   await expect(panel(page).getByText('Sandboxed · no network')).toBeVisible()
   const larger = panel(page).locator('iframe.bold-file-page')
   await expect(larger).toHaveAttribute('sandbox', 'allow-scripts')
@@ -146,7 +151,6 @@ for (const width of [390, 1000])
     await page.setViewportSize({ width, height: 844 })
     await openChat(page)
     await askForPage(page)
-    await block(page).getByRole('button', name('Preview')).click()
     await expect(block(page).locator('iframe')).toBeVisible()
     const head = block(page).locator('.chat-code-head')
     const box = (await head.boundingBox())!
@@ -158,7 +162,7 @@ for (const width of [390, 1000])
       expect(y).toBeGreaterThanOrEqual(box.y)
       if (width === 390) expect(Math.min(wide, height)).toBeGreaterThanOrEqual(44)
     }
-    // The language is still there to read.
+    // The title is still there to read.
     expect((await head.locator('.chat-code-label').boundingBox())!.width).toBeGreaterThan(20)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,

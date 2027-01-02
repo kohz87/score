@@ -87,14 +87,14 @@
   color: var(--need-title);
 }
 
-/* On a phone the name and the title run on as one sentence, so a wrapped line never starts with the dot. */
+/* On a phone name and title run on as one sentence: no line starts with the dot, and the space is after a word. */
 @media (max-width: 600px) {
   [data-ui='bold'] .bold-request-head:has(> b + span:not([class])) {
     display: block;
   }
-
-  /* After a word, not before the next: a word that goes to the next line begins at the edge. */
-  [data-ui='bold'] .bold-request-head:has(> b + span:not([class])) > * {
+  [data-ui='bold'] .bold-request-head > b:has(+ span:not([class])),
+  [data-ui='bold'] .bold-request-head > b + span:not([class]),
+  [data-ui='bold'] .bold-request-head > b + span:not([class]) ~ * {
     margin-right: var(--s1);
   }
 

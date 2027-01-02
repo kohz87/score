@@ -68,7 +68,10 @@
   display: block;
 }
 
-[data-ui='bold'] .bold-needs-panel .bold-request-head:has(> b + span:not([class])) > * {
+/* The name, the title and what follows, each by itself: see no-wide-has.test.ts. */
+[data-ui='bold'] .bold-needs-panel .bold-request-head > b:has(+ span:not([class])),
+[data-ui='bold'] .bold-needs-panel .bold-request-head > b + span:not([class]),
+[data-ui='bold'] .bold-needs-panel .bold-request-head > b + span:not([class]) ~ * {
   margin-right: var(--s1);
 }
 

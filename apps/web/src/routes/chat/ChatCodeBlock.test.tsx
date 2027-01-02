@@ -5,6 +5,7 @@ import { button, field, refusal, serve } from '../../bold/providers/providers-te
 import { agents, makeMessage, renderInRoom } from '../../bold/room/room-test-utils.tsx'
 import { RoomFilesContext, type RoomFiles } from './message-files.ts'
 import { MessageItem } from './MessageItem.tsx'
+import { playFrame } from './played-frame.ts'
 
 afterEach(() => {
   cleanup()
@@ -50,7 +51,7 @@ test('nothing runs before Preview is pressed; then the page is the server’s, i
   expect(container.querySelector('iframe')).toBeNull()
   expect(sent).toEqual([])
   fireEvent.click(button('Preview'))
-  const frame = await screen.findByTitle('Pricing')
+  const frame = await screen.findByTitle('Page by builder · Pricing')
   expect(frame.getAttribute('src')).toBe('/api/messages/m1/blocks/1?view=page&scripts=1')
   // Never with an origin of Score's, and never a page made here.
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
@@ -87,17 +88,16 @@ test('while the reply is written the buttons wait', () => {
   expect(container.querySelector('.chat-typed-view')).toBeNull()
 })
 
-test('an SVG is a picture that asks nobody; other code has no Preview', () => {
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>'
+test('a part of a drawing is a picture when asked; other code has no Preview', async () => {
+  const svg = '<!-- a part --><g><script>x</script></g>'
   const { sent } = serve({})
   const { container } = renderInRoom(
     item(reply(`${fence('svg', svg)}\n\n${fence('css', 'a{}')}\n\n${fence('bash', 'ls')}`)),
   )
   fireEvent.click(button('Preview'))
-  expect(screen.getByRole('img', { name: 'Drawing' }).getAttribute('src')).toBe(
-    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-  )
-  expect(container.querySelector('iframe')).toBeNull()
+  const inside = screen.getByRole('img', { name: 'Drawing by builder' }).querySelector('iframe')!
+  expect((await playFrame(inside, { now: true })).hello).toBe(svg)
+  expect(container.querySelectorAll('iframe')).toHaveLength(1)
   expect(sent).toEqual([])
   // The stylesheet can be saved, the shell line neither shown nor saved.
   expect(screen.getAllByRole('button', { name: 'Save to Files' })).toHaveLength(2)

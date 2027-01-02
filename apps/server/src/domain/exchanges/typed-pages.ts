@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import {
+  drawnBlock,
+  drawnTitle,
   typedBlockKind,
   typedBlocks,
   typedBlockTitle,
@@ -97,14 +99,14 @@ export function typedBlockOf(
     )
   const found = typedBlocks(message.parts).find(({ n }) => n === block)
   if (!found) throw new HttpError(404, 'not_found', 'This message has no such block.')
-  const kind = typedBlockKind(found.language)
+  const kind = drawnBlock(found) ?? typedBlockKind(found.language)
   if (kind === null)
-    throw new HttpError(415, 'unsupported', 'Only HTML and SVG blocks can be shown as a page.')
+    throw new HttpError(415, 'unsupported', 'Only pages, drawings and diagrams can be shown.')
   if (Buffer.byteLength(found.code) > MAX_TEXT_BYTES)
     throw new HttpError(413, 'too_large', 'This block is too large to show.')
   const { author } = message
   return {
-    ...{ messageId, block, kind, code: found.code, title: typedBlockTitle(kind, found.code) },
+    ...{ messageId, block, kind, code: found.code, title: drawnTitle(kind, found.code) },
     agentId: author.kind === 'agent' ? author.agentId : null,
   }
 }
