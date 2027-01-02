@@ -54,7 +54,7 @@ class DrawingsTest {
 
     @Test
     fun `a page that never ends gives its place to its code after ten seconds, and the next one draws`() = test {
-        drawings.enter("one", page("one"), dark)
+        drawings.enter("one", svg("<path/>"), dark)
         wait()
         drew("one")
         drawings.enter("hangs", page("hangs"), dark)
@@ -103,6 +103,52 @@ class DrawingsTest {
         wait()
         assertEquals(null, fails(1))
         assertTrue(draws(1) != null)
+    }
+
+    /** The next one is already beginning when the page is heard to be silent: its ten seconds are over first. */
+    @Test
+    fun `a page that hangs just after its first picture is stopped, and the good ones beside it are drawn`() = test {
+        val good = listOf("a", "b", "c", "d")
+        for (id in good) drawings.enter(id, svg("<path id='$id'/>"), dark)
+        drawings.enter("maker", diagram("pie"), dark)
+        drawings.enter("hangs", page("hangs"), dark)
+        wait()
+        val all = good + "maker" + "hangs"
+        repeat(60) {
+            val isHeldUp = draws("hangs")?.isThere == true
+            for (id in all) if (begins(id)) {
+                look(id, answers = id != "hangs")
+                if (isHeldUp) continue
+                val face = draws(id)!!
+                if (face.isMaker) drawings.made(id, face.n, "<svg xmlns='http://www.w3.org/2000/svg'/>") else drew(id)
+                break
+            }
+            wait(1_000)
+            assertEquals(emptyList<Any>(), (all - "hangs").filter { fails(it) != null })
+        }
+        assertEquals("This page was stopped, so here is its code.", fails("hangs"))
+        assertTrue((all - "hangs").all { draws(it)?.isThere == true })
+    }
+
+    @Test
+    fun `a page that needs files from outside stands as code until the person wants it drawn`() = test {
+        val page = page("<script src=https://cdn.example/a.js></script>")
+        drawings.enter(1, page, dark)
+        wait(60_000)
+        assertEquals("This page needs files from outside, so here is its code.", fails(1))
+        assertFalse((drawings.face(1) as Face.Fails).isForGood)
+        drawings.again(1)
+        wait()
+        drew(1)
+        assertTrue(draws(1)!!.isThere)
+        // Also elsewhere, such as where it fills the screen, until Unlink.
+        drawings.enter(2, page, dark)
+        wait()
+        assertTrue(begins(2))
+        drawings.forget()
+        drawings.enter(3, page, dark)
+        wait()
+        assertTrue(fails(3) != null)
     }
 
     /** The phone's memory: each live page costs some. */
@@ -179,7 +225,7 @@ class DrawingsTest {
         wait()
         look(3)
         wait(13_001)
-        assertEquals("This diagram took too long to draw, so here is its code.", fails(3))
+        assertEquals("This diagram was stopped, so here is its code.", fails(3))
         drawings.enter(4, page("x"), dark)
         wait()
         drawings.cannot(4, draws(4)!!.n)

@@ -60,6 +60,31 @@ fun drawnOf(language: String, code: String): Drawn? {
 
 private fun isTooLarge(code: String) = code.length > LONGEST_BYTES || (code.length * 3L > LONGEST_BYTES && code.toByteArray().size > LONGEST_BYTES)
 
+private val SCRIPT = rule("<!--|<script(?=[$GAPS/>])")
+private val SOURCE = rule("[$GAPS/\"']src$GAP*=$GAP*(?:[\"']$GAP*)?(?!data:)[^$GAPS\"'>]")
+private val IMPORTS = rule("\\b(?:from|import)$GAP*(?:\\($GAP*)?[\"'](?!data:)")
+
+/**
+ * Whether it has a script that stands outside itself, which no page gets here: most often nothing of it would be seen. A missing font or style sheet
+ * changes only its look. The web has the same rule.
+ */
+fun needsFiles(page: String): Boolean {
+    var at = 0
+    while (true) {
+        val found = SCRIPT.find(page, at) ?: return false
+        val from = found.range.last + 1
+        if (found.value == "<!--") {
+            at = page.indexOf("-->", from).let { if (it < 0) return false else it }
+            continue
+        }
+        val open = page.indexOf('>', from).let { if (it < 0) return false else it }
+        val tag = page.substring(from, open + 1)
+        if (SOURCE.containsMatchIn(tag)) return true
+        at = page.indexOf("</script", open, ignoreCase = true).let { if (it < 0) page.length else it }
+        if (tag.contains("module", ignoreCase = true) && IMPORTS.containsMatchIn(page.substring(open, at))) return true
+    }
+}
+
 private val TITLE = rule("<title(?:$GAP[^<>]*)?>([^<]{1,400})")
 /** From the first shape on: shapes may have titles too, which aren't the drawing's. */
 private val SHAPE = rule("<(?:g|a|path|rect|circle|ellipse|line|polyline|polygon|text|image|use|symbol|defs)[$GAPS/>]")

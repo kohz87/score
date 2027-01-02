@@ -10,6 +10,7 @@ import app.score.companion.core.drawn.Walls
 import app.score.companion.core.drawn.isDrawable
 import app.score.companion.core.words.Drawn
 import app.score.companion.core.words.DrawnKind
+import app.score.companion.core.words.needsFiles
 import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
@@ -52,6 +53,8 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
     private class Place(val drawn: Drawn, val inks: Inks) {
         var plan: Plan? = null
         var trouble: String? = null
+        /** It would most likely be an empty box, and is drawn when the person says so. */
+        var isHeld = false
         var work: Job? = null
         var watch: Job? = null
         /** 0: nothing of it is live. */
@@ -64,13 +67,14 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
     /** What Mermaid made, and what it couldn't make. */
     private val made = LinkedHashMap<String, String>()
     private val wrong = HashMap<String, String>()
+    private val wanted = HashSet<String>()
     private var count = 0
     private var moment by mutableIntStateOf(0)
 
     fun face(id: Any): Face {
         moment
         val one = places[id] ?: return Face.Waits
-        one.trouble?.let { return Face.Fails(it, one.plan == null) }
+        one.trouble?.let { return Face.Fails(it, one.plan == null && !one.isHeld) }
         val plan = one.plan
         if (plan == null || one.n == 0) return Face.Waits
         return Face.Draws(one.n, plan.page, plan.hasScripts, plan.isMaker, plan.ground, !plan.isMaker && turns.stateOf(id) == Turns.State.DRAWN)
@@ -98,6 +102,7 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
             turns.again(what)
             wrong -= what
         }
+        if (one.isHeld) wanted += whatOf(one, false)
         one.trouble = null
         one.plan = null
         prepare(id)
@@ -110,7 +115,9 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
             val drawn = one.drawn
             val maker = whatOf(one, true)
             val svg = made[maker]
-            val plan = if (maker in wrong) null else withContext(io) {
+            val mayDraw = drawn.kind != DrawnKind.PAGE || whatOf(one, false) in wanted
+            one.isHeld = !mayDraw && withContext(io) { needsFiles(drawn.text) }
+            val plan = if (maker in wrong || one.isHeld) null else withContext(io) {
                 when {
                     drawn.kind == DrawnKind.PAGE -> Plan(whatOf(one, false), Walls.page(drawn.text), hasScripts = true, isMaker = false, WHITE)
                     drawn.kind == DrawnKind.DRAWING -> if (!isDrawable(drawn.text)) null
@@ -121,7 +128,8 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
             }
             end(one)
             one.plan = plan
-            if (plan == null) one.trouble = wrong[maker] ?: "This ${nameOf(drawn)} has a mistake, so here is its code."
+            if (one.isHeld) one.trouble = "This page needs files from outside, so here is its code."
+            else if (plan == null) one.trouble = wrong[maker] ?: "This ${nameOf(drawn)} has a mistake, so here is its code."
             else turns.enter(id, plan.what, plan.hasScripts)
             step()
         }
@@ -147,7 +155,7 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
         for ((id, one) in places) {
             val state = turns.stateOf(id)
             val plan = one.plan ?: continue
-            if (state == null && one.trouble == null) one.trouble = tooMuch(one.drawn)
+            if (state == null && one.trouble == null) one.trouble = "This ${nameOf(one.drawn)} was stopped, so here is its code."
             if (state == null || state == Turns.State.WAITS) end(one)
             else if (one.n == 0) {
                 one.n = ++count
@@ -156,9 +164,6 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
         }
         moment++
     }
-
-    private fun tooMuch(drawn: Drawn) =
-        if (drawn.kind == DrawnKind.DIAGRAM) "This diagram took too long to draw, so here is its code." else "This ${nameOf(drawn)} was stopped, so here is its code."
 
     private fun at(id: Any, n: Int): Place? = places[id]?.takeIf { it.n == n && n != 0 }
 
@@ -195,6 +200,7 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
         }
         end(one)
         one.plan = null
+        turns.drew(id)
         turns.leave(id)
         step()
         prepare(id)
@@ -245,6 +251,7 @@ class Drawings(private val scope: CoroutineScope, private val io: CoroutineDispa
         places.clear()
         made.clear()
         wrong.clear()
+        wanted.clear()
         turns.forget()
         moment++
     }

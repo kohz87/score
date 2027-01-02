@@ -10,6 +10,7 @@ import app.score.companion.core.words.blocksOf
 import app.score.companion.core.words.drawnKindOf
 import app.score.companion.core.words.drawnOf
 import app.score.companion.core.words.isDrawn
+import app.score.companion.core.words.needsFiles
 import app.score.companion.core.words.rowsOf
 import app.score.companion.core.words.shownCode
 import java.io.File
@@ -78,6 +79,23 @@ class DrawnTest {
         assertEquals(DrawnKind.DRAWING, kind("svg", "<svg>" + "<path d='M0 0'/>".repeat(10_000) + "</svg>"))
     }
 
+    /** Such a page was an empty box. What it says of it the web says too. */
+    @Test
+    fun `a page with a script from outside is known, and a missing font or style sheet is nothing`() {
+        for (page in listOf(
+            "<html><script src=\"https://cdn.example/chart.js\"></script>", "<html><link rel=stylesheet href=style.css><SCRIPT defer SRC=app.js></SCRIPT>", "<html><script>1</script><script\nsrc = 'a.js'>",
+            "<html><script type=module>import * as T from 'three'</script>", "<html><script type=\"module\">await import(\"./a.js\")</script>",
+        )) assertTrue(page, needsFiles(page))
+        for (page in listOf(
+            "<html><script>let a = '<script src=b.js>'</script>", "<html><!-- <script src=a.js></script> --><p>x", "<html><link rel=stylesheet href=https://fonts.example/a.css><style>@import 'b.css'</style>",
+            "<html><script src=\"\"></script>", "<html><script src='data:text/javascript,1'></script>", "<html><script data-src=a.js>say('from \"a\"')</script>", "<html><img src=a.png><script", "<html><!-- <script src=a>",
+        )) assertFalse(page, needsFiles(page))
+        for (part in listOf("<script ", "<script>", "<!--", "from ", " ", "src=")) {
+            val page = "<html><script type=module>from" + part.repeat(1_000_000 / part.length)
+            assertTrue(part, kotlin.system.measureTimeMillis { needsFiles(page) } < 1_000)
+        }
+    }
+
     @Test
     fun `each has a title in one line`() {
         assertEquals("Costs & more", title("html", "<html><title lang=x> Costs &amp;\n more </title><h1>No</h1>"))
@@ -136,6 +154,7 @@ class DrawnTest {
         for (one in all.getValue("blocks").jsonArray.map { it.jsonObject }) {
             val drawn = drawnOf(one.say("language").orEmpty(), one.say("code")!!)
             assertEquals(one.say("code"), one.say("kind") to one.say("title"), drawn?.kind?.name?.lowercase() to drawn?.title)
+            assertEquals(one.say("code"), one["needsFiles"]?.jsonPrimitive?.contentOrNull == "true", drawn?.kind == DrawnKind.PAGE && needsFiles(drawn.text))
         }
         for (one in all.getValue("texts").jsonArray.map { it.jsonObject }) {
             val named = one.getValue("drawn").jsonArray.mapIndexed { n, it -> it.jsonObject.run { Named(n, getValue("from").jsonPrimitive.int, getValue("to").jsonPrimitive.int, say("words")!!, say("kind")!!) } }
