@@ -129,6 +129,22 @@ class ByHandTest {
         assertEquals(text, first ?: "Page", drawnOf("html", text)!!.title)
     }
 
+    /** A message may have thirty of them, and they are read while the screen waits. */
+    @Test
+    fun `of a title only the beginning is looked at, and of the headings only the first ten`() {
+        fun diagram(title: String) = drawnOf("mermaid", "pie title $title")!!.title
+        // Signs that nobody sees: each of them was taken out of the whole line.
+        val unseen = 0x200b.toChar().toString()
+        assertEquals("Costs", diagram("\"" + unseen.repeat(300) + "Costs\""))
+        assertEquals("Diagram", diagram(unseen.repeat(401) + "Costs"))
+        fun page(text: String) = drawnOf("html", "<html>$text")!!.title
+        assertEquals("Costs", page("<h2> </h2>".repeat(9) + "<h1>Costs</h1>"))
+        assertEquals("Page", page("<h2> </h2>".repeat(10) + "<h1>Costs</h1>"))
+        assertEquals("Page", page("<h1>" + unseen.repeat(401) + "Costs</h1>"))
+        // A picture in the heading takes none of it.
+        assertEquals("Costs", page("<h1><svg><path d='${"M0 0".repeat(300)}'/></svg>\n Costs</h1>"))
+    }
+
     @Test
     fun `links and frames of a page are quiet as they were`() = forAll(50_000) { random ->
         fun tag(names: String) = rule("<(/?(?:[^$GAPS<>/:]*:)?)(?:$names)(?=[$GAPS/>])")

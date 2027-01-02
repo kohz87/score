@@ -111,20 +111,34 @@ fun titleOf(kind: DrawnKind, code: String): String {
     return title.ifEmpty { if (kind == DrawnKind.PAGE) firstHeading(start) else "" }.ifEmpty { kind.title }
 }
 
-private val TAG = Regex("<[^<>]*>")
+/** As much of a title as is looked at. Thirty of them may stand in one message, and they are read while the screen waits. */
+private const val LONGEST_READ = 400
 /** `&` stands last: what comes of it is no entity again. */
 private val ENTITIES = listOf("&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&#39;" to "'", "&amp;" to "&")
 private val UNSEEN = Regex("[\\p{C}\\p{Z}$GAPS]+")
 
+/** Without its tags, and with one space for many. */
+private fun withoutTags(html: String): String {
+    val all = StringBuilder()
+    var at = 0
+    while (at < html.length) {
+        val end = if (html[at] == '<') html.indexOfAny(charArrayOf('<', '>'), at + 1) else -1
+        val isTag = end > 0 && html[end] == '>'
+        if (!isTag && !isWhite(html[at])) all.append(html[at]) else if (!all.endsWith(' ')) all.append(' ')
+        at = if (isTag) end + 1 else at + 1
+    }
+    return all.toString()
+}
+
 /** One line without tags, or "". */
 private fun plainLine(html: String): String {
-    val words = ENTITIES.fold(html.replace(TAG, " ")) { all, (entity, sign) -> all.replace(entity, sign) }
+    val words = ENTITIES.fold(withoutTags(html).take(LONGEST_READ)) { all, (entity, sign) -> all.replace(entity, sign) }
     val line = words.replace(UNSEEN, " ").trim()
     return (if (line.codePointCount(0, line.length) <= LONGEST_TITLE) line else line.substring(0, line.offsetByCodePoints(0, LONGEST_TITLE))).trim()
 }
 
 /** A page whose first headings are all empty has none. */
-private const val MOST_HEADINGS = 50
+private const val MOST_HEADINGS = 10
 
 private fun firstHeading(page: String): String {
     var shown = page
