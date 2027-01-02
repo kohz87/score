@@ -112,6 +112,20 @@ class DrawnViewTest {
         assertEquals("This phone can’t draw it, so here is its code.", (drawings.face("other") as Face.Fails).sentence)
     }
 
+    /** The walls of Android stand between two processes. */
+    @Test
+    fun `where a page would run in the app's own process, nothing is drawn`() {
+        MadeUpWeb.isAlone = false
+        try {
+            for (kind in listOf(DrawnKind.PAGE to "<html>", DrawnKind.DRAWING to "<svg/>", DrawnKind.DIAGRAM to "pie")) {
+                assertNull(view("${kind.first}", kind.first, kind.second))
+                assertEquals("This phone can’t draw it, so here is its code.", (drawings.face("${kind.first}") as Face.Fails).sentence)
+            }
+        } finally {
+            MadeUpWeb.isAlone = true
+        }
+    }
+
     @Test
     fun `it gets its page once, and everything else is refused`() {
         val web = view("page", DrawnKind.PAGE, "<html><p>mine")!!

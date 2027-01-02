@@ -61,6 +61,8 @@ class WallsTest {
         val page = Walls.page("<b>\"' & &quot;</b>").body
         val (guard, phone, own) = Triple(page.indexOf("XSLTProcessor"), page.lastIndexOf("execCommand"), page.indexOf("<b>&quot;' &amp; &amp;quot;</b>"))
         assertTrue("$guard $phone $own", guard in 1..<phone && phone < own)
+        // A shadow root of the text's own would stand beside the phone's rules, and hide a press from them.
+        assertFalse("shadowrootmode" in Walls.page("<div><template ShadowRootMode=closed><input type=date></template></div>").body.lowercase())
         val maker = Walls.maker("a</SCRIPT>b<!--", "</script><script>alert(\"1\")</script>'THE-LOOK'", inks).body
         val inFrame = maker.substringAfter("srcdoc=\"").substringBefore('"').replace("&quot;", "\"").replace("&amp;", "&")
         assertEquals(inFrame.windowed(7).count { it.equals("<script", true) } - 1, inFrame.windowed(8).count { it.equals("</script", true) })

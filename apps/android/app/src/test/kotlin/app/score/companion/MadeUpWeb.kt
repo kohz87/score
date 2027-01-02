@@ -5,6 +5,7 @@ import android.webkit.ServiceWorkerController
 import android.webkit.ServiceWorkerWebSettings
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewRenderProcess
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowWebView
@@ -15,7 +16,13 @@ class MadeUpWeb : ShadowWebView() {
     @Implementation
     fun postVisualStateCallback(requestId: Long, callback: WebView.VisualStateCallback) = callback.onComplete(requestId)
 
+    /** As on every phone that gives a page a process of its own. */
+    @Implementation
+    fun getWebViewRenderProcess(): WebViewRenderProcess? = if (isAlone) object : WebViewRenderProcess() { override fun terminate() = true } else null
+
     companion object {
+        var isAlone = true
+
         @JvmStatic
         @Implementation
         fun getWebViewClassLoader(): ClassLoader = MadeUpWeb::class.java.classLoader!!

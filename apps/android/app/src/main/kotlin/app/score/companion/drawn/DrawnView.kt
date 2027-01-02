@@ -57,10 +57,15 @@ class DrawnView(context: Context, private val id: Any, private val face: Face.Dr
         // A phone whose WebView is missing, or is being replaced at this moment, throws something else in each version of Android.
         @Suppress("TooGenericExceptionCaught")
         try {
-            web = Walled(context, face, isOpen, Hears()).also { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
+            val made = Walled(context, face, isOpen, Hears())
+            web = made
+            // The walls of Android stand between two processes. An old phone may draw in the app's own, and there nothing of an agent is drawn.
+            checkNotNull(made.webViewRenderProcess) { "no process of its own" }
+            addView(made, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             drawings.begins(id, face.n, this)
             Nowhere.lead(context.mainExecutor) { web?.loadUrl(PAGE) }
         } catch (_: Exception) {
+            end()
             post { drawings.cannot(id, face.n) }
         }
     }

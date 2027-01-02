@@ -31,8 +31,8 @@ object Walls {
     private val maker by lazy { read("drawn/maker.js") }
     private fun read(name: String) = checkNotNull(Walls::class.java.getResourceAsStream("/$name")) { name }.use { it.readBytes().decodeToString() }
 
-    /** A page with its scripts, which reach nothing. */
-    fun page(text: String): Served = all.page.hold("<script>$phone</script>" + quiet(text))
+    /** A page with its scripts, which reach nothing. A shadow root that the text itself opens would have none of the phone's rules (`phone.js`). */
+    fun page(text: String): Served = all.page.hold("<script>$phone</script>" + quiet(text).replace(SHADOW, "data-shadow"))
 
     /** An SVG as a picture: no script runs in this page at all, and none in a picture anywhere. */
     fun drawing(svg: String, title: String, ground: String = "#fff"): Served = all.still.hold(
@@ -57,6 +57,7 @@ object Walls {
     private fun tag(names: String) = Regex("<(/?(?:[^$GAPS<>/:]*:)?)(?:$names)(?=[$GAPS/>])", RegexOption.IGNORE_CASE)
     private val LINK = tag("link")
     private val FRAME = tag("iframe|frame|fencedframe|portal")
+    private val SHADOW = Regex("shadowrootmode", RegexOption.IGNORE_CASE)
     private val ENTITY = Regex("<!ENTITY", RegexOption.IGNORE_CASE)
 
     internal fun quiet(page: String) = page.replace(LINK, "<$1meta").replace(FRAME, "<$1object").replace(ENTITY, "<!entity-")
