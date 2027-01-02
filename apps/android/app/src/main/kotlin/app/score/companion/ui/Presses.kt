@@ -20,6 +20,7 @@ import app.score.companion.core.task.TaskChange
 import app.score.companion.core.task.When
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Draft
+import app.score.companion.model.Drawings
 import app.score.companion.model.FileAt
 import app.score.companion.model.Notes
 import app.score.companion.model.Paper
@@ -92,6 +93,9 @@ interface ChatPresses {
     fun release(file: FileAt)
     fun load(file: FileAt)
     fun save(file: FileAt)
+
+    /** The pages, drawings and diagrams on the screen. */
+    val drawings: Drawings
 
     /** As text. Null: it wasn't asked for. */
     fun paper(file: FileAt): Paper?

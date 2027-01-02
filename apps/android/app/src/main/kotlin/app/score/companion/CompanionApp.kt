@@ -22,6 +22,7 @@ import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
 import app.score.companion.core.told.Ledger
 import app.score.companion.core.told.LedgerStore
+import app.score.companion.drawn.wipeDrawn
 import app.score.companion.keys.Finger
 import app.score.companion.keys.KeystoreSealer
 import app.score.companion.keys.PhoneKeys
@@ -58,6 +59,8 @@ open class CompanionApp : Application() {
         super.onCreate()
         AppBuild.number = BuildConfig.VERSION_CODE
         AppBuild.signer = ownSigner()
+        // Before the first page is drawn.
+        wipeDrawn(this)
     }
 }
 
@@ -102,6 +105,8 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
         return keys.makeIdentity() to keys.makeApproval()?.let(::Second)
     }
 
+    override fun mermaid() = app.assets.open(MERMAID).use { it.readBytes().decodeToString() }
+
     override fun looksAt(file: ByteArray, build: Int) = app.looksAt(file, build)
 
     override fun forget() {
@@ -109,11 +114,13 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
         try {
             try { store.delete() } finally { told.delete() }
         } finally {
-            try { sealer.forget() } finally { keys.forget() }
+            try { sealer.forget() } finally { try { keys.forget() } finally { wipeDrawn(app) } }
         }
     }
 
     private companion object {
+        /** As it was published; PromisesTest knows its sum. */
+        const val MERMAID = "mermaid-13.0.0.min.js"
         /** A thousand long messages; then the phone says that it can't store more. */
         const val OUTBOX = 16L * 1024 * 1024
         const val TOLD = 1024L * 1024

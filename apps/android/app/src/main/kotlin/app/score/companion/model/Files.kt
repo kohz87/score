@@ -6,24 +6,35 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.score.companion.core.api.FilePart
+import app.score.companion.core.api.NamedFile
 import app.score.companion.core.net.Told
+import app.score.companion.core.words.Drawn
+import app.score.companion.core.words.DrawnKind
+import app.score.companion.core.words.drawnOf
 import app.score.companion.files.shownPicture
 import java.io.IOException
 import java.io.OutputStream
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A file of a message. `taskId`: it is the result of this task, which leads there also when its chat isn't shown on the phone. */
-data class FileAt(val chatId: String, val messageId: String, val n: Int, val name: String, val taskId: String? = null) {
+/**
+ * A file of a message. `taskId`: it is the result of this task, which leads there also when its chat isn't shown on the phone. `isNamed`: its words name it as a
+ * picture, and `n` counts only those.
+ */
+data class FileAt(val chatId: String, val messageId: String, val n: Int, val name: String, val taskId: String? = null, val isNamed: Boolean = false) {
     constructor(chatId: String, messageId: String, part: FilePart, taskId: String? = null) : this(chatId, messageId, part.n, part.name, taskId)
 }
 
 sealed interface Shot {
     data object Coming : Shot
     class There(val picture: Bitmap) : Shot
+    /** No picture: a page or an SVG, which is drawn behind the walls. */
+    class Page(val drawn: Drawn) : Shot
     class Not(val sentence: String) : Shot
 }
 
@@ -69,13 +80,37 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
         last(file)
         jobs.removeAll { it.isCompleted }
         jobs += scope.launch {
-            val shot = when (val told = reading.bytes(file)) {
+            val shot = if (file.isNamed) named(reading, file) else when (val told = reading.bytes(file)) {
                 is Told.Good -> withContext(io) { shownPicture(told.value) }?.let(Shot::There) ?: Shot.Not("This phone can’t show it. Save it instead.")
                 is Told.Trouble -> Shot.Not(sentenceOf(told))
             }
             if (file in shots) shots[file] = shot
             tidy()
         }
+    }
+
+    private suspend fun named(reading: Reading, file: FileAt): Shot {
+        // Score reads four of these at once for all phones together, and says when it can't take one more.
+        repeat(BUSY_TIMES) {
+            val told = if (file.taskId != null) reading.api.taskNamed(file.taskId, file.messageId, file.n) else reading.api.named(file.chatId, file.messageId, file.n)
+            when {
+                told is Told.Good -> return withContext(io) { shotOf(told.value) } ?: Shot.Not("This phone can’t show it. Open Score to see it.")
+                (told as Told.Trouble as? Told.Refused)?.code != "busy" -> return Shot.Not(sentenceOf(told))
+            }
+            delay(1.seconds)
+        }
+        return Shot.Not("Score is busy. Press to try again.")
+    }
+
+    /** By what it is, whatever its name says. */
+    private fun shotOf(file: NamedFile): Shot? {
+        if (file.kind == "picture") return shownPicture(file.bytes)?.let(Shot::There)
+        val text = file.bytes.decodeToString()
+        return when (file.kind) {
+            "page" -> Drawn(DrawnKind.PAGE, file.title.ifEmpty { DrawnKind.PAGE.title }, text)
+            "drawing" -> drawnOf("svg", text)?.takeIf { it.kind == DrawnKind.DRAWING }?.let { Drawn(it.kind, file.title.ifEmpty { it.title }, text) }
+            else -> null
+        }?.let(Shot::Page)
     }
 
     fun hold(file: FileAt) {
@@ -93,7 +128,11 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
         order.add(file)
     }
 
-    private fun sizeOf(file: FileAt) = (shots[file] as? Shot.There)?.picture?.allocationByteCount?.toLong() ?: 0
+    private fun sizeOf(file: FileAt): Long = when (val shot = shots[file]) {
+        is Shot.There -> shot.picture.allocationByteCount.toLong()
+        is Shot.Page -> 2L * shot.drawn.text.length
+        else -> 0
+    }
 
     private fun tidy() {
         var all = order.sumOf(::sizeOf)
@@ -146,6 +185,7 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
     private companion object {
         /** Some ten pictures as large as the screen shows them. */
         const val ROOM = 64L * 1024 * 1024
+        const val BUSY_TIMES = 5
     }
 }
 

@@ -86,7 +86,9 @@ fun writePage(to: File) {
     }
     if (wrong.isNotEmpty()) throw GradleException("Not Apache-2.0, MIT or BSD, or without its text:\n${wrong.joinToString("\n")}")
     val letters = "Inter (the letters)\tOFL-1.1\t${text(own.getValue("Inter-OFL-1.1.txt").readText())}"
-    folder.resolve("list.txt").writeText((lines + letters).joinToString("\n", postfix = "\n"))
+    // A file among the assets, which no POM names. Its notices name what its makers took over from others.
+    val mermaid = "Mermaid 13.0.0\tMIT, BSD-3-Clause, ISC\t" + listOf("MIT", "notices").joinToString(",") { text(own.getValue("mermaid.js-$it.txt").readText()) }
+    folder.resolve("list.txt").writeText((lines + letters + mermaid).joinToString("\n", postfix = "\n"))
 }
 
 val licencePage = tasks.register<LicencePage>("licencePage") {
@@ -105,6 +107,6 @@ tasks.register("licences") {
     doLast {
         val lines = licencePage.get().page.get().file("licences/list.txt").asFile.readLines().map { it.substringBeforeLast('\t').replace("\t", "  ") }
         list.asFile.writeText(lines.joinToString("\n", postfix = "\n"))
-        logger.lifecycle("${lines.size} lines, all Apache-2.0, MIT, BSD or OFL.")
+        logger.lifecycle("${lines.size} lines, all Apache-2.0, MIT, BSD, ISC or OFL.")
     }
 }

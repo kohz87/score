@@ -121,8 +121,16 @@ class Messages(val items: List<Message>, val before: String?, val asOfSeq: Long 
 @Serializable(with = PartByKind::class)
 sealed interface Part
 
+/** `drawn`: the files that it names as pictures. Only when it is done, and only from a Score that can show them. */
 @Serializable
-class TextPart(val text: String, val fromOthers: Boolean = false) : Part
+class TextPart(val text: String, val fromOthers: Boolean = false, val drawn: List<NamedPart> = emptyList()) : Part { init { most(drawn, 1_000) } }
+
+/** `![words](chart.svg)` between `from` and `to` of the text. `n`: what it is asked for by. `why`: Score won't show it. */
+@Serializable
+class NamedPart(val n: Int, val from: Int, val to: Int, val words: String = "", val kind: String = "", val why: String? = null)
+
+/** What came for one of these. `kind`: what it is, whatever its name says. */
+class NamedFile(val kind: String, val title: String, val bytes: ByteArray)
 
 @Serializable
 class StepsPart(val count: Int, val names: List<String> = emptyList()) : Part { init { count(count); most(names, 100) } }

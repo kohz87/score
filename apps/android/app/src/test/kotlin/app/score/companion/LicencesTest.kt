@@ -26,9 +26,9 @@ class LicencesTest {
         assertTrue("${shipped.size}", shipped.size > 60)
         assertEquals(emptySet<String>(), shipped - page.all.map { it.name }.toSet())
         for (one in page.all) {
-            assertTrue(one.name, one.texts.isNotEmpty() && one.licence.split(", ").all { it in setOf("Apache-2.0", "MIT", "BSD-3-Clause", "OFL-1.1") })
+            assertTrue(one.name, one.texts.isNotEmpty() && one.licence.split(", ").all { it in setOf("Apache-2.0", "MIT", "BSD-3-Clause", "ISC", "OFL-1.1") })
             val words = one.texts.flatMap(page::text).joinToString("\n")
-            for ((licence, says) in mapOf("Apache-2.0" to "Apache License", "MIT" to "Permission is hereby granted, free of charge", "BSD-3-Clause" to "Redistributions in binary form", "OFL-1.1" to "SIL OPEN FONT LICENSE"))
+            for ((licence, says) in mapOf("Apache-2.0" to "Apache License", "MIT" to "Permission is hereby granted, free of charge", "BSD-3-Clause" to "Redistributions in binary form", "ISC" to "ISC License", "OFL-1.1" to "SIL OPEN FONT LICENSE"))
                 if (licence in one.licence) assertTrue("${one.name} without the text of $licence", says in words)
         }
         assertEquals("Run `gradlew :app:licences`", File(app, "../licences.txt").readLines(), page.all.map { "${it.name}  ${it.licence}" })

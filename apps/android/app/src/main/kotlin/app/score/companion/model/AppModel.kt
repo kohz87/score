@@ -64,6 +64,7 @@ class AppModel(
         private set
     val writing = Writing(phone, _inside, viewModelScope, io, ::say, { live?.touch(null, Part.TASKS, Part.HOME, Part.WAITING) }) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
     val files = Files(viewModelScope, io, say = ::say)
+    val drawings = Drawings(viewModelScope, io, phone::mermaid)
     val watching = Watching(phone, viewModelScope, io, ::say) { live?.touch(null, Part.HOME, Part.CHATS, Part.TASKS) }
     val notes = Notes(phone, _inside, viewModelScope, io, ::say)
     val updating = Updating(phone, _inside, viewModelScope, io)
@@ -150,7 +151,7 @@ class AppModel(
 
     fun cameToScreen() {
         isVisible = true
-        phone.telling.look()
+        phone.telling.look().also { drawings.goOn() }
         phone.lock.cameBack(record?.lockAfterMinutes ?: 0)
         // The app may have been updated, or the person has come home.
         if (_stage.value in listOf(Stage.Inside, Stage.Locked) || _stage.value is Stage.TooOld) show()
@@ -165,7 +166,7 @@ class AppModel(
         phone.lock.left()
         loop?.cancel()
         writing.leave().also { notes.leave() }
-        files.stop()
+        files.stop().also { drawings.rest() }
         watching.leave()
         // Nobody sees the number any more, and nobody may say yes to it.
         if (linking?.isActive == true) stopLinking(Ended("Linking stopped, because you left the app. Make a new code in Score and scan it."))
@@ -416,7 +417,7 @@ class AppModel(
         acting = null
         settling = null
         shown = Shown()
-        files.forget()
+        files.forget().also { drawings.forget() }
         watching.forget()
         updating.forget()
         _inside.value = Inside()

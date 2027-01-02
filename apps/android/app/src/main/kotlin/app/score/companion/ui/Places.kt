@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.FilePart
 import app.score.companion.core.api.Message
+import app.score.companion.core.api.TextPart
+import app.score.companion.core.api.lineOf
 import app.score.companion.core.net.Place
 import app.score.companion.core.told.Ledger
 import app.score.companion.model.ChatKey
@@ -155,6 +157,7 @@ private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav,
         SheetKind.CAMERA -> if (chat != null) TakePicture({ presses.took(chat, it); nav.close() }, nav::close)
         SheetKind.PICTURE -> fileAt(chat, nav, inside)?.let { PictureView(it, presses, nav::close) }
         SheetKind.PAPER -> fileAt(chat, nav, inside)?.let { PaperView(it, presses, nav::close) }
+        SheetKind.DRAWN -> nav.drawn?.let { DrawnPage(it, presses, nav::close) }
         SheetKind.ONLY -> OnlySheet(inside, board, nav::close)
         SheetKind.SHARE -> ShareSheet(inside, presses, nav)
         SheetKind.UPDATE -> UpdateSheet(inside, presses, nav::close)
@@ -168,11 +171,15 @@ private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav,
 }
 
 private fun fileAt(chat: ChatKey?, nav: Nav, inside: Inside): FileAt? {
-    val (messageId, n) = nav.about.split('\n').takeIf { it.size == 2 } ?: return null
-    fun Message.file() = parts.filterIsInstance<FilePart>().find { "${it.n}" == n }
+    val about = nav.about.split('\n').takeIf { it.size in 2..3 } ?: return null
+    val (messageId, n) = about
+    val isNamed = about.size == 3
+    fun Message.file(): FilePart? = if (!isNamed) parts.filterIsInstance<FilePart>().find { "${it.n}" == n }
+        else parts.filterIsInstance<TextPart>().flatMap { it.drawn }.find { "${it.n}" == n }?.let { FilePart(it.n, lineOf(it.words, 200).ifEmpty { "Picture" }) }
+    fun of(file: FileAt) = file.copy(isNamed = isNamed)
     val task = (inside.outcome as? Outcome.There)?.task?.takeIf { it.id == nav.task }
-    if (task != null) return task.result?.takeIf { it.id == messageId }?.file()?.let { FileAt(task.chatId.orEmpty(), messageId, it, task.asksFilesByTask()) }
-    return chat?.let { inside.talks[it] }?.items?.find { it.id == messageId }?.file()?.let { FileAt(chat.chatId, messageId, it) }
+    if (task != null) return task.result?.takeIf { it.id == messageId }?.file()?.let { of(FileAt(task.chatId.orEmpty(), messageId, it, task.asksFilesByTask())) }
+    return chat?.let { inside.talks[it] }?.items?.find { it.id == messageId }?.file()?.let { of(FileAt(chat.chatId, messageId, it)) }
 }
 
 fun clock(at: Instant): String = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(at)

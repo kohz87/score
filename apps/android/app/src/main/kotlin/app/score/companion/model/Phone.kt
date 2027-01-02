@@ -52,6 +52,9 @@ interface Phone {
     /** Tells the person while nobody looks at the app. */
     val telling: Telling get() = Silent
 
+    /** What makes drawings of Mermaid's words. It lies in the app and comes from nowhere else. */
+    fun mermaid(): String = ""
+
     /** Whether this file is this very app, with that build number and signed by whoever signed this one. Where nobody can say it, it isn't. */
     fun looksAt(file: ByteArray, build: Int): Looked = Looked.Strange
 

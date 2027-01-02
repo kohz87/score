@@ -49,6 +49,7 @@ import app.score.companion.model.At
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
 import app.score.companion.model.Draft
+import app.score.companion.model.Drawings
 import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.Outcome
@@ -64,6 +65,8 @@ import java.io.File
 import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /** The made-up world of the mock-up, as Score would tell it. */
 object MadeUp {
@@ -242,6 +245,8 @@ class Pressed : Presses {
     override fun load(file: FileAt) = said("load ${file.name}")
     override fun save(file: FileAt) = said("save ${file.name}")
     var paper: Paper? = null
+    /** The real model; what is drawn under Robolectric, a test says itself. */
+    override val drawings = Drawings(CoroutineScope(Dispatchers.Main), Dispatchers.Unconfined) { "" }
     override fun paper(file: FileAt) = paper?.takeIf { it.file == file }
     override fun read(file: FileAt) = said("read ${file.name}")
     override fun act(task: TaskDetail, action: String, text: String?) = said("$action ${task.id} as of ${task.changedAt}${text?.let { ": $it" }.orEmpty()}")

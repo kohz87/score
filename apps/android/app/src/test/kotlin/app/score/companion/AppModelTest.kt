@@ -1,6 +1,7 @@
 package app.score.companion
 
 import app.score.companion.core.Base64Url
+import app.score.companion.core.drawn.Inks
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.SealedFile
@@ -17,8 +18,11 @@ import app.score.companion.core.net.Road
 import app.score.companion.core.net.Why
 import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
+import app.score.companion.core.words.Drawn
+import app.score.companion.core.words.DrawnKind
 import app.score.companion.model.AppModel
 import app.score.companion.model.Connection
+import app.score.companion.model.Face
 import app.score.companion.model.LinkStep
 import app.score.companion.model.Phone
 import app.score.companion.model.Reading
@@ -232,6 +236,25 @@ class AppModelTest {
         model.lockAfter(30)
         runCurrent()
         assertEquals(30, phone.record!!.lockAfterMinutes)
+        model.leftScreen()
+    }
+
+    /** Whatever the screen still holds: a page that runs in the pocket could do what it likes there. */
+    @Test
+    fun `what is drawn rests while nobody looks, and is gone after unlinking`() = test {
+        val model = start(linked())
+        model.drawings.enter(1, Drawn(DrawnKind.PAGE, "Page", "<html>"), Inks(true, "#000000"))
+        runCurrent()
+        assertTrue(model.drawings.face(1) is Face.Draws)
+        model.leftScreen()
+        assertEquals(Face.Waits, model.drawings.face(1))
+        model.cameToScreen()
+        runCurrent()
+        assertTrue(model.drawings.face(1) is Face.Draws)
+        score = { Attempt.Answer(204, false, "") }
+        model.unlink()
+        runCurrent()
+        assertEquals(Face.Waits, model.drawings.face(1))
         model.leftScreen()
     }
 

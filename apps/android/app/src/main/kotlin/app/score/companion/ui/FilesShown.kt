@@ -98,7 +98,7 @@ fun Pictures(files: List<FileAt>, isAlone: Boolean, world: ChatWorld) {
 
 /** As long as it stands here, it is not dropped from memory. */
 @Composable
-private fun Held(file: FileAt, presses: ChatPresses) = DisposableEffect(file) {
+internal fun Held(file: FileAt, presses: ChatPresses) = DisposableEffect(file) {
     presses.hold(file)
     onDispose { presses.release(file) }
 }
@@ -153,7 +153,7 @@ fun PictureView(file: FileAt, presses: ChatPresses, onClose: () -> Unit) = Colum
     Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         SignButton(Sign.CLOSE, "Close", onClose, ink = Color.White)
         Text(lineOf(file.name), Modifier.weight(1f), color = Color.White, style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        SignButton(Sign.SAVE, "Save this picture", { presses.save(file) }, ink = Color.White)
+        if (!file.isNamed) SignButton(Sign.SAVE, "Save this picture", { presses.save(file) }, ink = Color.White)
     }
     var scale by remember { mutableFloatStateOf(1f) }
     var moved by remember { mutableStateOf(Offset.Zero) }

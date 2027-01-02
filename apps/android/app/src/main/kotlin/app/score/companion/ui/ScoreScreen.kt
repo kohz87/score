@@ -98,6 +98,7 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun shot(file: FileAt) = model.files.shot(file)
         override fun load(file: FileAt) = model.files.load(file)
         override fun save(file: FileAt) = pickers.save(file)
+        override val drawings get() = model.drawings
         override fun paper(file: FileAt) = model.files.paper?.takeIf { it.file == file }
         override fun read(file: FileAt) = model.files.read(file)
         override fun act(task: TaskDetail, action: String, text: String?) = model.acting?.press(task, action, text) ?: Unit

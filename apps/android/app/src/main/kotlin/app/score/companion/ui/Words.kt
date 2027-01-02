@@ -69,6 +69,8 @@ private fun Blocks(blocks: List<Block>, onLink: (String) -> Unit): Unit = blocks
             ) { Blocks(block.blocks, onLink) }
         }
         is Block.Table -> Table(block, onLink, side)
+        // These have rows of their own (`Piece.Drawing`, `Piece.Picture`).
+        is Block.Drawing, is Block.Picture -> Unit
         is Block.Rule -> Box(side.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(colors.line))
     }
 }

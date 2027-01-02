@@ -163,6 +163,16 @@ class ScoreApi(private val door: Door, private val files: Door = door, private v
     suspend fun file(chatId: String, messageId: String, n: Int): Told<ByteArray> =
         files.fetch(Ask("GET", "$ROOT/chats/${segment(chatId)}/messages/${segment(messageId)}/files/$n", wantsFile = true))
 
+    /** What a reply names as a picture: a picture, a drawing or a page. */
+    suspend fun named(chatId: String, messageId: String, n: Int): Told<NamedFile> = named("/chats/${segment(chatId)}/messages/${segment(messageId)}/drawn/$n", null)
+    suspend fun taskNamed(taskId: String, messageId: String, n: Int): Told<NamedFile> = named("/tasks/${segment(taskId)}/drawn/$n", "message=${segment(messageId)}")
+
+    private suspend fun named(path: String, query: String?): Told<NamedFile> = when (val told = files.fetchNamed(Ask("GET", ROOT + path, query = query, wantsFile = true, mostBytes = LARGEST_NAMED))) {
+        is Told.Good -> told.value.let { (bytes, says) -> Told.Good(NamedFile(says["x-score-kind"].orEmpty(), lineOf(unescaped(says["x-score-title"].orEmpty()), 80), bytes)) }
+        is Told.Trouble -> told
+    }
+    private fun unescaped(title: String) = try { java.net.URLDecoder.decode(title.replace("+", "%2B"), "UTF-8") } catch (_: IllegalArgumentException) { "" }
+
     suspend fun change(settings: PhoneSettings): Told<PhoneSettings> = door.ask(
         Ask("PUT", "$ROOT/device/settings", scoreJson.encodeToString(PhoneSettings.serializer(), settings)),
     ) { scoreJson.decodeFromString(it) }
@@ -182,6 +192,7 @@ class ScoreApi(private val door: Door, private val files: Door = door, private v
     companion object {
         internal const val ROOT = "/app/v1"
         private const val LARGEST_PICTURE = 4L * 1024 * 1024
+        private const val LARGEST_NAMED = 10L * 1024 * 1024
 
         /** What has changed since `from`, and then what changes. Without it: from now on. */
         fun stream(from: Mark?, inPocket: Boolean = false) = Ask(

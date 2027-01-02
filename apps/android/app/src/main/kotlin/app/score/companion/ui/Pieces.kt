@@ -7,10 +7,14 @@ import app.score.companion.core.api.OtherPart
 import app.score.companion.core.api.StepsPart
 import app.score.companion.core.api.TextPart
 import app.score.companion.core.api.UnknownPart
+import app.score.companion.core.api.lineOf
 import app.score.companion.core.api.textOf
 import app.score.companion.core.words.Block
 import app.score.companion.core.words.Budget
+import app.score.companion.core.words.Drawn
+import app.score.companion.core.words.Draws
 import app.score.companion.core.words.LONGEST_TEXT
+import app.score.companion.core.words.Named
 import app.score.companion.core.words.blocksOf
 import app.score.companion.core.words.rowsOf
 import java.util.IdentityHashMap
@@ -22,6 +26,9 @@ sealed interface Piece {
     /** As it was typed. */
     class Plain(val text: String, val fromOthers: Boolean) : Piece
     class Steps(val part: StepsPart) : Piece
+    /** A page, a drawing or a diagram of its own words, and what it names as a picture. */
+    class Drawing(val drawn: Drawn, val isReady: Boolean) : Piece
+    class Picture(val named: Named) : Piece
     /** Beside each other: two, or one. `isAlone`: the message has no other. */
     class Pictures(val files: List<FilePart>, val isAlone: Boolean) : Piece
     class Document(val file: FilePart) : Piece
@@ -47,7 +54,18 @@ fun piecesOf(message: Message, showsPictures: Boolean = true): List<Piece> {
     for (part in message.parts) when (part) {
         is TextPart -> if (part.text.isNotBlank()) {
             if (isOwn) { if (budget.block()) all += Piece.Plain(textOf(budget.text(part.text), LONGEST_TEXT), part.fromOthers) }
-            else rowsOf(blocksOf(part.text, budget)).mapTo(all) { Piece.Words(it, part.fromOthers) }
+            else {
+                // What somebody outside wrote is shown as they wrote it.
+                val draws = if (part.fromOthers) Draws.NOTHING else if (message.writing) Draws.LATER else Draws.NOW
+                val named = if (draws == Draws.NOW) part.drawn.map { Named(it.n, it.from, it.to, lineOf(it.words, 200), it.kind, it.why?.let { why -> lineOf(why, 300) }) } else emptyList()
+                rowsOf(blocksOf(part.text, budget, draws, named)).mapTo(all) { row ->
+                    when (val one = row.first()) {
+                        is Block.Drawing -> Piece.Drawing(one.drawn, one.isReady)
+                        is Block.Picture -> Piece.Picture(one.named)
+                        else -> Piece.Words(row, part.fromOthers)
+                    }
+                }
+            }
         }
         is StepsPart -> if (!isOwn && budget.block()) all += Piece.Steps(part)
         else -> Unit

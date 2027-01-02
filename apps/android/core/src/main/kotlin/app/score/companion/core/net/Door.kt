@@ -89,6 +89,11 @@ class Door(
         answer.file?.let { Told.Good(it) } ?: told(answer) { throw IllegalArgumentException("no file") }
     }
 
+    /** With what Score says of them. */
+    suspend fun fetchNamed(ask: Ask): Told<Pair<ByteArray, Map<String, String>>> = answerTo({ it.ask(ask) }, { false }) { answer ->
+        answer.file?.let { Told.Good(it to answer.says) } ?: told(answer) { throw IllegalArgumentException("no file") }
+    }
+
     /** The same with its number, unless it is still the one that the phone has: then null. One that is slow isn't asked for again at once. */
     suspend fun fetchTagged(ask: Ask): Told<Pair<ByteArray, String>?> = answerTo({ it.ask(ask) }, ask::isOver) { answer ->
         val (file, tag) = answer.file to answer.tag

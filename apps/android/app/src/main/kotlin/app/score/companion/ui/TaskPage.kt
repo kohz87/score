@@ -75,7 +75,7 @@ fun TaskPage(id: String, inside: Inside, presses: Presses, nav: Nav, now: LocalD
     // Where an older Score doesn't say the chat, its files can't be asked for.
     val world = ChatWorld(result?.chatId ?: task?.chatId.orEmpty(), inside, presses, nav, task?.asksFilesByTask())
     val pieces = remember(result) { result?.let(::piecesOf).orEmpty().flatMap { if (it is Piece.Own) it.pieces else listOf(it) } }
-        .filter { it !is Piece.Document && it !is Piece.Pictures || world.taskId != null || world.chatId.isNotEmpty() }
+        .filter { it !is Piece.Document && it !is Piece.Pictures && it !is Piece.Picture || world.taskId != null || world.chatId.isNotEmpty() }
     val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp + bottom)) {
         item("connection") { Column { ConnectionStrip(inside, presses) { nav.over(SheetKind.AGAIN) } } }

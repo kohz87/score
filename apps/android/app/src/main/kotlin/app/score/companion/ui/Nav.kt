@@ -5,13 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import app.score.companion.core.words.Drawn
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Page
 import app.score.companion.model.PageKind
 import app.score.companion.model.Shown
 
 /** What may lie over a place. `about` names what a sheet is about: an address, a task. */
-enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, CAMERA, PICTURE, PAPER, TELL, WHO, GIVE, WHEN, WORDS, SURE, ONLY, SHARE, UPDATE, LICENCES, PAUSE_ALL, STOP, NOTE_LINK, NOTE_FIND, NOTE_FILES, NOTE_MORE, NOTE_MOVE, NOTE_TAG, NOTE_PHOTO, NOTE_CAMERA, NOTE_CHOICE }
+enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, CAMERA, PICTURE, PAPER, DRAWN, TELL, WHO, GIVE, WHEN, WORDS, SURE, ONLY, SHARE, UPDATE, LICENCES, PAUSE_ALL, STOP, NOTE_LINK, NOTE_FIND, NOTE_FILES, NOTE_MORE, NOTE_MOVE, NOTE_TAG, NOTE_PHOTO, NOTE_CAMERA, NOTE_CHOICE }
 
 /** Where the person is. It outlives the lock, so that they are there again after it. */
 @Stable
@@ -115,9 +116,18 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
         this.about = about
     }
 
+    /** What fills the screen, and the chat stands as it was under it. */
+    fun open(what: Drawn) {
+        over(SheetKind.DRAWN)
+        drawn = what
+    }
+    var drawn by mutableStateOf<Drawn?>(null)
+        private set
+
     fun close() {
         sheet = null
         about = ""
+        drawn = null
     }
 
     val canGoBack get() = sheet != null || screen != null || isNew || task != null || chat != null || tab != Tab.HOME

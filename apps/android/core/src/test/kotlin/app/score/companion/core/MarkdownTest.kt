@@ -28,6 +28,7 @@ class MarkdownTest {
         is Block.Quote -> "quote[${block.blocks.joinToString("; ", transform = ::show)}]"
         is Block.Table -> "table ${(listOf(block.head) + block.rows).joinToString(" / ") { it.joinToString(",", transform = ::said) }}"
         is Block.Rule -> "rule"
+        is Block.Drawing, is Block.Picture -> error("Nothing is drawn unless it is asked for")
     }
     private fun shown(text: String) = blocks(text).map(::show)
 
@@ -85,7 +86,7 @@ class MarkdownTest {
             is Block.Code -> listOf(Marked(it.language.takeIf { name -> name != "html" }.orEmpty()), Marked(it.text))
             is Block.Quote -> allOf(it.blocks)
             is Block.Table -> it.head + it.rows.flatten()
-            is Block.Rule -> emptyList()
+            is Block.Rule, is Block.Drawing, is Block.Picture -> emptyList()
         }
     }
 

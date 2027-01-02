@@ -1,6 +1,7 @@
 package app.score.companion
 
 import java.io.File
+import java.security.MessageDigest
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,7 +76,7 @@ class PromisesTest {
         assertTrue(all.size > 25)
         fun where(words: String) = all.filterValues { Regex(words).containsMatchIn(it) }.keys
         assertEquals(emptySet<String>(), where("""android\.util\.Log\b|\bLog\.[dweiv]\(|\bprintln?\(|printStackTrace|System\.(out|err)|Timber|java\.util\.logging"""))
-        assertEquals(setOf("PinnedTls.kt"), where("""\bSocket\(|SSLContext|OkHttpClient\.Builder|HttpURLConnection\b.*open|URL\(|WebView|DownloadManager"""))
+        assertEquals(setOf("PinnedTls.kt"), where("""\bSocket\(|SSLContext|OkHttpClient\.Builder|HttpURLConnection\b.*open|(?<!load)URL\(|DownloadManager"""))
         assertEquals(emptySet<String>(), where("""SharedPreferences|DataStore|SQLiteDatabase|openFileOutput|externalCacheDir|getExternal|ClipboardManager|cacheDir"""))
         // OwnApp.kt: a newer app lies there for the moment in which Android reads it. It is no secret.
         assertEquals(setOf("SealedFile.kt", "Vault.kt", "OwnApp.kt"), where("""outputStream\(\)|writeBytes|writeText"""))
@@ -97,6 +98,35 @@ class PromisesTest {
         // Cut to its round corners, which a surface of its own isn't; and a key that needs an unlocked phone fails on Android 10 to 14.
         assertEquals(setOf("CameraView.kt", "PhotoCamera.kt"), where("""ImplementationMode\.EMBEDDED"""))
         assertEquals(emptySet<String>(), where("""ImplementationMode\.EXTERNAL|setUnlockedDeviceRequired"""))
+    }
+
+    /** Agents' pages are drawn by one view, and its walls are checked line by line; what a page can really do there, DrawnViewTest and an emulator show. */
+    @Test
+    fun `only the walled view draws pages, and no line of it lets one out`() {
+        val all = sources()
+        fun where(words: String) = all.filterValues { Regex(words).containsMatchIn(it) }.keys
+        assertEquals(setOf("DrawnView.kt", "Silent.kt", "Nowhere.kt"), where("""android\.webkit\."""))
+        assertEquals(setOf("DrawnView.kt"), where("""\bWebView\(context\)|loadUrl\("""))
+        assertEquals(emptySet<String>(), where("""addJavascriptInterface|@JavascriptInterface|addWebMessageListener|postWebMessage|loadData|postUrl|setWebContentsDebuggingEnabled|AssetLoader"""))
+        val view = all.getValue("DrawnView.kt")
+        for (wall in listOf("blockNetworkLoads = true", "allowFileAccess = false", "allowContentAccess = false", "domStorageEnabled = false", "safeBrowsingEnabled = false", "setAcceptCookie(false)", "LOAD_NO_CACHE", "setGeolocationEnabled(false)"))
+            assertTrue(wall, wall in view)
+        // The page is loaded only after all that the WebView itself may send was led nowhere.
+        assertEquals(1, Regex("loadUrl").findAll(view).count())
+        assertTrue("Nowhere.lead(context.mainExecutor) { web?.loadUrl(PAGE) }" in view)
+        val told = manifest.all("meta-data").associate { it.android("name") to it.android("value") }
+        assertEquals("true", told["android.webkit.WebView.MetricsOptOut"])
+        assertEquals("false", told["android.webkit.WebView.EnableSafeBrowsing"])
+    }
+
+    /** Mermaid reads what agents write. It is the file that its makers published, and the one that the web has. */
+    @Test
+    fun `Mermaid is the known file, and the web's version`() {
+        val file = File(app, "src/main/assets").listFiles()!!.single()
+        assertEquals("mermaid-13.0.0.min.js", file.name)
+        assertEquals("bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5", MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) })
+        assertTrue("\"${file.name}\"" in sources().getValue("CompanionApp.kt"))
+        Regex("""\n {2}mermaid@([\d.]+):""").find(File(app, "../../../pnpm-lock.yaml").readText())?.let { assertEquals("mermaid-${it.groupValues[1]}.min.js", file.name) }
     }
 
     /** A picture of an agent's screen stands in memory and nowhere else, and nothing on the phone can type or press in that screen. */

@@ -25,7 +25,10 @@ import okio.BufferedSink
 
 /** What one try at one address brought. */
 sealed interface Attempt {
-    class Answer(val status: Int, val isJson: Boolean, val body: String, val file: ByteArray? = null, val tag: String? = null) : Attempt
+    /** `says`: what Score tells of a file in its head, by names that begin with `x-score-`. */
+    class Answer(
+        val status: Int, val isJson: Boolean, val body: String, val file: ByteArray? = null, val tag: String? = null, val says: Map<String, String> = emptyMap(),
+    ) : Attempt
 
     /** Nobody there who answers in time and is Score. A stranger at this address, a computer of another network, heard nothing. */
     data class Silence(val failure: Failure) : Attempt
@@ -164,7 +167,8 @@ class Line(private val address: Address, private val tls: PinnedTls, times: Time
         val source = response.body.source()
         if (ask.wantsFile && response.isSuccessful) {
             if (source.request(ask.mostBytes + 1)) throw IOException("Too large")
-            return Attempt.Answer(response.code, false, "", source.readByteArray(), response.header("etag"))
+            val says = response.headers.toMap().mapKeys { it.key.lowercase() }.filterKeys { it.startsWith("x-score-") }
+            return Attempt.Answer(response.code, false, "", source.readByteArray(), response.header("etag"), says)
         }
         if (source.request(LARGEST + 1)) throw IOException("Too large")
         val isJson = response.body.contentType()?.let { it.type == "application" && it.subtype == "json" } == true

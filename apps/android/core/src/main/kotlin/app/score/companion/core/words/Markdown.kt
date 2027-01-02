@@ -10,12 +10,18 @@ sealed interface Block {
     /** `sign`: a dot, a number, or null with `isDone` for a box to tick. */
     data class Item(val sign: String, val isDone: Boolean?, val text: Marked, override val depth: Int) : Block
 
-    /** Also HTML: it is shown and never run. */
+    /** Also HTML that is no whole page: it is shown and never run. */
     data class Code(val text: String, val language: String, override val depth: Int = 0) : Block
     data class Quote(val blocks: List<Block>, override val depth: Int = 0) : Block
     /** `more`: so many rows are left out. */
     data class Table(val head: List<Marked>, val rows: List<List<Marked>>, override val depth: Int = 0, val more: Int = 0) : Block
     data class Rule(override val depth: Int = 0) : Block
+
+    /** Drawn in a space of its own, or its code in the same space. `isReady`: false while the reply is written. */
+    class Drawing(val drawn: Drawn, val isReady: Boolean, override val depth: Int = 0) : Block
+
+    /** What the reply names as a picture; its bytes are asked for by its number. */
+    class Picture(val named: Named, override val depth: Int = 0) : Block
 }
 
 /**
@@ -69,12 +75,21 @@ private val HIDDEN = Regex("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}&&[^\\n\\u200c\\
 
 /**
  * The Markdown that agents write, read by hand: no HTML, nothing loaded, nothing run. What it doesn't know stands there as it was written, and
- * one run over the text is enough, whatever the text holds.
+ * one run over the text is enough, whatever the text holds. `draws`: a whole page, an SVG or a diagram in it is no code but something to draw.
  */
-fun blocksOf(text: String, budget: Budget = Budget()): List<Block> =
-    Blocks(budget.text(text).replace("\r\n", "\n").replace("\t", "    ").replace(HIDDEN, "").split('\n'), 0, budget).read()
+fun blocksOf(text: String, budget: Budget = Budget(), draws: Draws = Draws.NOTHING, named: List<Named> = emptyList()): List<Block> {
+    val taken = takenOut(text, draws, named)
+    return Blocks(seen(budget.text(taken.lines.joinToString("\n"))).split('\n'), 0, budget, taken).read()
+}
 
-private class Blocks(private val lines: List<String>, private val inQuotes: Int, private val budget: Budget) {
+private fun seen(text: String) = text.replace("\r\n", "\n").replace("\t", "    ").replace(HIDDEN, "")
+
+/** The code of a drawing, as much of it as a message may have. `isCut`: it goes on. */
+class ShownCode(val text: String, val isCut: Boolean)
+fun shownCode(drawn: Drawn): ShownCode = Budget().let { budget -> seen(budget.text(drawn.text)).let { ShownCode(it, budget.isCut) } }
+
+private class Blocks(private val lines: List<String>, private val inQuotes: Int, private val budget: Budget, private val taken: Taken = Taken(emptyList())) {
+    private val waiting = ArrayDeque(taken.named.toList().sortedBy { it.first })
     private val found = mutableListOf<Block>()
     private var n = 0
 
@@ -85,18 +100,19 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int,
     fun read(): List<Block> {
         var afterBlank = true
         while (n < lines.size) {
+            pictures()
             val line = lines[n]
             if (line.isBlank()) {
                 n++
                 afterBlank = true
                 continue
             }
-            if (!budget.block()) break
+            if (!budget.block()) return found
             val indent = indentOf(line)
             // After a gap only what is moved in still belongs to the list.
             if (afterBlank && itemOf(line) == null) while (levels.isNotEmpty() && indent <= levels.last()) levels.removeAt(levels.size - 1)
             when {
-                fenceOf(line) != null -> fenced(line, indent)
+                Fence.of(line) != null -> fenced(line, indent)
                 afterBlank && depth == 0 && indent >= 4 -> indented()
                 headingOf(line) != null -> heading(line)
                 isRule(line) -> found.add(Block.Rule(depth)).also { n++ }
@@ -108,22 +124,30 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int,
             }
             afterBlank = false
         }
+        pictures()
         return found
     }
 
+    /** Those named in the lines that were read: each stands under the words it was named in. */
+    private fun pictures() {
+        while (waiting.isNotEmpty() && waiting.first().first < n) for (one in waiting.removeFirst().second) if (budget.block()) found += Block.Picture(one, depth)
+    }
+
+    /** What was taken out of this line. Inside other code it is code like the rest. */
+    private fun putBack(line: Int): List<String> = taken.drawn[line]?.let { seen(budget.text(it.drawn.text)).split('\n') }.orEmpty()
+
     private fun fenced(first: String, indent: Int) {
         levels.dropTo(indent)
-        val fence = checkNotNull(fenceOf(first))
-        val language = first.substring(indent + fence.length).trim()
+        val fence = checkNotNull(Fence.of(first))
+        val drawn = taken.drawn[n++]
         val inside = mutableListOf<String>()
-        n++
         while (n < lines.size) {
             val line = lines[n++]
-            val end = fenceOf(line)
-            if (end != null && end[0] == fence[0] && end.length >= fence.length && line.trim().length == end.length) break
-            inside += line.drop(minOf(indent, indentOf(line)))
+            if (fence.endsAt(line)) break
+            inside += fence.inside(line)
+            inside += putBack(n - 1)
         }
-        found += Block.Code(inside.joinToString("\n"), language, depth)
+        found += if (drawn != null) Block.Drawing(drawn.drawn, drawn.isReady, depth) else Block.Code(inside.joinToString("\n"), fence.language, depth)
     }
 
     private fun indented() {
@@ -157,7 +181,7 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int,
         return all.toString()
     }
 
-    private fun begins(line: String) = line.isBlank() || fenceOf(line) != null || headingOf(line) != null || isRule(line) || itemOf(line) != null ||
+    private fun begins(line: String) = line.isBlank() || Fence.of(line) != null || headingOf(line) != null || isRule(line) || itemOf(line) != null ||
         line[indentOf(line)] == '>' || isHtml(line) || isTable()
 
     private fun quote() {
@@ -191,7 +215,7 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int,
 
     private fun html() {
         val inside = mutableListOf<String>()
-        while (n < lines.size && lines[n].isNotBlank()) inside += lines[n++]
+        while (n < lines.size && lines[n].isNotBlank()) inside += listOf(lines[n]) + putBack(n++)
         found += Block.Code(inside.joinToString("\n"), "html", depth)
     }
 
@@ -200,16 +224,6 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int,
 
         fun ArrayDeque<Int>.dropTo(indent: Int) {
             while (isNotEmpty() && last() >= indent) removeAt(size - 1)
-        }
-
-        fun indentOf(line: String): Int = line.indexOfFirst { it != ' ' }.let { if (it < 0) line.length else it }
-
-        fun fenceOf(line: String): String? {
-            val rest = line.trimStart()
-            val sign = rest.firstOrNull()?.takeIf { it == '`' || it == '~' } ?: return null
-            val fence = rest.takeWhile { it == sign }
-            // ```like this``` on one line is a word of code.
-            return fence.takeIf { it.length >= 3 && (sign == '~' || '`' !in rest.substring(it.length)) }
         }
 
         fun headingOf(line: String): Int? {
