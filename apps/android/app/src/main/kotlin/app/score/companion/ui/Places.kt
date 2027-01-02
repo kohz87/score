@@ -157,7 +157,7 @@ private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav,
         SheetKind.CAMERA -> if (chat != null) TakePicture({ presses.took(chat, it); nav.close() }, nav::close)
         SheetKind.PICTURE -> fileAt(chat, nav, inside)?.let { PictureView(it, presses, nav::close) }
         SheetKind.PAPER -> fileAt(chat, nav, inside)?.let { PaperView(it, presses, nav::close) }
-        SheetKind.DRAWN -> nav.drawn?.let { DrawnPage(it, presses, nav::close) }
+        SheetKind.DRAWN -> nav.drawn?.let { DrawnPage(it, nav.drawnFrom, presses, nav::close) }
         SheetKind.ONLY -> OnlySheet(inside, board, nav::close)
         SheetKind.SHARE -> ShareSheet(inside, presses, nav)
         SheetKind.UPDATE -> UpdateSheet(inside, presses, nav::close)

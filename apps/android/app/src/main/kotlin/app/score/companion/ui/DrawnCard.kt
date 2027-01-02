@@ -54,6 +54,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.score.companion.core.api.Agent
+import app.score.companion.core.api.Message
+import app.score.companion.core.api.lineOf
 import app.score.companion.core.drawn.Inks
 import app.score.companion.core.words.Drawn
 import app.score.companion.core.words.DrawnKind
@@ -93,7 +96,7 @@ fun Small(words: String, name: String, onClick: () -> Unit) = Box(
 
 /** A page, a drawing or a diagram in the chat, drawn at once in a space that keeps its size. `isReady`: false while its reply is written. */
 @Composable
-fun DrawnCard(drawn: Drawn, isReady: Boolean, world: ChatWorld, modifier: Modifier = Modifier.height(roomOf(drawn.kind))) {
+fun DrawnCard(drawn: Drawn, isReady: Boolean, message: Message, world: ChatWorld, modifier: Modifier = Modifier.height(roomOf(drawn.kind))) {
     var showsCode by rememberSaveable { mutableStateOf(false) }
     val drawings = world.presses.drawings
     val id = remember { Any() }
@@ -104,7 +107,7 @@ fun DrawnCard(drawn: Drawn, isReady: Boolean, world: ChatWorld, modifier: Modifi
             // What has a mistake has no way back.
             if (isCode && (face as? Face.Fails)?.isForGood != true) Small("Drawing", "Draw ${drawn.title}") { if (showsCode) showsCode = false else drawings.again(id) }
             else if (!isCode) Small("Code", "Code of ${drawn.title}") { showsCode = true }
-            Small("Open", "Open ${drawn.title}") { world.nav.open(drawn) }
+            Small("Open", "Open ${drawn.title}") { world.nav.open(drawn, fromOf(drawn, world.inside.agents[message.agentId])) }
         }
     }) {
         when {
@@ -115,13 +118,16 @@ fun DrawnCard(drawn: Drawn, isReady: Boolean, world: ChatWorld, modifier: Modifi
     }
 }
 
+/** Who made it, by what Score knows: the title above it is the page's own, and may say anything. */
+private fun fromOf(drawn: Drawn, agent: Agent?) = agent?.name?.let { lineOf(it, 60) }?.ifEmpty { null }?.let { "${drawn.kind.title} by $it" } ?: "From a reply"
+
 /** The same, filling the screen. Two fingers make it larger. */
 @Composable
-fun DrawnPage(drawn: Drawn, presses: ChatPresses, onClose: () -> Unit) = Column(
+fun DrawnPage(drawn: Drawn, from: String, presses: ChatPresses, onClose: () -> Unit) = Column(
     // A press here isn't one on what lies under it.
     Modifier.fillMaxSize().background(colors.ground).pointerInput(Unit) { detectTapGestures { } }.semantics { paneTitle = drawn.title },
 ) {
-    PageBar(drawn.title, onClose)
+    PageBar(drawn.title, onClose, under = from, isTight = true)
     val id = remember { Any() }
     val face = faceOf(id, drawn, presses.drawings)
     Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).clipToBounds(), Alignment.Center) {

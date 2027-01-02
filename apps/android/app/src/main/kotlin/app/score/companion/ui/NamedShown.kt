@@ -48,7 +48,7 @@ fun NamedShown(named: Named, message: Message, world: ChatWorld) {
     if (isHome && shot == null) LaunchedEffect(file) { presses.load(file) }
     val room = if (kind != null) Modifier.height(roomOf(kind)) else Modifier.fillMaxWidth().aspectRatio(1.4f)
     when {
-        shot is Shot.Page -> DrawnCard(shot.drawn, true, world, room)
+        shot is Shot.Page -> DrawnCard(shot.drawn, true, message, world, room)
         kind != null && shot !is Shot.There -> DrawnFrame(file.name, room) { NotYet(file, shot, Modifier.fillMaxSize(), presses) }
         shot is Shot.There -> Box(
             room.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.raised).clickable(role = Role.Button) { world.nav.over(SheetKind.PICTURE, "${file.messageId}\n${file.n}\nnamed") }

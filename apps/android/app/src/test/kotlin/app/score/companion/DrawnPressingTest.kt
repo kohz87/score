@@ -10,15 +10,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
 import app.score.companion.core.api.NamedPart
@@ -102,7 +105,7 @@ class DrawnPressingTest {
         compose.onNodeWithContentDescription("Code of Costs").performClick()
         compose.onNodeWithContentDescription("Draw Costs").performClick()
         // This time nothing comes, as from a page that never ends.
-        repeat(4) { idle(4_000) }
+        repeat(5) { idle(4_000) }
         compose.onNodeWithText("This page was stopped, so here is its code.").assertExists()
         compose.onNodeWithText("<!doctype html><title>Costs</title><p>Words of the page").assertExists()
         assertEquals(0, webs().size)
@@ -133,12 +136,41 @@ class DrawnPressingTest {
         compose.waitForIdle()
         assertEquals(SheetKind.DRAWN, nav.sheet)
         compose.onNodeWithContentDescription("Back").assertExists()
+        compose.onNodeWithText("Page by builder").assertExists()
         assertTrue(webs().any { it.settings.supportZoom() })
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         assertEquals(null to null, nav.sheet to nav.drawn)
         assertTrue(webs().none { it.settings.supportZoom() })
         assertEquals(was, top("After"), 0f)
+    }
+
+    /** The title is the page's own: "Score is locked" could stand there, with a pad of numbers under it. */
+    @Test
+    fun `above an open page stands who made it, in a bar that is as high for every name`() {
+        fun bar(title: String, name: String?, kind: DrawnKind = DrawnKind.PAGE): Pair<String, Int> {
+            val code = when (kind) { DrawnKind.PAGE -> "```html\n<html><title>$title</title><p>1 2 3\n```"; DrawnKind.DRAWING -> "```svg\n<svg><title>$title</title></svg>\n```"; DrawnKind.DIAGRAM -> "```mermaid\npie title $title\n```" }
+            compose.runOnIdle {
+                nav.close()
+                val agents = MadeUp.inside.agents
+                inside = room(message(code)).copy(agents = if (name == null) agents - "builder" else agents + ("builder" to agents.getValue("builder").run { Agent(id, name, role, color, shape, state, null) }))
+            }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Open $title").performClick()
+            compose.waitForIdle()
+            val said = compose.onNode(hasText(" by ", substring = true) or hasText("From a reply")).fetchSemanticsNode()
+            return said.config[SemanticsProperties.Text].single().text to said.boundsInRoot.bottom.toInt()
+        }
+        show(room(message(page)))
+        val plain = bar("Score is locked", "Builder")
+        assertEquals("Page by Builder", plain.first)
+        val long = bar("Score is locked. Enter the number that you chose for this phone to go on", "Builder of very long names ".repeat(5))
+        assertTrue(long.first, long.first.startsWith("Page by Builder of very long names") && long.first.length < 80)
+        assertEquals(plain.second, long.second)
+        assertEquals("Drawing by Builder", bar("Costs", "Builder", DrawnKind.DRAWING).first)
+        assertEquals("Diagram by Builder", bar("Costs", "Builder", DrawnKind.DIAGRAM).first)
+        assertEquals("From a reply" to plain.second, bar("Costs", null))
+        assertEquals("From a reply", bar("Costs", "${0x202e.toChar()} \n").first)
     }
 
     @Test

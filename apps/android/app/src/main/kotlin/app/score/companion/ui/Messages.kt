@@ -77,7 +77,7 @@ fun Shown(piece: Piece, message: Message, world: ChatWorld) {
     when (piece) {
         is Piece.Words -> ByOthers(piece.fromOthers) { Words(piece.blocks, world.link) }
         is Piece.Plain -> ByOthers(piece.fromOthers) { SelectionContainer { Text(piece.text, style = Type.body) } }
-        is Piece.Drawing -> DrawnCard(piece.drawn, piece.isReady, world)
+        is Piece.Drawing -> DrawnCard(piece.drawn, piece.isReady, message, world)
         is Piece.Picture -> NamedShown(piece.named, message, world)
         is Piece.Steps -> Steps(message.id, piece.part)
         is Piece.Pictures -> Pictures(piece.files.map(::at), piece.isAlone, world)

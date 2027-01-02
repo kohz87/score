@@ -111,14 +111,14 @@ internal fun Modifier.bar(hasBack: Boolean) = fillMaxWidth().windowInsetsPadding
     // The number at the bell grows upwards with the letters, and has to stay clear of the edge.
     .heightIn(min = 64.dp).padding(start = if (hasBack) 8.dp else 16.dp, top = 10.dp + 24.dp * (LocalDensity.current.fontScale - 1).coerceIn(0f, 1f), end = 16.dp, bottom = 12.dp)
 
-/** The bar of a page that lies over a place: the way back, what it is, and what goes with it. */
+/** The bar of a page that lies over a place: the way back, what it is, and what goes with it. `isTight`: one line each, whatever they say. */
 @Composable
-fun PageBar(title: String, onBack: () -> Unit, sign: Sign = Sign.BACK, under: String? = null, beside: @Composable () -> Unit = { }) =
+fun PageBar(title: String, onBack: () -> Unit, sign: Sign = Sign.BACK, under: String? = null, isTight: Boolean = false, beside: @Composable () -> Unit = { }) =
     Row(Modifier.bar(hasBack = true), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
         SignButton(sign, if (sign == Sign.BACK) "Back" else "Close", onBack)
         Column(Modifier.weight(1f)) {
-            Text(title, Modifier.semantics { heading() }, style = Type.agent, maxLines = if (under == null) 1 else 2, overflow = TextOverflow.Ellipsis)
-            if (under != null) Text(under, color = colors.muted, style = Type.under)
+            Text(title, Modifier.semantics { heading() }, style = Type.agent, maxLines = if (under == null || isTight) 1 else 2, overflow = TextOverflow.Ellipsis)
+            if (under != null) Text(under, color = colors.muted, style = Type.under, maxLines = if (isTight) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
         }
         beside()
     }

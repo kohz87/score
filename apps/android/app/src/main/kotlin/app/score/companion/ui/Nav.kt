@@ -116,11 +116,14 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
         this.about = about
     }
 
-    /** What fills the screen, and the chat stands as it was under it. */
-    fun open(what: Drawn) {
+    /** What fills the screen, and the chat stands as it was under it. `from`: who made it, in Score's words. */
+    fun open(what: Drawn, from: String) {
         over(SheetKind.DRAWN)
         drawn = what
+        drawnFrom = from
     }
+    var drawnFrom = ""
+        private set
     var drawn by mutableStateOf<Drawn?>(null)
         private set
 
