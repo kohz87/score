@@ -51,44 +51,60 @@ const runOf = (token: string, length: number) =>
   token.repeat(Math.ceil(length / token.length)).slice(0, length)
 
 type Read = (text: string) => unknown
-/** The least of some tries: another program's work is no fault of this one. */
-function took(read: Read, text: string, most: number): number {
-  let least = Infinity
-  for (let n = 0; n < 4 && least >= most; n++) {
-    const from = performance.now()
-    read(text)
-    least = Math.min(least, performance.now() - from)
-  }
-  return least
+/**
+ * The work of a run in ms: the processor time of this thread alone, as in engine/command-check-time.test.ts. A clock also counts
+ * the time that other programs had the processor.
+ */
+function workOf(read: Read, text: string): number {
+  const from = process.threadCpuUsage()
+  read(text)
+  const { user, system } = process.threadCpuUsage(from)
+  return (user + system) / 1000
 }
-/** Half a second for 1 MB, and as much less for less. */
-const isSlow = (read: Read, text: string) => {
+/** Half a second for 1 MB, and as much less for less. The least of some tries. */
+function isOver(read: Read, text: string): boolean {
   const most = (500 * text.length) / MB
-  return took(read, text, most) >= most
+  for (let n = 0; n < 4; n++) if (workOf(read, text) < most) return false
+  return true
+}
+type Long = (length: number) => string
+/**
+ * Whether a text takes clearly more work than its quarter read four times: with a square it is four times as much. This is the same
+ * on every computer. In turn, so that a busy moment meets both alike; more runs bring both nearer to their true least. Both are
+ * of one size, because the processor time of a thread is only right to some milliseconds: a short text alone may seem to take none.
+ */
+function outgrows(read: Read, textOf: Long, length: number, runs: number): boolean {
+  const fourTimes: Read = (text) => {
+    for (let n = 0; n < 4; n++) read(text)
+  }
+  let parts = Infinity
+  let whole = Infinity
+  for (let run = 1; run <= runs; run++) {
+    parts = Math.min(parts, workOf(fourTimes, textOf(length / 4)))
+    whole = Math.min(whole, workOf(read, textOf(length)))
+    // Small numbers are noise.
+    if (run >= 3 && whole < parts * 2 + 5) return false
+  }
+  return true
 }
 /**
- * What takes the square of its length is over that at a short text too: each token is tried with a run of each other in little
- * time. What looks slow there is tried with more and more, up to the whole: some read only so much of a text.
+ * Slow is what is over the limit and outgrows its text: the limit alone is a matter of the computer. Each token is tried with a
+ * run of each other at a short text, where a square is over the limit too. Some read only the beginning of a text and grow no
+ * more behind it: so it is looked at again further on.
  */
-const TRIED = [MB / 200, MB / 50, MB / 12, MB / 4, MB]
-function slow(read: Read) {
-  const found: string[] = []
+function slow(read: Read): string[] {
+  const isSlow = (textOf: Long) =>
+    isOver(read, textOf(MB / 200)) &&
+    outgrows(read, textOf, MB / 50, 10) &&
+    outgrows(read, textOf, MB / 12, 3)
   for (const one of TOKENS) {
-    if (isSlow(read, runOf(one, MB))) found.push(JSON.stringify(one))
-    for (const other of TOKENS) {
-      if (found.length > 3) return found
-      // Over at one length and not at the next: it has an end.
-      let over = 0
-      for (const length of TRIED) {
-        if (!isSlow(read, one + runOf(other, length))) break
-        over++
-        // By now it would take many seconds at the whole.
-        if (over === 3) break
-      }
-      if (over === 3) found.push(`${JSON.stringify(one)}, then many ${JSON.stringify(other)}`)
-    }
+    for (const other of TOKENS)
+      if (isSlow((length) => one + runOf(other, length)))
+        return [`${JSON.stringify(one)}, then many ${JSON.stringify(other)}`]
+    const whole: Long = (length) => runOf(one, length)
+    if (isOver(read, whole(MB)) && outgrows(read, whole, MB, 7)) return [JSON.stringify(one)]
   }
-  return found
+  return []
 }
 const asUsed =
   (pattern: RegExp): Read =>
@@ -96,6 +112,17 @@ const asUsed =
     pattern.lastIndex = 0
     return pattern.global ? text.replace(pattern, '') : pattern.exec(text)
   }
+
+// Those that were wrong, and one that only takes long: 300 signs at each place.
+test.each([
+  [/@import(?!\s*(?:url\(\s*)?["']?\s*https?:\/\/)/i, true],
+  [/\bfrom\s*["'](?!data:)|\bimport\s*\(?\s*["'](?!data:)/i, true],
+  [/!\[([^\]\n]{0,300})\]\(/gi, false],
+])(
+  'the measure tells a square from what is only long: %s',
+  (pattern, isSquare) => expect(slow(asUsed(pattern)).length > 0).toBe(isSquare),
+  120_000,
+)
 
 /** Every pattern that is written in a file, and how many are put together there. */
 function patternsOf(path: string) {
@@ -141,7 +168,7 @@ beforeAll(async () => {
 afterAll(() => void (globalThis.RegExp = Usual))
 
 test.each(READERS)(
-  'each pattern of %s reads 1 MB of anything in half a second',
+  'each pattern of %s reads anything in time that grows with it',
   (path) => {
     const { written, made } = patternsOf(path)
     const heard = built.get(path) ?? []
@@ -168,7 +195,7 @@ const PLACES: Record<string, (text: string) => string> = {
   'a diagram': (text) => `---\n${text}\n---\n${text}`,
 }
 test.each(Object.keys(PLACES))(
-  'a page, a drawing or a diagram with anything in %s is looked at in half a second',
+  'a page, a drawing or a diagram with anything in %s is looked at in time that grows with it',
   (place) => {
     const reads: Record<string, Read> = {
       drawnBlock: (code) => drawnBlock({ language: null, code }),
@@ -188,7 +215,7 @@ test.each(Object.keys(PLACES))(
 )
 
 test.each(['', '![', '![a](', '![a](a.png) '])(
-  'a reply that begins with "%s" is looked through in half a second',
+  'a reply that begins with "%s" is looked through in time that grows with it',
   (begins) => {
     const reads: Record<string, Read> = {
       namedPictures,
