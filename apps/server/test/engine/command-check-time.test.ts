@@ -55,17 +55,28 @@ function workOf(run: () => unknown): number {
 const least = (run: () => unknown, runs: number): number =>
   Math.min(...Array.from({ length: runs }, () => workOf(run)))
 
-/** Whether the whole text takes about twice what its half takes. In turn, so that a busy moment meets both alike. */
-function isLinear(work: (text: string) => unknown, text: string): boolean {
-  const half = text.slice(0, SIZE / 2)
-  const short: number[] = []
-  const long: number[] = []
-  for (let run = 0; run < 7; run += 1) {
-    short.push(workOf(() => work(half)))
-    long.push(workOf(() => work(text)))
+/**
+ * Whether the whole text takes about four times what its quarter takes; with a square it would be sixteen times. In turn,
+ * so that a busy moment meets both alike. More runs only bring both nearer to their true least, so a text that looks slow
+ * after seven gets up to `most`: on GitHub's shared processors seven were sometimes too few.
+ */
+function isLinear(work: (text: string) => unknown, text: string, most = 7): boolean {
+  const quarter = text.slice(0, SIZE / 4)
+  let short = Infinity
+  let long = Infinity
+  for (let run = 1; run <= most; run += 1) {
+    short = Math.min(
+      short,
+      workOf(() => work(quarter)),
+    )
+    long = Math.min(
+      long,
+      workOf(() => work(text)),
+    )
+    // Small numbers are noise.
+    if (run >= 7 && long < short * 8 + 5) return true
   }
-  // With a square it would be four times as much. Small numbers are noise.
-  return Math.min(...long) < Math.min(...short) * 3 + 5
+  return false
 }
 
 test('32 KB made to be slow takes under 50 ms of work (150 on GitHub), and a common command far less', () => {
@@ -82,11 +93,11 @@ test('32 KB made to be slow takes under 50 ms of work (150 on GitHub), and a com
   expect(common).toBeLessThan(5)
 }, 30_000)
 
-test('twice the text takes about twice the work', () => {
+test('four times the text takes about four times the work', () => {
   // The eight slowest shapes.
   const shapes = hostile.map((text) => ({ text, ms: least(() => checkCommand(text), 1) }))
   for (const { text } of shapes.sort((a, b) => b.ms - a.ms).slice(0, 8))
-    expect({ text: text.slice(0, 24), linear: isLinear(checkCommand, text) }).toEqual({
+    expect({ text: text.slice(0, 24), linear: isLinear(checkCommand, text, 28) }).toEqual({
       text: text.slice(0, 24),
       linear: true,
     })
