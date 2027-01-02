@@ -111,9 +111,9 @@ An agent can show pictures in its reply: ask it to. They have to lie in the fold
 one can't be shown, its words stand there with the reason.
 
 **Charts, diagrams and pages are drawn in the reply.** Ask for a pie chart, a plan as a diagram or a small page, and you see it as soon as the reply is done, here and in the
-phone app. **Code** shows what the agent wrote, in the same place, and **Drawing** brings it back. **Open larger** shows it beside the chat, and **Save to Files** keeps it. A chart or page the agent saved
+phone app. **Code** shows what the agent wrote, in the same place, and **Drawing** brings it back. **Open larger** shows it over the page, where a drawing can be enlarged and moved, and **Save to Files** keeps it. Above each stands whose it is, such as “Page by Ada”: what comes after that is the agent’s own title. A chart or page the agent saved
 in its folder is shown too when it names the file. None of these can load anything from the internet, or reach Score or your files. A diagram with a mistake in it shows its
-code instead, and a page that hangs or keeps taking the keyboard is stopped. A few lines of HTML, and pages in your own messages, wait for **Preview**.
+code instead, and so does a page that needs scripts from other files; **Drawing** shows that one all the same. A page that hangs, takes the keyboard or moves the chat is stopped. A few lines of HTML, and pages in your own messages, wait for **Preview**.
 
 ### Start a job
 

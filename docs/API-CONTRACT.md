@@ -962,9 +962,12 @@ ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/
     another language, and for an SVG as a page. Which blocks a client draws without a press is `drawnBlock` of
     `packages/contract/src/drawn-blocks.ts` (decision 284): a whole HTML page, a whole SVG that isn't too heavy, a Mermaid diagram, in an
     agent's own text. The title is `drawnTitle`. Until somebody presses in it, the guard of a page holds its focus and scrolling, and it answers
-    a `MessagePort` that Score's window gives it: any message with the same, and `'moved'` when it scrolled what is around it.
+    a `MessagePort` that Score's window gives it: any message with `null`; and it says `'pressed'` at a real press in it, `'taken'` when it got the keyboard and
+    `'moved'` when it scrolled what is around it, both without a press.
   - **S** `GET /api/diagram-frame` → `text/html`: the closed page in which the web runs Mermaid (decision 284). It takes one message from its
-    parent, the program as text with a port, and then `{ n; text; dark }` → `{ n; svg; width; height }` or `{ n; why: 'mistake'|'large'|'slow'|'broken' }`.
+    parent, the program as text with a port, and then `{ n; text; dark }` → `{ n; svg; width; height }` or `{ n; why: 'mistake'|'large'|'slow'|'broken' }`. Any other message is passed over.
+  - **S** `GET /api/drawing-frame` → `text/html`: the closed page in which the web paints one SVG (decision 284). It takes one message from its parent,
+    the SVG as text with a port, and answers `{ width; height }` once it is painted, or `'broken'`; then any message with `null`.
   - **S** `GET /api/jobs/:jobId/workbench` → `Workbench` (PLAN 11.6a; schemas in `packages/contract/src/workbench.ts`),
     derived on read and **read-only** (no route under it accepts input; nothing types, clicks or takes over): `files:
 { path; language; exact; lines: { n; text; by: agentId | null }[]; cursors: { agentId; line | null; at }[];
@@ -1781,7 +1784,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   with a dot in front, asked for or behind a link), `404 not_found`, `409 workspace_unavailable`, `413 payload_too_large` (also
   more than 40 million pixels), `415 not_a_picture` (also a broken head). Since decision 284 also a `.svg` (≤ 1 MiB, clean UTF-8, a whole drawing that
   isn't too heavy): `image/svg+xml` with a policy that lets nothing run or load; and a `.html`/`.htm` (≤ 1 MiB): without `view` its title as `ReplyPageSchema`
-  `{ kind: 'page'; title }`, with `view=page[&scripts=1]` the page in the walls of `GET /api/media/:mediaId?view=page`.
+  `{ kind: 'page'; title; needsFiles }` (`needsFiles`: its scripts are in other files, `pageNeedsFiles`), with `view=page[&scripts=1]` the page in the walls of `GET /api/media/:mediaId?view=page`.
 - **H** `PUT …/workspace/file?path=` `{ content; etag: string | null }` → `{ etag }`. Atomic (temp file in the same directory,
   fsync, rename). `etag: null` creates and refuses an existing file (`409 exists`); a stale etag → `412 precondition_failed`
   with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL. With `etag: null` the folders

@@ -343,9 +343,22 @@ comments and `<?xml … ?>` at the beginning. The language is the first word beh
 | the same | begins with `<svg`, perhaps behind a `<!doctype svg …>`, and ends with `</svg>` | `drawing` |
 | `mermaid`, `mmd` | isn't empty | `diagram` |
 
-Over 1 MB (20,000 signs for a diagram) it stays code, and so does a drawing that comes to more than 200,000 elements with every `<use>` followed, or has `<!ENTITY`
-(`packages/contract/src/svg-weight.ts`). Its title is that of the page, else its first heading; the `<title>` of a drawing before its first shape; `title:`, `accTitle:` or a line `title …` of a diagram.
-Else "Page", "Drawing", "Diagram".
+Over 1 MB (20,000 signs for a diagram) it stays code, and so does a heavy drawing (below). A page whose scripts are in other files shows its code first, with one line why; a missing
+font, style or picture doesn't count (`packages/contract/src/page-files.ts`, and `needsFiles` in `drawn.json`). Its title is that of the page, else its first heading; the `<title>` of a drawing before its first shape; `title:`, `accTitle:` or a line `title …` of a diagram.
+Else "Page", "Drawing", "Diagram". Before it stands whose it is: "Page by <agent>", "Drawing by …", "Diagram by …", or "From a reply".
+
+**A heavy drawing** (`packages/contract/src/svg-weight.ts`; examples for both sides: `apps/server/test/fixtures/phone/heavy-svg.json`). The text is read tag by tag as a browser
+reads XML: quotes respected, the first attribute of a name counts, prefixes are dropped. It is heavy when one of these is true:
+
+- It has `<!ENTITY`, `<!ATTLIST`, `<?xml-stylesheet`, or `@import` in a style.
+- The same `id` stands twice, or an `id` holds `&`, `%` or a backslash.
+- An `href` on anything but `<a>`, or what stands in `url(…)`, holds `&`, `%` or a backslash; or the word `url` is only found once character references and CSS escapes are undone.
+  In a style, comments and CDATA marks are taken out first.
+- It has a `data:` address of any type but png, jpeg, gif, webp, avif or a font.
+- It comes to more than 200,000 elements. A `<use>` counts what it names; `url(#x)` on an element counts `x` once for each element in it, and a `<marker>` also for each letter and number of
+  `d` and `points` in it. Names from a style sheet, a custom property or `<set>`/`<animate>` count at every element but gradients. Elements are inside or named by each other at most 500 deep.
+
+What gets past this must be caught where it is drawn.
 
 ## The stream
 

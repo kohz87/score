@@ -1065,7 +1065,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
 - `apps/web/src/routes/chat/LargePicture.tsx`, `chat-large-picture.css` — any picture of a chat over the whole page: whole first, in its real size on a press; and the small one that opens it, in a message, a step and the box before sending (`LargePicture.test.tsx`).
 - `apps/web/src/routes/chat/StepPicture.tsx` — the picture an agent took of a page, small in its step and large on a press (`StepPicture.test.tsx`).
-- `apps/web/src/routes/chat/ChatPicture.tsx`, `markdown-pictures.ts` — a picture in a reply: its frame, large on a press, or its words and why not; which address Score is asked for, names with spaces, and a half-written one (`ChatPicture.test.tsx`).
+- `apps/web/src/routes/chat/ChatPicture.tsx`, `markdown-pictures.ts` — a picture in a reply: its frame, large on a press, or its words and why not (`not-shown.tsx`); which address Score is asked for, names with spaces, and a half-written one (`ChatPicture.test.tsx`).
 - `apps/web/src/routes/chat/use-step-result.ts` — reads a step’s whole result when the step is opened.
 - `apps/web/src/routes/chat/FileLink.tsx` — a link to a file in the chat, and words that become one when they name a file.
 - `apps/web/src/routes/chat/message-files.ts` — contexts of a message: whose it is, how its files open, and whether a link is around.
@@ -1098,8 +1098,8 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/use-code-fold.ts` — folds one block and keeps the chat where it is (with `code-fold.css`, the window of ten lines and its fade).
 - `apps/web/src/routes/chat/markdown-code.ts` — numbers the code blocks of a text and marks the one still being written.
 - `apps/web/src/routes/chat/ChatCodeBlock.tsx` — a code block of a message: drawn at once (`DrawnBlock.tsx`), or Preview, Open larger, Save to Files (with `typed-code.css`, `ChatCodeBlock.test.tsx`).
-- `apps/web/src/routes/chat/DrawnBlock.tsx` — a page, drawing or diagram of a reply, drawn at once in a space of one height (decision 284, `docs/threats/drawn-replies.md`), with `drawn-block.css`, `DrawnBlock.test.tsx`; `NamedPage.tsx` — the same for a saved page that the reply names.
-- `apps/web/src/routes/chat/PageFrame.tsx` — the frame of such a page: when it is there, and what ends it; `page-runs.ts` — whose turn it is, and who is stopped when one hangs (`page-runs.property.test.ts`); `page-pulse.ts` — asks the page whether it still runs; `kept-place.ts` — puts the chat back after a page scrolled it (`kept-place.property.test.ts`); `use-near.ts` — whether something is near the screen.
+- `apps/web/src/routes/chat/DrawnBlock.tsx` — a page, drawing or diagram of a reply, drawn at once in a space of one height (decision 284, `docs/threats/drawn-replies.md`), with `drawn-block.css`, `DrawnBlock.test.tsx`; `NamedPage.tsx`, `NamedDrawing.tsx` — the same for a saved page or SVG that the reply names; `DrawnLabel.tsx` — whose it is, before its title; `LargeDrawing.tsx`, `large-drawing.css` — it over the whole page (`use-modal.ts`: the keyboard stays in a dialog).
+- `apps/web/src/routes/chat/PageFrame.tsx` — the frame of such a page, and what it may not do; `DrawingFrame.tsx` — the closed frame that paints an SVG; `use-run.ts` — for both, when it is there and what ends it (`played-frame.ts` plays one in tests); `page-runs.ts` — whose turn it is, and who is stopped when one hangs (`page-runs.property.test.ts`); `page-pulse.ts` — asks the page whether it still runs; `kept-place.ts` — puts the chat back after a page scrolled it (`kept-place.property.test.ts`); `use-near.ts` — whether something is near the screen.
 - `apps/web/src/routes/chat/diagrams.ts` — Mermaid diagrams as pictures, by the closed frame of `http/diagram-frame.ts`, one after the other (`diagrams.test.ts`).
 - `apps/web/src/routes/chat/typed-code.ts` — which blocks of the message can be shown or saved, their addresses and file names (with `typed-code.property.test.tsx`; that lists and tables leave code alone: `typed-lines.property.test.tsx`).
 - `apps/web/src/routes/chat/MessageActions.tsx` — finished-message action row, retry and rewind controls.
@@ -1701,8 +1701,9 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/repository-above.ts` — whether a folder, or one above it, has a Git repository; by names only.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
-- `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made; until the first press no focus and no scrolling around it (decision 284); answers whether the page still runs.
+- `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made; until the first real press no focus, no scrolling around it and no `document.open` (decision 284); tells Score of presses, and answers whether the page still runs.
 - `apps/server/src/http/diagram-frame.ts` — `GET /api/diagram-frame`: the closed page with a worker in which Mermaid makes an SVG (`apps/server/test/http/diagram-frame.test.ts`).
+- `apps/server/src/http/drawing-frame.ts` — `GET /api/drawing-frame`: the closed page that paints one SVG as a picture (`apps/server/test/http/drawing-frame.test.ts`).
 - `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the two policies (the hash of each script; none from an address), the guard before each, the limit of scripts, and what was left out.
 - `apps/server/src/apps/scan.ts` — finds scripts and attributes in HTML by the standard's rules, in one pass.
 - `apps/server/src/apps/serve.ts` — `sendApp`: scripts only for a frame of Score's own in Chromium from the first tested version on, else the still page of `page-view.ts`.
@@ -2673,7 +2674,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/steps.ts` — the whole result of a step.
 - `packages/contract/src/file-names.ts` — which files a person opens to look at, by their names.
 - `packages/contract/src/typed-blocks.ts` — the one count of a message's code blocks, their kinds and titles, and the answer of one block.
-- `packages/contract/src/drawn-blocks.ts` — which blocks of a reply are drawn at once, and their titles; `svg-weight.ts` — what an SVG comes to, counted from its text; `named-pictures.ts` — where a reply names pictures, drawings and pages, for the phone; `phone-drawn.ts` — their shapes (decision 284).
+- `packages/contract/src/drawn-blocks.ts` — which blocks of a reply are drawn at once, and their titles; `svg-weight.ts` — what an SVG comes to, counted from its text, with `markup.ts` (reads it tag by tag as a browser does) and `svg-css.ts` (what a value or style names); `svg-outside.ts` — whether it names an address outside itself; `page-files.ts` — whether a page needs scripts from other files; `named-pictures.ts` — where a reply names pictures, drawings and pages, for the phone; `phone-drawn.ts` — their shapes (decision 284).
 - `packages/contract/src/offered-shapes.ts` — the nine agent shapes Score offers and draws (decision 184).
 - `packages/contract/src/orchestration.ts` — orchestration schemas and types.
 - `packages/contract/src/workflows.ts` — workflow schemas and types.
@@ -2934,6 +2935,7 @@ likely to be the entry point for a change.
 - `e2e/score-undo.spec.ts` — what a run of Score's own agent wrote, undone from its chat and brought back.
 - `e2e/score-code.spec.ts` — long code in a chat: its window while it is written, opened, folded, found, kept and printed.
 - `e2e/score-pages.spec.ts` — a page typed into the chat: in its place, larger, saved, in Results; an agent without a folder.
+- `e2e/score-drawn-walls.spec.ts` (with `drawn-helpers.ts`) — while somebody types, in Chromium and in the installed Chrome: pages that take the keyboard, a drawing that takes for ever, twenty drawings at once.
 - `e2e/score-drawn.spec.ts` (with `drawn-samples.ts`) — what a reply draws: at once, Code and back without movement, near the screen only, and pages that hang, take the keyboard or scroll; `e2e/v2-page-calm.spec.ts` — the ways of a page to do that, one by one.
 - `e2e/score-tools.spec.ts` — a Score agent's commands: run, ask, Stop, reload, 390px; on the server of `score-agent.spec.ts`.
 - `e2e/score-team.spec.ts` — Score agents as a team: a job with a Score and a Codex worker, a worker's card, a talk until Stop.
