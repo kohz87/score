@@ -96,7 +96,11 @@ inBrowsers('a drawing that takes for ever leaves Score as quick as it was', asyn
   const answer = await openChat(page, { 'noise.svg': NOISE })
   await answer(['![Noise](noise.svg)', fence('svg', SIMPLE), 'That was all.'].join('\n\n'))
   await expect(reply(page).getByText('That was all.')).toBeVisible({ timeout: 20_000 })
-  await expect(reply(page).getByRole('img', name('Noise')).locator('iframe')).toHaveCount(1)
+  await expect(
+    reply(page)
+      .getByRole('img', { name: /^Drawing by .+ · Noise$/ })
+      .locator('iframe'),
+  ).toHaveCount(1)
   await page.evaluate(() => {
     const seen = { worst: 0 }
     let last = performance.now()
