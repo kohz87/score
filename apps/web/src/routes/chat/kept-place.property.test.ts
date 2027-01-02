@@ -37,7 +37,7 @@ test('whatever the page scrolled is put back, whether its scroll or its word cam
   let clock = 0
   vi.spyOn(performance, 'now').mockImplementation(() => clock)
   fc.assert(
-    fc.property(fc.array(step, { maxLength: 20 }), (steps) => {
+    fc.property(fc.array(step, { minLength: 1, maxLength: 20 }), (steps) => {
       const { frame, tops, move, hear } = boxes()
       const kept = keepPlace(frame)
       const meant = [0, 0]

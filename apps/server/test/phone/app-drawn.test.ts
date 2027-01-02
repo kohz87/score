@@ -1,9 +1,11 @@
 import { AppChatsSchema, AppMessagesSchema, AppTaskDetailSchema } from '@score/contract'
 import { randomUUID } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
+import { sendDrawn } from '../../src/phone/api/drawn.ts'
 import { rowsOf, until } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
 import { pngOf } from '../workspace/picture-heads.ts'
@@ -178,3 +180,23 @@ test('the result of a task has them too, by the task, and not of another result'
   expect([old.status, old.json.error.code]).toEqual([409, 'changed'])
   expect((await here.phone.ask('GET', `/tasks/${id}/drawn/1`)).status).toBe(404)
 }, 60_000)
+
+test('four are read at a time, and the next may come when one of them is sent', async () => {
+  const message = {
+    ...{ id: 'm', streaming: false, author: { kind: 'agent', agentId: 'a', name: 'a' } },
+    parts: [text('![x](a.png)')],
+  } as never
+  const readNamed = () => new Promise<never>(() => {})
+  const ask = () => {
+    const raw = new EventEmitter()
+    const answer = sendDrawn({ readNamed }, message, 0, { raw } as never)
+    return { raw, busy: Promise.race([answer.then(() => false, () => true), Promise.resolve().then(() => new Promise<false>((done) => setImmediate(done, false)))]) } // prettier-ignore
+  }
+  const four = [ask(), ask(), ask(), ask()]
+  expect(await Promise.all(four.map(({ busy }) => busy))).toEqual([false, false, false, false])
+  expect(await ask().busy).toBe(true)
+  four[0]!.raw.emit('close')
+  const next = ask()
+  expect(await next.busy).toBe(false)
+  for (const { raw } of [...four.slice(1), next]) raw.emit('close')
+})

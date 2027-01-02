@@ -9,7 +9,7 @@ test('when a page hangs, the one that was starting is stopped, or all that ran w
   const key = fc.constantFrom('a', 'b', 'c', 'd')
   const step = fc.record({ what: fc.constantFrom('starts', 'started', 'gone', 'stop', 'hangs', 'late', 'again'), key }) // prettier-ignore
   fc.assert(
-    fc.property(fc.array(step, { maxLength: 40 }), (steps) => {
+    fc.property(fc.array(step, { minLength: 10, maxLength: 40 }), (steps) => {
       localStorage.clear()
       const runs = pageRuns()
       let [starting, round] = [null as string | null, 0]

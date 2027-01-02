@@ -40,6 +40,8 @@ test('the frame reaches nothing, and runs only its own script and the worker it 
     "frame-ancestors 'self'",
   ])
   expect(answer.headers['connection-allowlist']).toBe('()')
+  // Mermaid cleans what it writes; that a later version goes on doing so is asked for by name.
+  expect(DIAGRAM_WORKER).toContain("securityLevel: 'strict', theme")
   await app.close()
 })
 
@@ -57,7 +59,8 @@ test('a diagram becomes a picture with a size, in the colours that were asked fo
 test.each([
   ['a mistake', 'flowchart LR\n  A --> ((', 'mistake'],
   ['no diagram', 'hello', 'mistake'],
-  ['too long', `flowchart LR\n${'  A --> B\n'.repeat(3000)}`, 'large'],
+  ['too many lines between', `flowchart LR\n${'  A --> B\n'.repeat(3000)}`, 'large'],
+  ['too long', `flowchart LR\n${'%% words\n'.repeat(4000)}  A --> B`, 'large'],
 ])('%s is said, and the next one is drawn all the same', async (_, text, why) => {
   expect((await draw(text)).why).toBe(why)
   expect((await draw('flowchart LR\n  A --> B')).svg).toMatch(/^<svg/)
