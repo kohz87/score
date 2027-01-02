@@ -171,6 +171,16 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 90. Network off while you watch. *You see:* after some seconds "Not live" with the time, and the last picture. Switch it on: "Live" again by itself.
 91. With TalkBack open a screen and touch the picture. *You hear:* "Live picture of …", what the agent does, and "Zoom in". **(phone only)**
 
+## What a reply draws
+
+- Go through "Charts, diagrams and pages" of HANDS-ON.md. *You see:* what stands there.
+- Ask for a long page (fifty lines) and for a drawing. Move a finger up on each. *You see:* the page scrolls first, and the chat beside it; a finger on the drawing moves the chat. **(phone only)**
+- Ask for a page with a field to type in, and press the field. *You see:* no keyboard. That is meant so.
+- Ask for a page with the script `while (true) {}`. *You see:* after some ten seconds its code with "This page was stopped, so here is its code."; the chat goes on, and other drawings come back. **(phone only)**
+- Ask for ten drawings in one reply and scroll fast, up and down. *You see:* nothing jumps, and each is drawn when you stop. **(phone only)**
+- Open one, lock the phone, unlock it. Look at the recent apps with "Hide details" on. *You see:* the lock first, then the drawing again; nothing in the recent apps. **(phone only)**
+- With TalkBack go over a drawing. *You hear:* its title, "Code of …", "Open …". **(phone only)**
+
 ## Knowledge
 
 92. Go through "Knowledge" of HANDS-ON.md. *You see:* what stands there.

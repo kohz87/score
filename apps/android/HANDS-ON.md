@@ -9,10 +9,10 @@ and while you link, one more port that changes each time.
 
 ## Put it on the phone
 
-The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.4.0. Nothing has to be built.
+The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.5.0. Nothing has to be built.
 
 1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp YOU@ADDRESS:FOLDER/score-trial.apk .` (what you use for `ssh` to the computer with Score, and that folder).
-2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.4.0.* **(phone)**
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.5.0.* **(phone)**
 
 Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You (in a newer app: You, **This phone**) before step 3, so that it is linked anew and approving takes your PIN too.
 
@@ -33,6 +33,14 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 9. On Home write to your main agent and press the arrow. *Your words stand there at once, and the answer grows.*
 10. Press **+**, then **Photos**, send a picture and ask what is on it. *The agent says it. If its model takes no pictures, a line says so and what to do.* **(phone)**
 11. Switch Wi-Fi and mobile data off, send a message, and swipe the app away. Switch Wi-Fi on and open Score. *It goes by itself, once.* **(phone)**
+
+### Charts, diagrams and pages (new in 0.5.0)
+
+- Ask an agent: `Draw a pie chart of 1,800 for rent, 600 for food and 300 for travel, as an SVG in your reply.` *While it writes, a frame says "Drawing when the reply is done". Then the chart stands in it, and nothing around it moves.* **(phone)**
+- Press **Code**, then **Drawing**. *The frame keeps its size.* Press **Open**, make it larger with two fingers, press Back. *You are at the same place in the chat.* **(phone)**
+- Ask for a diagram in Mermaid, then for a small HTML page with a button that counts. *Both are drawn; the button counts.* **(phone)**
+- Ask for a chart saved as `chart.svg` and named in the reply as a picture. *It is drawn too. This one needs the new Score on the computer; an older one shows only its words.*
+- Turn on the phone's dark look and look at them again. **(phone)**
 
 ## Approve
 
