@@ -1702,7 +1702,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/repository-above.ts` — whether a folder, or one above it, has a Git repository; by names only.
 - `apps/server/src/workspace/root-policy.ts` — this server's folder rules, with every forbidden folder.
 - `apps/server/src/http/page-view.ts` — an HTML file as a page: Score's own page around it, the policy that lets it reach nothing, and who gets its scripts run (a frame of Score, never a tab).
-- `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made; until the first real press no focus, no scrolling around it and no `document.open` (decision 284); tells Score of presses, and answers whether the page still runs.
+- `apps/server/src/http/page-guard.ts` — Score's script before the first script of such a page: no WebRTC, no frame and no `<link>`, however they are made; until the first real press no focus, no scrolling around it and no `document.open` (decision 284); makes its own line to Score, tells it of presses and Escape, and answers whether the page still runs. It uses nothing later that a page can replace.
 - `apps/server/src/http/diagram-frame.ts` — `GET /api/diagram-frame`: the closed page with a worker in which Mermaid makes an SVG (`apps/server/test/http/diagram-frame.test.ts`).
 - `apps/server/src/http/drawing-frame.ts` — `GET /api/drawing-frame`: the closed page that paints one SVG as a picture (`apps/server/test/http/drawing-frame.test.ts`).
 - `apps/server/src/apps/page.ts` — `appPage`: the app in Score's page around it, the two policies (the hash of each script; none from an address), the guard before each, the limit of scripts, and what was left out.

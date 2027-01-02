@@ -350,10 +350,11 @@ Else "Page", "Drawing", "Diagram". Before it stands whose it is: "Page by <agent
 **A heavy drawing** (`packages/contract/src/svg-weight.ts`; examples for both sides: `apps/server/test/fixtures/phone/heavy-svg.json`). The text is read tag by tag as a browser
 reads XML: quotes respected, the first attribute of a name counts, prefixes are dropped. It is heavy when one of these is true:
 
-- It has `<!ENTITY`, `<!ATTLIST`, `<?xml-stylesheet`, or `@import` in a style.
-- The same `id` stands twice, or an `id` holds `&`, `%` or a backslash.
+- It has `<!ENTITY`, `<!ATTLIST`, `<?xml-stylesheet`, or an `@import` in a style of anything but an `http://` or `https://` address.
+- Something names an `id` that stands there twice. Twice and never named is nothing.
+- An `id` holds `&`, `%` or a backslash **and** the drawing names anything at all (an `href`, `url(#…)`, in a style too) or has a `<set>` or `<animate…>`.
 - An `href` on anything but `<a>`, or what stands in `url(…)`, holds `&`, `%` or a backslash; or the word `url` is only found once character references and CSS escapes are undone.
-  In a style, comments and CDATA marks are taken out first.
+  In a style, comments and CDATA marks are taken out first. An address that begins with `http://` or `https://` names nothing and is never heavy, whatever it holds: **so it must load nothing where the drawing is shown.**
 - It has a `data:` address of any type but png, jpeg, gif, webp, avif or a font.
 - It comes to more than 200,000 elements. A `<use>` counts what it names; `url(#x)` on an element counts `x` once for each element in it, and a `<marker>` also for each letter and number of
   `d` and `points` in it. Names from a style sheet, a custom property or `<set>`/`<animate>` count at every element but gradients. Elements are inside or named by each other at most 500 deep.

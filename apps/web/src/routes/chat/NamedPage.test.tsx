@@ -68,7 +68,12 @@ test('a saved drawing that a reply names is painted in a closed frame, as wide a
     'fetch',
     vi.fn(() => Promise.resolve(new Response(svg))),
   )
-  renderInRoom(<Markdown text="![Shares](out/shares.svg)" pictures={{ agentId: 'builder', agentName: 'Ada' }} />)
+  renderInRoom(
+    <Markdown
+      text="![Shares](out/shares.svg)"
+      pictures={{ agentId: 'builder', agentName: 'Ada' }}
+    />,
+  )
   const picture = await screen.findByRole('img', { name: 'Drawing by Ada · Shares' })
   const { hello, says } = await playFrame(picture.querySelector('iframe')!, { now: true })
   expect(hello).toBe(svg)

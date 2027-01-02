@@ -961,9 +961,10 @@ ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/
     and a number that isn't there, `409` while the message is written, `413` over the size limit of a text file, `415` for
     another language, and for an SVG as a page. Which blocks a client draws without a press is `drawnBlock` of
     `packages/contract/src/drawn-blocks.ts` (decision 284): a whole HTML page, a whole SVG that isn't too heavy, a Mermaid diagram, in an
-    agent's own text. The title is `drawnTitle`. Until somebody presses in it, the guard of a page holds its focus and scrolling, and it answers
-    a `MessagePort` that Score's window gives it: any message with `null`; and it says `'pressed'` at a real press in it, `'taken'` when it got the keyboard and
-    `'moved'` when it scrolled what is around it, both without a press.
+    agent's own text. The title is `drawnTitle`. Until somebody presses in it, the guard of a page holds its focus and scrolling. Before
+    the page's first script it sends Score's window a message `null` with one `MessagePort`, on which it answers any message with `null`; and it says `'pressed'` at a real
+    press in it, `'taken'` when it got the keyboard and `'moved'` when it scrolled what is around it or wrote itself anew, both without a press, and `'escape'` at a real
+    Escape. A second port from the same frame ends the page.
   - **S** `GET /api/diagram-frame` → `text/html`: the closed page in which the web runs Mermaid (decision 284). It takes one message from its
     parent, the program as text with a port, and then `{ n; text; dark }` → `{ n; svg; width; height }` or `{ n; why: 'mistake'|'large'|'slow'|'broken' }`. Any other message is passed over.
   - **S** `GET /api/drawing-frame` → `text/html`: the closed page in which the web paints one SVG (decision 284). It takes one message from its parent,
