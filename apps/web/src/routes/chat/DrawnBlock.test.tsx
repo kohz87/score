@@ -146,6 +146,7 @@ test.each([
   ask.mockRejectedValueOnce(new Wrong(why)).mockResolvedValue(DRAWN)
   renderInRoom(reply(fence('mermaid', 'flowchart LR\n  A --> C')))
   await screen.findByText(sentence)
+  expect(button('Drawing').dataset.gone).toBeUndefined()
   fireEvent.click(button('Drawing'))
   expect(await screen.findByRole('img', { name: 'Diagram' })).toBeTruthy()
   expect(ask).toHaveBeenCalledTimes(2)
@@ -199,7 +200,9 @@ test('Open larger shows it over the page, once at a time; the keyboard comes bac
   // Escape closes what is open in it first.
   fireEvent(large, new Event('cancel', { cancelable: true }))
   expect(within(large).queryByTestId('save-file')).toBeNull()
-  fireEvent.click(within(large).getByRole('button', { name: 'Close' }))
+  const close = within(large).getByRole('button', { name: 'Close' })
+  close.focus()
+  fireEvent.click(close)
   expect([screen.queryByRole('dialog'), document.activeElement === open]).toEqual([null, true])
   await frame()
 })
