@@ -140,7 +140,7 @@ class DrawnViewTest {
         assertTrue("sandbox allow-scripts" in page.responseHeaders.getValue("Content-Security-Policy"))
         val body = page.data.readBytes().decodeToString()
         assertTrue("<p>mine" in body.substringAfter("srcdoc=") && "<p>mine" !in body.substringBefore("srcdoc="))
-        for (address in listOf(own, "http://10.0.2.2/", "ws://a/", "file:///etc/hosts", "content://a/b", "https://drawn.invalid/favicon.ico")) answer(address).let {
+        for (address in listOf(own, "http://10.0.2.2/", "ws://a/", "file:///etc/hosts", "content://a/b", "https://drawn.invalid/favicon.ico", "https://fonts.googleapis.com/css2?family=Inter")) answer(address).let {
             assertEquals(address, 403, it.statusCode)
             assertEquals(0, it.data.readBytes().size)
         }

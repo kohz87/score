@@ -30,10 +30,12 @@ class HeavyTest {
         for (inside in listOf(
             "<path style='width:5%;fill:url( \"#g\" )'/>", "<style>a::after{content:'\\201C 5%'}b{fill:url(#g)}</style>", "<path id='a' fill='url(#nowhere)'/>",
             "<a href='/?a=1&amp;b=%20'/>", "<image href='data:image/webp;base64,AA%2B&#10;'/>", "<path aria-label='data: 5% of url, and data: 7'/>", "<style>@font-face{src:url(data:application/x-font-ttf;base64,AA)}</style>",
+            "<path id='g'/>", "<path id='Rent 58%'/><path id='R&amp;D'/>", "<style>@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;display=swap');b{fill:url(#g)}</style>",
+            "<style><![CDATA[@import \"HTTPS://a.example/a.css?a&b=5%\";]]></style>", "<image href='https://a.example/a.png?a=1&amp;b=%20'/>",
         )) assertEquals(inside, false, isHeavy(svg(gradient + inside)))
         for (inside in listOf(
-            "<path id='a%20b'/>", "<path id='a\\b'/>", "<image href='x.png?a&amp;b'/>", "<path fill='url(&quot;#g&quot;)'/>", "<path fill='url(#g%20)'/>", "<path style='fill:\\75rl(#g)'/>",
-            "<image href='data:text/xml,x'/>", "<foreignObject><img src='data:image/svg+xml,x'/></foreignObject>", "<foreignObject><img srcset='a.png 1x, DATA: image/svg+xml,x 2x'/></foreignObject>", "<use><set to='#g%20'/></use>", "<style>@\\69mport 'a.css'</style>", "<path id='g'/>", "<path fill='URL(  &#35;g)'/>",
+            "<path id='a%20b' fill='url(#g)'/>", "<path id='a\\b'/><use href='#g'/>", "<path id='a&amp;b'><animate attributeName='x'/></path>", "<image href='x.png?a&amp;b'/>", "<path fill='url(&quot;#g&quot;)'/>", "<path fill='url(#g%20)'/>", "<path style='fill:\\75rl(#g)'/>",
+            "<image href='data:text/xml,x'/>", "<foreignObject><img src='data:image/svg+xml,x'/></foreignObject>", "<foreignObject><img srcset='a.png 1x, DATA: image/svg+xml,x 2x'/></foreignObject>", "<use><set to='#g%20'/></use>", "<style>@\\69mport 'a.css'</style>", "<path id='g' fill='url(#g)'/>", "<path id='g'/><use><set to='#g'/></use>", "<style>@import 'https://a.example/a.css';@import url(data:text/css,a)</style>", "<path fill='URL(  &#35;g)'/>",
         )) assertEquals(inside, true, isHeavy(svg(gradient + inside)))
     }
 

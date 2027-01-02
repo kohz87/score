@@ -56,6 +56,16 @@ class WallsTest {
         assertFalse("<script" in still.body)
     }
 
+    /** An SVG may name a style sheet or a font on the internet (`isHeavySvg` lets it pass), and doesn't get it. */
+    @Test
+    fun `no drawing may load a style sheet, a font or a picture from an address`() {
+        val rules = Walls.drawing("<svg><style>@import 'https://a.example/a.css'</style></svg>", "x").head.getValue("Content-Security-Policy").split(";").map { it.trim().split(" ") }
+        for (one in listOf("style-src", "font-src", "img-src")) {
+            val sources = (rules.find { it[0] == one } ?: rules.first { it[0] == "default-src" }).drop(1)
+            assertTrue("$one $sources", sources.all { it == "'unsafe-inline'" || it == "data:" || it == "'none'" })
+        }
+    }
+
     @Test
     fun `the phone's own rules come behind the guard and before the page, and no text ends the frame or the script`() {
         val page = Walls.page("<b>\"' & &quot;</b>").body

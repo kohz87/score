@@ -22,6 +22,9 @@ private const val HARMLESS = "(?:image/(?:png|jpe?g|gif|webp|avif)(?![a-z0-9_.+-
 private val ORDINARY = Regex("[$GAPS]*data:[$GAPS]*$HARMLESS", RegexOption.IGNORE_CASE)
 /** Any other document, wherever an address can begin. */
 private val DOCUMENT = Regex("(?:^|[$GAPS,;\"'(])data:[$GAPS]*(?!$HARMLESS)[a-z0-9_.+-]+/[a-z0-9_.+-]", RegexOption.IGNORE_CASE)
+/** It is asked for by nobody here (a picture loads nothing), and names no piece. */
+private val WEB = Regex("[$GAPS]*https?://", RegexOption.IGNORE_CASE)
+private val IMPORT = Regex("@import(?![$GAPS]*(?:url\\([$GAPS]*)?[\"']?[$GAPS]*https?://)", RegexOption.IGNORE_CASE)
 private val CORNER = Regex("[a-df-z]|[-+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:e[-+]?[0-9]+)?", RegexOption.IGNORE_CASE)
 private val UNPAINTED = setOf("linearGradient", "radialGradient", "stop")
 
@@ -29,7 +32,8 @@ private val UNPAINTED = setOf("linearGradient", "radialGradient", "stop")
 private class Unclear : Exception() { override fun fillInStackTrace(): Throwable = this }
 
 private fun isGap(sign: Char) = sign == ' ' || sign == '\t' || sign == '\n' || sign == '\r'
-private fun mustBePlain(text: String) { if (text.any { it == '&' || it == '%' || it == '\\' }) throw Unclear() }
+private fun isOdd(sign: Char) = sign == '&' || sign == '%' || sign == '\\'
+private fun mustBePlain(text: String) { if (text.any(::isOdd)) throw Unclear() }
 
 private fun signOf(number: Int?) = if (number == null || number == 0 || number > Char.MAX_VALUE.code) "?" else number.toChar().toString()
 
@@ -41,7 +45,7 @@ private fun undone(text: String): String {
 
 /** The name in one address, or null. */
 private fun nameIn(address: String): String? {
-    if (ORDINARY.matchesAt(address, 0)) return null
+    if (ORDINARY.matchesAt(address, 0) || WEB.matchesAt(address, 0)) return null
     mustBePlain(address)
     if (DOCUMENT.containsMatchIn(address)) throw Unclear()
     return if ('#' in address) address.substringAfter('#').trim(::isGap) else null
@@ -71,6 +75,7 @@ private fun namesIn(css: String): List<String> {
 }
 
 private class Shape(val kind: String) {
+    val isMove = kind == "set" || kind.startsWith("animate")
     val inside = ArrayList<Shape>(0)
     var id: String? = null
     var link: String? = null
@@ -91,6 +96,10 @@ private class Reader(private val text: String) {
     /** What may be laid on every element: names in styles, in custom properties, and what an animation sets. */
     val laid = LinkedHashSet<String>()
     var painted = 0L
+    private val twice = HashSet<String>()
+    /** An id that isn't written plainly may be what a name means. */
+    private var hasOddId = false
+    private var hasMoves = false
     private val open = arrayListOf(root)
     private val styles = ArrayList<StringBuilder>()
     private val hasMarks = "marker" in text
@@ -116,7 +125,16 @@ private class Reader(private val text: String) {
             if (count > MOST || open.size > DEEPEST) return false
         }
         while (open.size > 1) close()
-        return true
+        return !isUnclear()
+    }
+
+    /** An id that nothing names may be written in any way, and stand there twice: charts are full of them. */
+    private fun isUnclear(): Boolean {
+        if (twice.isEmpty() && !hasOddId) return false
+        val all = ArrayList(laid)
+        val rest = arrayListOf(root)
+        while (rest.isNotEmpty()) rest.removeAt(rest.lastIndex).let { rest += it.inside; all += it.names; it.link?.let(all::add) }
+        return hasOddId && (hasMoves || all.isNotEmpty()) || all.any { it in twice }
     }
 
     private fun behind(end: String, from: Int) = text.indexOf(end, from).let { if (it < 0) -1 else it + end.length }
@@ -128,7 +146,7 @@ private class Reader(private val text: String) {
         if (open.size == 1) return
         if (open.removeAt(open.lastIndex).kind != "style") return
         val css = styles.removeAt(styles.lastIndex).toString()
-        if (undone(css).contains("@import", ignoreCase = true)) throw Unclear()
+        if (IMPORT.containsMatchIn(undone(css))) throw Unclear()
         laid += namesIn(css)
     }
 
@@ -158,7 +176,11 @@ private class Reader(private val text: String) {
         }
         count++
         if (shape.kind !in UNPAINTED) painted++
-        shape.id?.let { mustBePlain(it); if (ids.put(it, shape) != null) throw Unclear() }
+        if (shape.isMove) hasMoves = true
+        shape.id?.let { id ->
+            if (id.any(::isOdd)) hasOddId = true
+            if (ids.put(id, shape) != null) twice += id
+        }
         open.last().inside += shape
         if (text[at - 1] != '/') {
             open += shape
@@ -183,12 +205,11 @@ private class Reader(private val text: String) {
             "id" -> if (name == "id") shape.id = value
             "href" -> if (shape.kind != "a") shape.link = nameIn(value) ?: shape.link
             else -> {
-                val isSet = shape.kind == "set" || shape.kind.startsWith("animate")
                 // What an address is changed to.
-                val set = if (isSet) value.split(';').filter { it.trimStart(' ', '\t', '\r', '\n').startsWith('#') }.mapNotNull(::nameIn) else emptyList()
+                val set = if (shape.isMove) value.split(';').filter { it.trimStart(' ', '\t', '\r', '\n').startsWith('#') }.mapNotNull(::nameIn) else emptyList()
                 val names = namesIn(value) + set
                 if (names.isEmpty()) return
-                if (isSet || name == "style" && "--" in value) laid += names else shape.names += names
+                if (shape.isMove || name == "style" && "--" in value) laid += names else shape.names += names
             }
         }
     }
