@@ -959,7 +959,12 @@ ChatFile[]; more; outside; cut }[]; nextCursor }` (RT.U1-18; `packages/contract/
     the message, in an earlier version of the chat too. `?view=page` answers the HTML as a page with the walls of `GET /api/media/:mediaId?view=page`, with
     `&scripts=1` its scripts run in a frame of Score; `?download=1` as an attachment. `404` for a message or job that is gone
     and a number that isn't there, `409` while the message is written, `413` over the size limit of a text file, `415` for
-    another language, and for an SVG as a page.
+    another language, and for an SVG as a page. Which blocks a client draws without a press is `drawnBlock` of
+    `packages/contract/src/drawn-blocks.ts` (decision 284): a whole HTML page, a whole SVG that isn't too heavy, a Mermaid diagram, in an
+    agent's own text. The title is `drawnTitle`. Until somebody presses in it, the guard of a page holds its focus and scrolling, and it answers
+    a `MessagePort` that Score's window gives it: any message with the same, and `'moved'` when it scrolled what is around it.
+  - **S** `GET /api/diagram-frame` → `text/html`: the closed page in which the web runs Mermaid (decision 284). It takes one message from its
+    parent, the program as text with a port, and then `{ n; text; dark }` → `{ n; svg; width; height }` or `{ n; why: 'mistake'|'large'|'slow'|'broken' }`.
   - **S** `GET /api/jobs/:jobId/workbench` → `Workbench` (PLAN 11.6a; schemas in `packages/contract/src/workbench.ts`),
     derived on read and **read-only** (no route under it accepts input; nothing types, clicks or takes over): `files:
 { path; language; exact; lines: { n; text; by: agentId | null }[]; cursors: { agentId; line | null; at }[];
@@ -1774,7 +1779,9 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   relative, with `./`, the whole path, or of a Score agent `/workspace/…`; `folder` as above. `200` with the bytes of a png/jpeg/webp/gif (extension + magic
   bytes, ≤ 25 MiB) under the headers of `file`. Otherwise a sentence for the person in `error.message`: `403 outside_workspace`, `403 blocked` (also any name
   with a dot in front, asked for or behind a link), `404 not_found`, `409 workspace_unavailable`, `413 payload_too_large` (also
-  more than 40 million pixels), `415 not_a_picture` (also a broken head).
+  more than 40 million pixels), `415 not_a_picture` (also a broken head). Since decision 284 also a `.svg` (≤ 1 MiB, clean UTF-8, a whole drawing that
+  isn't too heavy): `image/svg+xml` with a policy that lets nothing run or load; and a `.html`/`.htm` (≤ 1 MiB): without `view` its title as `ReplyPageSchema`
+  `{ kind: 'page'; title }`, with `view=page[&scripts=1]` the page in the walls of `GET /api/media/:mediaId?view=page`.
 - **H** `PUT …/workspace/file?path=` `{ content; etag: string | null }` → `{ etag }`. Atomic (temp file in the same directory,
   fsync, rename). `etag: null` creates and refuses an existing file (`409 exists`); a stale etag → `412 precondition_failed`
   with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL. With `etag: null` the folders

@@ -19,6 +19,7 @@ The steps are in the README under "Upgrading".
   paired: `scripts/score door home`. Off by default. Steps in docs/SETUP.md §6a.
 - **New versions of the phone app** come from this repository's releases to your own Score, which checks the signature and offers them to your phones.
   Settings, Devices has the switch.
+- **Charts, diagrams and pages drawn in the reply**, in the web and the phone app, as soon as it is done. They can load nothing and reach nothing.
 - **Sandboxes.** Their commands run in Docker or behind bubblewrap, chosen for each agent.
 - **Home and a main agent** that does what you ask or gives the work to others and brings back the result, with a rule for
   each kind of action. A morning brief and looking around by itself are off until you turn them on.

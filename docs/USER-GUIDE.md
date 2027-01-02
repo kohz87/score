@@ -110,6 +110,11 @@ Press a picture you attached to see it large, before you send it and after. In t
 An agent can show pictures in its reply: ask it to. They have to lie in the folder it works in, as PNG, JPEG, WebP or GIF; press one to see it large. Where
 one can't be shown, its words stand there with the reason.
 
+**Charts, diagrams and pages are drawn in the reply.** Ask for a pie chart, a plan as a diagram or a small page, and you see it as soon as the reply is done, here and in the
+phone app. **Code** shows what the agent wrote, in the same place, and **Drawing** brings it back. **Open larger** shows it beside the chat, and **Save to Files** keeps it. A chart or page the agent saved
+in its folder is shown too when it names the file. None of these can load anything from the internet, or reach Score or your files. A diagram with a mistake in it shows its
+code instead, and a page that hangs or keeps taking the keyboard is stopped. A few lines of HTML, and pages in your own messages, wait for **Preview**.
+
 ### Start a job
 
 ![The Start a job dialog: what to do, recipe, agents allowed, when, ask-me-before and limits, and the checks before it starts](screenshots/start-job.png)
