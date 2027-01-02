@@ -51,8 +51,9 @@ type Node = {
   position?: { start: { offset?: number }; end: { offset?: number } }
 }
 
+// As few signs as do: neither can hold the sign that ends it, so this finds the same and never walks back over them.
 const SPACED = new RegExp(
-  String.raw`!\[([^\]\n]{0,300})\]\([ \t]*([^\n<>]{1,300}?\.(?:${SHOWN_ENDINGS}))(?:[ \t]+"[^"\n]{0,300}")?[ \t]*\)`,
+  String.raw`!\[([^\]\n]{0,300}?)\]\([ \t]*([^\n<>]{1,300}?\.(?:${SHOWN_ENDINGS}))(?:[ \t]+"[^"\n]{0,300}?")?[ \t]*\)`,
   'gi',
 )
 
