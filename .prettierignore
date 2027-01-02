@@ -6,8 +6,11 @@ hermes-plugin/tests/fixtures/
 apps/server/test/fixtures/hermes/*.json
 # Official license text stays byte-exact.
 LICENSE.md
-# The Android app has a build of its own (Gradle); its output, and a file that apps/android/door/make-vectors.mjs writes.
+# The Android app has a build of its own (Gradle); its output, the files that apps/android/door/make-vectors.mjs and make-walls.mjs write, and Mermaid as it was published.
 apps/android/**/build/
 apps/android/**/.gradle/
 apps/android/**/.kotlin/
 apps/android/core/src/test/resources/link-vectors.json
+apps/android/core/src/test/resources/wall-vectors.json
+apps/android/core/src/main/resources/walls.json
+apps/android/app/src/main/assets/

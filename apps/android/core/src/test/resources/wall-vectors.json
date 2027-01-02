@@ -1,0 +1,1686 @@
+{
+ "quiet": [
+  [
+   "<iframe>a b:",
+   "<object>a b:"
+  ],
+  [
+   "<!entityportal>>FRAMELink'lınk",
+   "<!entity-portal>>FRAMELink'lınk"
+  ],
+  [
+   "$1FRAME $&fencedframefencedframe object\"é",
+   "$1FRAME $&fencedframefencedframe object\"é"
+  ],
+  [
+   "$1LINK<!entityframeset</x:link>",
+   "$1LINK<!entity-frameset</x:meta>"
+  ],
+  [
+   "svg:xLINK\nſ:<!--frameLINKlinkframe<!ENTITYfencedframe",
+   "svg:xLINK\nſ:<!--frameLINKlinkframe<!entity-fencedframe"
+  ],
+  [
+   "\n/é ",
+   "\n/é "
+  ],
+  [
+   " >é",
+   " >é"
+  ],
+  [
+   "$1",
+   "$1"
+  ],
+  [
+   " objectframeset$1a b:/😀 ",
+   " objectframeset$1a b:/😀 "
+  ],
+  [
+   "\n\"<iframe>",
+   "\n\"<object>"
+  ],
+  [
+   "Link</ſlink</",
+   "Link</ſlink</"
+  ],
+  [
+   "svg:>FRAMELINKlınk-->é",
+   "svg:>FRAMELINKlınk-->é"
+  ],
+  [
+   "-->:linkLINK",
+   "-->:linkLINK"
+  ],
+  [
+   "<iframe> ééLinkiframe<x:IFRAME/a b:frameportal\n>portal:",
+   "<object> ééLinkiframe<x:object/a b:frameportal\n>portal:"
+  ],
+  [
+   "lınk</x:link> fencedframe</",
+   "lınk</x:meta> fencedframe</"
+  ],
+  [
+   "/",
+   "/"
+  ],
+  [
+   "<!--<x:IFRAME/ links&svg:</x:link><<</portallinks ",
+   "<!--<x:object/ links&svg:</x:meta><<</portallinks "
+  ],
+  [
+   "\n<!--",
+   "\n<!--"
+  ],
+  [
+   "😀 lınk</links<script>frameset$&$1portalsvg:$&",
+   "😀 lınk</links<script>frameset$&$1portalsvg:$&"
+  ],
+  [
+   ":\nfencedframe linksframesetlinks<!--<!ENTITYFRAME<iframe>FRAMEsvg:",
+   ":\nfencedframe linksframesetlinks<!--<!entity-FRAME<object>FRAMEsvg:"
+  ],
+  [
+   "<:</x:link> ",
+   "<:</x:meta> "
+  ],
+  [
+   " \n",
+   " \n"
+  ],
+  [
+   "/ <link <x:IFRAME/ <!entity/<!-->x$&FRAMEiframe",
+   "/ <meta <x:object/ <!entity-/<!-->x$&FRAMEiframe"
+  ],
+  [
+   "ſx😀",
+   "ſx😀"
+  ],
+  [
+   "/<lınk--></x:link>LINKſ-->-->",
+   "/<lınk--></x:meta>LINKſ-->-->"
+  ],
+  [
+   "LINK😀<iframe>😀<x:IFRAME/<link a b:</xframeset::",
+   "LINK😀<object>😀<x:object/<meta a b:</xframeset::"
+  ],
+  [
+   "/",
+   "/"
+  ],
+  [
+   ":&<!entity",
+   ":&<!entity-"
+  ],
+  [
+   "\n&LINK\"<iframe>svg:iframe<!--object</LINK:&",
+   "\n&LINK\"<object>svg:iframe<!--object</LINK:&"
+  ],
+  [
+   "svg:<!--😀",
+   "svg:<!--😀"
+  ],
+  [
+   "<link 😀<!--a b:Link",
+   "<meta 😀<!--a b:Link"
+  ],
+  [
+   "linkFRAMElinks lınk<!entityframe",
+   "linkFRAMElinks lınk<!entity-frame"
+  ],
+  [
+   "Link'iframe'\"'< ",
+   "Link'iframe'\"'< "
+  ],
+  [
+   "/😀</x:link>",
+   "/😀</x:meta>"
+  ],
+  [
+   " ſ<x:IFRAME/<!ENTITYportal-->ſ/'\nobjectFRAMEframe",
+   " ſ<x:object/<!entity-portal-->ſ/'\nobjectFRAMEframe"
+  ],
+  [
+   "<!ENTITY Linkx\"",
+   "<!entity- Linkx\""
+  ],
+  [
+   "portal\"😀a b:$1<x:IFRAME/<iframe> LINKobject",
+   "portal\"😀a b:$1<x:object/<object> LINKobject"
+  ],
+  [
+   "Link<iframe></x:link>frameset-->éFRAME$&<<x:IFRAME/",
+   "Link<object></x:meta>frameset-->éFRAME$&<<x:object/"
+  ],
+  [
+   ":</x:link>Link$1<!ENTITY&<script> ſ'",
+   ":</x:meta>Link$1<!entity-&<script> ſ'"
+  ],
+  [
+   "\n/lınkiframeframeset$1frame",
+   "\n/lınkiframeframeset$1frame"
+  ],
+  [
+   "\"FRAME/<!ENTITY<!entity <link &frameLinké😀",
+   "\"FRAME/<!entity-<!entity- <meta &frameLinké😀"
+  ],
+  [
+   "<!ENTITY</x:link><link ",
+   "<!entity-</x:meta><meta "
+  ],
+  [
+   "<script>>FRAME ",
+   "<script>>FRAME "
+  ],
+  [
+   " frame ",
+   " frame "
+  ],
+  [
+   "svg:portalframeé😀</x:link>",
+   "svg:portalframeé😀</x:meta>"
+  ],
+  [
+   "😀<!--\"portallinksframesetLink<!ENTITYframeLINK<iframe>",
+   "😀<!--\"portallinksframesetLink<!entity-frameLINK<object>"
+  ],
+  [
+   "&",
+   "&"
+  ],
+  [
+   "\"linka b:<!ENTITY\na b:objectLINK$1 ",
+   "\"linka b:<!entity-\na b:objectLINK$1 "
+  ],
+  [
+   "LINK:<!--  <x:IFRAME/Linklınkobject</<!ENTITY<script>",
+   "LINK:<!--  <x:object/Linklınkobject</<!entity-<script>"
+  ],
+  [
+   "x😀</x:link>😀'",
+   "x😀</x:meta>😀'"
+  ],
+  [
+   "iframe LINKé-->",
+   "iframe LINKé-->"
+  ],
+  [
+   "frame",
+   "frame"
+  ],
+  [
+   "frame<link &",
+   "frame<meta &"
+  ],
+  [
+   "'$1linksportaliframe'élınk\n LINK",
+   "'$1linksportaliframe'élınk\n LINK"
+  ],
+  [
+   ">lınk frame$&iframe<link $1portalobject<<iframe>",
+   ">lınk frame$&iframe<meta $1portalobject<<object>"
+  ],
+  [
+   "/<iframe>$1portalFRAME a b: a b:\"lınk ",
+   "/<object>$1portalFRAME a b: a b:\"lınk "
+  ],
+  [
+   "$&LINK</portalLink<framesetportal</x:link>\n",
+   "$&LINK</portalLink<framesetportal</x:meta>\n"
+  ],
+  [
+   "svg: portalportal svg:$&",
+   "svg: portalportal svg:$&"
+  ],
+  [
+   "<!entity$&objectsvg:&<iframe>-->link",
+   "<!entity-$&objectsvg:&<object>-->link"
+  ],
+  [
+   "fencedframea b:<link xFRAME<script> $&",
+   "fencedframea b:<meta xFRAME<script> $&"
+  ],
+  [
+   " <x:IFRAME/<!--\"<!entity<iframe>LINK<!--",
+   " <x:object/<!--\"<!entity-<object>LINK<!--"
+  ],
+  [
+   "framelınk",
+   "framelınk"
+  ],
+  [
+   "<script>iframe<!ENTITY$&fencedframeſ portaliframe<script>",
+   "<script>iframe<!entity-$&fencedframeſ portaliframe<script>"
+  ],
+  [
+   "  frame>Linklınkfencedframe😀:<link ",
+   "  frame>Linklınkfencedframe😀:<meta "
+  ],
+  [
+   "--><!--$&//$&portal<link lınk<!--<!entity&--><",
+   "--><!--$&//$&portal<meta lınk<!--<!entity-&--><"
+  ],
+  [
+   ":<script>",
+   ":<script>"
+  ],
+  [
+   "$&</x:link><link 'linksLink-->portal'</x:link>",
+   "$&</x:meta><meta 'linksLink-->portal'</x:meta>"
+  ],
+  [
+   "  $&'frame<script>$1",
+   "  $&'frame<script>$1"
+  ],
+  [
+   "$&<!ENTITY '<link <x:IFRAME/",
+   "$&<!entity- '<meta <x:object/"
+  ],
+  [
+   "$1fencedframe'lınk",
+   "$1fencedframe'lınk"
+  ],
+  [
+   "LINKportalfencedframelınké</x:link><<:<</x:link><link svg:>",
+   "LINKportalfencedframelınké</x:meta><<:<</x:meta><meta svg:>"
+  ],
+  [
+   "\"<!ENTITY$&<script> >:",
+   "\"<!entity-$&<script> >:"
+  ],
+  [
+   "<x:IFRAME/LINK:xLinkportal<iframe>fencedframe-->'\n<!--",
+   "<x:object/LINK:xLinkportal<object>fencedframe-->'\n<!--"
+  ],
+  [
+   "-->\néframeobject$&fencedframe$&fencedframe<!ENTITY<script>",
+   "-->\néframeobject$&fencedframe$&fencedframe<!entity-<script>"
+  ],
+  [
+   "objectframeset&x",
+   "objectframeset&x"
+  ],
+  [
+   "svg:é\nſfencedframea b:<x:IFRAME/<link 😀lınk",
+   "svg:é\nſfencedframea b:<x:object/<meta 😀lınk"
+  ],
+  [
+   "<iframe>&linkslinks<&/ <!--linksLink<'",
+   "<object>&linkslinks<&/ <!--linksLink<'"
+  ],
+  [
+   "a b:</\"<!entity/-->",
+   "a b:</\"<!entity-/-->"
+  ],
+  [
+   "portaliframe<!entityiframeFRAME>&😀iframeiframe<!--",
+   "portaliframe<!entity-iframeFRAME>&😀iframeiframe<!--"
+  ],
+  [
+   " ſſ:/&ſLINK",
+   " ſſ:/&ſLINK"
+  ],
+  [
+   ":<script>link</framesetFRAME",
+   ":<script>link</framesetFRAME"
+  ],
+  [
+   "&a b:fencedframe<!ENTITY😀frameframe",
+   "&a b:fencedframe<!entity-😀frameframe"
+  ],
+  [
+   "ſ$1FRAME",
+   "ſ$1FRAME"
+  ],
+  [
+   "x<iframe>LINKsvg:",
+   "x<object>LINKsvg:"
+  ],
+  [
+   ":'svg:😀$&frameset x<x:IFRAME/ <!ENTITY<!--</$&",
+   ":'svg:😀$&frameset x<x:object/ <!entity-<!--</$&"
+  ],
+  [
+   " $1LINK$1FRAME<x:IFRAME/link",
+   " $1LINK$1FRAME<x:object/link"
+  ],
+  [
+   "LINK<!--<😀élınk</x:link>lınk '\"é",
+   "LINK<!--<😀élınk</x:meta>lınk '\"é"
+  ],
+  [
+   "$1 lınk' \n",
+   "$1 lınk' \n"
+  ],
+  [
+   "'\n</",
+   "'\n</"
+  ],
+  [
+   "é<iframeLinkframeseté&",
+   "é<iframeLinkframeseté&"
+  ],
+  [
+   "iframe<ſ<!entity<x:IFRAME/$&\"ſ",
+   "iframe<ſ<!entity-<x:object/$&\"ſ"
+  ],
+  [
+   ":link><x:IFRAME/frameset <x:IFRAME/ lınkfencedframeobject-->frame",
+   ":link><x:object/frameset <x:object/ lınkfencedframeobject-->frame"
+  ],
+  [
+   "links iframe>portal<x:IFRAME/<script><iframe>$&<x:IFRAME/</object",
+   "links iframe>portal<x:object/<script><object>$&<x:object/</object"
+  ],
+  [
+   "frameset",
+   "frameset"
+  ],
+  [
+   "élinksx",
+   "élinksx"
+  ],
+  [
+   "svg:<!ENTITY<x:IFRAME/'Linké</x:link><iframe>framesetportal<iframe> ſobject",
+   "svg:<!entity-<x:object/'Linké</x:meta><object>framesetportal<object> ſobject"
+  ],
+  [
+   "svg:FRAME",
+   "svg:FRAME"
+  ],
+  [
+   "xa b:x<x:IFRAME/'-->link\nframe",
+   "xa b:x<x:object/'-->link\nframe"
+  ],
+  [
+   " FRAMEsvg: ſportal<script>$1 ",
+   " FRAMEsvg: ſportal<script>$1 "
+  ],
+  [
+   ">svg:frameset&<link -->😀<script>>FRAMEframe<!entity</svg:",
+   ">svg:frameset&<meta -->😀<script>>FRAMEframe<!entity-</svg:"
+  ],
+  [
+   " links</x:link>LinkFRAMElınkobjectobject:link",
+   " links</x:meta>LinkFRAMElınkobjectobject:link"
+  ],
+  [
+   "svg:\":svg:/ Linka b:\n&",
+   "svg:\":svg:/ Linka b:\n&"
+  ],
+  [
+   "/svg:/object$1ſframe",
+   "/svg:/object$1ſframe"
+  ],
+  [
+   "fencedframe<!ENTITYlinks</portallınk$&ſfencedframeélınk",
+   "fencedframe<!entity-links</portallınk$&ſfencedframeélınk"
+  ],
+  [
+   "</x:link>éportal--><link </frameset<!entity$1<link svg:&<!entity",
+   "</x:meta>éportal--><meta </frameset<!entity-$1<meta svg:&<!entity-"
+  ],
+  [
+   "&<script>':fencedframe-->",
+   "&<script>':fencedframe-->"
+  ],
+  [
+   "><script> ",
+   "><script> "
+  ],
+  [
+   "Link<link <!--/ FRAMElinks<!ENTITYé<link éobjectportal-->",
+   "Link<meta <!--/ FRAMElinks<!entity-é<meta éobjectportal-->"
+  ],
+  [
+   "</x:link>object",
+   "</x:meta>object"
+  ],
+  [
+   " ",
+   " "
+  ],
+  [
+   "<script> \na b:$&<script>ſlınk<!--FRAME😀iframeframeset ",
+   "<script> \na b:$&<script>ſlınk<!--FRAME😀iframeframeset "
+  ],
+  [
+   "<!entity</ $1iframelınk-->iframeſ ",
+   "<!entity-</ $1iframelınk-->iframeſ "
+  ],
+  [
+   "'<script><x:IFRAME/fencedframeobject<!entityſ\n<script>portal-->iframe",
+   "'<script><x:object/fencedframeobject<!entity-ſ\n<script>portal-->iframe"
+  ],
+  [
+   "</",
+   "</"
+  ],
+  [
+   "\"framesetportal<!entityFRAME<!--portal",
+   "\"framesetportal<!entity-FRAME<!--portal"
+  ],
+  [
+   "objectx-->'</link",
+   "objectx-->'</link"
+  ],
+  [
+   "<!entity<x:IFRAME/:<x:IFRAME/object&<x:IFRAME/ <iframe>😀<x:IFRAME/ ",
+   "<!entity-<x:object/:<x:object/object&<x:object/ <object>😀<x:object/ "
+  ],
+  [
+   "<iframe> \n",
+   "<object> \n"
+  ],
+  [
+   "/<link a b:<!ENTITYiframe portalsvg:",
+   "/<meta a b:<!entity-iframe portalsvg:"
+  ],
+  [
+   "\n/😀<x:IFRAME/",
+   "\n/😀<x:object/"
+  ],
+  [
+   "<iframe>portalframeſa b:<!--",
+   "<object>portalframeſa b:<!--"
+  ],
+  [
+   "'\n LINKportal$1lınk>fencedframeiframe",
+   "'\n LINKportal$1lınk>fencedframeiframe"
+  ],
+  [
+   "svg:links</x:link>😀fencedframe<x:IFRAME/'",
+   "svg:links</x:meta>😀fencedframe<x:object/'"
+  ],
+  [
+   "links\"<!entityiframesvg:lınk😀a b:links/>é😀<!ENTITY",
+   "links\"<!entity-iframesvg:lınk😀a b:links/>é😀<!entity-"
+  ],
+  [
+   "<script>😀portal$&",
+   "<script>😀portal$&"
+  ],
+  [
+   "😀<!--<link -->lınkxfencedframe",
+   "😀<!--<meta -->lınkxfencedframe"
+  ],
+  [
+   "FRAMEa b: éFRAME\nportalsvg: </x:link> frameset",
+   "FRAMEa b: éFRAME\nportalsvg: </x:meta> frameset"
+  ],
+  [
+   "\n$&<portal",
+   "\n$&<portal"
+  ],
+  [
+   "LINK<!ENTITY//$&\n<!entityobject/xlinklinks",
+   "LINK<!entity-//$&\n<!entity-object/xlinklinks"
+  ],
+  [
+   "xx'<link -->-->lınk<script>frameset😀",
+   "xx'<meta -->-->lınk<script>frameset😀"
+  ],
+  [
+   "éfencedframe''LINK$1",
+   "éfencedframe''LINK$1"
+  ],
+  [
+   "svg:$&LINK  \"</frameiframex",
+   "svg:$&LINK  \"</frameiframex"
+  ],
+  [
+   "éframea b:linkſ /<x:IFRAME/</😀/",
+   "éframea b:linkſ /<x:object/</😀/"
+  ],
+  [
+   "<iframe>:svg:é--><!entity</x:link></$1linklinks",
+   "<object>:svg:é--><!entity-</x:meta></$1linklinks"
+  ],
+  [
+   "links<!entity<!ENTITY$1svg:iframe<!ENTITY\nframexLINK",
+   "links<!entity-<!entity-$1svg:iframe<!entity-\nframexLINK"
+  ],
+  [
+   "ſ/$&",
+   "ſ/$&"
+  ],
+  [
+   "</<!--svg:é",
+   "</<!--svg:é"
+  ],
+  [
+   "$&<!--\"/a b:>lınk</x:link>FRAME",
+   "$&<!--\"/a b:>lınk</x:meta>FRAME"
+  ],
+  [
+   "<script>object<!ENTITY-->linkx",
+   "<script>object<!entity--->linkx"
+  ],
+  [
+   "xLINK <script></<iframeFRAME<!ENTITYlinksiframe$1ſ/",
+   "xLINK <script></<iframeFRAME<!entity-linksiframe$1ſ/"
+  ],
+  [
+   "<<script>lınk\nſLINKsvg:ſframeportal\"</",
+   "<<script>lınk\nſLINKsvg:ſframeportal\"</"
+  ],
+  [
+   "/'/a b:  frameset",
+   "/'/a b:  frameset"
+  ],
+  [
+   "\"lınk</  ",
+   "\"lınk</  "
+  ],
+  [
+   "<script> iframe😀<link /svg:",
+   "<script> iframe😀<meta /svg:"
+  ],
+  [
+   "ſlink\nLINKsvg:linksportalportal😀:\"<!--:",
+   "ſlink\nLINKsvg:linksportalportal😀:\"<!--:"
+  ],
+  [
+   "</x:link>lınk<x:IFRAME/Link",
+   "</x:meta>lınk<x:object/Link"
+  ],
+  [
+   "<!ENTITYſ</x:link>iframe$&<iframe>-->&link😀portalframe<iframe>",
+   "<!entity-ſ</x:meta>iframe$&<object>-->&link😀portalframe<object>"
+  ],
+  [
+   " ſobject<x:IFRAME/iframe:iframelınk",
+   " ſobject<x:object/iframe:iframelınk"
+  ],
+  [
+   "Link<iframe>frameset",
+   "Link<object>frameset"
+  ],
+  [
+   "<iframe>",
+   "<object>"
+  ],
+  [
+   "$1linkFRAME",
+   "$1linkFRAME"
+  ],
+  [
+   "éa b: frameset $&<x:IFRAME/",
+   "éa b: frameset $&<x:object/"
+  ],
+  [
+   "link\nobject",
+   "link\nobject"
+  ],
+  [
+   "frame</$&ſ",
+   "frame</$&ſ"
+  ],
+  [
+   "fencedframeFRAME&&links<x:IFRAME/LINKlınk<iframe>",
+   "fencedframeFRAME&&links<x:object/LINKlınk<object>"
+  ],
+  [
+   "xiframe$&portal:a b:Link",
+   "xiframe$&portal:a b:Link"
+  ],
+  [
+   " <x:IFRAME/<iframe></x:link>",
+   " <x:object/<object></x:meta>"
+  ],
+  [
+   "&link<!ENTITYLINK$&&FRAMEfencedframeſ<!ENTITY</>iframe>",
+   "&link<!entity-LINK$&&FRAMEfencedframeſ<!entity-</>iframe>"
+  ],
+  [
+   " a b:a b: \"frame<link fencedframe<!ENTITY<!entityFRAME😀\n",
+   " a b:a b: \"frame<meta fencedframe<!entity-<!entity-FRAME😀\n"
+  ],
+  [
+   "\n<!--a b:link",
+   "\n<!--a b:link"
+  ],
+  [
+   "<x:IFRAME/:<link /lınkLINKobjectx",
+   "<x:object/:<meta /lınkLINKobjectx"
+  ],
+  [
+   "' '<script>links<iframe>😀</x:link>FRAME",
+   "' '<script>links<object>😀</x:meta>FRAME"
+  ],
+  [
+   "<x:IFRAME/LINKſ😀iframeobject x<!ENTITY$&/ <!entity",
+   "<x:object/LINKſ😀iframeobject x<!entity-$&/ <!entity-"
+  ],
+  [
+   "FRAME>é",
+   "FRAME>é"
+  ],
+  [
+   " a b:objectiframe&FRAME</$&<!--é/",
+   " a b:objectiframe&FRAME</$&<!--é/"
+  ],
+  [
+   "<fencedframe😀",
+   "<fencedframe😀"
+  ],
+  [
+   "& /&</x:link>portal<!entityframeset\nobject$&iframe/",
+   "& /&</x:meta>portal<!entity-frameset\nobject$&iframe/"
+  ],
+  [
+   "<script>lınkx:FRAMEportallınkframeé:iframeſ ",
+   "<script>lınkx:FRAMEportallınkframeé:iframeſ "
+  ],
+  [
+   "</x:link>/object-->$&fencedframe</",
+   "</x:meta>/object-->$&fencedframe</"
+  ],
+  [
+   "$&</&\"<!ENTITY--><!--</x:link>xLINK",
+   "$&</&\"<!entity---><!--</x:meta>xLINK"
+  ],
+  [
+   "'<x:IFRAME/<a b:</",
+   "'<x:object/<a b:</"
+  ],
+  [
+   "FRAME",
+   "FRAME"
+  ],
+  [
+   "😀 <iframe>lınk&\"",
+   "😀 <object>lınk&\""
+  ],
+  [
+   "Linksvg:<iframe><iframelinks<!entity<script>",
+   "Linksvg:<object><iframelinks<!entity-<script>"
+  ],
+  [
+   "&",
+   "&"
+  ],
+  [
+   " &FRAME\"<iframe>x\n<!--\"é",
+   " &FRAME\"<object>x\n<!--\"é"
+  ],
+  [
+   "fencedframe</x:link>LINKlinksframesetLINK&xiframe:é-->",
+   "fencedframe</x:meta>LINKlinksframesetLINK&xiframe:é-->"
+  ],
+  [
+   "linklink\nframe/ſ\"<!entity$1<!entityframeset</éportal",
+   "linklink\nframe/ſ\"<!entity-$1<!entity-frameset</éportal"
+  ],
+  [
+   "fencedframelınk linkssvg:<link ",
+   "fencedframelınk linkssvg:<meta "
+  ],
+  [
+   "svg:😀''<!entitysvg: :<<iframe>FRAME</",
+   "svg:😀''<!entity-svg: :<<object>FRAME</"
+  ],
+  [
+   "xportal</x:link>link😀portalx<!--",
+   "xportal</x:meta>link😀portalx<!--"
+  ],
+  [
+   "$1object-->",
+   "$1object-->"
+  ],
+  [
+   "svg:-->portal <!ENTITY</x:link>a b:$&</</<😀",
+   "svg:-->portal <!entity-</x:meta>a b:$&</</<😀"
+  ],
+  [
+   "iframe <!ENTITY/",
+   "iframe <!entity-/"
+  ],
+  [
+   "linkssvg:<script>FRAME",
+   "linkssvg:<script>FRAME"
+  ],
+  [
+   "<!ENTITY'<link ſobject",
+   "<!entity-'<meta ſobject"
+  ],
+  [
+   "<!entity",
+   "<!entity-"
+  ],
+  [
+   " \n",
+   " \n"
+  ],
+  [
+   "linksLink'x portal\"iframex$1frameset",
+   "linksLink'x portal\"iframex$1frameset"
+  ],
+  [
+   " framesetlinks>a b:'ſfencedframe:",
+   " framesetlinks>a b:'ſfencedframe:"
+  ],
+  [
+   "<script></<script>ſ<iframe><!-->",
+   "<script></<script>ſ<object><!-->"
+  ],
+  [
+   " $&<fencedframe",
+   " $&<fencedframe"
+  ],
+  [
+   "fencedframe<iframe>",
+   "fencedframe<object>"
+  ],
+  [
+   "portallınkportalportal<!entitya b:FRAME<!entity",
+   "portallınkportalportal<!entity-a b:FRAME<!entity-"
+  ],
+  [
+   ":/",
+   ":/"
+  ],
+  [
+   "</x:link>:<iframe>ſ'framesetfencedframe",
+   "</x:meta>:<object>ſ'framesetfencedframe"
+  ],
+  [
+   "></fencedframe\n",
+   "></object\n"
+  ],
+  [
+   "<!ENTITY</<!ENTITY<link <!entityiframe<!entity",
+   "<!entity-</<!entity-<meta <!entity-iframe<!entity-"
+  ],
+  [
+   " $& FRAMElink&link'<x:IFRAME/a b:<!--",
+   " $& FRAMElink&link'<x:object/a b:<!--"
+  ],
+  [
+   "$&FRAME\n&framesetfencedframe/😀-->portalobjectlınk",
+   "$&FRAME\n&framesetfencedframe/😀-->portalobjectlınk"
+  ],
+  [
+   "portal<x:IFRAME/<</x:link><'</x:link>$&é<!--$1é\"'",
+   "portal<x:object/<</x:meta><'</x:meta>$&é<!--$1é\"'"
+  ],
+  [
+   "<!ENTITYa b:>fencedframe\n",
+   "<!entity-a b:>fencedframe\n"
+  ],
+  [
+   ":<!entity<!--\"<!--svg:",
+   ":<!entity-<!--\"<!--svg:"
+  ],
+  [
+   "frame",
+   "frame"
+  ],
+  [
+   "<x:IFRAME/svg:\"&",
+   "<x:object/svg:\"&"
+  ],
+  [
+   "frameset<&😀<script>portalLink$&a b:frame<link <!entity",
+   "frameset<&😀<script>portalLink$&a b:frame<meta <!entity-"
+  ],
+  [
+   " lınké'\n:</'lınk",
+   " lınké'\n:</'lınk"
+  ],
+  [
+   "object/😀lınkportalſ<x:IFRAME/<x:IFRAME/FRAME",
+   "object/😀lınkportalſ<x:object/<x:object/FRAME"
+  ],
+  [
+   "<!entityLinkiframexlink<script>/élınk",
+   "<!entity-Linkiframexlink<script>/élınk"
+  ],
+  [
+   "xiframe'<iframe>link<link 😀",
+   "xiframe'<object>link<meta 😀"
+  ],
+  [
+   "</$&svg:\"😀portal$1'",
+   "</$&svg:\"😀portal$1'"
+  ],
+  [
+   "<script>:a b:  linksframe \"",
+   "<script>:a b:  linksframe \""
+  ],
+  [
+   "objectFRAMEFRAME/framesetx",
+   "objectFRAMEFRAME/framesetx"
+  ],
+  [
+   "framex\"frameset \n link",
+   "framex\"frameset \n link"
+  ],
+  [
+   " 😀",
+   " 😀"
+  ],
+  [
+   "FRAME$1</x:link>-->$&link$&$1<!-- <x:IFRAME/FRAME ",
+   "FRAME$1</x:meta>-->$&link$&$1<!-- <x:object/FRAME "
+  ],
+  [
+   "$& ",
+   "$& "
+  ],
+  [
+   "$&/ſ $1svg:<iframe>links:<link ſobject",
+   "$&/ſ $1svg:<object>links:<meta ſobject"
+  ],
+  [
+   "\n</x:link>linksxsvg:<link object\"-->object\n$&frame<link ",
+   "\n</x:meta>linksxsvg:<meta object\"-->object\n$&frame<meta "
+  ],
+  [
+   "é\n</iframeiframeſ</x:link>$&: \n<<iframe>$1",
+   "é\n</iframeiframeſ</x:meta>$&: \n<<object>$1"
+  ],
+  [
+   "iframe😀x:link/link <iframe>:$1</<!entity>",
+   "iframe😀x:link/link <object>:$1</<!entity->"
+  ],
+  [
+   " <!--<x:IFRAME/\n\"",
+   " <!--<x:object/\n\""
+  ],
+  [
+   "portaléobjectLink",
+   "portaléobjectLink"
+  ],
+  [
+   "éxa b:lınk\"'<script>",
+   "éxa b:lınk\"'<script>"
+  ],
+  [
+   " \n",
+   " \n"
+  ],
+  [
+   "lınk</x:link>/svg:\"<!entity<link Link<link FRAME:a b:ſ",
+   "lınk</x:meta>/svg:\"<!entity-<meta Link<meta FRAME:a b:ſ"
+  ],
+  [
+   "FRAME$1svg:<iframe>linksobject<!entity",
+   "FRAME$1svg:<object>linksobject<!entity-"
+  ],
+  [
+   "<link &objectiframe<iframe>links<iframe>😀-->iframe",
+   "<meta &objectiframe<object>links<object>😀-->iframe"
+  ],
+  [
+   "links\"frameLink<!--é</x:link></portalLINK<x:IFRAME/ſ",
+   "links\"frameLink<!--é</x:meta></portalLINK<x:object/ſ"
+  ],
+  [
+   "<link <!ENTITY&<x:IFRAME/",
+   "<meta <!entity-&<x:object/"
+  ],
+  [
+   "😀ſ:linksvg:<!--",
+   "😀ſ:linksvg:<!--"
+  ],
+  [
+   "<script>linksportal",
+   "<script>linksportal"
+  ],
+  [
+   " a b:links'svg:LINK<!entityframe",
+   " a b:links'svg:LINK<!entity-frame"
+  ],
+  [
+   "é</x:link>link",
+   "é</x:meta>link"
+  ],
+  [
+   "ſsvg:'frameset",
+   "ſsvg:'frameset"
+  ],
+  [
+   "LINK</ſ",
+   "LINK</ſ"
+  ],
+  [
+   "fencedframeFRAMElinks",
+   "fencedframeFRAMElinks"
+  ],
+  [
+   " <!entityLinkframeset</LINK<link ",
+   " <!entity-Linkframeset</LINK<meta "
+  ],
+  [
+   "'x",
+   "'x"
+  ],
+  [
+   "$1framesetLink",
+   "$1framesetLink"
+  ],
+  [
+   "Link</\"",
+   "Link</\""
+  ],
+  [
+   "</é<!--<!--<!ENTITYa b: élink<iframe>FRAME-->",
+   "</é<!--<!--<!entity-a b: élink<object>FRAME-->"
+  ],
+  [
+   "svg:framesetframe> svg:<script>portallinkframe&😀 <",
+   "svg:framesetframe> svg:<script>portallinkframe&😀 <"
+  ],
+  [
+   "\n-->$&lınk<!-- ",
+   "\n-->$&lınk<!-- "
+  ],
+  [
+   "\n :a b:",
+   "\n :a b:"
+  ],
+  [
+   "portal<!entity😀object <iframe>x",
+   "portal<!entity-😀object <object>x"
+  ],
+  [
+   "'a b:",
+   "'a b:"
+  ],
+  [
+   "😀LINKſ$&<iframe>LINK😀&",
+   "😀LINKſ$&<object>LINK😀&"
+  ],
+  [
+   "link$1ſ<!entity><link   é\n",
+   "link$1ſ<!entity-><meta   é\n"
+  ],
+  [
+   "Linkiframe<x:IFRAME/FRAME",
+   "Linkiframe<x:object/FRAME"
+  ],
+  [
+   "<!ENTITY-->FRAME<iframe>fencedframeLINK\"x<link <!ENTITY",
+   "<!entity--->FRAME<object>fencedframeLINK\"x<meta <!entity-"
+  ],
+  [
+   "object $&<!ENTITY",
+   "object $&<!entity-"
+  ],
+  [
+   "$&<iframe><link ",
+   "$&<object><meta "
+  ],
+  [
+   "LINKx<link object",
+   "LINKx<meta object"
+  ],
+  [
+   "lınk  object<script><!ENTITY",
+   "lınk  object<script><!entity-"
+  ],
+  [
+   "framesetxsvg:$&svg:frameobjecté </x:link> ",
+   "framesetxsvg:$&svg:frameobjecté </x:meta> "
+  ],
+  [
+   "lınk<:<!entity<x:IFRAME/-->LinkLINK😀\n<script> svg:",
+   "lınk<:<!entity-<x:object/-->LinkLINK😀\n<script> svg:"
+  ],
+  [
+   "</<x:IFRAME/$1LINKLINK<iframe>object",
+   "</<x:object/$1LINKLINK<object>object"
+  ],
+  [
+   "links",
+   "links"
+  ],
+  [
+   "portalſ",
+   "portalſ"
+  ],
+  [
+   "&Link ",
+   "&Link "
+  ],
+  [
+   "<!ENTITY<!ENTITYframeset😀</iframe ",
+   "<!entity-<!entity-frameset😀</object "
+  ],
+  [
+   "svg:/iframe",
+   "svg:/iframe"
+  ],
+  [
+   "<!ENTITY>> iframe </é&links<x:IFRAME/-->😀",
+   "<!entity->> iframe </é&links<x:object/-->😀"
+  ],
+  [
+   "frame$&<!-- frame':",
+   "frame$&<!-- frame':"
+  ],
+  [
+   "<!entitya b:<x:IFRAME/ object svg:<iframe>>&<!--frame&",
+   "<!entity-a b:<x:object/ object svg:<object>>&<!--frame&"
+  ],
+  [
+   "<!entityobjectsvg:iframeſframe😀framesetiframeiframelınkx",
+   "<!entity-objectsvg:iframeſframe😀framesetiframeiframelınkx"
+  ],
+  [
+   "<link <!ENTITY<<script></x:link><iframe>é <x:IFRAME/é<!--",
+   "<meta <!entity-<<script></x:meta><object>é <x:object/é<!--"
+  ],
+  [
+   "object$&<x:IFRAME/</x:link>portal  <x:IFRAME/<script><x:IFRAME/<x",
+   "object$&<x:object/</x:meta>portal  <x:object/<script><x:object/<x"
+  ],
+  [
+   "object<iframe><!entity</x:link><link \"'framexiframeé<!-- ",
+   "object<object><!entity-</x:meta><meta \"'framexiframeé<!-- "
+  ],
+  [
+   "link",
+   "link"
+  ],
+  [
+   ":$1/LINKLINKſ😀</x:link>object",
+   ":$1/LINKLINKſ😀</x:meta>object"
+  ],
+  [
+   "lınk$&iframeiframeéobjectframesetfencedframeſ</",
+   "lınk$&iframeiframeéobjectframesetfencedframeſ</"
+  ],
+  [
+   "'a b: '>lınk/svg:lınk 😀",
+   "'a b: '>lınk/svg:lınk 😀"
+  ],
+  [
+   ">framesetlinks<iframe>'objectfencedframe",
+   ">framesetlinks<object>'objectfencedframe"
+  ],
+  [
+   "/frameobject<link </-->fencedframe<iframe><link ''<!entity😀/",
+   "/frameobject<meta </-->fencedframe<object><meta ''<!entity-😀/"
+  ],
+  [
+   "a b:é-->iframelınkLINKsvg:svg:<lınkportal😀",
+   "a b:é-->iframelınkLINKsvg:svg:<lınkportal😀"
+  ],
+  [
+   "<!entitysvg: LINKlinklinks::frameset<!entity",
+   "<!entity-svg: LINKlinklinks::frameset<!entity-"
+  ],
+  [
+   "-->lınklink<!entityLINKlinks<!entity",
+   "-->lınklink<!entity-LINKlinks<!entity-"
+  ],
+  [
+   "</x:link>\nlinks<!--\"x\n-->",
+   "</x:meta>\nlinks<!--\"x\n-->"
+  ],
+  [
+   "<!--<script>FRAMEFRAME'é",
+   "<!--<script>FRAMEFRAME'é"
+  ],
+  [
+   "lınklink </links</x:link>FRAME",
+   "lınklink </links</x:meta>FRAME"
+  ],
+  [
+   "frame",
+   "frame"
+  ],
+  [
+   "</x:link>fencedframex😀&\n<script>FRAME\nlinks <!--",
+   "</x:meta>fencedframex😀&\n<script>FRAME\nlinks <!--"
+  ],
+  [
+   "LINKiframe<link xframesetportallınkfencedframelinks<x:IFRAME/&",
+   "LINKiframe<meta xframesetportallınkfencedframelinks<x:object/&"
+  ],
+  [
+   "<!entityframe<!ENTITY$1-->ſ a b:frame",
+   "<!entity-frame<!entity-$1-->ſ a b:frame"
+  ],
+  [
+   "frameset\n<!ENTITY:a b:/",
+   "frameset\n<!entity-:a b:/"
+  ],
+  [
+   "frame<x:IFRAME/",
+   "frame<x:object/"
+  ],
+  [
+   "frame<x:IFRAME/</x:link>linkLink link<!ENTITYLINKiframe$1/",
+   "frame<x:object/</x:meta>linkLink link<!entity-LINKiframe$1/"
+  ],
+  [
+   "'é\"<!--portalportal😀<script><!ENTITY>lınklinks&",
+   "'é\"<!--portalportal😀<script><!entity->lınklinks&"
+  ],
+  [
+   "frame",
+   "frame"
+  ],
+  [
+   "fencedframesvg:<!ENTITYobject/&\nlinksvg:<iframe>",
+   "fencedframesvg:<!entity-object/&\nlinksvg:<object>"
+  ],
+  [
+   "ſlinkLINK$1<link ",
+   "ſlinkLINK$1<meta "
+  ],
+  [
+   "<x:IFRAME/ $&<!ENTITYlinks<!--framea b:<script>😀<:",
+   "<x:object/ $&<!entity-links<!--framea b:<script>😀<:"
+  ],
+  [
+   " <!entity<x:IFRAME/$1",
+   " <!entity-<x:object/$1"
+  ],
+  [
+   "<x:IFRAME/><!--",
+   "<x:object/><!--"
+  ],
+  [
+   "iframelınk>ſ</x:link>$&/",
+   "iframelınk>ſ</x:meta>$&/"
+  ],
+  [
+   "<!entity<script>FRAME<x:IFRAME/<!entityé<script>links--><x:IFRAME/LINK",
+   "<!entity-<script>FRAME<x:object/<!entity-é<script>links--><x:object/LINK"
+  ],
+  [
+   "é</x:link>ſ",
+   "é</x:meta>ſ"
+  ],
+  [
+   "/frame>LINKlinkframeset<!ENTITYframesetx</<!ENTITY< ",
+   "/frame>LINKlinkframeset<!entity-framesetx</<!entity-< "
+  ],
+  [
+   "FRAME</<!entityframesetlinks>",
+   "FRAME</<!entity-framesetlinks>"
+  ],
+  [
+   "</é' FRAME<!ENTITY<iframe><x:IFRAME/$&<!--frameset<!ENTITYx",
+   "</é' FRAME<!entity-<object><x:object/$&<!--frameset<!entity-x"
+  ],
+  [
+   ":<!--object<link lınk$1-->",
+   ":<!--object<meta lınk$1-->"
+  ],
+  [
+   "<!entitylinks",
+   "<!entity-links"
+  ],
+  [
+   "framesetLink<x:IFRAME/",
+   "framesetLink<x:object/"
+  ],
+  [
+   "iframe::😀😀<!ENTITYlinks<script><<x:IFRAME/>&",
+   "iframe::😀😀<!entity-links<script><<x:object/>&"
+  ],
+  [
+   " framesetfencedframelinks'link",
+   " framesetfencedframelinks'link"
+  ],
+  [
+   "iframe-->framesetsvg:fencedframe<iframe><x:IFRAME/portalsvg:>$1",
+   "iframe-->framesetsvg:fencedframe<object><x:object/portalsvg:>$1"
+  ],
+  [
+   "<link linké</<script>&ſ<!ENTITYx",
+   "<meta linké</<script>&ſ<!entity-x"
+  ],
+  [
+   ">framesetframe  $&frameset &😀",
+   ">framesetframe  $&frameset &😀"
+  ],
+  [
+   "<!entity< FRAME>frame>\"",
+   "<!entity-< FRAME>frame>\""
+  ],
+  [
+   "a b:</fencedframe\"<iframe>frameset",
+   "a b:</fencedframe\"<object>frameset"
+  ],
+  [
+   " object</ fencedframe",
+   " object</ fencedframe"
+  ],
+  [
+   "\nobject/",
+   "\nobject/"
+  ],
+  [
+   "lınk$1\"  '<iframe>-->Link</frameset<!--",
+   "lınk$1\"  '<object>-->Link</frameset<!--"
+  ],
+  [
+   "ſFRAMELink</object<!ENTITY<iframe>Linkobject\n//iframe</x:link>",
+   "ſFRAMELink</object<!entity-<object>Linkobject\n//iframe</x:meta>"
+  ],
+  [
+   "<link iframe ",
+   "<meta iframe "
+  ],
+  [
+   "lınk<iframe></",
+   "lınk<object></"
+  ],
+  [
+   "<link \n$&'\n",
+   "<meta \n$&'\n"
+  ],
+  [
+   "iframe$&\"&frame</x:link>LINK<😀object",
+   "iframe$&\"&frame</x:meta>LINK<😀object"
+  ],
+  [
+   "framesetFRAME\"<!entity<x:IFRAME/<link &<iframe>framelinks",
+   "framesetFRAME\"<!entity-<x:object/<meta &<object>framelinks"
+  ],
+  [
+   "<link fencedframe",
+   "<meta fencedframe"
+  ],
+  [
+   "<!entity<frame'<script><!entity",
+   "<!entity-<frame'<script><!entity-"
+  ],
+  [
+   "framesetframe$1portallinkframeset:<!--framelınk$&",
+   "framesetframe$1portallinkframeset:<!--framelınk$&"
+  ],
+  [
+   "<link ",
+   "<meta "
+  ],
+  [
+   ":fencedframe/iframelink<x:IFRAME/ 😀/",
+   ":fencedframe/iframelink<x:object/ 😀/"
+  ],
+  [
+   "\n</portal'<script><!--frame",
+   "\n</portal'<script><!--frame"
+  ],
+  [
+   "éiframeportal-->Linkframe&",
+   "éiframeportal-->Linkframe&"
+  ],
+  [
+   ">/\nframeset\n",
+   ">/\nframeset\n"
+  ],
+  [
+   "'<link </x:link>éxLINK lınk",
+   "'<meta </x:meta>éxLINK lınk"
+  ],
+  [
+   "$1x",
+   "$1x"
+  ],
+  [
+   "frame😀svg:LINKlınk'<iframe><iframe>links\nportalLINK<x:IFRAME/<iframe>",
+   "frame😀svg:LINKlınk'<object><object>links\nportalLINK<x:object/<object>"
+  ],
+  [
+   "object</iframe$&links  $1😀>:<iframe>\n",
+   "object</iframe$&links  $1😀>:<object>\n"
+  ],
+  [
+   " 😀<iframe>portalſlınk:",
+   " 😀<object>portalſlınk:"
+  ],
+  [
+   " </x:link>-->",
+   " </x:meta>-->"
+  ],
+  [
+   "framesvg:-->",
+   "framesvg:-->"
+  ],
+  [
+   "objectiframelinké</lınk<!--</<x:IFRAME/lınk<x:IFRAME/",
+   "objectiframelinké</lınk<!--</<x:object/lınk<x:object/"
+  ],
+  [
+   "<x:IFRAME/ ",
+   "<x:object/ "
+  ],
+  [
+   "objecta b:lınk/$1iframe\"Link<!entityFRAME",
+   "objecta b:lınk/$1iframe\"Link<!entity-FRAME"
+  ],
+  [
+   "$1😀<😀:\">",
+   "$1😀<😀:\">"
+  ],
+  [
+   "LINK\"ſx$&xFRAMELINKé<link <!-- Link",
+   "LINK\"ſx$&xFRAMELINKé<meta <!-- Link"
+  ],
+  [
+   "lınk<link  <!ENTITY:portal<link <x:IFRAME/-->",
+   "lınk<meta  <!entity-:portal<meta <x:object/-->"
+  ],
+  [
+   "xobject/",
+   "xobject/"
+  ],
+  [
+   "lınklınklinks",
+   "lınklınklinks"
+  ],
+  [
+   "x><!entity\"svg:iframeFRAME-->iframe",
+   "x><!entity-\"svg:iframeFRAME-->iframe"
+  ],
+  [
+   " fencedframe</a b:</",
+   " fencedframe</a b:</"
+  ],
+  [
+   "<iframe>",
+   "<object>"
+  ],
+  [
+   "/:<!ENTITY<portalframesvg:links-->",
+   "/:<!entity-<portalframesvg:links-->"
+  ],
+  [
+   "😀<!ENTITY<x:IFRAME/'&'<iframe>x$&😀<!ENTITY$&a b:iframe",
+   "😀<!entity-<x:object/'&'<object>x$&😀<!entity-$&a b:iframe"
+  ],
+  [
+   "svg:éſfencedframe",
+   "svg:éſfencedframe"
+  ],
+  [
+   "&--><!--iframe/<!--$&LINK",
+   "&--><!--iframe/<!--$&LINK"
+  ],
+  [
+   "<script>'/'> svg:$&😀",
+   "<script>'/'> svg:$&😀"
+  ],
+  [
+   "svg:<!--lınkportal--></<!--",
+   "svg:<!--lınkportal--></<!--"
+  ],
+  [
+   "/<iframe>$1 xa b:\n<!ENTITY<ſ&linksx",
+   "/<object>$1 xa b:\n<!entity-<ſ&linksx"
+  ],
+  [
+   "& portalFRAME<<iframe>élink",
+   "& portalFRAME<<object>élink"
+  ],
+  [
+   "</x:link> LINK<link éLink<!ENTITY<!ENTITYLink",
+   "</x:meta> LINK<meta éLink<!entity-<!entity-Link"
+  ],
+  [
+   " \"</\"\"<iframe>&<!entity</x:link><!--<!ENTITYframe",
+   " \"</\"\"<object>&<!entity-</x:meta><!--<!entity-frame"
+  ],
+  [
+   "é$&fencedframe><x:IFRAME/linké<x:IFRAME/",
+   "é$&fencedframe><x:object/linké<x:object/"
+  ],
+  [
+   "</x:link> éframe&links<!ENTITY<!--",
+   "</x:meta> éframe&links<!entity-<!--"
+  ],
+  [
+   "😀:<:LINK</x:link>svg:",
+   "😀:<:LINK</x:meta>svg:"
+  ],
+  [
+   "<!ENTITY<x:IFRAME/lınk\né<script>object",
+   "<!entity-<x:object/lınk\né<script>object"
+  ],
+  [
+   "a b: lınk<script><&\n</lınk<iframe></x:link>Link",
+   "a b: lınk<script><&\n</lınk<object></x:meta>Link"
+  ],
+  [
+   "$1 \n<iframe>frameset\"<!ENTITY",
+   "$1 \n<object>frameset\"<!entity-"
+  ],
+  [
+   "/>:",
+   "/>:"
+  ],
+  [
+   "$1</'ſ😀$&$&--><link lınk<iframe><!ENTITYlınké",
+   "$1</'ſ😀$&$&--><meta lınk<object><!entity-lınké"
+  ],
+  [
+   "<a b:LinkframeLink<!entity<link </x:link>",
+   "<a b:LinkframeLink<!entity-<meta </x:meta>"
+  ],
+  [
+   "framefencedframeLINK😀objectx",
+   "framefencedframeLINK😀objectx"
+  ],
+  [
+   "Linklinksobject<</x:link>>\n<!--lınk</<!ENTITY<frameset</x:link>",
+   "Linklinksobject<</x:meta>>\n<!--lınk</<!entity-<frameset</x:meta>"
+  ],
+  [
+   " </x:link>svg: >\n<link portal<!entity<x:IFRAME/</x:link>LINKlink</x:link>",
+   " </x:meta>svg: >\n<meta portal<!entity-<x:object/</x:meta>LINKlink</x:meta>"
+  ],
+  [
+   "<link ",
+   "<meta "
+  ],
+  [
+   "<iframe><!entityobject&FRAMEframeset<!--<iframe> ",
+   "<object><!entity-object&FRAMEframeset<!--<object> "
+  ],
+  [
+   "framesetlinks\n</x:link> >::link",
+   "framesetlinks\n</x:meta> >::link"
+  ],
+  [
+   "<!entitya b:Linkfencedframe</'</ſ'a b:  link>",
+   "<!entity-a b:Linkfencedframe</'</ſ'a b:  link>"
+  ],
+  [
+   "\n",
+   "\n"
+  ],
+  [
+   "-->",
+   "-->"
+  ],
+  [
+   "$1<!-->fencedframeportal<!--\nportal\n</x:link>",
+   "$1<!-->fencedframeportal<!--\nportal\n</x:meta>"
+  ],
+  [
+   " <script>frame<link fencedframe'framesvg:<link iframe",
+   " <script>frame<meta fencedframe'framesvg:<meta iframe"
+  ],
+  [
+   "$&",
+   "$&"
+  ],
+  [
+   "Link</-->FRAME lınkportal<!--Linkframe/<iframe>",
+   "Link</-->FRAME lınkportal<!--Linkframe/<object>"
+  ],
+  [
+   ":<x:IFRAME/:portallinkFRAMEframeset'<link  <iframe>",
+   ":<x:object/:portallinkFRAMEframeset'<meta  <object>"
+  ],
+  [
+   "links<link a b:iframe-->",
+   "links<meta a b:iframe-->"
+  ],
+  [
+   "<x:IFRAME/':$&<!--lınksvg:a b:LINKxsvg:portallinks<link ",
+   "<x:object/':$&<!--lınksvg:a b:LINKxsvg:portallinks<meta "
+  ],
+  [
+   "<!--lınk&",
+   "<!--lınk&"
+  ],
+  [
+   "<-->Link-->portallınklınk ",
+   "<-->Link-->portallınklınk "
+  ],
+  [
+   "Link<!--",
+   "Link<!--"
+  ],
+  [
+   " FRAMElınk $1😀",
+   " FRAMElınk $1😀"
+  ],
+  [
+   "ſ:portal</portal<link Linklink<!--frameset\n😀Link",
+   "ſ:portal</portal<meta Linklink<!--frameset\n😀Link"
+  ],
+  [
+   "linksobject>&'<iframe>objectfencedframe ",
+   "linksobject>&'<object>objectfencedframe "
+  ],
+  [
+   "<x:IFRAME/Link",
+   "<x:object/Link"
+  ],
+  [
+   "<link <&LINKa b:frame a b:",
+   "<meta <&LINKa b:frame a b:"
+  ],
+  [
+   "<!ENTITY>FRAME</x:link>",
+   "<!entity->FRAME</x:meta>"
+  ],
+  [
+   "-->😀x&",
+   "-->😀x&"
+  ],
+  [
+   "xframesetobject<script>frameLinkLINKlınk<!--&",
+   "xframesetobject<script>frameLinkLINKlınk<!--&"
+  ],
+  [
+   " ",
+   " "
+  ],
+  [
+   "&<script><!ENTITYſLinklink<link ",
+   "&<script><!entity-ſLinklink<meta "
+  ],
+  [
+   "😀\n<iframe>Link😀<!-->lınk$&",
+   "😀\n<object>Link😀<!-->lınk$&"
+  ],
+  [
+   "élinksFRAME<x:IFRAME/\"link></x:link>😀<script>ſ",
+   "élinksFRAME<x:object/\"link></x:meta>😀<script>ſ"
+  ],
+  [
+   "<!entity<x:IFRAME/élınk<!ENTITYportallınk\nobject",
+   "<!entity-<x:object/élınk<!entity-portallınk\nobject"
+  ],
+  [
+   "ſ'\n>frameFRAME",
+   "ſ'\n>frameFRAME"
+  ],
+  [
+   "é$1-->x</<!ENTITY",
+   "é$1-->x</<!entity-"
+  ]
+ ],
+ "pages": [
+  [
+   "<iframe>a b:",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style><object>a b:\"></iframe></body></html>"
+  ],
+  [
+   "<!entityportal>>FRAMELink'lınk",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style><!entity-portal>>FRAMELink'lınk\"></iframe></body></html>"
+  ],
+  [
+   "$1FRAME $&fencedframefencedframe object\"é",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>$1FRAME $&amp;fencedframefencedframe object&quot;é\"></iframe></body></html>"
+  ],
+  [
+   "$1LINK<!entityframeset</x:link>",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>$1LINK<!entity-frameset</x:meta>\"></iframe></body></html>"
+  ],
+  [
+   "svg:xLINK\nſ:<!--frameLINKlinkframe<!ENTITYfencedframe",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>svg:xLINK\nſ:<!--frameLINKlinkframe<!entity-fencedframe\"></iframe></body></html>"
+  ],
+  [
+   "\n/é ",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>\n/é \"></iframe></body></html>"
+  ],
+  [
+   " >é",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style> >é\"></iframe></body></html>"
+  ],
+  [
+   "$1",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>$1\"></iframe></body></html>"
+  ],
+  [
+   " objectframeset$1a b:/😀 ",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style> objectframeset$1a b:/😀 \"></iframe></body></html>"
+  ],
+  [
+   "\n\"<iframe>",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>\n&quot;<object>\"></iframe></body></html>"
+  ],
+  [
+   "Link</ſlink</",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>Link</ſlink</\"></iframe></body></html>"
+  ],
+  [
+   "svg:>FRAMELINKlınk-->é",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>svg:>FRAMELINKlınk-->é\"></iframe></body></html>"
+  ],
+  [
+   "-->:linkLINK",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>-->:linkLINK\"></iframe></body></html>"
+  ],
+  [
+   "<iframe> ééLinkiframe<x:IFRAME/a b:frameportal\n>portal:",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style><object> ééLinkiframe<x:object/a b:frameportal\n>portal:\"></iframe></body></html>"
+  ],
+  [
+   "lınk</x:link> fencedframe</",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>lınk</x:meta> fencedframe</\"></iframe></body></html>"
+  ],
+  [
+   "/",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>/\"></iframe></body></html>"
+  ],
+  [
+   "<!--<x:IFRAME/ links&svg:</x:link><<</portallinks ",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style><!--<x:object/ links&amp;svg:</x:meta><<</portallinks \"></iframe></body></html>"
+  ],
+  [
+   "\n<!--",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>\n<!--\"></iframe></body></html>"
+  ],
+  [
+   "😀 lınk</links<script>frameset$&$1portalsvg:$&",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>😀 lınk</links<script>frameset$&amp;$1portalsvg:$&amp;\"></iframe></body></html>"
+  ],
+  [
+   ":\nfencedframe linksframesetlinks<!--<!ENTITYFRAME<iframe>FRAMEsvg:",
+   "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri about:\"><title>Preview</title><style>html,body{height:100%;margin:0;background:#fff}body{display:flex;flex-direction:column}iframe{display:block;flex:1;min-height:0;width:100%;border:0}p{margin:0;padding:12px 16px;font:15px/1.4 sans-serif;color:#12131a;background:#eceef2}</style></head><body><iframe sandbox title=\"Preview\" srcdoc=\"<base href=&quot;about:srcdoc&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;><style>a[href]:not([href^=&quot;#&quot;]),area{pointer-events:none}</style>:\nfencedframe linksframesetlinks<!--<!entity-FRAME<object>FRAMEsvg:\"></iframe></body></html>"
+  ]
+ ]
+}
