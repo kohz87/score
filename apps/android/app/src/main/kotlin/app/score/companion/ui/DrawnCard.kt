@@ -48,13 +48,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.lineOf
@@ -66,8 +66,11 @@ import app.score.companion.drawn.DrawnView
 import app.score.companion.model.Drawings
 import app.score.companion.model.Face
 
-/** Two lines, also with the largest letters. */
-private val head: Dp @Composable get() = with(LocalDensity.current) { maxOf(52.dp, 40.sp.toDp() + 12.dp) }
+/** Who made it and its title, each in a whole line. A line grows as its letters do: Android makes small ones larger by more than large ones, so a height in sp would grow too little. */
+private val head: Dp @Composable get() = with(LocalDensity.current) {
+    fun lineOf(style: TextStyle) = style.fontSize.toDp() * (style.lineHeight.value / style.fontSize.value)
+    maxOf(52.dp, lineOf(Type.strong) + lineOf(Type.under) + 12.dp)
+}
 private val DrawnShape = RoundedCornerShape(16.dp)
 
 /** Known before a sign of it is read, and the same whatever becomes of it: nothing in the chat moves. Never most of the screen, so that a finger finds the chat beside it. */

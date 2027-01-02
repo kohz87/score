@@ -1,15 +1,19 @@
 package app.score.companion
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Looper
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.Density
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
@@ -41,6 +46,7 @@ import app.score.companion.ui.Places
 import app.score.companion.ui.ScoreLook
 import app.score.companion.ui.SheetKind
 import app.score.companion.ui.Tab
+import app.score.companion.ui.Type
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,6 +56,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Drawn replies in the chat: nothing moves, whatever becomes of them. */
 @RunWith(RobolectricTestRunner::class)
@@ -145,6 +152,36 @@ class DrawnPressingTest {
         assertEquals(null to null, nav.sheet to nav.drawn)
         assertTrue(webs().none { it.settings.supportZoom() })
         assertEquals(was, top("After"), 0f)
+    }
+
+    /** An Android of 14 or later makes small letters larger by more than large ones. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with large letters both lines above a drawing are whole, and without a title it is as high`() {
+        var scale by mutableStateOf(1f)
+        inside = room(message(page))
+        compose.setContent {
+            // As Android itself has it for this size, and not simply so many times larger.
+            val large = ContextThemeWrapper(compose.activity, 0).apply { applyOverrideConfiguration(Configuration().apply { fontScale = scale }) }
+            CompositionLocalProvider(LocalDensity provides Density(large)) {
+                ScoreLook(false) { Places(inside, pressed, MadeUp.now, nav) }
+            }
+        }
+        for (size in listOf(1f, 1.15f, 1.5f, 2f)) {
+            compose.runOnIdle { scale = size; inside = room(message(page)) }
+            compose.waitForIdle()
+            for (words in listOf("Page by builder", "Costs")) {
+                val line = compose.onNodeWithText(words).fetchSemanticsNode()
+                assertEquals("$size $words", line.size.height.toFloat(), line.boundsInRoot.height, .5f)
+                assertTrue("$size $words", line.size.height >= with(line.layoutInfo.density) { (if (words == "Costs") Type.under else Type.strong).run { fontSize.toPx() * 1.4f } })
+            }
+            fun room() = top("After") - top("Before")
+            val titled = room()
+            compose.runOnIdle { inside = room(message(page.replace("<title>Costs</title>", ""))) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Costs").assertDoesNotExist()
+            assertEquals("$size", titled, room(), 0f)
+        }
     }
 
     /** The title is the page's own: "Score is locked" could stand there, with a pad of numbers under it. */
