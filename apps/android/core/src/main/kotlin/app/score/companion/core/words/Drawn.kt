@@ -71,7 +71,8 @@ fun isTooMuch(drawn: Drawn): Boolean = drawn.kind == DrawnKind.DRAWING && isHeav
 private fun isTooLarge(code: String) = code.length > LONGEST_BYTES || (code.length * 3L > LONGEST_BYTES && code.toByteArray().size > LONGEST_BYTES)
 
 private val SOURCE = rule("[$GAPS/\"']src$GAP*=$GAP*(?:[\"']$GAP*)?(?!data:)[^$GAPS\"'>]")
-private val IMPORTS = rule("\\b(?:from|import)$GAP*(?:\\($GAP*)?[\"'](?!data:)")
+/** A file's name begins with a letter, a dot, a slash or one of these. `from "2024"` is only words. */
+private val IMPORTS = rule("\\b(?:from|import)$GAP*(?:\\($GAP*)?[\"'](?!data:)[a-z./@#_~$]")
 
 /**
  * Whether it has a script that stands outside itself, which no page gets here: most often nothing of it would be seen. A missing font or style sheet

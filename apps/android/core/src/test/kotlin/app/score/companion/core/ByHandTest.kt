@@ -65,7 +65,7 @@ class ByHandTest {
 
     private val script = rule("<!--|<script(?=[$GAPS/>])")
     private val source = rule("[$GAPS/\"']src[$GAPS]*=[$GAPS]*(?:[\"'][$GAPS]*)?(?!data:)[^$GAPS\"'>]")
-    private val imports = rule("\\b(?:from|import)[$GAPS]*(?:\\([$GAPS]*)?[\"'](?!data:)")
+    private val imports = rule("\\b(?:from|import)[$GAPS]*(?:\\([$GAPS]*)?[\"'](?!data:)[a-z./@#_~$]")
 
     private fun needed(page: String): Boolean {
         var at = 0
@@ -85,6 +85,13 @@ class ByHandTest {
     fun `scripts are found where they were`() = forAll(50_000) { random ->
         val page = random.words(14, "<!--", "-->", "<script", "<SCRIPT ", "</script>", ">", " ", " src=", "a.js", "'", "data:", " type=module", "import ", "from", "(", "/", "<", "x")
         assertEquals(page, needed(page), needsFiles(page))
+    }
+
+    @Test
+    fun `a year in quotes behind “from” is no file`() {
+        fun module(text: String) = needsFiles("<html><script type=module>$text</script>")
+        for (words in listOf("say('Sales from \"2024\"')", "label = `from \"2024\" to \"2025\"`", "say('from \" \"')", "import('data:text/javascript,1')")) assertEquals(words, false, module(words))
+        for (words in listOf("import a from 'three'", "import a from \"./2024.js\"", "import '@a/b'", "import('/a.js')", "import('https://a.example/a.js')", "export * from '../a.js'", "import'#a'")) assertEquals(words, true, module(words))
     }
 
     private val page = rule("(?:<!doctype html|<html)(?=[$GAPS>])")
